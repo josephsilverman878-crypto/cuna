@@ -323,7 +323,7 @@ export async function runAi(ctx, spec) {
   else await ctx.store.log({ ...base, ...fields })
 
   if (status === 'error') {
-    return { ok: false, reason: 'error', message: "Cuna's assistant could not answer just now. Please try again in a moment." }
+    return { ok: false, reason: 'error', message: "Cuna could not answer just now. Please try again in a moment." }
   }
   if (hash && !usedFallback) {
     await ctx.store.cacheSet(hash, { feature: spec.feature, dataVersion: spec.dataVersion || '', model: answeredBy, output })

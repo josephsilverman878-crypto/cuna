@@ -1,5 +1,6 @@
-import { useState, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useRef, useEffect } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { buildFill } from '../lib/fillFromNotes'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import BottomNav from '../components/BottomNav'
@@ -85,6 +86,18 @@ export default function PostListing() {
     setForm(f => ({ ...f, ...patch }))
     setFilled(Object.fromEntries(keys.map(k => [k, true])))
   }
+
+  // Opened from Ask Cuna's "fill from notes" card: the same fill, applied
+  // once to the empty form. Every filled field is outlined; nothing is saved.
+  const location = useLocation()
+  const chatFill = useRef(location.state?.fill || null)
+  useEffect(() => {
+    if (!chatFill.current) return
+    const fill = buildFill(chatFill.current, form)
+    chatFill.current = null
+    if (fill.keys.length) { applyFill(fill.patch, fill.keys); toast.success('Filled from your notes. Check each outlined field.') }
+    navigate(location.pathname, { replace: true, state: null })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── OTHER FEES (dynamic list) ─────────────────────────────────
   function addOtherFee() {

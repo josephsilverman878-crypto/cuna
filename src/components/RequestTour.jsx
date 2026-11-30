@@ -6,7 +6,8 @@ import { X, CalendarCheck } from 'lucide-react'
 import { APPLICATIONS_ENABLED, getMyApplication, snapshotOf } from '../lib/applications'
 
 // onSent (optional) is called once, as soon as the request row is saved.
-export default function RequestTour({ listing, onClose, onSent }) {
+// initialMessage (optional) starts the note box with text the person can edit.
+export default function RequestTour({ listing, onClose, onSent, initialMessage = '' }) {
   const { user, profile } = useAuth()
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
@@ -15,7 +16,7 @@ export default function RequestTour({ listing, onClose, onSent }) {
   // Parallel to `times`. True where the input holds a partial datetime that the
   // browser reports as an empty value — see updateTime.
   const [timeErrors, setTimeErrors] = useState([false])
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(() => String(initialMessage || '').slice(0, 500))
   const [renterProfile, setRenterProfile] = useState(null)
   const [loadingProfile, setLoadingProfile] = useState(true)
   // The renter's saved rental application (wave 5). Shared only when the

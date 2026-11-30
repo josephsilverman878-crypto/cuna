@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 
-// Cuna's assistant, browser side. The model is only ever called from the
+// Cuna's AI features, browser side. The model is only ever called from the
 // server (/api/ai); the browser holds no key. This file is the ONE place
 // the client reads the AI flags.
 //
@@ -15,6 +15,8 @@ import { supabase } from './supabase'
 //                            poster assistant: Fill from notes, Listing
 //                            checkup and Posting help.
 //   VITE_AI_ACTIONS_ENABLED  'true' for the consented-actions phase.
+//   VITE_CHAT_ENABLED        'true' shows Ask Cuna, the chat (src/lib/chat.js),
+//                            which replaces the separate AI boxes.
 // The server has its own switches (AI_ENABLED, AI_FEATURES,
 // AI_ACTIONS_ENABLED); both sides must be on for a feature to work.
 
@@ -28,15 +30,20 @@ export function aiFeature(name) {
 
 // Where "take the quiz" links point: the classic quiz moves to
 // /new-to-ny/classic only while the assistant's guide holds /new-to-ny.
-export const QUIZ_PATH = aiFeature('guide') ? '/new-to-ny/classic' : '/new-to-ny'
+export const CHAT_ENABLED = AI_ENABLED && String(import.meta.env.VITE_CHAT_ENABLED || '') === 'true'
+
+// Shown near every AI surface (src/components/AiLabel.jsx). The web part
+// is only true once Ask Cuna is on.
+export const AI_LABEL = CHAT_ENABLED
+  ? 'Cuna recommends neighborhoods in NYC, listings on Cuna, and homes it finds on the web, based on what you share.'
+  : 'Cuna recommends neighborhoods in NYC and listings from Cuna based on what you share.'
+
+export const QUIZ_PATH = CHAT_ENABLED || aiFeature('guide') ? '/new-to-ny/classic' : '/new-to-ny'
 
 export const AI_ACTIONS_ENABLED = AI_ENABLED && String(import.meta.env.VITE_AI_ACTIONS_ENABLED || '') === 'true'
 
-// Shown near every AI surface (src/components/AiLabel.jsx).
-export const AI_LABEL =
-  "Cuna's assistant recommends neighborhoods in NYC and listings from Cuna based on what you share."
 
-const GENERIC = "Cuna's assistant could not answer just now. Please try again in a moment."
+const GENERIC = 'Cuna could not answer just now. Please try again in a moment.'
 
 // ---------------------------------------------------------------- usage
 // How much of today's AI allowance this person has used. The server sends
@@ -52,6 +59,11 @@ function setUsage(u) {
   if (!u || typeof u.percent !== 'number') return
   usageState = { percent: u.percent, level: u.level || 'ok', paused: Boolean(u.paused) }
   usageListeners.forEach(fn => fn(usageState))
+}
+
+// The chat route reports usage the same way (src/lib/chat.js).
+export function reportUsage(u) {
+  setUsage(u)
 }
 
 export function getUsage() {

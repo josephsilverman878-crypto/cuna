@@ -103,12 +103,12 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary"
           style={{ width: '100%', padding: '10px 14px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-          <Sparkles size={14} aria-hidden="true" /> Ask Cuna's assistant for suggestions
+          <Sparkles size={14} aria-hidden="true" /> Ask Cuna for suggestions
         </button>
       ) : (
-        <section style={card} aria-label="Cuna's assistant">
+        <section style={card} aria-label="Ask Cuna">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: 0 }}>Suggestions from Cuna's assistant</h2>
+            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: 0 }}>Suggestions from Cuna</h2>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close the assistant" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex' }}><X size={18} /></button>
           </div>
           <form onSubmit={ask} style={{ display: 'flex', gap: '8px' }}>

@@ -7,6 +7,9 @@ import { statusBadge, availabilityBox, lastPriceChangeText, formatPriceDelta, wi
 import RequestTour from '../components/RequestTour'
 import AskQuestion from '../components/AskQuestion'
 import AskAboutListing from '../components/AskAboutListing'
+import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
+import { useChat } from '../context/ChatContext'
+import { CHAT_ENABLED } from '../lib/ai'
 import NotificationBell from '../components/NotificationBell'
 import { formatOpenHouse } from '../lib/openHouses'
 import FairHousingNotice from '../components/FairHousingNotice'
@@ -41,6 +44,14 @@ export default function ListingDetail() {
   const [showReport, setShowReport] = useState(false)
 
   useEffect(() => { fetchListing() }, [id, user])
+
+  // Ask Cuna opens on this page knowing which listing is on screen.
+  const chat = useChat()
+  useEffect(() => {
+    if (!CHAT_ENABLED || !listing?.id) return
+    chat.setListing({ id: listing.id, address: listing.address })
+    return () => chat.setListing(null)
+  }, [listing?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleReport() {
     if (!user) { requireLogin(); return }
@@ -341,7 +352,17 @@ export default function ListingDetail() {
             <ListingMap lat={listing.lat} lng={listing.lng} neighborhoodId={listing.neighborhood_id} neighborhoodName={listing.neighborhood_id ? listing.neighborhood : null} address={listing.address} />
             <NearbySubway lat={listing.lat} lng={listing.lng} />
             <CommuteCalculator lat={listing.lat} lng={listing.lng} />
-            <AskAboutListing listingId={listing.id} onAskAgent={handleAskQuestion} />
+            {CHAT_ENABLED ? (
+              <AskCunaEntry
+                title="Ask Cuna about this home"
+                text="Answers come from this listing's details and the subway stations near it. If those do not cover your question, Cuna may search the web and link its sources."
+                placeholder="Are cats allowed? What are the fees?"
+                suggestions={['What does it cost to move in?', 'Which subway stations are nearby?']}
+                listingId={listing.id}
+              />
+            ) : (
+              <AskAboutListing listingId={listing.id} onAskAgent={handleAskQuestion} />
+            )}
 
             {isSale(listing) && <SaleDetails listing={listing} />}
             {isSale(listing) && <RecordedSales bbl={listing.bbl} propertyType={listing.property_type} />}

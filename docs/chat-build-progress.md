@@ -8,9 +8,10 @@ rules still apply.
 
 ## Where things stand
 
-- Branch `feature/ask-cuna-chat`, cut from main `8be4cbb`. Nothing merged yet.
-- Chat flags `AI_CHAT_ENABLED` / `VITE_CHAT_ENABLED`: not set anywhere yet.
-- **Exact next item:** see the first row in the checklist that is not "done".
+- Branch `feature/ask-cuna-chat`, cut from main `8be4cbb`. The chat is built: server route, tools, checks, the chat screens, the side panel, the poster tools, the admin rows. `npm run test:ai` 82 pass, `npm run build` passes, every screen checked at 375 px and 1280 px on the local stand-in server (canned answers, no cost).
+- Not merged yet. Chat flags: not set anywhere yet.
+- **Blocked on Joseph:** the saved-chats tables (NJ-C1: Supabase sign-in). Until then a signed-in person can chat but the chat is not kept, and the sidebar says so.
+- **Exact next item:** set the two chat flags for Preview in Vercel, push, open the PR, test the preview with the real model.
 
 ## The prompt (copied verbatim)
 
@@ -98,7 +99,45 @@ When you stop for any reason: update docs/chat-build-progress.md, commit and pus
 
 ## Needs Joseph
 
-Nothing yet.
+### NJ-C1 · Sign in to Supabase in Chrome (holds up: saved chats)
+The Supabase dashboard in your Chrome is signed out (checked 2026-11-30), and
+signing in is yours to do. The saved-chats script cannot be backed up for,
+tested or applied until then.
+1. In Chrome open https://supabase.com/dashboard and sign in.
+2. Tell me "Supabase is signed in".
+I then do, each in its own new SQL tab: the read-only backup export
+(`cuna-security/backups/2026-11-30/`), `52-chat-test.sql` (role simulation,
+48 checks, ends in ROLLBACK), and only if it says 0 FAIL, `52-chat.sql`
+(three new tables, additive only), then `52-chat-verify.sql` (read-only).
+If Supabase shows its "Potential issues detected" box for a script, I stop
+and ask you before clicking anything, as agreed on 2026-11-17.
+
+### NJ-C2 · Vercel function time limit (information; nothing blocks)
+Vercel's limits page (read 2026-11-30) says a function on the Hobby plan may
+run up to 300 seconds when "Fluid compute" is on for the project, and a
+streamed answer counts toward that time. `/api/chat` is set to 60 seconds,
+the same as `/api/ai`, and the chat stops calling tools at about 40 seconds
+so an answer with three web searches still finishes. If real use shows
+answers being cut off: Vercel -> cuna -> Settings -> Functions -> check that
+Fluid compute is on, and tell me; I then raise the limit in `vercel.json`.
+Vercel Pro would raise the ceiling to 800 seconds, which this chat does not need.
+
+### NJ-C3 · Wording changes that go live at the merge, before "go live"
+"Remove the phrase Cuna's assistant everywhere" changes a few lines people
+can already see on hellocuna.com today (the older AI boxes are live there):
+the label under them now reads "Cuna recommends neighborhoods in NYC and
+listings from Cuna based on what you share.", the feed button reads "Ask
+Cuna for suggestions", the paused line reads "Ask Cuna is paused for today",
+Profile's list is headed "What Cuna did for you", and a neighborhood
+write-up is signed "Written by Cuna's AI from public data". Privacy 8F and
+Terms 6A still say "Cuna's assistant" until the policy PR is merged at "go
+live". Tell me if you would rather hold these lines back until then.
+
+### NJ-C4 · Allowance defaults change at the merge
+The new defaults ($2.00 signed in, $0.30 visitor, $20 a day for everyone)
+are in `api/_ai-config.js`, so they apply to the AI features already live
+as soon as this is merged, not only to the chat. Production has no
+`AI_*_ALLOWANCE` or `AI_DAILY_COST_CAP` variables set, so the defaults rule.
 
 ## Flags
 
@@ -109,7 +148,9 @@ Nothing yet.
 
 ## Database changes
 
-None yet.
+| Script | State | What |
+|---|---|---|
+| `52-chat.sql` | **written, NOT applied** (NJ-C1) | `ai_chat_folders`, `ai_chats`, `ai_chat_messages`; owner-only RLS (11 policies, signed-in people only, nothing for visitors); cascade from the account and from a chat to its messages; a deleted folder leaves its chats; limits of 50 folders, 500 chats, 400 messages a chat. Additive only. Test: `52-chat-test.sql`. Check: `52-chat-verify.sql`. Reverse: `52-chat-rollback.sql` (drops the three tables; only on Joseph's command). All in `cuna-security/` |
 
 ## Merge log
 
@@ -122,24 +163,24 @@ States: todo · in progress · done · blocked.
 | # | Item | State | Notes |
 |---|---|---|---|
 | 1 | This file, with the prompt | done | |
-| 2 | Allowance defaults $2.00 / $0.30 / $20 | todo | |
-| 3 | `/api/chat` streaming route on the existing foundation | todo | |
-| 4 | Tools: search_cuna_listings, neighborhood_facts, set_search, propose_action, web_search | todo | |
-| 5 | Web link cards validated on the server | todo | |
-| 6 | Fair-housing and grounding checks on streamed answers | todo | |
-| 7 | Poster tools in the chat | todo | |
-| 8 | Saved chats SQL (folders, chats, messages, RLS) | todo | |
-| 9 | Chat screen: empty state, conversation, composer, stop, copy, retry, usage bar | todo | |
-| 10 | Sidebar / drawer: new chat, folders, chat list by date | todo | |
-| 11 | Home (/) and feed chat-first; Search box and Suggest panel replaced | todo | |
-| 12 | Floating "Ask Cuna" button and side panel; listing page context | todo | |
-| 13 | /new-to-ny opens the chat; classic quiz kept | todo | |
-| 14 | Poster dashboard chat | todo | |
-| 15 | Signed-out chat in the tab; carried into the account on sign-in | todo | |
-| 16 | Profile: "Delete all chats"; account deletion covers chats | todo | |
-| 17 | Admin AI tab: chat row | todo | |
-| 18 | "Cuna's assistant" wording removed from the site | todo | |
-| 19 | Tests (`npm run test:ai`), build, 375px and desktop checks | todo | |
+| 2 | Allowance defaults $2.00 / $0.30 / $20 | done | `api/_ai-config.js`; applies to every AI feature at the merge (NJ-C4) |
+| 3 | `/api/chat` streaming route on the existing foundation | done | `api/chat.js` (route), `api/_chat.js` (loop). Smart model, effort low, system prompt and tools cached, lines of JSON streamed. Allowance and cap through `ai_begin`, one `ai_usage` row per message with feature `chat` and no content. 60 s limit; older turns are trimmed in blocks to about 6,000 tokens |
+| 4 | Tools: search_cuna_listings, neighborhood_facts, set_search, propose_action, web_search | done | `api/_chat-tools.js`. Plus `show_web_listings` (the only way a web home reaches the screen). Tools read or draw a card; none of them saves or sends |
+| 5 | Web link cards validated on the server | done | `webCards()` in `api/_chat-check.js`: the link must be one of that message's search results, not a Cuna page, with a price; the card uses the search result's own URL. Limit of the check: the price, size and area on a card are the model's reading of the search result. The search service returns each result's text encrypted, so the server cannot compare them word for word; it scans them for fair-housing wording and bounds their length |
+| 6 | Fair-housing and grounding checks on streamed answers | done | `SentenceGate`: text is released one sentence at a time after the scan; a dollar figure of $100 or more must be in a tool result, a cited passage or the person's words. One redo with a stricter instruction, then the neutral message (fair housing) or the sentence is left out (figure). After a web search there is no redo, so a search is never paid for twice |
+| 7 | Poster tools in the chat | done | posting_help, fill_from_notes (reads the poster's own message, not the model's copy of it), draft_description, listing_checkup. The fill card opens Post a listing with the fields filled and outlined. The buttons on Post and Edit are unchanged |
+| 8 | Saved chats SQL (folders, chats, messages, RLS) | blocked | Written: `cuna-security/52-chat.sql`, `52-chat-test.sql` (48 checks), `52-chat-verify.sql`, `52-chat-rollback.sql`. Not run: NJ-C1 |
+| 9 | Chat screen: empty state, conversation, composer, stop, copy, retry, usage bar | done | `src/components/chat/ChatView.jsx` |
+| 10 | Sidebar / drawer: new chat, folders, chat list by date | done | `ChatSidebar.jsx`. Create, rename, move, delete with confirm all exercised on the stand-in server; against the real tables only after NJ-C1 |
+| 11 | Home (/) and feed chat-first; Search box and Suggest panel replaced | done | `/` for a visitor is `src/pages/AskCuna.jsx`. The feed has an "Ask Cuna / Browse" switch and opens on the chat; Browse is the listing feed with Rent / Buy, Filters and Map. A search card from the chat opens Browse with exactly that search |
+| 12 | Floating "Ask Cuna" button and side panel; listing page context | done | `AskCunaLauncher.jsx`. On a listing page the panel carries that listing's facts, and an "Ask Cuna about this home" box takes the place of "Ask about this listing" |
+| 13 | /new-to-ny opens the chat; classic quiz kept | done | Neighborhood starters. `/new-to-ny/classic` unchanged, and it is what `/new-to-ny` shows when AI is off |
+| 14 | Poster dashboard chat | done | An "Ask Cuna" box on the dashboard opens the panel |
+| 15 | Signed-out chat in the tab; carried into the account on sign-in | done | sessionStorage only; "Sign in to save this chat"; the carry-over was seen working on the stand-in server |
+| 16 | Profile: "Delete all chats"; account deletion covers chats | done (needs the tables) | `ChatHistoryCard.jsx`. All three tables reference the account with ON DELETE CASCADE, so deleting an account removes its chats. Cuna has no self-serve "delete my account" button yet (an open item since October); an account deleted by you in Supabase takes its chats with it |
+| 17 | Admin AI tab: chat row | done | "Ask Cuna (chat)" in cost by feature, and its own table by day: messages, web searches, people at 100%, cost per message, cost. No new SQL: it reads the same two admin functions. No chat text anywhere in /admin |
+| 18 | "Cuna's assistant" wording removed from the site | done except Privacy and Terms | Those two pages change in the policy PR. See NJ-C3 |
+| 19 | Tests (`npm run test:ai`), build, 375px and desktop checks | done | 82 tests (19 new in `tests/ai-chat.test.mjs`); build passes; screens checked at 375 and 1280 on the stand-in server |
 | 20 | PR, preview with the chat flags on, smoke run, squash-merge with flags off in production | todo | |
 | 21 | Policy PR (Privacy 8F, Terms 6A), held for "go live" | todo | |
 | 22 | Preview link, smoke checklist, cost per message to Joseph | todo | |
@@ -150,3 +191,19 @@ States: todo · in progress · done · blocked.
 - 2026-11-30 — Vercel's limits page (read today): with Fluid compute a
   function may run 300 s on Hobby (800 s on Pro), and a streamed response
   counts toward that time. `api/ai.js` is set to 60 s today.
+- 2026-11-30 — The project folder is under a synced Desktop: file reads stall
+  at times (a build took 4 minutes, a module import hung for a minute, then
+  ran in a tenth of a second). Nothing is wrong with the code when that
+  happens; run it again.
+- 2026-11-30 — Web search in the chat uses the basic search tool
+  (`web_search_20250305`), not the newer one that filters results by running
+  code: the chat needs every result's link back as a plain block so the
+  server can check link cards against them. `max_uses: 3` counts across the
+  whole message, tool round-trips included (Anthropic's web search page).
+- 2026-11-30 — The chat keeps what was shown with an answer (which cards)
+  as a short note and gives it to the model at the top of the person's next
+  message, inside a `<cuna_context>` block, so "the second one" works. The
+  tag is stripped from anything a person types.
+- 2026-11-30 — A tour request from the chat opens the one Request a tour
+  form (`RequestTour.jsx`), which is where the renter sees exactly what is
+  shared and taps Send. The chat only draws the card that opens it.

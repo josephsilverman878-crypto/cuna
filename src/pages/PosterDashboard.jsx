@@ -8,6 +8,8 @@ import { listingStats } from '../lib/stats'
 import ListingStats from '../components/ListingStats'
 import LeadInbox from '../components/LeadInbox'
 import PostingHelp from '../components/PostingHelp'
+import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
+import { CHAT_ENABLED } from '../lib/ai'
 import toast from 'react-hot-toast'
 import { Plus, Users, Eye, BedDouble, Bath, Pencil, ShieldCheck, CalendarCheck, BarChart3, Inbox, UsersRound, TrendingUp, Upload } from 'lucide-react'
 import { statusesFor, statusLabel, isPublicStatus } from '../lib/listingStatus'
@@ -224,7 +226,14 @@ export default function PosterDashboard() {
 
       <div style={{ padding: '16px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
-        {activeTab === 'listings' && <PostingHelp />}
+        {activeTab === 'listings' && (CHAT_ENABLED ? (
+          <AskCunaEntry
+            title="Ask Cuna"
+            text="Paste your notes about a home and Cuna fills the listing form for you to review. It also drafts a description, checks one of your listings, and answers posting questions."
+            placeholder="Ask a posting question, or paste your notes"
+            suggestions={['How many photos does a listing need?', 'Check one of my listings', 'Which fees do I have to disclose?']}
+          />
+        ) : <PostingHelp />)}
         {activeTab === 'listings' && (
           listings.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '60px 0' }}>

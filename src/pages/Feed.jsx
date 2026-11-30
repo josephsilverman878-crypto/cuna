@@ -6,6 +6,9 @@ import BottomNav from '../components/BottomNav'
 import SmartSearch from '../components/SmartSearch'
 import AssistantPanel from '../components/AssistantPanel'
 import { logAiAction } from '../lib/aiActions'
+import { CHAT_ENABLED } from '../lib/ai'
+import { takeSearch } from '../lib/chat'
+import ChatShell from '../components/chat/ChatShell'
 import RequestTour from '../components/RequestTour'
 import FairHousingNotice from '../components/FairHousingNotice'
 import NotificationBell from '../components/NotificationBell'
@@ -333,6 +336,9 @@ export default function Feed() {
   const [saveName, setSaveName] = useState('')
   const [saving, setSaving] = useState(false)
   const [ready, setReady] = useState(false)
+  // With Ask Cuna on, the feed opens on the chat; "Browse" is the listing
+  // feed with its filters, Rent / Buy and map.
+  const [mode, setMode] = useState(CHAT_ENABLED && searchParams.get('view') !== 'browse' ? 'chat' : 'browse')
 
   // setState is async, so a second observer firing before loadingMore lands in
   // state would start a duplicate page fetch. The ref is the real guard.
@@ -489,6 +495,25 @@ export default function Feed() {
     }, 800)
   }
 
+  // A search offered in the chat ("Show these listings", "See listings")
+  // arrives as /feed?view=browse&apply=<n> with the criteria stashed for
+  // this tab. Only what the card showed is applied.
+  const applyKey = searchParams.get('apply')
+  useEffect(() => {
+    if (!applyKey || !ready) return
+    const s = takeSearch()
+    if (s) {
+      applyCriteria({
+        filters: normalizeFilters({ ...EMPTY_FILTERS, ...(s.filters || {}) }),
+        neighborhoodIds: Array.isArray(s.neighborhoodIds) ? s.neighborhoodIds.filter(id => neighborhoods.some(n => n.id === id)) : [],
+        area: null,
+        ...(SORTS.some(x => x.id === s.sort) ? { sort: s.sort } : {}),
+      })
+    }
+    setMode('browse')
+    setSearchParams({}, { replace: true })
+  }, [applyKey, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleArea = useCallback((id) => {
     const ids = criteriaRef.current.neighborhoodIds
     const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
@@ -575,6 +600,62 @@ export default function Feed() {
     whiteSpace: 'nowrap',
   })
 
+  const rentBuyToggle = (
+    <div role="group" aria-label="Rent or buy" style={{ display: 'flex', background: 'var(--sand)', borderRadius: '20px', padding: '3px' }}>
+      {LISTING_TYPES.map(t => {
+        const on = criteria.filters.listing_type === t.id
+        return (
+          <button key={t.id} onClick={() => setListingType(t.id)} aria-pressed={on} style={{
+            padding: '5px 12px', borderRadius: '17px', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer',
+            background: on ? 'var(--white)' : 'transparent', color: on ? 'var(--terracotta)' : 'var(--warm-gray)',
+            boxShadow: on ? 'var(--shadow-sm)' : 'none', transition: 'all 0.2s',
+          }}>{t.label}</button>
+        )
+      })}
+    </div>
+  )
+  const filterAndMap = (
+    <>
+      <button onClick={() => setFiltersOpen(true)} style={pill(activeCount > 0)} aria-label="Filters">
+        <SlidersHorizontal size={14} />
+        Filters{activeCount > 0 ? ` · ${activeCount}` : ''}
+      </button>
+      {mapsEnabled() && (
+        <button
+          onClick={() => setView(criteria.view === 'map' ? 'list' : 'map')}
+          style={pill(criteria.view === 'map')}
+          aria-label={criteria.view === 'map' ? 'Show list' : 'Show map'}
+        >
+          {criteria.view === 'map' ? <List size={14} /> : <MapIcon size={14} />}
+          {criteria.view === 'map' ? 'List' : 'Map'}
+        </button>
+      )}
+    </>
+  )
+
+  const modeSwitch = (
+    <div className="ck-switch" role="group" aria-label="Ask Cuna or browse listings">
+      <button type="button" aria-pressed={mode === 'chat'} onClick={() => setMode('chat')}>Ask Cuna</button>
+      <button type="button" aria-pressed={mode === 'browse'} onClick={() => setMode('browse')}>Browse</button>
+    </div>
+  )
+
+  if (mode === 'chat') {
+    return (
+      <div className="ck-feed-chat">
+        <div className="ck-feed-head" style={{ background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, color: 'var(--terracotta)' }}>cuna</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {modeSwitch}
+            <NotificationBell />
+          </div>
+        </div>
+        <ChatShell />
+        <BottomNav />
+      </div>
+    )
+  }
+
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '90px' }}>
       <div style={{
@@ -586,35 +667,17 @@ export default function Feed() {
             cuna
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div role="group" aria-label="Rent or buy" style={{ display: 'flex', background: 'var(--sand)', borderRadius: '20px', padding: '3px' }}>
-              {LISTING_TYPES.map(t => {
-                const on = criteria.filters.listing_type === t.id
-                return (
-                  <button key={t.id} onClick={() => setListingType(t.id)} aria-pressed={on} style={{
-                    padding: '5px 12px', borderRadius: '17px', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer',
-                    background: on ? 'var(--white)' : 'transparent', color: on ? 'var(--terracotta)' : 'var(--warm-gray)',
-                    boxShadow: on ? 'var(--shadow-sm)' : 'none', transition: 'all 0.2s',
-                  }}>{t.label}</button>
-                )
-              })}
-            </div>
+            {CHAT_ENABLED ? modeSwitch : rentBuyToggle}
             <NotificationBell />
-            <button onClick={() => setFiltersOpen(true)} style={pill(activeCount > 0)} aria-label="Filters">
-              <SlidersHorizontal size={14} />
-              Filters{activeCount > 0 ? ` · ${activeCount}` : ''}
-            </button>
-            {mapsEnabled() && (
-              <button
-                onClick={() => setView(criteria.view === 'map' ? 'list' : 'map')}
-                style={pill(criteria.view === 'map')}
-                aria-label={criteria.view === 'map' ? 'Show list' : 'Show map'}
-              >
-                {criteria.view === 'map' ? <List size={14} /> : <MapIcon size={14} />}
-                {criteria.view === 'map' ? 'List' : 'Map'}
-              </button>
-            )}
+            {!CHAT_ENABLED && filterAndMap}
           </div>
         </div>
+        {CHAT_ENABLED && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
+            {rentBuyToggle}
+            {filterAndMap}
+          </div>
+        )}
         {ready && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', overflowX: 'auto', fontSize: '12px', color: 'var(--warm-gray)' }}>
             <span style={{ whiteSpace: 'nowrap' }}>{sortLabel}</span>
@@ -635,10 +698,10 @@ export default function Feed() {
       </div>
 
       <div style={{ maxWidth: '520px', margin: '0 auto', padding: '16px 16px 20px' }}>
-        {ready && (
+        {ready && !CHAT_ENABLED && (
           <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next)} />
         )}
-        {ready && (
+        {ready && !CHAT_ENABLED && (
           <AssistantPanel
             user={user}
             onSavedListing={(id) => setLikedIds(prev => new Set(prev).add(id))}

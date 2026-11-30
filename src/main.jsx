@@ -25,7 +25,10 @@ import ListingDetail from './pages/ListingDetail'
 import NewToNY from './pages/NewToNY'
 import NewToNYResults from './pages/NewToNYResults'
 import NeighborhoodGuide from './pages/NeighborhoodGuide'
-import { aiFeature } from './lib/ai'
+import { aiFeature, CHAT_ENABLED } from './lib/ai'
+import { ChatProvider } from './context/ChatContext'
+import AskCuna from './pages/AskCuna'
+import AskCunaLauncher from './components/chat/AskCunaLauncher'
 import AgentPage from './pages/AgentPage'
 import Leads from './pages/Leads'
 import Team from './pages/Team'
@@ -66,7 +69,7 @@ function AppRoutes() {
       <Route path="/" element={
         user
           ? (profile?.role === 'renter' ? <Navigate to="/feed" /> : <Navigate to="/dashboard" />)
-          : <Landing />
+          : (CHAT_ENABLED ? <AskCuna /> : <Landing />)
       } />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={user ? <Navigate to="/" /> : <Register />} />
@@ -83,8 +86,8 @@ function AppRoutes() {
       <Route path="/neighborhoods" element={<Neighborhoods />} />
       <Route path="/neighborhoods/:slug" element={<Neighborhood />} />
       <Route path="/privacy" element={<Privacy />} />
-      {/* The assistant's guide when it is switched on; the classic quiz otherwise, and always at /new-to-ny/classic. */}
-      <Route path="/new-to-ny" element={aiFeature('guide') ? <NeighborhoodGuide /> : <NewToNY />} />
+      {/* Ask Cuna when the chat is on; the older guide when only that is on; the classic quiz otherwise, and always at /new-to-ny/classic. */}
+      <Route path="/new-to-ny" element={CHAT_ENABLED ? <AskCuna mode="neighborhoods" /> : aiFeature('guide') ? <NeighborhoodGuide /> : <NewToNY />} />
       <Route path="/new-to-ny/classic" element={<NewToNY />} />
       <Route path="/new-to-ny/results" element={<NewToNYResults />} />
 
@@ -150,7 +153,10 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             },
           }}
         />
-        <AppRoutes />
+        <ChatProvider>
+          <AppRoutes />
+          <AskCunaLauncher />
+        </ChatProvider>
       </AuthProvider>
     </BrowserRouter>
   </React.StrictMode>

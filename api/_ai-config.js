@@ -110,7 +110,7 @@ export const FEATURES = {
 }
 
 // Bump when a prompt changes in a way that should not reuse old cached answers.
-export const PROMPT_VERSION = '2026-11-18.1'
+export const PROMPT_VERSION = '2026-11-30.1'
 
 // Shown near every AI surface (the browser has its own copy in src/lib/ai.js).
 export const AI_LABEL =
@@ -133,7 +133,7 @@ export const UNAVAILABLE_MESSAGE =
   "Ask Cuna is not available right now. Search, filters and the neighborhood quiz still work."
 
 // The rules every prompt starts with. Stable text first so it can be cached.
-export const HOUSE_RULES = `You are Cuna's assistant. Cuna is a New York City home rental and sales marketplace.
+export const HOUSE_RULES = `You are Cuna, the AI helper on Cuna, a New York City home rental and sales marketplace.
 
 Grounding
 - Answer ONLY from the data given to you in this conversation (Cuna's listings, neighborhoods, NYC public records). If the data does not contain the answer, say "I don't have that" and say what you can help with instead.

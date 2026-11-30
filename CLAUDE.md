@@ -36,7 +36,9 @@ pushing.
 ## Tour requests and renter privacy
 The whole tour-request path is ONE component: src/components/RequestTour.jsx.
 All three "Request a tour" buttons (Feed.jsx, SwipeHistory.jsx,
-ListingDetail.jsx) render it as a modal. It contains exactly one fetch() to /api/
+ListingDetail.jsx) render it as a modal, and so does Ask Cuna's tour
+confirmation card (src/components/chat/ChatCards.jsx, which may pass an
+`initialMessage` the renter can edit). It contains exactly one fetch() to /api/
 and exactly one insert into `inquiries`. If you are changing what a broker sees,
 that file is the only place to change. Don't go looking for a second code path.
 
@@ -115,8 +117,8 @@ page that filters down to fewer than 10 rows does not end the feed early.
   find another route to the same result.
 
 ## Cuna's assistant (AI)
-Every model call happens in ONE server function, api/ai.js, through the shared
-pipeline in api/_ai.js: cache, daily usage allowance, model call, grounding
+Every model call (except the chat, below) happens in ONE server function,
+api/ai.js, through the shared pipeline in api/_ai.js: cache, daily usage allowance, model call, grounding
 check, fair-housing scan, usage log. Features are small handler files listed in
 api/_ai-registry.js. Don't add a second endpoint or call the model anywhere
 else, and never from the browser.
@@ -125,9 +127,9 @@ else, and never from the browser.
   rules live in api/_ai-config.js and nowhere else. Haiku for cheap
   high-volume work, Sonnet for recommendations and write-ups.
 - Limits are a daily usage ALLOWANCE in estimated cost, not request counts:
-  AI_USER_DAILY_ALLOWANCE (default $0.50, signed in),
-  AI_VISITOR_DAILY_ALLOWANCE (default $0.10, logged out) and the global
-  AI_DAILY_COST_CAP (default $5; when reached the assistant pauses for
+  AI_USER_DAILY_ALLOWANCE (default $2.00, signed in),
+  AI_VISITOR_DAILY_ALLOWANCE (default $0.30, logged out) and the global
+  AI_DAILY_COST_CAP (default $20; when reached the assistant pauses for
   everyone until midnight New York time). Checked in the database by
   ai_begin() (50-ai-allowance.sql). A cached answer costs nothing.
 - People see a percentage of their allowance (src/components/AiUsage.jsx,
@@ -167,6 +169,47 @@ else, and never from the browser.
   and POSTING_RULES in that file, otherwise hello@hellocuna.com). Keep
   POSTING_RULES in step with the posting forms when their rules change.
 - Tests: `npm run test:ai` (fake model, fake store; no network, no cost).
+
+## Ask Cuna (the chat)
+Ask Cuna is the chat that replaces the separate AI boxes. It is the ONE
+exception to "every model call happens in api/ai.js": it has its own
+streaming route, api/chat.js, because an answer is streamed and the model
+calls tools. It still uses the same foundation: ai_begin() allowance and cap,
+the ai_usage log without content, the fair-housing scan, ANTHROPIC_API_KEY
+server-side only. Don't add a third model endpoint.
+
+- Flags: AI_CHAT_ENABLED (server) and VITE_CHAT_ENABLED (browser), on top of
+  AI_ENABLED / VITE_AI_ENABLED. With the chat flags off the site is exactly
+  the pre-chat site (SmartSearch, AssistantPanel, AskAboutListing,
+  NeighborhoodGuide and PostingHelp still render). With them on, those five
+  are hidden and the chat takes their place. Don't delete them until Joseph
+  says the chat is staying.
+- api/_chat.js is the loop, api/_chat-tools.js the tools, api/_chat-check.js
+  the pure checks. Tools only READ Cuna's data or draw a card. Nothing is
+  saved or sent on the server: save listing, save search and tour request
+  happen in the browser after the person taps Confirm on a card, through
+  the existing paths (swipes.js, savedSearches.js, RequestTour.jsx).
+- Cards are built by the server from Cuna's rows, never from the model's
+  words. A Cuna listing card can only come from search_cuna_listings. A web
+  link card is kept only if its URL came back in that message's search
+  results (webCards() in _chat-check.js). No page fetching, no photos or
+  descriptions from other sites, no table of other sites' listings.
+- Streamed text leaves one sentence at a time through SentenceGate: the
+  fair-housing scan, and every dollar figure of $100 or more must be in a
+  tool result, a cited search passage, or the person's own words. One redo,
+  then the neutral message. Don't loosen either check to make an answer pass.
+- Chat answers are never cached. ai_usage logs feature 'chat' with counts
+  and cost only.
+- Saved chats (52-chat.sql): ai_chat_folders, ai_chats, ai_chat_messages,
+  owner-only RLS, written by the signed-in person's own browser session
+  (src/lib/chatStore.js). The server never writes a chat. A signed-out chat
+  lives in sessionStorage only and is carried into the account at sign-in.
+  No admin screen or function reads chat text; don't add one.
+- The chat UI is src/context/ChatContext.jsx (one shared conversation),
+  src/components/chat/*, src/pages/AskCuna.jsx; styles are the ck- classes in
+  src/index.css. Wording: the assistant is "Cuna", the entry point is "Ask
+  Cuna". Never write "Cuna's assistant" in anything a person can read.
+- State of the build: docs/chat-build-progress.md.
 
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero

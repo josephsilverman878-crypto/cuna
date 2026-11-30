@@ -26,6 +26,7 @@ const FEATURE_LABELS = {
   fill_notes: 'Poster: fill from notes',
   checkup: 'Poster: checkup wording fix',
   posting_help: 'Poster: posting help',
+  chat: 'Ask Cuna (chat)',
 }
 
 function usd(n) {
@@ -117,6 +118,11 @@ export default function AdminAi() {
       pausedDays: dayRows.filter(d => d.paused).length,
     }
   }, [rows, dayRows])
+  // Ask Cuna on its own: one row per day. A message is one request.
+  const chatDays = useMemo(() => {
+    const at100 = new Map((dayRows || []).map(d => [d.day, (Number(d.users_at_limit) || 0) + (Number(d.visitors_at_limit) || 0)]))
+    return (rows || []).filter(r => r.feature === 'chat').sort((a, b) => String(b.day).localeCompare(String(a.day))).map(r => ({ ...r, at100: at100.get(r.day) || 0 }))
+  }, [rows, dayRows])
   const byFeature = useMemo(() => groupBy(rows || [], 'feature').sort((a, b) => b.cost_usd - a.cost_usd || b.requests - a.requests), [rows])
 
   async function runHealth() {
@@ -155,7 +161,7 @@ export default function AdminAi() {
         ))}
       </div>
       <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '16px' }}>
-        Counts, tokens and a cost estimate only. Cuna does not keep what people type to the assistant or what it answers. Days are New York days. The cost is an estimate from the published token and web-search prices; the provider's invoice is the real figure. Dollar amounts appear on this page only: everyone else sees a percentage of their daily allowance.
+        Counts, tokens and a cost estimate only. This usage record never holds what people type or what Cuna answers. A signed-in person's saved Ask Cuna chats belong to them and are not shown on any admin page. Days are New York days. The cost is an estimate from the published token and web-search prices; the provider's invoice is the real figure. Dollar amounts appear on this page only: everyone else sees a percentage of their daily allowance.
       </p>
 
       {rows === null ? (
@@ -236,6 +242,40 @@ export default function AdminAi() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+              <div style={{ ...card, marginBottom: '16px', overflowX: 'auto' }}>
+                <h2 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '4px' }}>Ask Cuna (chat) by day</h2>
+                <p style={{ fontSize: '11px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '4px' }}>
+                  Messages = chat messages answered. Searches = web searches the chat ran. At 100% = people whose day reached their whole AI allowance (all features together). Only counts and costs are kept: this page never shows what anyone typed or what Cuna answered.
+                </p>
+                {chatDays.length === 0 ? (
+                  <p style={{ fontSize: '13px', color: 'var(--warm-gray)', padding: '8px 0' }}>No chat messages in the last {days} days.</p>
+                ) : (
+                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                    <thead>
+                      <tr>
+                        <th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Day</th>
+                        <th style={th}>Messages</th>
+                        <th style={th}>Searches</th>
+                        <th style={th}>At 100%</th>
+                        <th style={th}>Per message</th>
+                        <th style={th}>Cost</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {chatDays.map(d => (
+                        <tr key={d.day}>
+                          <td style={{ ...td, textAlign: 'left', paddingLeft: 0 }}>{dayLabel(d.day)}</td>
+                          <td style={td}>{d.requests}</td>
+                          <td style={td}>{d.web_searches || 0}</td>
+                          <td style={td}>{d.at100}</td>
+                          <td style={td}>{d.requests > 0 ? usd(d.cost_usd / d.requests) : '—'}</td>
+                          <td style={td}>{usd(d.cost_usd)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </div>
               <div style={{ ...card, marginBottom: '16px', overflowX: 'auto' }}>
                 <h2 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '4px' }}>Cost by day</h2>
