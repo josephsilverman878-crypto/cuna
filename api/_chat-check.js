@@ -155,7 +155,10 @@ export class SentenceGate {
     this.pending = this.pending.slice(cut)
     // One sentence at a time, so a sentence that is left out takes nothing
     // else with it.
-    for (const chunk of text.match(/[^.!?:\n]*(?:[.!?:]+(?=\s|$)|\n|$)\s*/g) || [text]) {
+    // Split after sentence punctuation that is followed by a space, and after
+    // a line break. Every character lands in exactly one piece (a decimal
+    // point, as in "0.3 miles", is not a break).
+    for (const chunk of text.split(/(?<=[.!?:]\s)|(?<=\n)/)) {
       if (!chunk) continue
       const fh = scanAssistantOutput(this.released.slice(-OVERLAP) + chunk)
       if (!fh.ok) throw new GateStop('fair_housing', fh.hits.map(h => h.phrase).slice(0, 6))

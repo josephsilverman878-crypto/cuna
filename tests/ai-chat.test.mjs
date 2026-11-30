@@ -118,6 +118,14 @@ test('the gate releases whole sentences, stops on banned wording, and catches an
   const s = new SentenceGate({ emit: t => kept.push(t), known: new Set(), strip: true })
   s.push('Rents run $2,900 there. It has the N train. '); s.endBlock()
   assert.equal(kept.join('').trim(), 'It has the N train.')
+  // Nothing is lost around decimals, colons, lists or line breaks.
+  const all = []
+  const whole = 'Two stand out:\n\n- **Murray Hill** is 0.3 miles away. Rent is $3,100.\n- **Astoria** is 3.1 miles away: it has the N and W.\n\nWant more?'
+  const d = new SentenceGate({ emit: t => all.push(t), known: knownNumbers('$3,100') })
+  for (const piece of whole.match(/.{1,7}/gs)) d.push(piece)
+  d.endBlock()
+  assert.equal(all.join(''), whole)
+  assert.ok(all.length >= 5, 'still arrives in pieces')
   const held = []
   const h = new SentenceGate({ emit: t => held.push(t), known: new Set() }); h.hold = true
   h.push('One. Two. '); assert.deepEqual(held, []); h.endBlock(); assert.equal(held.join(''), 'One. Two. ')
