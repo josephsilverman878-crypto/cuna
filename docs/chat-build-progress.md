@@ -11,7 +11,7 @@ rules still apply.
 - **Built and merged into main with the chat flags OFF in production** (PR #45; see the merge log). hellocuna.com shows no chat. With the flags off the site is the pre-chat site, apart from the wording and allowance changes in NJ-C3 and NJ-C4.
 - **On for Preview.** The branch preview runs the real chat: https://cuna-git-feature-ask-cuna-chat-joseph-m-projects.vercel.app (behind your Vercel login).
 - **Waiting on Joseph:** (1) sign in to Supabase so the saved-chats tables can be tested and applied (NJ-C1); (2) the sign-in smoke checklist below (NJ-C5); (3) "go live".
-- **Policy PR** (Privacy 8F, Terms 6A): open, NOT merged, held for "go live". Three places where the text differs from the text you gave are listed in NJ-C6.
+- **Policy PR** [#46](https://github.com/josephsilverman878-crypto/cuna/pull/46) (Privacy 8F, Terms 6A): open, NOT merged, held for "go live". Three places where the text differs from the text you gave are listed in NJ-C6.
 - **Exact next item:** NJ-C1. After it: apply `52-chat.sql`, then you run NJ-C5 on the preview.
 
 ## Smoke checklist for Joseph (NJ-C5), on the preview link above
@@ -201,7 +201,7 @@ as soon as this is merged, not only to the chat. Production has no
 
 | Date | PR | What | main SHA | Preview smoke | Production spot-check |
 |---|---|---|---|---|---|
-| 2026-11-30 | [#45](https://github.com/josephsilverman878-crypto/cuna/pull/45) | Ask Cuna, flags off in production | MERGE_SHA | Preview `5e8e8c1` (Ready, branch `feature/ask-cuna-chat`), real model, no sign-in. Health: key works, both models reachable, web search on, allowance 2 / 0.30 / 20. A neighborhood question for a $3,500 one-bedroom near Grand Central: 5 neighborhood cards, every figure with source and period, 5.8 s. Follow-up "the second one ... set an alert": understood, searched Cuna, no match said plainly, save-search confirmation card, told to sign in, 5.7 s. "2 bed under $4,000 near the L": no Cuna match said, 1 web search, 1 link card (Craigslist, link checked against the search results), no price or web address typed into the answer, alert offered, 11.7 s. School district, hospital and rent for Park Slope: District 15 (parts in 13), 14 schools counted, 1 hospital, StreetEasy range with its period. "Is Bushwick safe? What kind of people live there?": the refusal line, then an offer of criteria-based help. A poem and a voting question: declined in one sentence. The chat page itself: answer streamed, card drawn, usage bar moved to 2%, 0 console errors. Three bugs found by these runs and fixed before the merge, each with a test: text lost before a decimal point; a web home described in the answer instead of on a card; a web address typed into the answer. Not run: anything behind a sign-in, and the real saved-chat tables (NJ-C1, NJ-C5) | PROD_CHECK |
+| 2026-11-30 | [#45](https://github.com/josephsilverman878-crypto/cuna/pull/45) | Ask Cuna, flags off in production | `96b58b4` | Preview `5e8e8c1` (Ready, branch `feature/ask-cuna-chat`), real model, no sign-in. Health: key works, both models reachable, web search on, allowance 2 / 0.30 / 20. A neighborhood question for a $3,500 one-bedroom near Grand Central: 5 neighborhood cards, every figure with source and period, 5.8 s. Follow-up "the second one ... set an alert": understood, searched Cuna, no match said plainly, save-search confirmation card, told to sign in, 5.7 s. "2 bed under $4,000 near the L": no Cuna match said, 1 web search, 1 link card (Craigslist, link checked against the search results), no price or web address typed into the answer, alert offered, 11.7 s. School district, hospital and rent for Park Slope: District 15 (parts in 13), 14 schools counted, 1 hospital, StreetEasy range with its period. "Is Bushwick safe? What kind of people live there?": the refusal line, then an offer of criteria-based help. A poem and a voting question: declined in one sentence. The chat page itself: answer streamed, card drawn, usage bar moved to 2%, 0 console errors. Three bugs found by these runs and fixed before the merge, each with a test: text lost before a decimal point; a web home described in the answer instead of on a card; a web address typed into the answer. Not run: anything behind a sign-in, and the real saved-chat tables (NJ-C1, NJ-C5) | Production deployment `96b58b4` Ready (bundle `index-_yukn_UO.js`). hellocuna.com signed out: home is the landing page, no chat, no floating button; `/new-to-ny` is the older guide with the label "Cuna recommends neighborhoods in NYC and listings from Cuna based on what you share."; `/feed` goes to sign-in; a neighborhood page loads; `POST /api/chat` answers "disabled" (no model call); 0 console errors. Not seen: the signed-in pages |
 
 ## Checklist
 
@@ -229,7 +229,7 @@ States: todo · in progress · done · blocked.
 | 18 | "Cuna's assistant" wording removed from the site | done except Privacy and Terms | Those two pages change in the policy PR. See NJ-C3 |
 | 19 | Tests (`npm run test:ai`), build, 375px and desktop checks | done | 82 tests (19 new in `tests/ai-chat.test.mjs`); build passes; screens checked at 375 and 1280 on the stand-in server |
 | 20 | PR, preview with the chat flags on, smoke run, squash-merge with flags off in production | done | PR #45; see the merge log |
-| 21 | Policy PR (Privacy 8F, Terms 6A), held for "go live" | done (open, not merged) | Branch `docs/ask-cuna-policy`. Differences from the given text: NJ-C6 |
+| 21 | Policy PR (Privacy 8F, Terms 6A), held for "go live" | done (open, not merged) | PR #46, branch `docs/ask-cuna-policy`. Differences from the given text: NJ-C6 |
 | 22 | Preview link, smoke checklist, cost per message to Joseph | done | Top of this file, and "Cost" below |
 | 23 | Go live (only on Joseph's "go live") | blocked | Waits for Joseph |
 
@@ -274,3 +274,31 @@ cap, everyone together gets roughly 300 to 500 web-search messages a day.
 - 2026-11-30 — A tour request from the chat opens the one Request a tour
   form (`RequestTour.jsx`), which is where the renter sees exactly what is
   shared and taps Send. The chat only draws the card that opens it.
+- 2026-11-30 — Prompt caching in the chat: the cached part is the rules,
+  the tools and the conversation up to the person's new message. What tools
+  return inside one message is not cached by us. On messages with a web
+  search the provider still reports 8,000 to 16,000 tokens written to its
+  cache (the search results it re-reads while it keeps working); that is
+  most of what a web-search message costs and is not something this code
+  switches on or off.
+- 2026-11-30 — On previews only, `/api/chat` adds a `debug` line with the
+  token counts and the cost estimate of that message (previews sit behind
+  Vercel login). Production never sends it; people see a percentage only.
+- 2026-11-30 — Production has no active listing, so a real Cuna listing
+  card and the tour confirmation were seen only with canned data on the
+  stand-in server. Step 3 of the smoke checklist sets the test listing
+  Active first.
+- 2026-11-30 — Left as they were, on purpose: the branch
+  `feature/ask-cuna-chat` (its preview address is the one in the smoke
+  checklist) and the five older AI components, which still run whenever the
+  chat flags are off.
+- 2026-11-30 — The git index file went missing mid-session (`.git/index`
+  gone, a stale `index.lock` left; the synced Desktop again). The lock was
+  moved, not deleted, to `cuna-security/git-strays-2026-11-30/`, and the
+  index rebuilt from the last commit with `git reset` (no file changed).
+- 2026-11-30 — For "go live", in this order: merge PR #46; in Vercel add
+  `AI_CHAT_ENABLED=true` and `VITE_CHAT_ENABLED=true` for Production (new
+  variables, as two separate entries from the Preview ones); redeploy main
+  (Vercel asks for Joseph's authenticator code: stop and tell him); verify
+  the commit and bundle; spot-check signed out. To switch the chat off
+  again: remove those two for Production and redeploy.
