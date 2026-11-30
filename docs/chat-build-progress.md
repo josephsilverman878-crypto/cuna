@@ -10,13 +10,14 @@ rules still apply.
 
 - **Built and merged into main with the chat flags OFF in production** (PR #45; see the merge log). hellocuna.com shows no chat. With the flags off the site is the pre-chat site, apart from the wording and allowance changes in NJ-C3 and NJ-C4.
 - **On for Preview.** The branch preview runs the real chat: https://cuna-git-feature-ask-cuna-chat-joseph-m-projects.vercel.app (behind your Vercel login).
-- **Waiting on Joseph:** (1) sign in to Supabase so the saved-chats tables can be tested and applied (NJ-C1); (2) the sign-in smoke checklist below (NJ-C5); (3) "go live".
+- **Saved chats are in the database** (`52-chat.sql` applied 2026-11-30; see Database changes). Signed-in chats on the preview are now kept.
+- **Waiting on Joseph:** (1) the sign-in smoke checklist below (NJ-C5); (2) "go live".
 - **Policy PR** [#46](https://github.com/josephsilverman878-crypto/cuna/pull/46) (Privacy 8F, Terms 6A): open, NOT merged, held for "go live". Three places where the text differs from the text you gave are listed in NJ-C6.
-- **Exact next item:** NJ-C1. After it: apply `52-chat.sql`, then you run NJ-C5 on the preview.
+- **Exact next item:** Joseph runs NJ-C5 on the preview, then says "go live".
 
 ## Smoke checklist for Joseph (NJ-C5), on the preview link above
 
-Run once. Counts and yes/no only. Steps 3 to 8 write real rows for the test accounts (the preview uses the one real database). Do steps 5 to 7 only after NJ-C1 is done, or the chats are not kept.
+Run once. Counts and yes/no only. Steps 3 to 8 write real rows for the test accounts (the preview uses the one real database). The saved-chat tables are applied, so steps 5 to 7 can be run now.
 
 | # | Account | Do this | Expect |
 |---|---|---|---|
@@ -117,7 +118,12 @@ When you stop for any reason: update docs/chat-build-progress.md, commit and pus
 
 ## Needs Joseph
 
-### NJ-C1 · Sign in to Supabase in Chrome (holds up: saved chats)
+### NJ-C1 · Sign in to Supabase in Chrome — resolved 2026-11-30
+Joseph signed in; the backup, the test, the apply and the verify were run
+the same day (Database changes, below). One Supabase tab was left open in
+his Chrome with five untitled SQL tabs in it: Chrome asked to confirm
+leaving, and that confirmation is his. Nothing in them needs saving. The
+original note:
 The Supabase dashboard in your Chrome is signed out (checked 2026-11-30), and
 signing in is yours to do. The saved-chats script cannot be backed up for,
 tested or applied until then.
@@ -195,7 +201,7 @@ as soon as this is merged, not only to the chat. Production has no
 
 | Script | State | What |
 |---|---|---|
-| `52-chat.sql` | **written, NOT applied** (NJ-C1) | `ai_chat_folders`, `ai_chats`, `ai_chat_messages`; owner-only RLS (11 policies, signed-in people only, nothing for visitors); cascade from the account and from a chat to its messages; a deleted folder leaves its chats; limits of 50 folders, 500 chats, 400 messages a chat. Additive only. Test: `52-chat-test.sql`. Check: `52-chat-verify.sql`. Reverse: `52-chat-rollback.sql` (drops the three tables; only on Joseph's command). All in `cuna-security/` |
+| `52-chat.sql` | **APPLIED 2026-11-30** (backup `backups/2026-11-30/` taken first: 28 tables, 370,632 bytes, no password hashes; test 48 checks, 0 FAIL, rolled back; read-only verify after; no Supabase warning box for any script) | `ai_chat_folders`, `ai_chats`, `ai_chat_messages`; owner-only RLS (11 policies, signed-in people only, nothing for visitors); cascade from the account and from a chat to its messages; a deleted folder leaves its chats; limits of 50 folders, 500 chats, 400 messages a chat. Additive only. Verify: 3 tables, RLS on 3, 11 policies, 0 not owner-only, 0 grants to visitors, 4 triggers, 0 functions that read chat text, 0 rows, 1 admin (unchanged). Through the live API with the public key (reads only): all three tables answer HTTP 401 to a visitor. Test: `52-chat-test.sql` (cannot be re-run now: its guard stops when the tables exist). Check: `52-chat-verify.sql` (read-only). Reverse: `52-chat-rollback.sql` (drops the three tables; only on Joseph's command). Results: `52-chat-results-2026-11-30.txt`, `52-chat-test-report.txt`. All in `cuna-security/`. **Limits of the method:** the role simulation proves what each role can do under RLS and grants; it does not prove the live app saving and reading chats through PostgREST with a real sign-in (smoke steps 5 and 7) |
 
 ## Merge log
 
@@ -216,7 +222,7 @@ States: todo · in progress · done · blocked.
 | 5 | Web link cards validated on the server | done | `webCards()` in `api/_chat-check.js`: the link must be one of that message's search results, not a Cuna page, with a price; the card uses the search result's own URL. Limit of the check: the price, size and area on a card are the model's reading of the search result. The search service returns each result's text encrypted, so the server cannot compare them word for word; it scans them for fair-housing wording and bounds their length |
 | 6 | Fair-housing and grounding checks on streamed answers | done | `SentenceGate`: text is released one sentence at a time after the scan; a dollar figure of $100 or more must be in a tool result, a cited passage or the person's words. One redo with a stricter instruction, then the neutral message (fair housing) or the sentence is left out (figure). After a web search there is no redo, so a search is never paid for twice |
 | 7 | Poster tools in the chat | done | posting_help, fill_from_notes (reads the poster's own message, not the model's copy of it), draft_description, listing_checkup. The fill card opens Post a listing with the fields filled and outlined. The buttons on Post and Edit are unchanged |
-| 8 | Saved chats SQL (folders, chats, messages, RLS) | blocked | Written: `cuna-security/52-chat.sql`, `52-chat-test.sql` (48 checks), `52-chat-verify.sql`, `52-chat-rollback.sql`. Not run: NJ-C1 |
+| 8 | Saved chats SQL (folders, chats, messages, RLS) | done (applied 2026-11-30) | See Database changes. Not yet exercised by the live app with a sign-in: smoke steps 5 and 7 |
 | 9 | Chat screen: empty state, conversation, composer, stop, copy, retry, usage bar | done | `src/components/chat/ChatView.jsx` |
 | 10 | Sidebar / drawer: new chat, folders, chat list by date | done | `ChatSidebar.jsx`. Create, rename, move, delete with confirm all exercised on the stand-in server; against the real tables only after NJ-C1 |
 | 11 | Home (/) and feed chat-first; Search box and Suggest panel replaced | done | `/` for a visitor is `src/pages/AskCuna.jsx`. The feed has an "Ask Cuna / Browse" switch and opens on the chat; Browse is the listing feed with Rent / Buy, Filters and Map. A search card from the chat opens Browse with exactly that search |
