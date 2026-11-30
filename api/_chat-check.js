@@ -134,9 +134,21 @@ const SOFT_LIMIT = 280
 // `known` is a live Set the caller keeps adding facts to. With hold: true
 // (after a web search, where each cited piece arrives as its own block)
 // nothing is released until endBlock(), so the piece's citation is known.
+//
+// Two more rules, both about the web:
+//   - `cited` is a second live Set: figures that rest only on a cited web
+//     passage. Such a figure is fine in a general answer, but a sentence
+//     that uses one to describe a home (bedrooms, apartment, listing, for
+//     rent ...) is left out: a home found on the web is shown as a link
+//     card or not at all, and a card's own price is in `known`.
+//   - a sentence that contains a web address is left out. Cited pages are
+//     linked under the answer by the app, never typed out by the model.
+const HOME_WORDS = /\b(?:bed(?:room)?s?|\d\s?br|studio|apartment|apt|unit|listing|listed|for rent|for sale|rent-stabilized|condo|co-?op|townhouse|sublet)\b/i
+const WEB_ADDRESS = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]{2,}/i
+
 export class SentenceGate {
-  constructor({ emit, known, strip = false }) {
-    this.emit = emit; this.known = known; this.strip = strip
+  constructor({ emit, known, cited = new Set(), strip = false }) {
+    this.emit = emit; this.known = known; this.cited = cited; this.strip = strip
     this.released = ''; this.pending = ''; this.hold = false; this.dropped = 0
   }
   push(delta) {
@@ -162,12 +174,15 @@ export class SentenceGate {
       if (!chunk) continue
       const fh = scanAssistantOutput(this.released.slice(-OVERLAP) + chunk)
       if (!fh.ok) throw new GateStop('fair_housing', fh.hits.map(h => h.phrase).slice(0, 6))
-      const bad = ungroundedDollar(chunk, this.known)
+      if (WEB_ADDRESS.test(chunk)) { this.dropped++; continue }
+      const amounts = dollarAmounts(chunk).filter(d => d.value >= 100)
+      const bad = amounts.find(d => !this.known.has(d.value) && !this.cited.has(d.value))
       if (bad) {
-        if (!this.strip) throw new GateStop('grounding', bad)
+        if (!this.strip) throw new GateStop('grounding', bad.raw)
         this.dropped++
         continue
       }
+      if (HOME_WORDS.test(chunk) && amounts.some(d => !this.known.has(d.value))) { this.dropped++; continue }
       this.released += chunk
       this.emit(chunk)
     }

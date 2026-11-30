@@ -118,6 +118,12 @@ test('the gate releases whole sentences, stops on banned wording, and catches an
   const s = new SentenceGate({ emit: t => kept.push(t), known: new Set(), strip: true })
   s.push('Rents run $2,900 there. It has the N train. '); s.endBlock()
   assert.equal(kept.join('').trim(), 'It has the N train.')
+  // The web: a cited figure may be stated, but not to describe a home, and no web address is typed out.
+  const web = []
+  const wg = new SentenceGate({ emit: t => web.push(t), known: knownNumbers('$3,594'), cited: knownNumbers('$3,600 and $4,200'), strip: true })
+  wg.push('A report puts the median at $4,200. One page shows a Bushwick 2BR at $3,600. The card below is $3,594 for a 2 bed. See https://example.com/x for more. Done.')
+  wg.endBlock()
+  assert.equal(web.join('').replace(/\s+/g, ' '), 'A report puts the median at $4,200. The card below is $3,594 for a 2 bed. Done.')
   // Nothing is lost around decimals, colons, lists or line breaks.
   const all = []
   const whole = 'Two stand out:\n\n- **Murray Hill** is 0.3 miles away. Rent is $3,100.\n- **Astoria** is 3.1 miles away: it has the N and W.\n\nWant more?'

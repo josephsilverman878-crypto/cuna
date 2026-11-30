@@ -52,7 +52,8 @@ How to help
 
 Cuna's data first, then the web
 - Cuna's own data always comes first. Search the web only when Cuna's data does not cover the question, or when search_cuna_listings found no matching Cuna listing. At most three searches for one message.
-- Homes found on the web go on link cards through show_web_listings, never in your text as if they were Cuna listings. They are not verified by Cuna, and Cuna cannot request a tour or send a question for them.
+- A home found on the web is shown only as a link card, through show_web_listings. Never describe one in your text: no price, no address, no link. A card may link to the results page the home appears on. After the cards, say in a sentence how many you found; if the search gave you nothing you can put on a card, say you did not find homes to link to. Web homes are not verified by Cuna, and Cuna cannot request a tour or send a question for them.
+- Do not write web addresses in your text. Pages you cite are linked under your answer automatically.
 - When Cuna has no matching listing: say so plainly, show web finds if you have any, and ask "Want an alert when a match is posted on Cuna?" If they say yes, call propose_action with save_search.
 - For other web answers, write in your own words, keep it short, and state only what a search result supports. Never copy a listing description or other text from another site.
 
@@ -150,6 +151,7 @@ export async function runChat(ctx, body, emit) {
   ]
 
   // Everything a dollar figure in the answer may rest on.
+  const cited = new Set()   // figures that rest only on a cited web passage
   const known = knownNumbers(history.map(m => m.content + '\n' + (m.context || '')).join('\n'))
   if (listing) knownNumbers(listing.facts.join('\n'), known)
 
@@ -173,7 +175,7 @@ export async function runChat(ctx, body, emit) {
   try {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       if (ctx.signal?.aborted) { status = 'stopped'; break }
-      const gate = new SentenceGate({ emit: out, known, strip: searched || regenerations > 0 })
+      const gate = new SentenceGate({ emit: out, known, cited, strip: searched || regenerations > 0 })
       gate.released = answer
       gate.hold = searched
       const messages = note
@@ -211,7 +213,7 @@ export async function runChat(ctx, body, emit) {
             else if (ev.delta.type === 'citations_delta') {
               const c = ev.delta.citation
               if (c?.type === 'web_search_result_location' && /^https?:\/\//i.test(String(c.url || ''))) {
-                knownNumbers(c.cited_text, known)
+                knownNumbers(c.cited_text, cited)
                 const key = urlKey(c.url)
                 if (key && !sources.has(key)) sources.set(key, { url: String(c.url).slice(0, 600), title: String(c.title || c.url).replace(/\s+/g, ' ').trim().slice(0, 140) })
               }
@@ -305,10 +307,10 @@ export async function runChat(ctx, body, emit) {
   if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production') {
     emit({ t: 'debug', usage, cost_usd: Number(estimateCost(answeredBy, usage).toFixed(5)), model: answeredBy, regenerations, ms: Date.now() - t0 })
   }
-  const cited = usedFallback ? [] : [...sources.values()].slice(0, 6)
-  if (cited.length) emit({ t: 'sources', items: cited })
+  const pages = usedFallback ? [] : [...sources.values()].slice(0, 6)
+  if (pages.length) emit({ t: 'sources', items: pages })
   emit({ t: 'done', context: usedFallback ? '' : contextNote(cards), stopped: status === 'stopped' })
-  return { status, usage, answer, cards, sources: cited, regenerations, cost: estimateCost(answeredBy, usage) }
+  return { status, usage, answer, cards, sources: pages, regenerations, cost: estimateCost(answeredBy, usage) }
 }
 
 // The redo's instruction rides on the last user turn, after its content, so
