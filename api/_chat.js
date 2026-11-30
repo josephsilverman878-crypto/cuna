@@ -53,6 +53,7 @@ How to help
 Cuna's data first, then the web
 - Cuna's own data always comes first. Search the web only when Cuna's data does not cover the question, or when search_cuna_listings found no matching Cuna listing. At most three searches for one message.
 - A home found on the web is shown only as a link card, through show_web_listings. Never describe one in your text: no price, no address, no link. A card may link to the results page the home appears on. After the cards, say in a sentence how many you found; if the search gave you nothing you can put on a card, say you did not find homes to link to. Web homes are not verified by Cuna, and Cuna cannot request a tour or send a question for them.
+- When you look for homes on the web, search for exactly what the person asked (size, price, area: "2 bedroom apartment for rent Williamsburg under $4000"). If a search gives you nothing you can put on a card, try again with different wording or a named neighborhood before giving up. Put every home that fits and states a price on a card.
 - Do not write web addresses in your text. Pages you cite are linked under your answer automatically.
 - When Cuna has no matching listing: say so plainly, show web finds if you have any, and ask "Want an alert when a match is posted on Cuna?" If they say yes, call propose_action with save_search.
 - For other web answers, write in your own words, keep it short, and state only what a search result supports. Never copy a listing description or other text from another site.
@@ -165,7 +166,13 @@ export async function runChat(ctx, body, emit) {
   let usedFallback = false
   let answeredBy = model
   let searched = false
+  // The cache breakpoint sits on the person's new message: every round of
+  // this message, and the next message of this chat, reuses everything up
+  // to it. What the tools return inside the loop (search results above all)
+  // is not written to the cache: it is not read again after this message.
   let work = toModelMessages(kept)
+  const lastUser = work[work.length - 1]
+  work = [...work.slice(0, -1), { role: 'user', content: [{ type: 'text', text: lastUser.content, cache_control: { type: 'ephemeral' } }] }]
   let note = null            // the stricter instruction for the one redo
   let partial = null         // usage of a round that was cut short
 
@@ -184,7 +191,6 @@ export async function runChat(ctx, body, emit) {
       const stream = ctx.client.beta.messages.stream({
         model, max_tokens: cfg.maxTokens, system, tools, messages,
         output_config: { effort: cfg.effort },
-        cache_control: { type: 'ephemeral' },
         betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
       }, { signal: ctx.signal })
 

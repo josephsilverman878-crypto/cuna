@@ -228,6 +228,7 @@ test('a plain answer streams out, is logged without content, and is never cached
   const p = client.calls[0]
   assert.equal(p.model, 'claude-sonnet-5-5'); assert.equal(p.output_config.effort, 'low'); assert.equal(p.fallbacks, 'default')
   assert.deepEqual(p.system[0].cache_control, { type: 'ephemeral' }); assert.equal(p.system[0].text, CHAT_RULES)
+  assert.equal(p.cache_control, undefined); assert.deepEqual(p.messages.at(-1).content[0].cache_control, { type: 'ephemeral' }, 'the cache breakpoint is the person\'s new message')
   assert.equal(p.thinking, undefined); assert.equal(p.temperature, undefined); assert.equal(p.tool_choice, undefined)
   assert.equal(store.took.feature, 'chat')
   const row = store.finished[0]
@@ -330,5 +331,5 @@ test('the open listing is given as facts, and earlier turns reach the model with
   const { text } = await chat(ctx, [{ role: 'user', content: 'hello' }, { role: 'assistant', content: 'Hi.', context: 'Cuna listing cards shown: (1) 1 Test St' }, { role: 'user', content: 'what is the rent here?' }], { listing_id: id(1) })
   assert.equal(text, 'The listing shows a monthly rent of $3,100.')
   assert.match(client.calls[0].system[1].text, /LISTING\nMonthly rent: \$3,100/)
-  assert.match(client.calls[0].messages[2].content, /<cuna_context>/)
+  assert.match(client.calls[0].messages[2].content[0].text, /<cuna_context>/)
 })
