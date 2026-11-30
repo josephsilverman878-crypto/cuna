@@ -242,7 +242,9 @@ export async function runChat(ctx, body, emit) {
       }
 
       const final = await stream.finalMessage()
-      addUsage(usage, final.usage); partial = null
+      // The search count arrives with the stream's last usage update; keep
+      // it even if the assembled message does not carry it.
+      addUsage(usage, { ...final.usage, server_tool_use: final.usage?.server_tool_use || partial?.server_tool_use }); partial = null
       answeredBy = final.model || answeredBy
       stop = final.stop_reason
       note = null
@@ -296,6 +298,12 @@ export async function runChat(ctx, body, emit) {
   if (status === 'error') {
     emit({ t: 'error', message: CHAT_ERROR })
     return { status, usage }
+  }
+  // Preview deployments only (they sit behind Vercel login): the token
+  // counts and the cost estimate of this message, for measuring. Never in
+  // production, where people see a percentage and nothing else.
+  if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production') {
+    emit({ t: 'debug', usage, cost_usd: Number(estimateCost(answeredBy, usage).toFixed(5)), model: answeredBy, regenerations, ms: Date.now() - t0 })
   }
   const cited = usedFallback ? [] : [...sources.values()].slice(0, 6)
   if (cited.length) emit({ t: 'sources', items: cited })

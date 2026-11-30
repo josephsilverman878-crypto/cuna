@@ -364,7 +364,10 @@ function showWebListings(ctx, input) {
     return { text: `No card was shown: ${dropped} of ${dropped} had a link that is not in this message's search results, or no price. Do not describe those homes. Say plainly what you could and could not find.`, cards: [] }
   }
   return {
-    text: `${cards.length} link card${cards.length === 1 ? '' : 's'} shown, marked "Found on the web, not verified by Cuna."${dropped ? ` ${dropped} dropped (link not in the search results, or no price); do not mention those.` : ''} Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.`,
+    text: `${cards.length} link card${cards.length === 1 ? ' is' : 's are'} shown, marked "Found on the web, not verified by Cuna.": ` +
+      cards.map(c => `${c.price}, ${[c.beds, c.area].filter(Boolean).join(', ')} on ${c.source}`).join(' | ') + '. ' +
+      (dropped ? `${dropped} other${dropped === 1 ? ' was' : 's were'} not shown (link not in the search results, or no price). Write as if only the ${cards.length} shown exist${cards.length === 1 ? 's' : ''}: do not mention the others or their prices. ` : '') +
+      'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.',
     cards: [{ type: 'web', items: cards }],
     facts: cards.map(c => c.price).join(' '),
   }
