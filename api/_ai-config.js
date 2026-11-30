@@ -45,9 +45,9 @@ export function estimateCost(model, usage = {}) {
 
 // The daily AI usage allowance, in estimated dollars per New York day.
 // People never see these amounts, only a percentage of their own allowance.
-//   AI_USER_DAILY_ALLOWANCE     per signed-in user      (default 0.50)
-//   AI_VISITOR_DAILY_ALLOWANCE  per logged-out visitor  (default 0.10)
-//   AI_DAILY_COST_CAP           everyone together       (default 5); when it
+//   AI_USER_DAILY_ALLOWANCE     per signed-in user      (default 2.00)
+//   AI_VISITOR_DAILY_ALLOWANCE  per logged-out visitor  (default 0.30)
+//   AI_DAILY_COST_CAP           everyone together       (default 20); when it
 //                               is reached the assistant pauses for everyone
 //                               until midnight New York time
 // `reserve` is what a request still in flight is assumed to cost, so a burst
@@ -59,9 +59,9 @@ function dollars(v, fallback) {
 }
 export function allowance(env = process.env) {
   return {
-    user: dollars(env.AI_USER_DAILY_ALLOWANCE, 0.5),
-    visitor: dollars(env.AI_VISITOR_DAILY_ALLOWANCE, 0.1),
-    global: dollars(env.AI_DAILY_COST_CAP, 5),
+    user: dollars(env.AI_USER_DAILY_ALLOWANCE, 2),
+    visitor: dollars(env.AI_VISITOR_DAILY_ALLOWANCE, 0.3),
+    global: dollars(env.AI_DAILY_COST_CAP, 20),
     reserve: 0.03,
   }
 }
@@ -104,6 +104,9 @@ export const FEATURES = {
   posting_help: { tier: 'fast', effort: 'low', maxTokens: 2500, cacheDays: 7 },
   // A listing question Cuna's data could not answer, answered from a web search.
   listing_web: { tier: 'fast', effort: 'low', maxTokens: 3000, cacheDays: 0 },
+  // Ask Cuna, the chat (api/chat.js). maxTokens is per round of the tool
+  // loop. Never cached.
+  chat: { tier: 'smart', effort: 'low', maxTokens: 4000, cacheDays: 0 },
 }
 
 // Bump when a prompt changes in a way that should not reuse old cached answers.
@@ -111,14 +114,14 @@ export const PROMPT_VERSION = '2026-11-18.1'
 
 // Shown near every AI surface (the browser has its own copy in src/lib/ai.js).
 export const AI_LABEL =
-  "Cuna's assistant recommends neighborhoods in NYC and listings from Cuna based on what you share."
+  'Cuna recommends neighborhoods in NYC, listings on Cuna, and homes it finds on the web, based on what you share.'
 
 // What the person sees when an allowance is used up. Friendly, never an
 // error, and never a dollar amount. Midnight is New York time.
 export const LIMIT_MESSAGES = {
   user: "You've used today's AI. It resets at midnight. Search, filters and saved searches all still work.",
   ip: "You've used today's AI. It resets at midnight. Signing in gives you a larger daily allowance. Search and filters still work.",
-  global: "Cuna's assistant is paused for today. It will be back at midnight. Search, filters and saved searches all still work.",
+  global: "Ask Cuna is paused for today. It will be back at midnight. Search, filters and saved searches all still work.",
 }
 
 // Used when the assistant's wording fails the fair-housing check twice, or
@@ -127,7 +130,7 @@ export const NEUTRAL_FALLBACK =
   'I can help with price, size, commute, transit and amenities. Tell me what matters to you on those and I will suggest neighborhoods and listings from Cuna.'
 
 export const UNAVAILABLE_MESSAGE =
-  "Cuna's assistant is not available right now. Search, filters and the neighborhood quiz still work."
+  "Ask Cuna is not available right now. Search, filters and the neighborhood quiz still work."
 
 // The rules every prompt starts with. Stable text first so it can be cached.
 export const HOUSE_RULES = `You are Cuna's assistant. Cuna is a New York City home rental and sales marketplace.
@@ -169,6 +172,11 @@ export function featureAllowed(name, env = process.env) {
     : name === 'listing_web' ? 'listing_qa'
     : name.replace(/_parse$/, '')
   return raw.split(',').map(s => s.trim()).filter(Boolean).some(f => f === name || f === base)
+}
+
+// Ask Cuna, the chat: its own switch on top of the kill switch.
+export function chatEnabled(env = process.env) {
+  return aiEnabled(env) && env.AI_CHAT_ENABLED === 'true'
 }
 
 export function actionsEnabled(env = process.env) {
