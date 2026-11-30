@@ -18,9 +18,9 @@ export default function AssistantActivity() {
   if (!AI_ACTIONS_ENABLED || rows === null) return null
   return (
     <div className="card">
-      <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', marginBottom: '6px' }}>What the assistant did for you</h3>
+      <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', marginBottom: '6px' }}>What Cuna did for you</h3>
       <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '0 0 10px' }}>
-        Cuna's assistant only acts when you tap Confirm. Each time it does, it is listed here.
+        Cuna only acts when you tap Confirm. Each time it does, it is listed here.
       </p>
       {rows.length === 0 ? (
         <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>Nothing yet.</p>

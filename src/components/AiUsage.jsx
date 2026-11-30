@@ -16,7 +16,7 @@ export default function AiUsage({ style }) {
 
   const { percent, level, paused } = usage
   const note = paused
-    ? "Cuna's assistant is paused for today. It will be back at midnight."
+    ? 'Ask Cuna is paused for today. It will be back at midnight.'
     : level === 'full'
       ? "You've used today's AI. It resets at midnight."
       : level === 'near'

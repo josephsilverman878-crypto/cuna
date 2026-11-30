@@ -203,11 +203,11 @@ test('cost estimate uses the price table', () => {
 })
 
 test('the allowance, kill switch and feature allowlist read the environment', () => {
-  assert.deepEqual(allowance({}), { user: 0.5, visitor: 0.1, global: 5, reserve: 0.03 })
+  assert.deepEqual(allowance({}), { user: 2, visitor: 0.3, global: 20, reserve: 0.03 })
   const env = { AI_USER_DAILY_ALLOWANCE: '1.25', AI_VISITOR_DAILY_ALLOWANCE: '0.2', AI_DAILY_COST_CAP: '12' }
   assert.deepEqual(allowance(env), { user: 1.25, visitor: 0.2, global: 12, reserve: 0.03 })
-  assert.equal(allowance({ AI_DAILY_COST_CAP: 'lots' }).global, 5, 'a bad value falls back to the default')
-  assert.equal(capFor({ kind: 'user' }, {}), 0.5); assert.equal(capFor({ kind: 'ip' }, {}), 0.1); assert.equal(capFor({ kind: 'system' }, {}), null)
+  assert.equal(allowance({ AI_DAILY_COST_CAP: 'lots' }).global, 20, 'a bad value falls back to the default')
+  assert.equal(capFor({ kind: 'user' }, {}), 2); assert.equal(capFor({ kind: 'ip' }, {}), 0.3); assert.equal(capFor({ kind: 'system' }, {}), null)
   assert.equal(featureAllowed('fill_notes', { AI_FEATURES: 'poster' }), true)
   assert.equal(featureAllowed('posting_help', { AI_FEATURES: 'guide' }), false)
   assert.equal(featureAllowed('listing_web', { AI_FEATURES: 'listing_qa' }), true)
@@ -222,20 +222,20 @@ test('production without the service-role key has no store; previews get in-memo
   const store = getStore({ VERCEL_ENV: 'preview' })
   assert.equal(store.kind, 'memory')
   const ip = { kind: 'ip', key: 'ip:test-' + Math.random(), userId: null }
-  // A logged-out visitor has $0.10 a day: three 4-cent answers, then no more.
+  // A logged-out visitor has $0.30 a day: three 12-cent answers, then no more.
   let allowed = 0
   for (let i = 0; i < 6; i++) {
     const s = await store.takeSlot({ actor: ip })
     if (!s.ok) { assert.equal(s.reason, 'ip'); continue }
     allowed++
-    await store.finish(s.id, { cost_usd: 0.04 })
+    await store.finish(s.id, { cost_usd: 0.12 })
   }
   assert.equal(allowed, 3)
   const spent = await store.spent(ip)
-  assert.ok(Math.abs(spent.actor - 0.12) < 1e-9)
+  assert.ok(Math.abs(spent.actor - 0.36) < 1e-9)
   // A cache hit is logged with no cost and moves nothing.
   await store.log({ actor_key: ip.key, cache_hit: true, cost_usd: 0 })
-  assert.ok(Math.abs((await store.spent(ip)).actor - 0.12) < 1e-9)
+  assert.ok(Math.abs((await store.spent(ip)).actor - 0.36) < 1e-9)
   // The global cap pauses everyone, whoever they are.
   const tiny = getStore({ VERCEL_ENV: 'preview', AI_DAILY_COST_CAP: '0.05' })
   const other = await tiny.takeSlot({ actor: { kind: 'user', key: 'u:fresh-' + Math.random(), userId: 'x' } })

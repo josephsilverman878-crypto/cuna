@@ -15,7 +15,7 @@ import { MODELS } from './_ai-config.js'
 import { ungroundedNumber } from './_ai-check.js'
 
 const schema = z.object({ body: z.string() })
-export const WRITEUP_LABEL = "Written by Cuna's assistant from public data"
+export const WRITEUP_LABEL = "Written by Cuna's AI from public data"
 
 const SYSTEM = `You write a short factual summary of one New York City neighborhood for its page on Cuna. Use ONLY the FACTS in the message.
 

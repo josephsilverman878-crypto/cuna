@@ -29,7 +29,7 @@ export default function NeighborhoodWriteup({ slug }) {
         <p key={i} style={{ fontSize: '14px', lineHeight: 1.65, margin: i === 0 ? 0 : '10px 0 0' }}>{para}</p>
       ))}
       <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '12px 0 0' }}>
-        {w.label || "Written by Cuna's assistant from public data"}{date ? `, ${date}` : ''}.
+        {w.label || "Written by Cuna's AI from public data"}{date ? `, ${date}` : ''}.
       </p>
       {w.sources?.length > 0 && (
         <details style={{ marginTop: '6px' }}>

@@ -203,7 +203,7 @@ export async function listingQa(ctx, body) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { ok: false, reason: 'not_found', message: 'That listing could not be found.' }
   if (question.length < 3) return { ok: true, cached: false, output: { kind: 'message', message: 'Type a question about this listing.' } }
   const db = ctx.db || publicClient(ctx.env)
-  if (!db) return { ok: false, reason: 'error', message: "Cuna's assistant could not answer just now. Please try again in a moment." }
+  if (!db) return { ok: false, reason: 'error', message: "Cuna could not answer just now. Please try again in a moment." }
   const { data: l, error } = await db.rpc('get_listing_public', { p_id: id })
   if (error || !l) return { ok: false, reason: 'not_found', message: 'That listing could not be found.' }
   let hood = null

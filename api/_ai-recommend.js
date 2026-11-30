@@ -135,9 +135,9 @@ export async function recommend(ctx, body) {
     return { ok: true, cached: false, output: { kind: 'message', message: p.offLimits ? SEARCH_REFUSAL : 'Tell me a price, a size, a neighborhood or an amenity and I will suggest listings.', criteria, actions } }
   }
   const db = ctx.db || publicClient(ctx.env)
-  if (!db) return { ok: false, reason: 'error', message: "Cuna's assistant could not answer just now. Please try again in a moment." }
+  if (!db) return { ok: false, reason: 'error', message: "Cuna could not answer just now. Please try again in a moment." }
   const { data, error } = await db.from('listings').select(COLUMNS).eq('status', 'active').order('created_at', { ascending: false }).limit(300)
-  if (error) return { ok: false, reason: 'error', message: "Cuna's assistant could not answer just now. Please try again in a moment." }
+  if (error) return { ok: false, reason: 'error', message: "Cuna could not answer just now. Please try again in a moment." }
   const all = data || []
   const hoodIds = p.matched.map(m => m.id)
   const fit = all.filter(l => matches(l, p.filters, hoodIds) && !disliked.includes(l.id)).slice(0, MAX_ROWS)
