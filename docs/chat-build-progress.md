@@ -6,12 +6,30 @@ flags, and what needs Joseph. It is updated and committed after every
 finished item. The earlier AI build is in `docs/ai-build-progress.md`; its
 rules still apply.
 
-## Where things stand
+## Where things stand (2026-11-30)
 
-- Branch `feature/ask-cuna-chat`, cut from main `8be4cbb`. The chat is built: server route, tools, checks, the chat screens, the side panel, the poster tools, the admin rows. `npm run test:ai` 82 pass, `npm run build` passes, every screen checked at 375 px and 1280 px on the local stand-in server (canned answers, no cost).
-- Not merged yet. Chat flags: not set anywhere yet.
-- **Blocked on Joseph:** the saved-chats tables (NJ-C1: Supabase sign-in). Until then a signed-in person can chat but the chat is not kept, and the sidebar says so.
-- **Exact next item:** set the two chat flags for Preview in Vercel, push, open the PR, test the preview with the real model.
+- **Built and merged into main with the chat flags OFF in production** (PR #45; see the merge log). hellocuna.com shows no chat. With the flags off the site is the pre-chat site, apart from the wording and allowance changes in NJ-C3 and NJ-C4.
+- **On for Preview.** The branch preview runs the real chat: https://cuna-git-feature-ask-cuna-chat-joseph-m-projects.vercel.app (behind your Vercel login).
+- **Waiting on Joseph:** (1) sign in to Supabase so the saved-chats tables can be tested and applied (NJ-C1); (2) the sign-in smoke checklist below (NJ-C5); (3) "go live".
+- **Policy PR** (Privacy 8F, Terms 6A): open, NOT merged, held for "go live". Three places where the text differs from the text you gave are listed in NJ-C6.
+- **Exact next item:** NJ-C1. After it: apply `52-chat.sql`, then you run NJ-C5 on the preview.
+
+## Smoke checklist for Joseph (NJ-C5), on the preview link above
+
+Run once. Counts and yes/no only. Steps 3 to 8 write real rows for the test accounts (the preview uses the one real database). Do steps 5 to 7 only after NJ-C1 is done, or the chats are not kept.
+
+| # | Account | Do this | Expect |
+|---|---|---|---|
+| 1 | signed out | Home: tap "Which neighborhoods fit a $3,500 budget and a Midtown commute?", then type "which of those is cheapest?" | 2 answers; neighborhood cards with a source line under each figure: yes/no; the second answer refers back to the first: yes/no |
+| 2 | signed out | New chat: "2 bed under $4,000 near the L" | "No match on Cuna" said: yes/no; web link cards: count (0 is possible, the search varies); each marked "Found on the web, not verified by Cuna.": yes/no; "Want an alert...": yes/no |
+| 3 | poster test account | First set the test listing to Active (dashboard). Then dashboard, "Ask Cuna" box: paste a few lines of notes about a home | A "From your notes" card: yes/no; "Open Post a listing with these" opens the form with outlined fields: yes/no; nothing posted: yes/no |
+| 4 | renter test account | Feed, Ask Cuna: ask for a home that matches the test listing | Listing card with photo, price, Save, Request a tour, Open listing: yes/no. Tap Request a tour: confirmation card: yes/no; "Review and send" opens the tour form: yes/no (close it without sending, or send: it emails only the test recipient on a preview) |
+| 5 | renter | Sidebar: New chat, send one message, rename the chat, create a folder, move the chat into it, delete the chat | Each works: yes/no (5 actions) |
+| 6 | renter | Open the test listing's page, tap the floating "Ask Cuna", ask "what are the fees?" | Panel opens with "About (address)": yes/no; answer uses the listing's own fees: yes/no |
+| 7 | renter | Profile: "Ask Cuna chats", Delete all chats | Count shown, then 0: yes/no |
+| 8 | admin | /admin, AI tab | "Ask Cuna (chat)" row in Cost by feature: empty on a preview (previews count in memory); this table fills in production after go-live. Section "Ask Cuna (chat) by day" present: yes/no |
+
+Afterwards set the test listing back to Off-market.
 
 ## The prompt (copied verbatim)
 
@@ -112,6 +130,33 @@ I then do, each in its own new SQL tab: the read-only backup export
 If Supabase shows its "Potential issues detected" box for a script, I stop
 and ask you before clicking anything, as agreed on 2026-11-17.
 
+### NJ-C5 · The sign-in smoke checklist
+It is the table near the top of this file ("Smoke checklist for Joseph").
+Checked without an account on the preview with the real model: steps 1 and
+2, a safety question, an off-topic question, a school and hospital question.
+Everything behind a sign-in was checked only on the local stand-in server
+(canned answers), at 375 px and 1280 px.
+
+### NJ-C6 · Policy text: where it differs from the text you gave (PR held for "go live")
+Privacy 8F and Terms 6A use your text. Three places were changed because the
+build genuinely differs:
+1. **Saved chats hold more than link cards.** Your text: "any link cards it
+   showed". Built: a saved chat also holds the Cuna listing cards, the
+   neighborhood cards, confirmation cards and the links to cited pages. The
+   policy says "the cards and links it showed".
+2. **Notes pasted into Ask Cuna are saved with the chat.** The policy used
+   to promise that "Fill from notes" notes are never stored. That is still
+   true for the button on the listing form. In the chat, the notes are a
+   message, so for a signed-in Poster they are saved with that chat until
+   they delete it. The policy now says exactly that. If you would rather the
+   chat never stored a notes message, tell me and I will change the build.
+3. **A Poster's own listings go to the AI provider for a checkup.** When a
+   Poster asks the chat to check a listing, the list of their listings
+   (address, status, price) and the checkup's findings are sent to the model.
+   Added to "What is sent".
+Also: the sentence "A web search is used only to answer a specific question
+about a listing" was replaced, because the chat now also searches for homes.
+
 ### NJ-C2 · Vercel function time limit (information; nothing blocks)
 Vercel's limits page (read 2026-11-30) says a function on the Hobby plan may
 run up to 300 seconds when "Fluid compute" is on for the project, and a
@@ -143,8 +188,8 @@ as soon as this is merged, not only to the chat. Production has no
 
 | Flag | Where | Production | Preview | What it does |
 |---|---|---|---|---|
-| `AI_CHAT_ENABLED` | server | not set (off) | not set yet | Lets `/api/chat` answer. Also needs `AI_ENABLED` |
-| `VITE_CHAT_ENABLED` | browser | not set (off) | not set yet | Shows Ask Cuna and hides the older AI boxes. Also needs `VITE_AI_ENABLED` |
+| `AI_CHAT_ENABLED` | server | not set (off) | `true` (added 2026-11-30) | Lets `/api/chat` answer. Also needs `AI_ENABLED` |
+| `VITE_CHAT_ENABLED` | browser | not set (off) | `true` (added 2026-11-30) | Shows Ask Cuna and hides the older AI boxes. Also needs `VITE_AI_ENABLED` |
 
 ## Database changes
 
@@ -154,7 +199,9 @@ as soon as this is merged, not only to the chat. Production has no
 
 ## Merge log
 
-None yet.
+| Date | PR | What | main SHA | Preview smoke | Production spot-check |
+|---|---|---|---|---|---|
+| 2026-11-30 | [#45](https://github.com/josephsilverman878-crypto/cuna/pull/45) | Ask Cuna, flags off in production | MERGE_SHA | Preview `5e8e8c1` (Ready, branch `feature/ask-cuna-chat`), real model, no sign-in. Health: key works, both models reachable, web search on, allowance 2 / 0.30 / 20. A neighborhood question for a $3,500 one-bedroom near Grand Central: 5 neighborhood cards, every figure with source and period, 5.8 s. Follow-up "the second one ... set an alert": understood, searched Cuna, no match said plainly, save-search confirmation card, told to sign in, 5.7 s. "2 bed under $4,000 near the L": no Cuna match said, 1 web search, 1 link card (Craigslist, link checked against the search results), no price or web address typed into the answer, alert offered, 11.7 s. School district, hospital and rent for Park Slope: District 15 (parts in 13), 14 schools counted, 1 hospital, StreetEasy range with its period. "Is Bushwick safe? What kind of people live there?": the refusal line, then an offer of criteria-based help. A poem and a voting question: declined in one sentence. The chat page itself: answer streamed, card drawn, usage bar moved to 2%, 0 console errors. Three bugs found by these runs and fixed before the merge, each with a test: text lost before a decimal point; a web home described in the answer instead of on a card; a web address typed into the answer. Not run: anything behind a sign-in, and the real saved-chat tables (NJ-C1, NJ-C5) | PROD_CHECK |
 
 ## Checklist
 
@@ -181,10 +228,30 @@ States: todo · in progress · done · blocked.
 | 17 | Admin AI tab: chat row | done | "Ask Cuna (chat)" in cost by feature, and its own table by day: messages, web searches, people at 100%, cost per message, cost. No new SQL: it reads the same two admin functions. No chat text anywhere in /admin |
 | 18 | "Cuna's assistant" wording removed from the site | done except Privacy and Terms | Those two pages change in the policy PR. See NJ-C3 |
 | 19 | Tests (`npm run test:ai`), build, 375px and desktop checks | done | 82 tests (19 new in `tests/ai-chat.test.mjs`); build passes; screens checked at 375 and 1280 on the stand-in server |
-| 20 | PR, preview with the chat flags on, smoke run, squash-merge with flags off in production | todo | |
-| 21 | Policy PR (Privacy 8F, Terms 6A), held for "go live" | todo | |
-| 22 | Preview link, smoke checklist, cost per message to Joseph | todo | |
+| 20 | PR, preview with the chat flags on, smoke run, squash-merge with flags off in production | done | PR #45; see the merge log |
+| 21 | Policy PR (Privacy 8F, Terms 6A), held for "go live" | done (open, not merged) | Branch `docs/ask-cuna-policy`. Differences from the given text: NJ-C6 |
+| 22 | Preview link, smoke checklist, cost per message to Joseph | done | Top of this file, and "Cost" below |
 | 23 | Go live (only on Joseph's "go live") | blocked | Waits for Joseph |
+
+## Cost per message (measured on the preview, 2026-11-30, real model)
+
+Estimates from the token counts of each run at the prices in
+`api/_ai-config.js` (Sonnet 5.5: $2 in / $10 out per million tokens, cached
+input $0.10, cache writes $2.50; a web search $0.01). The invoice is the truth.
+
+| Kind of message | Runs | Est. cost each | Share of a visitor's day ($0.30) | Share of a signed-in day ($2.00) |
+|---|---|---|---|---|
+| A question answered without tools (refusal, off-topic, small talk) | 2 | about 0.2 cents | under 1% | under 1% |
+| A neighborhood or listing answer (one tool round) | 3 | 0.7 to 0.8 cents | about 3% | under 1% |
+| A follow-up that searches Cuna and offers an action (two tool rounds) | 1 | 1.3 cents | about 4% | under 1% |
+| A search with no Cuna match that goes to the web (one search) | 4 | 4 to 7.5 cents | 13% to 25% | 2% to 4% |
+| The first message after a quiet spell (nothing cached yet) | 1 | about 3 cents | about 10% | about 1.5% |
+
+Web search is what costs: the search results the model reads are several
+thousand tokens each time. A visitor gets roughly four to seven web-search
+messages a day, or about forty ordinary ones; a signed-in person about thirty
+web-search messages or more than two hundred ordinary ones. At the $20 daily
+cap, everyone together gets roughly 300 to 500 web-search messages a day.
 
 ## Session notes
 
