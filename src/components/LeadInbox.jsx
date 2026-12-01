@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Mail, Phone, ExternalLink, RefreshCw } from 'lucide-react'
+import { Mail, Phone, ExternalLink, RefreshCw, Inbox, AlertTriangle } from 'lucide-react'
+import EmptyState, { IconBadge } from './EmptyState'
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { fetchLeads, setLeadStatus, LEAD_STATUSES, leadStatusLabel, mailtoFor } from '../lib/leads'
@@ -88,7 +89,7 @@ export default function LeadInbox({ compact = false }) {
   if (failed) {
     return (
       <div style={{ textAlign: 'center', padding: '50px 24px', color: 'var(--warm-gray)' }}>
-        <div style={{ fontSize: '40px', marginBottom: '12px' }}>⚠️</div>
+        <IconBadge icon={AlertTriangle} tone="alert" style={{ marginBottom: '12px' }} />
         <p style={{ fontWeight: 600, color: 'var(--charcoal)' }}>Could not load your leads.</p>
         <p style={{ fontSize: '13px', marginTop: '6px' }}>This is a loading problem, not an empty inbox.</p>
         <button className="btn-secondary" onClick={load} style={{ marginTop: '16px', padding: '10px 20px', fontSize: '14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -122,10 +123,9 @@ export default function LeadInbox({ compact = false }) {
       </div>
 
       {visible.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '50px 0', color: 'var(--warm-gray)' }}>
-          <div style={{ fontSize: '40px', marginBottom: '12px' }}>📩</div>
-          <p style={{ fontSize: '14px' }}>{counts.all === 0 ? 'No tour requests or questions yet.' : 'Nothing matches these filters.'}</p>
-        </div>
+        counts.all === 0
+          ? <EmptyState icon={Inbox} title="No leads yet" text="Tour requests and questions from renters and buyers land here, and in your email." padding="44px 0" />
+          : <EmptyState icon={Inbox} tone="quiet" text="Nothing matches these filters." padding="44px 0" />
       ) : visible.slice(0, compact ? 5 : undefined).map(lead => {
         const [bg, fg] = STATUS_COLORS[lead.status] || STATUS_COLORS.new
         const address = addresses[lead.listing_id]

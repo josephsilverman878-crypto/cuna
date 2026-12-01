@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { X, CalendarCheck } from 'lucide-react'
 import { APPLICATIONS_ENABLED, getMyApplication, snapshotOf } from '../lib/applications'
+import { IconBadge } from './EmptyState'
+import { CheckCircle2 as CheckCircle2BadgeIcon } from 'lucide-react'
 
 // onSent (optional) is called once, as soon as the request row is saved.
 // initialMessage (optional) starts the note box with text the person can edit.
@@ -224,7 +226,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
       >
         {sent ? (
           <div style={{ textAlign: 'center', padding: '20px 0' }}>
-            <div style={{ fontSize: '44px', marginBottom: '12px' }}>✅</div>
+            <IconBadge icon={CheckCircle2BadgeIcon} tone="good" style={{ marginBottom: '12px' }} />
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', marginBottom: '10px' }}>
               Request sent
             </h2>

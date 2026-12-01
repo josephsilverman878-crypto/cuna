@@ -9,7 +9,8 @@ import NotificationBell from '../components/NotificationBell'
 import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
 import { isPublicStatus, statusLabel } from '../lib/listingStatus'
 import toast from 'react-hot-toast'
-import { MapPin, BedDouble, Bath, RotateCcw, EyeOff, CalendarCheck } from 'lucide-react'
+import { MapPin, BedDouble, Bath, RotateCcw, EyeOff, CalendarCheck, Heart } from 'lucide-react'
+import EmptyState from '../components/EmptyState'
 
 export default function SwipeHistory() {
   const { user } = useAuth()
@@ -97,8 +98,8 @@ export default function SwipeHistory() {
 
       <div style={{ display: 'flex', padding: '20px 24px 0', gap: '8px' }}>
         {[
-          { id: 'saved', label: `❤️ Saved (${likedCount})` },
-          { id: 'passed', label: `🚫 Hidden (${passedCount})` },
+          { id: 'saved', icon: Heart, label: `Saved (${likedCount})` },
+          { id: 'passed', icon: EyeOff, label: `Hidden (${passedCount})` },
         ].map(t => (
           <button
             key={t.id}
@@ -109,21 +110,23 @@ export default function SwipeHistory() {
               color: tab === t.id ? 'white' : 'var(--warm-gray)',
               border: 'none', cursor: 'pointer', transition: 'all 0.2s',
               boxShadow: 'var(--shadow-sm)',
+              display: 'inline-flex', alignItems: 'center', gap: '6px',
             }}
           >
-            {t.label}
+            <t.icon size={14} aria-hidden="true" /> {t.label}
           </button>
         ))}
       </div>
 
       <div style={{ padding: '16px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {filtered.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--warm-gray)' }}>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>
-              {tab === 'saved' ? '❤️' : '🚫'}
-            </div>
-            <p>{tab === 'saved' ? 'No saved listings yet.' : 'No hidden listings yet.'}</p>
-          </div>
+          tab === 'saved' ? (
+            <EmptyState icon={Heart} title="No saved listings yet" text="Tap the heart on a home you like and it is kept here, privately.">
+              <button className="btn-primary" onClick={() => navigate('/feed?view=browse')}>Browse listings</button>
+            </EmptyState>
+          ) : (
+            <EmptyState icon={EyeOff} tone="quiet" title="No hidden listings" text="A listing you hide from your feed shows up here, so you can bring it back." />
+          )
         ) : filtered.map(swipe => {
           const listing = swipe.listing
 

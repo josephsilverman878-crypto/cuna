@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ExternalLink } from 'lucide-react'
+import { Check, ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
+import EmptyState from './EmptyState'
 import toast from 'react-hot-toast'
 import { adminListFlags, adminResolveFlag, flagLabel } from '../lib/flags'
 
@@ -52,10 +53,9 @@ export default function AdminFlags() {
       {rows === null ? (
         <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
       ) : rows.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--warm-gray)' }}>
-          <div style={{ fontSize: '40px', marginBottom: '12px' }}>{open ? '✅' : '📋'}</div>
-          <p style={{ fontSize: '14px' }}>{open ? 'No open flags.' : 'No resolved flags yet.'}</p>
-        </div>
+        open
+          ? <EmptyState icon={CheckCircle2} tone="good" text="No open flags." />
+          : <EmptyState icon={ClipboardList} tone="quiet" text="No resolved flags yet." />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {rows.map(f => (

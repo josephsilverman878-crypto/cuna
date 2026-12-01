@@ -29,8 +29,9 @@ import { LISTING_TYPES, isSale, priceText, propertyTypeLabel } from '../lib/list
 import toast from 'react-hot-toast'
 import {
   MapPin, BedDouble, Bath, Maximize2, ChevronLeft, ChevronRight, Heart, MoreVertical, EyeOff,
-  SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, X,
+  SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, X, SearchX, Home as HomeIcon,
 } from 'lucide-react'
+import EmptyState from '../components/EmptyState'
 
 const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&q=80'
 const PAGE = 10
@@ -732,23 +733,25 @@ export default function Feed() {
             <div className="spinner" />
           </div>
         ) : listings.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px 0' }}>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>🏠</div>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '26px', marginBottom: '12px' }}>
-              {activeCount > 0 ? 'No listings match your search' : criteria.filters.listing_type === 'sale' ? 'No homes for sale yet' : 'No rentals available yet'}
-            </h2>
-            <p style={{ color: 'var(--warm-gray)', marginBottom: '24px' }}>
-              {activeCount > 0
-                ? 'Widen the filters, pick more neighborhoods, or save this search and we will tell you when something new matches.'
-                : 'Check back soon for new listings.'}
-            </p>
-            {activeCount > 0 && (
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+          <EmptyState
+            icon={activeCount > 0 ? SearchX : HomeIcon}
+            title={activeCount > 0 ? 'No listings match your search' : criteria.filters.listing_type === 'sale' ? 'No homes for sale yet' : 'No rentals available yet'}
+            text={activeCount > 0
+              ? 'Widen the filters, pick more neighborhoods, or save this search and we will tell you when something new matches.'
+              : 'New listings are on their way. In the meantime, get to know the neighborhoods.'}
+          >
+            {activeCount > 0 ? (
+              <>
                 <button className="btn-secondary" onClick={() => { setSaveName(summary.slice(0, 60)); setSaveOpen(true) }}>Save this search</button>
                 <button className="btn-primary" onClick={() => applyCriteria({ filters: { ...EMPTY_FILTERS }, neighborhoodIds: [], area: null })}>Show all listings</button>
-              </div>
+              </>
+            ) : (
+              <>
+                {CHAT_ENABLED && <button className="btn-secondary" onClick={() => setMode('chat')}>Ask Cuna</button>}
+                <button className="btn-primary" onClick={() => navigate('/neighborhoods')}>Explore neighborhoods</button>
+              </>
             )}
-          </div>
+          </EmptyState>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {listings.map(listing => (
