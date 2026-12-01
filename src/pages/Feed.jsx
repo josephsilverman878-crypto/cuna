@@ -660,7 +660,8 @@ export default function Feed() {
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '90px' }}>
-      <div style={{
+      <div className="bar-center" style={{
+        '--bar-max': '520px',
         background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
         padding: '12px 16px', position: 'sticky', top: 0, zIndex: 50,
       }}>

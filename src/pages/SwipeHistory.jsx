@@ -81,7 +81,7 @@ export default function SwipeHistory() {
   if (loading) return <PageSkeleton nav />
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '80px' }}>
+    <div className="gutter-page" style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '80px', '--gutter-max': '640px' }}>
       <div style={{
         background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
         padding: '20px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px',
