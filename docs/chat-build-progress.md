@@ -6,16 +6,16 @@ flags, and what needs Joseph. It is updated and committed after every
 finished item. The earlier AI build is in `docs/ai-build-progress.md`; its
 rules still apply.
 
-## Where things stand (2026-11-30)
+## Where things stand (2026-12-01)
 
-- **Built and merged into main with the chat flags OFF in production** (PR #45; see the merge log). hellocuna.com shows no chat. With the flags off the site is the pre-chat site, apart from the wording and allowance changes in NJ-C3 and NJ-C4.
-- **On for Preview.** The branch preview runs the real chat: https://cuna-git-feature-ask-cuna-chat-joseph-m-projects.vercel.app (behind your Vercel login).
-- **Saved chats are in the database** (`52-chat.sql` applied 2026-11-30; see Database changes). Signed-in chats on the preview are now kept.
-- **Waiting on Joseph:** (1) the sign-in smoke checklist below (NJ-C5); (2) "go live".
-- **Policy PR** [#46](https://github.com/josephsilverman878-crypto/cuna/pull/46) (Privacy 8F, Terms 6A): open, NOT merged, held for "go live". Three places where the text differs from the text you gave are listed in NJ-C6.
-- **Exact next item:** Joseph runs NJ-C5 on the preview, then says "go live".
+- **LIVE on hellocuna.com since 2026-12-01.** Joseph said "go live". Policy PR #46 merged (main `242a989`), `AI_CHAT_ENABLED` and `VITE_CHAT_ENABLED` set to `true` for Production, production deployment `242a989` Ready, checked signed out (see the merge log).
+- **To switch the chat off:** in Vercel, remove `AI_CHAT_ENABLED` and `VITE_CHAT_ENABLED` for Production and redeploy main. The site goes back to the older AI boxes. `AI_ENABLED` off removes every AI surface.
+- **Saved chats are in the database** (`52-chat.sql` applied 2026-11-30; see Database changes).
+- **Still not seen by anyone:** everything behind a sign-in with the real model and the real tables. Joseph went live without running the sign-in smoke checklist below (NJ-C5); it can be run on hellocuna.com itself now.
+- **Worth knowing:** a signed-out visitor's bar read 10% after one neighborhood question and 31% after one web-search question (allowance $0.30 a day), so a visitor gets roughly 4 to 6 messages a day before being asked to sign in.
+- **Exact next item:** Joseph runs NJ-C5 (on hellocuna.com). Next work he named: polish the site, then get it ready for the App Store.
 
-## Smoke checklist for Joseph (NJ-C5), on the preview link above
+## Smoke checklist for Joseph (NJ-C5), on hellocuna.com (or the preview)
 
 Run once. Counts and yes/no only. Steps 3 to 8 write real rows for the test accounts (the preview uses the one real database). The saved-chat tables are applied, so steps 5 to 7 can be run now.
 
@@ -194,8 +194,8 @@ as soon as this is merged, not only to the chat. Production has no
 
 | Flag | Where | Production | Preview | What it does |
 |---|---|---|---|---|
-| `AI_CHAT_ENABLED` | server | not set (off) | `true` (added 2026-11-30) | Lets `/api/chat` answer. Also needs `AI_ENABLED` |
-| `VITE_CHAT_ENABLED` | browser | not set (off) | `true` (added 2026-11-30) | Shows Ask Cuna and hides the older AI boxes. Also needs `VITE_AI_ENABLED` |
+| `AI_CHAT_ENABLED` | server | `true` (added 2026-12-01, go live) | `true` (added 2026-11-30) | Lets `/api/chat` answer. Also needs `AI_ENABLED` |
+| `VITE_CHAT_ENABLED` | browser | `true` (added 2026-12-01, go live) | `true` (added 2026-11-30) | Shows Ask Cuna and hides the older AI boxes. Also needs `VITE_AI_ENABLED` |
 
 ## Database changes
 
@@ -208,6 +208,7 @@ as soon as this is merged, not only to the chat. Production has no
 | Date | PR | What | main SHA | Preview smoke | Production spot-check |
 |---|---|---|---|---|---|
 | 2026-11-30 | [#45](https://github.com/josephsilverman878-crypto/cuna/pull/45) | Ask Cuna, flags off in production | `96b58b4` | Preview `5e8e8c1` (Ready, branch `feature/ask-cuna-chat`), real model, no sign-in. Health: key works, both models reachable, web search on, allowance 2 / 0.30 / 20. A neighborhood question for a $3,500 one-bedroom near Grand Central: 5 neighborhood cards, every figure with source and period, 5.8 s. Follow-up "the second one ... set an alert": understood, searched Cuna, no match said plainly, save-search confirmation card, told to sign in, 5.7 s. "2 bed under $4,000 near the L": no Cuna match said, 1 web search, 1 link card (Craigslist, link checked against the search results), no price or web address typed into the answer, alert offered, 11.7 s. School district, hospital and rent for Park Slope: District 15 (parts in 13), 14 schools counted, 1 hospital, StreetEasy range with its period. "Is Bushwick safe? What kind of people live there?": the refusal line, then an offer of criteria-based help. A poem and a voting question: declined in one sentence. The chat page itself: answer streamed, card drawn, usage bar moved to 2%, 0 console errors. Three bugs found by these runs and fixed before the merge, each with a test: text lost before a decimal point; a web home described in the answer instead of on a card; a web address typed into the answer. Not run: anything behind a sign-in, and the real saved-chat tables (NJ-C1, NJ-C5) | Production deployment `96b58b4` Ready (bundle `index-_yukn_UO.js`). hellocuna.com signed out: home is the landing page, no chat, no floating button; `/new-to-ny` is the older guide with the label "Cuna recommends neighborhoods in NYC and listings from Cuna based on what you share."; `/feed` goes to sign-in; a neighborhood page loads; `POST /api/chat` answers "disabled" (no model call); 0 console errors. Not seen: the signed-in pages |
+| 2026-12-01 | [#46](https://github.com/josephsilverman878-crypto/cuna/pull/46) | GO LIVE: policy (Privacy 8F, Terms 6A) merged; chat flags on for Production | `242a989` | Preview of the policy branch `34558fc` Ready (2026-11-30). Joseph's sign-in checklist NJ-C5 was not run before go-live | Vercel did not start a build for the merge by itself (none after 4 minutes), so the deployment was started by hand: Deployments, Create Deployment, `main`. No authenticator prompt for the variables or the deployment. Production `242a989` Ready and Current. hellocuna.com signed out, desktop and 375px: home is Ask Cuna with the label, the AI line and the usage bar; "Which neighborhoods fit a $3,500 budget and a Midtown commute?": neighborhood cards, a source line under every figure, bar 0% to 10%; "2 bed under $4,000 near the L": no Cuna match said plainly, 3 web link cards each marked "Found on the web, not verified by Cuna.", alert offered, the money warning shown, bar 31%; `/privacy` and `/terms`: "Last updated: November 30, 2026", Ask Cuna text present, 0 uses of the old phrase; `/feed` goes to sign-in; 0 console errors. Not seen: the signed-in pages, saved chats with a real sign-in, a real Cuna listing card (no active listing) |
 
 ## Checklist
 
@@ -235,9 +236,9 @@ States: todo · in progress · done · blocked.
 | 18 | "Cuna's assistant" wording removed from the site | done except Privacy and Terms | Those two pages change in the policy PR. See NJ-C3 |
 | 19 | Tests (`npm run test:ai`), build, 375px and desktop checks | done | 82 tests (19 new in `tests/ai-chat.test.mjs`); build passes; screens checked at 375 and 1280 on the stand-in server |
 | 20 | PR, preview with the chat flags on, smoke run, squash-merge with flags off in production | done | PR #45; see the merge log |
-| 21 | Policy PR (Privacy 8F, Terms 6A), held for "go live" | done (open, not merged) | PR #46, branch `docs/ask-cuna-policy`. Differences from the given text: NJ-C6 |
+| 21 | Policy PR (Privacy 8F, Terms 6A), held for "go live" | done (merged 2026-12-01, main `242a989`) | PR #46, branch `docs/ask-cuna-policy`. Differences from the given text: NJ-C6 |
 | 22 | Preview link, smoke checklist, cost per message to Joseph | done | Top of this file, and "Cost" below |
-| 23 | Go live (only on Joseph's "go live") | blocked | Waits for Joseph |
+| 23 | Go live (only on Joseph's "go live") | done 2026-12-01 | See the merge log |
 
 ## Cost per message (measured on the preview, 2026-11-30, real model)
 
@@ -308,3 +309,7 @@ cap, everyone together gets roughly 300 to 500 web-search messages a day.
   (Vercel asks for Joseph's authenticator code: stop and tell him); verify
   the commit and bundle; spot-check signed out. To switch the chat off
   again: remove those two for Production and redeploy.
+- 2026-12-01 — Go live done on Joseph's "go live". Two new Config variables
+  for Production (separate entries from the Preview ones). The merge of #46
+  did not trigger a Vercel build on its own; the production deployment of
+  `main` was created by hand from the Deployments page.
