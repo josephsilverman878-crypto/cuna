@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { attachPosterContacts, hasPosterContact } from '../lib/posterContacts'
 import { useAuth } from '../context/AuthContext'
 import BottomNav from '../components/BottomNav'
+import { PageSkeleton } from '../components/Skeleton'
 import RequestTour from '../components/RequestTour'
 import NotificationBell from '../components/NotificationBell'
 import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
@@ -76,7 +77,7 @@ export default function SwipeHistory() {
   const likedCount = swipes.filter(s => s.liked).length
   const passedCount = swipes.filter(s => s.hidden).length
 
-  if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
+  if (loading) return <PageSkeleton nav />
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '80px' }}>

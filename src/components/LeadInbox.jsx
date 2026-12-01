@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ListingListSkeleton } from './Skeleton'
 import { Mail, Phone, ExternalLink, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
@@ -83,7 +84,7 @@ export default function LeadInbox({ compact = false }) {
     border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
   })
 
-  if (leads === null) return <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
+  if (leads === null) return <ListingListSkeleton count={2} photo={false} />
 
   if (failed) {
     return (
