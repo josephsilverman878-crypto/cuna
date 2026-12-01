@@ -19,6 +19,8 @@ import SaleFinancialsFields, { saleColumns } from '../components/SaleFinancialsF
 import { LISTING_TYPES, propertyTypeLabel } from '../lib/listingTypes'
 import toast from 'react-hot-toast'
 import { Loader, ChevronLeft, X, Upload, ChevronRight, AlertTriangle } from 'lucide-react'
+import { IconBadge } from '../components/EmptyState'
+import { Clock as ClockBadgeIcon } from 'lucide-react'
 
 const TABS = ['Details', 'Costs & Fees', 'Amenities', 'Photos', 'Review']
 
@@ -916,7 +918,7 @@ export default function PostListing() {
 
         <div style={{ maxWidth: '600px', margin: '0 auto', padding: '24px' }}>
           <div className="card" style={{ textAlign: 'center', padding: '40px 28px' }}>
-            <div style={{ fontSize: '40px', marginBottom: '16px' }}>🕐</div>
+            <IconBadge icon={ClockBadgeIcon} tone="warm" style={{ marginBottom: '16px' }} />
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', marginBottom: '12px' }}>
               Verification in progress
             </h2>

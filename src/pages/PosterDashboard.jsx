@@ -11,7 +11,8 @@ import PostingHelp from '../components/PostingHelp'
 import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { CHAT_ENABLED } from '../lib/ai'
 import toast from 'react-hot-toast'
-import { Plus, Users, Eye, BedDouble, Bath, Pencil, ShieldCheck, CalendarCheck, BarChart3, Inbox, UsersRound, TrendingUp, Upload } from 'lucide-react'
+import { Plus, Users, Eye, BedDouble, Bath, Pencil, ShieldCheck, CalendarCheck, BarChart3, Inbox, UsersRound, TrendingUp, Upload, Home as HomeIcon, Heart } from 'lucide-react'
+import EmptyState from '../components/EmptyState'
 import { statusesFor, statusLabel, isPublicStatus } from '../lib/listingStatus'
 import { priceText, isSale, propertyTypeLabel } from '../lib/listingTypes'
 
@@ -236,12 +237,9 @@ export default function PosterDashboard() {
         ) : <PostingHelp />)}
         {activeTab === 'listings' && (
           listings.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 0' }}>
-              <div style={{ fontSize: '48px', marginBottom: '16px' }}>🏠</div>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', marginBottom: '8px' }}>No listings yet</h2>
-              <p style={{ color: 'var(--warm-gray)', marginBottom: '24px', fontSize: '14px' }}>Post your first listing to start receiving interest</p>
+            <EmptyState icon={HomeIcon} title="No listings yet" text="Post your first listing to start receiving interest.">
               <button className="btn-primary" onClick={() => navigate('/post-listing')}>Post a listing</button>
-            </div>
+            </EmptyState>
           ) : listings.map(listing => (
             <div key={listing.id} className="card" style={{ padding: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
@@ -337,10 +335,7 @@ export default function PosterDashboard() {
 
         {activeTab === 'saves' && (
           totalSaves === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--warm-gray)' }}>
-              <div style={{ fontSize: '48px', marginBottom: '16px' }}>💾</div>
-              <p>No saves yet. Make sure your listings are active.</p>
-            </div>
+            <EmptyState icon={Heart} title="No saves yet" text="When someone saves one of your listings it is counted here. Make sure your listings are active." />
           ) : (
             <>
               <p style={{

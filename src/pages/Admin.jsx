@@ -9,7 +9,8 @@ import AdminAi from '../components/AdminAi'
 import { aiFeature } from '../lib/ai'
 import VerificationChecks from '../components/VerificationChecks'
 import toast from 'react-hot-toast'
-import { ChevronLeft, Check, ExternalLink } from 'lucide-react'
+import { ChevronLeft, Check, ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
+import EmptyState from '../components/EmptyState'
 
 export default function Admin() {
   const { profile } = useAuth()
@@ -136,14 +137,9 @@ export default function Admin() {
         {loading ? (
           <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
         ) : posters.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--warm-gray)' }}>
-            <div style={{ fontSize: '40px', marginBottom: '12px' }}>
-              {tab === 'pending' ? '✅' : '📋'}
-            </div>
-            <p style={{ fontSize: '14px' }}>
-              {tab === 'pending' ? 'No posters waiting for review.' : 'No verified posters yet.'}
-            </p>
-          </div>
+          tab === 'pending'
+            ? <EmptyState icon={CheckCircle2} tone="good" text="No posters waiting for review." />
+            : <EmptyState icon={ClipboardList} tone="quiet" text="No verified posters yet." />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {posters.map(p => (

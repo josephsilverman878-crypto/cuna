@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ExternalLink } from 'lucide-react'
+import { Check, ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
+import EmptyState from './EmptyState'
 import toast from 'react-hot-toast'
 import { adminListReports, adminResolveReport, reasonLabel } from '../lib/reports'
 
@@ -50,10 +51,9 @@ export default function AdminReports() {
       {rows === null ? (
         <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
       ) : rows.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px 0', color: 'var(--warm-gray)' }}>
-          <div style={{ fontSize: '40px', marginBottom: '12px' }}>{status === 'open' ? '✅' : '📋'}</div>
-          <p style={{ fontSize: '14px' }}>{status === 'open' ? 'No open reports.' : 'No resolved reports yet.'}</p>
-        </div>
+        status === 'open'
+          ? <EmptyState icon={CheckCircle2} tone="good" text="No open reports." />
+          : <EmptyState icon={ClipboardList} tone="quiet" text="No resolved reports yet." />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {rows.map(r => (

@@ -28,7 +28,8 @@ import { petsPolicyLabel } from '../lib/petsPolicy'
 import { getMySwipe, setLiked } from '../lib/swipes'
 import { recordView } from '../lib/stats'
 import toast from 'react-hot-toast'
-import { MapPin, BedDouble, Bath, Maximize2, ChevronLeft, ChevronRight, Heart, CalendarDays, Clock, TrendingUp, MessageCircle, CalendarClock, Flag, BadgeCheck, Building2 } from 'lucide-react'
+import { MapPin, BedDouble, Bath, Maximize2, ChevronLeft, ChevronRight, Heart, CalendarDays, Clock, TrendingUp, MessageCircle, CalendarClock, Flag, BadgeCheck, Building2, Home as HomeIcon } from 'lucide-react'
+import EmptyState from '../components/EmptyState'
 
 export default function ListingDetail() {
   const { id } = useParams()
@@ -149,10 +150,10 @@ export default function ListingDetail() {
   if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
 
   if (!listing) return (
-    <div className="center" style={{ height: '100dvh', flexDirection: 'column', gap: '16px' }}>
-      <div style={{ fontSize: '40px' }}>🏠</div>
-      <p style={{ color: 'var(--warm-gray)' }}>This listing is no longer available.</p>
-      <button className="btn-primary" onClick={() => navigate('/')}>Go to Cuna</button>
+    <div className="center" style={{ height: '100dvh', padding: '0 24px' }}>
+      <EmptyState icon={HomeIcon} tone="quiet" title="This listing is no longer available" text="It may have been rented, sold or taken down.">
+        <button className="btn-primary" onClick={() => navigate('/')}>Go to Cuna</button>
+      </EmptyState>
     </div>
   )
 

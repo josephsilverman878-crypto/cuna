@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import toast from 'react-hot-toast'
+import { IconBadge } from '../components/EmptyState'
+import { Hourglass as HourglassBadgeIcon } from 'lucide-react'
 
 export default function ResetPassword() {
   const navigate = useNavigate()
@@ -56,7 +58,7 @@ export default function ResetPassword() {
         <div className="card" style={{ padding: '36px' }}>
           {invalid ? (
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '40px', marginBottom: '12px' }}>⏳</div>
+              <IconBadge icon={HourglassBadgeIcon} tone="quiet" style={{ marginBottom: '12px' }} />
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', marginBottom: '8px' }}>
                 Link expired or invalid
               </h2>

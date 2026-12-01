@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import toast from 'react-hot-toast'
 import { ChevronLeft } from 'lucide-react'
+import { IconBadge } from '../components/EmptyState'
+import { MailCheck as MailCheckBadgeIcon } from 'lucide-react'
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('')
@@ -45,7 +47,7 @@ export default function ForgotPassword() {
         <div className="card" style={{ padding: '36px' }}>
           {sent ? (
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: '40px', marginBottom: '12px' }}>📬</div>
+              <IconBadge icon={MailCheckBadgeIcon} tone="warm" style={{ marginBottom: '12px' }} />
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', marginBottom: '8px' }}>
                 Check your email
               </h2>

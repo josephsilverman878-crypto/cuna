@@ -3,6 +3,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { X, MessageCircle } from 'lucide-react'
+import { IconBadge } from './EmptyState'
+import { CheckCircle2 as CheckCircle2BadgeIcon } from 'lucide-react'
 
 // "Ask a question" -- the email twin of RequestTour, for any listing status.
 // Stored as an inquiry with kind = 'question' (same table, same RLS). The row
@@ -72,7 +74,7 @@ export default function AskQuestion({ listing, onClose }) {
       >
         {sent ? (
           <div style={{ textAlign: 'center', padding: '20px 0' }}>
-            <div style={{ fontSize: '44px', marginBottom: '12px' }}>✅</div>
+            <IconBadge icon={CheckCircle2BadgeIcon} tone="good" style={{ marginBottom: '12px' }} />
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', marginBottom: '10px' }}>Question sent</h2>
             <p style={{ fontSize: '14px', color: 'var(--warm-gray)', lineHeight: 1.6, marginBottom: '20px' }}>
               Your question about {listing.address} is on its way. You'll get a copy by email, and the agent can reply to you directly.
