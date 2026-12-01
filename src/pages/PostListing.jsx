@@ -938,7 +938,8 @@ export default function PostListing() {
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '100px' }}>
       {/* Header */}
-      <div style={{
+      <div className="bar-center" style={{
+        '--bar-max': '600px',
         background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
         padding: '16px 24px',
         position: 'sticky', top: 0, zIndex: 50,
@@ -980,7 +981,7 @@ export default function PostListing() {
       </div>
 
       {/* Footer nav */}
-      <div style={{
+      <div className="bar-center" style={{ '--bar-max': '600px',
         position: 'fixed', bottom: '60px', left: 0, right: 0,
         background: 'var(--white)', borderTop: '1px solid var(--sand-dark)',
         padding: '12px 24px',

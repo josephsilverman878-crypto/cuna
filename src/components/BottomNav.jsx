@@ -20,7 +20,8 @@ export default function BottomNav() {
   const tabs = profile?.role === 'poster' ? posterTabs : renterTabs
 
   return (
-    <nav style={{
+    <nav className="bar-center" style={{
+      '--bar-max': '520px',
       position: 'fixed', bottom: 0, left: 0, right: 0,
       background: 'var(--white)',
       borderTop: '1px solid var(--sand-dark)',

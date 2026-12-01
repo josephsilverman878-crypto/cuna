@@ -162,7 +162,7 @@ export default function ListingDetail() {
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '170px' }}>
-      <div style={{
+      <div className="bar-center" style={{
         background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
         padding: '14px 24px', position: 'sticky', top: 0, zIndex: 50,
         display: 'flex', alignItems: 'center', gap: '12px',
@@ -477,7 +477,7 @@ export default function ListingDetail() {
         )}
       </div>
 
-      <div style={{
+      <div className="bar-center" style={{
         position: 'fixed', bottom: 0, left: 0, right: 0,
         background: 'var(--white)', borderTop: '1px solid var(--sand-dark)',
         padding: '12px 24px', display: 'flex', flexWrap: 'wrap', gap: '12px', zIndex: 99,

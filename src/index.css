@@ -154,6 +154,22 @@ a { color: inherit; text-decoration: none; }
 .gap-24 { gap: 24px; }
 .w-full { width: 100%; }
 
+/* Wide screens. The pages are built phone-first; on a laptop these keep the
+   content in a centered column instead of stretching edge to edge.
+   .gutter-page: every section of the page keeps its own background full
+   width, but its content sits in a column of --gutter-max.
+   .bar-center: the same for a bar fixed to the bottom of the screen. */
+@media (min-width: 860px) {
+  .gutter-page > div:not([style*="position: fixed"]) {
+    padding-left: max(24px, calc((100% - var(--gutter-max, 760px)) / 2)) !important;
+    padding-right: max(24px, calc((100% - var(--gutter-max, 760px)) / 2)) !important;
+  }
+  .bar-center {
+    padding-left: max(24px, calc((100% - var(--bar-max, 680px)) / 2)) !important;
+    padding-right: max(24px, calc((100% - var(--bar-max, 680px)) / 2)) !important;
+  }
+}
+
 /* ------------------------------------------------------------------
    Ask Cuna (the chat). Every class starts with ck-.
    ------------------------------------------------------------------ */
