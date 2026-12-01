@@ -13,6 +13,7 @@ import RequestTour from '../components/RequestTour'
 import FairHousingNotice from '../components/FairHousingNotice'
 import NotificationBell from '../components/NotificationBell'
 import FilterSheet from '../components/FilterSheet'
+import { ListingListSkeleton } from '../components/Skeleton'
 import FeedMap from '../components/FeedMap'
 import { getNextOpenHouses, openHouseDayTag } from '../lib/openHouses'
 import { petsPolicyLabel } from '../lib/petsPolicy'
@@ -729,9 +730,7 @@ export default function Feed() {
         )}
 
         {loading ? (
-          <div className="center" style={{ padding: '80px 0' }}>
-            <div className="spinner" />
-          </div>
+          <ListingListSkeleton />
         ) : listings.length === 0 ? (
           <EmptyState
             icon={activeCount > 0 ? SearchX : HomeIcon}

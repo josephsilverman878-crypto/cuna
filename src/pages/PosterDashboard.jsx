@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import BottomNav from '../components/BottomNav'
+import { PageSkeleton } from '../components/Skeleton'
 import { getSaveCounts } from '../lib/swipes'
 import { listingStats } from '../lib/stats'
 import ListingStats from '../components/ListingStats'
@@ -93,7 +94,7 @@ export default function PosterDashboard() {
     toast.success(`Marked ${statusLabel(newStatus).toLowerCase()}`)
   }
 
-  if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
+  if (loading) return <PageSkeleton nav />
 
   const totalSaves = Object.values(saves).reduce((sum, n) => sum + n, 0)
   const totalViews = listings.reduce((sum, l) => sum + (l.views || 0), 0)

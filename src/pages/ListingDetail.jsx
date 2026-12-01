@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { PageSkeleton } from '../components/Skeleton'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { hasPosterContact } from '../lib/posterContacts'
@@ -147,7 +148,7 @@ export default function ListingDetail() {
     return (l.price || 0) + (l.security_deposit || 0) + (l.application_fee || 0) + (l.move_in_fee || 0) + other
   }
 
-  if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
+  if (loading) return <PageSkeleton photo count={1} maxWidth="680px" />
 
   if (!listing) return (
     <div className="center" style={{ height: '100dvh', padding: '0 24px' }}>

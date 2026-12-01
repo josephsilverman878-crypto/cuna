@@ -186,6 +186,15 @@ a { color: inherit; text-decoration: none; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Loading placeholders (src/components/Skeleton.jsx). */
+.skeleton {
+  background: linear-gradient(90deg, var(--sand-dark) 25%, #F3EDE1 45%, var(--sand-dark) 65%);
+  background-size: 300% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
 .center { display: flex; align-items: center; justify-content: center; }
 .flex { display: flex; }
 .flex-col { display: flex; flex-direction: column; }

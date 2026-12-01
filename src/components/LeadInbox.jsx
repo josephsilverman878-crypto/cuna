@@ -6,6 +6,7 @@ import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { fetchLeads, setLeadStatus, LEAD_STATUSES, leadStatusLabel, mailtoFor } from '../lib/leads'
 import { documentUrl, documentLabel } from '../lib/applications'
+import { ListingListSkeleton } from './Skeleton'
 
 // Date-only strings ("2026-12-01") must not go through new Date(str), which
 // reads them as UTC midnight and shows the previous day in New York.
@@ -84,7 +85,7 @@ export default function LeadInbox({ compact = false }) {
     border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
   })
 
-  if (leads === null) return <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
+  if (leads === null) return <ListingListSkeleton count={2} photo={false} />
 
   if (failed) {
     return (
