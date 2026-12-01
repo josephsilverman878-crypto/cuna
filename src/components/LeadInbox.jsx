@@ -100,7 +100,7 @@ export default function LeadInbox({ compact = false }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
+      <div className="scroll-row" style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
         <button onClick={() => setStatus('open')} style={pill(status === 'open')}>Open ({counts.open})</button>
         {LEAD_STATUSES.map(s => (
           <button key={s.id} onClick={() => setStatus(s.id)} style={pill(status === s.id)}>{s.label} ({counts[s.id] || 0})</button>

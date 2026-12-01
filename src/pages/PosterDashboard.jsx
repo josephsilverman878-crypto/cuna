@@ -119,7 +119,7 @@ export default function PosterDashboard() {
       }}>
         <div>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, color: 'var(--terracotta)' }}>cuna</div>
-          <div style={{ fontSize: '13px', color: 'var(--warm-gray)', marginTop: '2px' }}>Welcome, {profile?.name?.split(' ')[0]}</div>
+          <div style={{ fontSize: '13px', color: 'var(--warm-gray)', marginTop: '2px' }}>{profile?.name?.trim() ? `Welcome, ${profile.name.trim().split(' ')[0]}` : 'Welcome'}</div>
         </div>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
           {profile?.is_admin && (
@@ -190,7 +190,7 @@ export default function PosterDashboard() {
         ))}
       </div>
 
-      <div style={{ display: 'flex', gap: '8px', padding: '14px 24px 0', overflowX: 'auto' }}>
+      <div className="scroll-row" style={{ display: 'flex', gap: '8px', padding: '14px 24px 0', overflowX: 'auto' }}>
         {tools.map(t => (
           <button key={t.path} onClick={() => navigate(t.path)} style={{
             padding: '8px 14px', borderRadius: '20px', fontSize: '13px', fontWeight: 500, whiteSpace: 'nowrap',

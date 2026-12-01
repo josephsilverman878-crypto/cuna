@@ -679,7 +679,7 @@ export default function Feed() {
           </div>
         )}
         {ready && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', overflowX: 'auto', fontSize: '12px', color: 'var(--warm-gray)' }}>
+          <div className="scroll-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', overflowX: 'auto', fontSize: '12px', color: 'var(--warm-gray)' }}>
             <span style={{ whiteSpace: 'nowrap' }}>{sortLabel}</span>
             <span>·</span>
             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>{summary}</span>

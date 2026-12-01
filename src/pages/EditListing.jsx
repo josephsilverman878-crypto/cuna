@@ -1054,7 +1054,7 @@ export default function EditListing() {
             background: fhAck ? 'var(--terracotta)' : 'var(--sand-dark)',
             border: 'none', borderRadius: '12px',
             fontWeight: 600, fontSize: '15px',
-            cursor: fhAck ? 'pointer' : 'not-allowed', color: '#fff',
+            cursor: fhAck ? 'pointer' : 'not-allowed', color: fhAck ? '#fff' : 'var(--warm-gray)',
             opacity: submitting ? 0.7 : 1,
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
             transition: 'background 0.2s',
