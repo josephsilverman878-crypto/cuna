@@ -1004,7 +1004,7 @@ export default function PostListing() {
               flex: 2, padding: '14px',
               background: canAdvance() ? 'var(--terracotta)' : 'var(--sand-dark)',
               border: 'none', borderRadius: '12px',
-              fontWeight: 600, fontSize: '15px', cursor: 'pointer', color: '#fff',
+              fontWeight: 600, fontSize: '15px', cursor: 'pointer', color: canAdvance() ? '#fff' : 'var(--warm-gray)',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
               transition: 'background 0.2s',
             }}>
@@ -1019,7 +1019,7 @@ export default function PostListing() {
               background: fhAck ? 'var(--terracotta)' : 'var(--sand-dark)',
               border: 'none', borderRadius: '12px',
               fontWeight: 600, fontSize: '15px',
-              cursor: fhAck ? 'pointer' : 'not-allowed', color: '#fff',
+              cursor: fhAck ? 'pointer' : 'not-allowed', color: fhAck ? '#fff' : 'var(--warm-gray)',
               opacity: submitting ? 0.7 : 1,
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
               transition: 'background 0.2s',

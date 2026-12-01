@@ -71,7 +71,7 @@ export default function Market() {
       </div>
 
       <div style={{ maxWidth: '760px', margin: '0 auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
+        <div className="scroll-row" style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
           {Object.entries(BOROUGH_NAMES).map(([d, name]) => (
             <button key={d} onClick={() => setBorough(d)} style={pill(borough === d)}>{name}</button>
           ))}

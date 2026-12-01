@@ -10,6 +10,9 @@ import ChatView from './ChatView'
 // as its context.
 const QUIET = ['/login', '/register', '/forgot-password', '/reset-password', '/auth/callback', '/admin']
 
+// Pages with their own action bar along the bottom: the button sits above it.
+const HIGH = ['/listing/', '/post-listing', '/edit-listing/']
+
 export default function AskCunaLauncher() {
   const chat = useChat()
   const { pathname } = useLocation()
@@ -30,7 +33,7 @@ export default function AskCunaLauncher() {
 
   if (!chat.panelOpen) {
     return (
-      <button type="button" className={'ck-fab' + (pathname.startsWith('/listing/') ? ' ck-fab-high' : '')} onClick={chat.openPanel} aria-label="Ask Cuna">
+      <button type="button" className={'ck-fab' + (HIGH.some(p => pathname.startsWith(p)) ? ' ck-fab-high' : '')} onClick={chat.openPanel} aria-label="Ask Cuna">
         <span className="ck-mark" aria-hidden="true">c</span> Ask Cuna
       </button>
     )

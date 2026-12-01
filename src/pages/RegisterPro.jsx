@@ -97,7 +97,7 @@ export default function RegisterPro() {
                   <input required placeholder="As it appears on your license"
                     value={form.license_name} onChange={e => update('license_name', e.target.value)} />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
                   <div>
                     <label className="label">License number *</label>
                     <input required placeholder="10401234567"
