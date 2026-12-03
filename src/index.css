@@ -321,6 +321,27 @@ a { color: inherit; text-decoration: none; }
 .ck-legal { margin: 7px 8px 0; font-size: 11.5px; line-height: 1.45; color: var(--warm-gray); text-align: center; }
 .ck-legal strong { font-weight: 500; color: var(--charcoal-soft); }
 .ck-legal + .ck-legal { margin-top: 2px; }
+/* the slim row under the composer: the AI line, and the usage ring at its right end */
+.ck-under { display: flex; align-items: center; gap: 6px; min-height: 30px; margin: 4px 2px 0 12px; }
+.ck-under .ck-legal { flex: 1; min-width: 0; margin: 0; text-align: left; }
+.ck-legal-wide { margin-top: 1px !important; text-align: left; margin-left: 12px; }
+.ck-ring-wrap { position: relative; flex-shrink: 0; display: inline-flex; }
+.ck-ring { width: 32px; height: 32px; margin: -1px 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: none; color: var(--terracotta); }
+.ck-ring:hover, .ck-ring[aria-expanded="true"] { background: var(--sand-dark); }
+.ck-ring-near { color: #D98A1F; }
+.ck-ring-full { color: var(--pass-red); }
+.ck-ring-track { stroke: var(--sand-dark); }
+.ck-ring:hover .ck-ring-track, .ck-ring[aria-expanded="true"] .ck-ring-track { stroke: var(--warm-gray-light); }
+.ck-ring-fill { stroke: currentColor; transition: stroke-dashoffset 0.5s ease, stroke 0.2s; }
+.ck-ring-tip { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 2px; width: max-content; max-width: min(260px, calc(100vw - 32px)); padding: 9px 12px; border-radius: 12px; background: var(--charcoal); color: var(--white); box-shadow: var(--shadow-md); text-align: left; animation: ck-tip 0.14s ease; }
+@keyframes ck-tip { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.ck-ring-tip-main { font-size: 13px; font-weight: 500; line-height: 1.35; }
+.ck-ring-tip-sub { font-size: 11.5px; line-height: 1.4; color: var(--warm-gray-light); }
+.ck-ring-tip-link { align-self: flex-start; margin-top: 4px; padding: 0; background: none; color: var(--terracotta-light); font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+@media (pointer: coarse) {
+  .ck-ring { width: 40px; height: 40px; margin: -5px -4px -5px 0; }
+  .ck-ring-tip-link { padding: 6px 0; }
+}
 .ck-context { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 0 0 6px 6px; padding: 5px 6px 5px 10px; background: var(--white); border: 1px solid var(--sand-dark); border-radius: 20px; font-size: 12.5px; color: var(--charcoal-soft); }
 .ck-context button { display: flex; background: none; color: var(--warm-gray); padding: 2px; border-radius: 50%; }
 .ck-context button:hover { background: var(--sand-dark); }
