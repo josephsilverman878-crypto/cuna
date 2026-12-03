@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUp, Square, RotateCcw, X, MapPin } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_LABEL, CHAT_DISCLAIMER, MAX_INPUT, STARTERS, POSTER_NOTES_STARTER } from '../../lib/chat'
-import AiUsage from '../AiUsage'
+import UsageRing, { useUsage } from './UsageRing'
 import ChatCard, { CopyButton, Sources } from './ChatCards'
 
 // Ask Cuna: the conversation itself. Used full-page (home, feed, the guide
@@ -95,6 +95,9 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
   const input = useRef(null)
   const pinned = useRef(true)
 
+  const usage = useUsage()
+  const usedUp = Boolean(usage?.usedUp)
+
   const context = listing && useListing ? listing : null
   useEffect(() => { setUseListing(true) }, [listing?.id])
 
@@ -118,7 +121,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
 
   function submit(e) {
     e?.preventDefault()
-    if (busy) return
+    if (busy || usedUp) return
     const text = draft.trim()
     if (!text) return
     pinned.current = true
@@ -126,6 +129,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
   }
   function pick(text) {
     if (text.endsWith('\n')) { setDraft(text); input.current?.focus(); return }
+    if (usedUp) { setDraft(text); return }
     pinned.current = true
     send(text, { listingId: context?.id })
   }
@@ -160,12 +164,14 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
         {busy ? (
           <button type="button" className="ck-send ck-stop" onClick={stop} aria-label="Stop the answer" title="Stop"><Square size={14} fill="currentColor" /></button>
         ) : (
-          <button type="submit" className="ck-send" disabled={!draft.trim()} aria-label="Send" title="Send"><ArrowUp size={18} /></button>
+          <button type="submit" className="ck-send" disabled={!draft.trim() || usedUp} aria-label="Send" title={usedUp ? "Today's AI is used up" : 'Send'}><ArrowUp size={18} /></button>
         )}
       </div>
-      <p className="ck-legal">{CHAT_LABEL}</p>
-      <p className="ck-legal"><strong>{CHAT_DISCLAIMER}</strong></p>
-      <AiUsage style={{ margin: '6px auto 0', width: '230px', maxWidth: '100%' }} />
+      <div className="ck-under">
+        <p className="ck-legal"><strong>{CHAT_DISCLAIMER}</strong></p>
+        <UsageRing usage={usage} />
+      </div>
+      <p className="ck-legal ck-legal-wide">{CHAT_LABEL}</p>
     </form>
   )
 
