@@ -10,7 +10,7 @@ still apply.
 ## Where things stand (2026-12-07)
 
 - All four sections are built and each has an open pull request. **Nothing is merged.** Merging is Joseph's word only ("merge" and the PR number).
-- **The database script for this round (`53-growth.sql`) is NOT applied.** The backup is done, but its rollback test ran on Joseph's yes and reported 4 failed checks out of 70 (all four are faults in the test, not in 53), so nothing was applied. A corrected test waits for Joseph's word. Until 53 is applied: the /for-brokers demand counts show the graceful "no counts yet" line, sending a message fails with an error line, no Verified badge appears, and the freshness check has no table to write to.
+- **The database script for this round (`53-growth.sql`) IS APPLIED (2026-12-07). Do not re-run it.** The first rollback test reported 4 failed checks out of 70, all faults in the test; the corrected test (`53-growth-test-v2.sql`) passed 73 of 73 and rolled back; 53 was then applied and the read-only verify script matched. The six new tables are empty. With the Production flags off nothing on hellocuna.com uses them. `/for-brokers` shows the "no counts yet" line because no saved-search group has reached 3.
 - No Production flag was touched. Three flags were added in Vercel for **Preview only**.
 - No email was sent to anyone. No DNS or email-provider setting was changed.
 - The four branches were merged together locally as a trial (the trial branch was deleted): no conflicts, the build passes, `test:ai` 82/82, `test:growth` 30/30, 11 server routes (Vercel Hobby allows 12).
@@ -24,13 +24,13 @@ still apply.
 | 3 Verification | `feature/growth-verification` | [#57](https://github.com/josephsilverman878-crypto/cuna/pull/57) | https://cuna-njlckipu2-joseph-m-projects.vercel.app | 7cc8d73, Ready, built with the Preview flags |
 | 4 Policy | `docs/growth-policy` | [#58](https://github.com/josephsilverman878-crypto/cuna/pull/58) | https://cuna-htzfonze5-joseph-m-projects.vercel.app | c351b7d, Ready |
 
-Merge order when Joseph says so: apply 53 first, then #55, #57, and #56 together with #58. Each PR's description holds its own smoke checklist and its "could not verify" list.
+Merge order when Joseph says so (53 is already applied): #55, #57, and #56 together with #58. Each PR's description holds its own smoke checklist and its "could not verify" list.
 
 ## Needs Joseph
 
 In the order to do it.
 
-1. **The 53 rollback test ran and did not pass: 66 of 70 checks passed, 4 failed. It was rolled back; nothing was kept and 53 is still NOT applied.** All four failures trace to the test script, not to 53: three read a result inside the same statement that made the change, so they saw the state from before it (checks 24, 28, 51), and one counted two older, unrelated admin functions from 49-ai.sql that hold neighborhood write-up text (check 68). A corrected test is at `cuna-security/53-growth-test-v2.sql` (73 checks; `53-growth.sql` is unchanged). Say **"run the v2 test"** in chat: it goes in a new SQL tab, the same "Potential issue detected" box will appear, and it ends in ROLLBACK. Only if it reports 0 FAIL does 53 get applied, then verified, each in a new tab. Limits of this test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST.
+1. ~~Database script 53~~ **Done 2026-12-07** on Joseph's "Run the v2 test": test passed 73/73, 53 applied, verify matched. Limits of the test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST. The smoke checklists on the previews are what cover the live app.
 2. **"Confirm email" is OFF in Supabase Authentication** (checked, not changed). Messaging asks for a verified email, and with this setting off every new account counts as verified the moment it signs up. Decide whether to turn it on. Turning it on changes sign-up for everyone (people must click a link before they can sign in), so it is your call and your click: Supabase → Authentication → Sign In / Providers → Email → Confirm email.
 3. **Preview is missing four server settings that Production has**: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`, `CRON_SECRET`, `PUBLIC_BASE_URL`. Without them a preview saves the message but answers "Email is not set up here" (no lead email), and the freshness check reports "not configured". To test emails on a preview, add the first three to Preview yourself (they are secrets, so the assistant does not type them): Vercel → cuna → Settings → Environment Variables → Add Environment Variable → paste the name and value → Environments: tick Preview only → Save. If you would rather not put the service-role key on previews, skip this and test emails after merge with the flags still off for everyone but you.
 4. **Replies by email: DNS and Resend, waiting for your "go".** Nothing has been changed. The records and steps are in PR #56's description under "DNS and Resend steps". In short: add the domain `leads.hellocuna.com` in Resend, copy the four records Resend shows into GoDaddy (all on the `leads` subdomain; the Microsoft 365 mail records on the main domain are not touched), switch on Receiving, add a webhook to `https://hellocuna.com/api/inbound-email`, and put its signing secret in Vercel as `RESEND_WEBHOOK_SECRET` (your paste; it is a secret). Then `MESSAGING_INBOUND_DOMAIN=leads.hellocuna.com`, `MESSAGING_REPLY_BY_EMAIL=true`, `VITE_MESSAGING_REPLY_BY_EMAIL=true`, Preview first.
@@ -61,9 +61,9 @@ Files are in the scratchpad `~/Desktop/CUNA/cuna-security/` and are never commit
 |---|---|---|
 | Backup `backups/2026-12-07/` | done | 31 tables exported, row counts match |
 | `53-growth-test.sql` | run 2026-12-07 on Joseph's yes: 66 pass, 4 FAIL, rolled back | The whole of 53 plus 70 role checks in one transaction ending in ROLLBACK. The 4 failures are faults in the test, see Needs Joseph 1 |
-| `53-growth-test-v2.sql` | **waiting on Joseph** | The same test with the 4 faulty checks corrected (73 checks) |
-| `53-growth.sql` | **NOT applied** | Additive only. Tables: conversations, conversation_messages, conversation_reads, email_opt_outs, conversation_reports, listing_freshness. Functions: demand_buckets_public, start_conversation, send_message, mark_conversation_read, set_conversation_block, report_conversation, my_conversations, my_unread_conversations, admin_conversation_reports (no message text), admin_resolve_conversation_report, deliver_email_reply (service role), listings_verified |
-| `53-growth-verify.sql` | not run | Read-only check after applying |
+| `53-growth-test-v2.sql` | run 2026-12-07: 73 of 73 pass, rolled back | The same test with the 4 faulty checks corrected |
+| `53-growth.sql` | **APPLIED 2026-12-07. Do not re-run** | Additive only. Tables: conversations, conversation_messages, conversation_reads, email_opt_outs, conversation_reports, listing_freshness. Functions: demand_buckets_public, start_conversation, send_message, mark_conversation_read, set_conversation_block, report_conversation, my_conversations, my_unread_conversations, admin_conversation_reports (no message text), admin_resolve_conversation_report, deliver_email_reply (service role), listings_verified |
+| `53-growth-verify.sql` | run 2026-12-07, matched | RLS on all six tables; no table grant to signed-out visitors; signed-in people can write only their own email opt-out; 0 rows; admin count still 1. Its line F reads 2: those are the two neighborhood write-up functions from 49-ai.sql, not message text |
 | `53-growth-rollback.sql` | not run | Removes only what 53 created; for Joseph's use only |
 
 ## Checklist
@@ -77,11 +77,11 @@ States: todo · done · blocked.
 | 1.1 | Landing page at `/` for signed-out visitors; signed-in go to the chat | done | #55 |
 | 1.2 | Hero with the real Ask Cuna composer and three starters | done | #55 |
 | 1.3 | How it works, Why Cuna, brokers band, neighborhood grid, footer | done | #55 |
-| 1.4 | `/for-brokers` with live demand counts (buckets of 3+) | done, counts blocked on 53 | Shows the graceful line until `demand_buckets_public` exists |
+| 1.4 | `/for-brokers` with live demand counts (buckets of 3+) | done | Function is live; shows the graceful line until a saved-search group reaches 3 |
 | 1.5 | Pre-render `/` and `/for-brokers` with titles and descriptions | done | `scripts/prerender-static.mjs` |
 | 1.6 | Waiting text "Cuna running command" | done | #55 |
 | 1.7 | Landing PR: build, tests, 375px and desktop, preview SHA check | done | |
-| 2.1 | Messaging SQL | written, **blocked** | Needs Joseph 1 |
+| 2.1 | Messaging SQL | done | 53 applied 2026-12-07 |
 | 2.2 | "Message" on listing pages, listing cards and Ask Cuna listing cards | done | #56; tested against a local stand-in for the database, not the real one |
 | 2.3 | Inbox: list, thread, unread dots, bell; Leads links to the thread | done | Same limit |
 | 2.4 | Lead email to the poster, footer, unsubscribe | done | Tested with a fake mailer; no real email sent |
@@ -91,14 +91,14 @@ States: todo · done · blocked.
 | 2.8 | Stage 2 design doc `docs/messaging-web-listings.md` (not built) | done | In #56 |
 | 3.1 | Freshness check from the daily cron | done | #57; fake store and mailer only |
 | 3.2 | Admin poster review: email domain vs brokerage, free-mail flag | done | #57 |
-| 3.3 | "Verified" badge on listings and agent pages | done, blocked on 53 | No badge shows until `listings_verified` exists |
+| 3.3 | "Verified" badge on listings and agent pages | done | `listings_verified` is live; not yet looked at on the preview |
 | 3.4 | Report whether "Confirm email" is on in Supabase | done | It is OFF; not changed |
 | 3.5 | Verification PR | done | #57 |
 | 4.1 | Policy PR | done | #58, "Last updated: December 7, 2026", full text in the PR |
 
 ## Could not verify
 
-- Anything against the real database: 53 is not applied. Messaging, the demand counts and the badge were exercised only against a local stand-in and in tests.
+- The live app against the real database: 53 is applied and passed its role test, but messaging, the demand counts and the badge have not yet been exercised through the preview with a signed-in person.
 - That the server may change a listing's status to Off-market (the freshness check): depends on the service role's rights and the existing status triggers on `listings`.
 - Replies by email end to end, including whether Vercel hands the function the raw request body the signature check needs.
 - Real email delivery of lead and freshness emails (Preview lacks the server keys; nothing was sent).
@@ -110,7 +110,7 @@ States: todo · done · blocked.
 
 ## Exact next item
 
-Joseph answers Needs Joseph 1. Then: run the v2 test, read its report (must be 0 FAIL), apply `53-growth.sql`, run the verify script, and run each PR's smoke checklist on its preview.
+Run the smoke checklists in #55, #56 and #57 on their previews (the signed-in steps are Joseph's). Then Needs Joseph 2 onward.
 
 ## The prompt (copied verbatim)
 
