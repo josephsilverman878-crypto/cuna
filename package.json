@@ -8,6 +8,7 @@
     "build": "vite build && node scripts/prerender-neighborhoods.mjs",
     "preview": "vite preview",
     "test:ai": "node --test tests/ai-*.test.mjs",
+    "test:growth": "node --test tests/growth-*.test.mjs",
     "test:tz": "TZ=Asia/Tokyo node --test tests/nyTime.test.mjs && TZ=America/Los_Angeles node --test tests/nyTime.test.mjs && TZ=UTC node --test tests/nyTime.test.mjs"
   },
   "dependencies": {

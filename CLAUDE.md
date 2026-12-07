@@ -90,6 +90,26 @@ shifts down by one, so the next page starts a row late.
 `hasMore` is computed from the raw row count, before client-side filtering, so a
 page that filters down to fewer than 10 rows does not end the feed early.
 
+## Verification
+- Freshness check (behind LISTING_FRESHNESS_ENABLED, off in Production):
+  api/_freshness.js, run from the existing daily cron in
+  api/alerts-digest.js. Every 14 days the poster of an active listing gets
+  "Is this still available?" with signed Yes and No links
+  (api/listing-freshness.js). No answer in 4 days sets the listing
+  Off-market and tells the poster. It only ever moves active -> off_market,
+  or back to active when the poster taps Yes on a listing this check took
+  down. It never deletes, and never overrides a status the poster set.
+  State is in listing_freshness (53-growth.sql), written by the server only.
+- "Verified" badge: src/components/VerifiedBadge.jsx asks
+  listings_verified() (53-growth.sql). The database decides: approved poster,
+  live listing, address matched, no open flag, no unresolved report. Never
+  compute it in the browser, and never show it on a listing from the web.
+- /admin poster review also shows whether the email domain matches the
+  brokerage and flags free-mail addresses (src/lib/emailDomainCheck.js).
+  Information only. Approval stays a person's click.
+- Signed links in emails use api/_links.js. The key is LINK_SIGNING_SECRET,
+  or one derived from SUPABASE_SERVICE_ROLE_KEY. Server only.
+
 ## Hard rules
 - Never use a VITE_ prefix for secrets. Vite bakes those into the browser bundle.
   Server-side keys go in Vercel env vars and are read only inside /api/ functions.

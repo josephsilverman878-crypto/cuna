@@ -10,6 +10,7 @@ import { setLiked } from '../../lib/swipes'
 import { createSavedSearch } from '../../lib/savedSearches'
 import { EMPTY_FILTERS, normalizeFilters, describeFilters } from '../../lib/search'
 import { logAiAction } from '../../lib/aiActions'
+import VerifiedBadge from '../VerifiedBadge'
 import { WEB_LABEL, WEB_WARNING, stashSearch } from '../../lib/chat'
 import RequestTour from '../RequestTour'
 
@@ -58,6 +59,7 @@ function ListingCards({ card }) {
               <div className="ck-price">{money(l.price)}{l.listing_type === 'sale' ? '' : <span>/mo</span>}</div>
               <div className="ck-meta">{beds(l.bedrooms)} · {l.bathrooms} bath{l.sqft ? ` · ${Number(l.sqft).toLocaleString()} sq ft` : ''}</div>
               <div className="ck-meta ck-clip">{l.neighborhood || l.address}</div>
+              <VerifiedBadge listingId={l.id} size="sm" style={{ marginTop: '4px', alignSelf: 'flex-start' }} />
               {l.net_effective_price && <div className="ck-fine">{money(l.net_effective_price)}/mo net effective</div>}
               <div className="ck-actions">
                 {canAct && (
