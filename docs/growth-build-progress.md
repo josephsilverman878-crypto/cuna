@@ -1,0 +1,177 @@
+# Growth round — build progress
+
+Started 2026-12-07. This file is the record of the growth round (landing
+page, messaging, verification, policy): the prompt it follows (copied word
+for word), the checklist, the pull requests, the flags, and what needs
+Joseph. Earlier builds: `docs/audit-build-progress.md`,
+`docs/ai-build-progress.md`, `docs/chat-build-progress.md`; their rules
+still apply.
+
+## Where things stand (2026-12-07)
+
+- All four sections are built and each has an open pull request. **Nothing is merged.** Merging is Joseph's word only ("merge" and the PR number).
+- **The database script for this round (`53-growth.sql`) is NOT applied.** The backup is done, but running the rollback test brought up Supabase's "Potential issue detected" box, which is a confirmation prompt, so the build stopped there and it waits for Joseph. Until 53 is applied: the /for-brokers demand counts show the graceful "no counts yet" line, sending a message fails with an error line, no Verified badge appears, and the freshness check has no table to write to.
+- No Production flag was touched. Three flags were added in Vercel for **Preview only**.
+- No email was sent to anyone. No DNS or email-provider setting was changed.
+- The four branches were merged together locally as a trial (the trial branch was deleted): no conflicts, the build passes, `test:ai` 82/82, `test:growth` 30/30, 11 server routes (Vercel Hobby allows 12).
+
+## Pull requests
+
+| Section | Branch | PR | Preview | Commit checked |
+|---|---|---|---|---|
+| 1 Landing page (+ waiting text) | `feature/growth-landing` | [#55](https://github.com/josephsilverman878-crypto/cuna/pull/55) | https://cuna-eqwgm3g27-joseph-m-projects.vercel.app | dc523ca, Ready |
+| 2 Messaging (+ stage 2 design doc) | `feature/growth-messaging` | [#56](https://github.com/josephsilverman878-crypto/cuna/pull/56) | https://cuna-5ggzkwap1-joseph-m-projects.vercel.app | bf52508, Ready, built with the Preview flags |
+| 3 Verification | `feature/growth-verification` | [#57](https://github.com/josephsilverman878-crypto/cuna/pull/57) | https://cuna-njlckipu2-joseph-m-projects.vercel.app | 7cc8d73, Ready, built with the Preview flags |
+| 4 Policy | `docs/growth-policy` | [#58](https://github.com/josephsilverman878-crypto/cuna/pull/58) | https://cuna-htzfonze5-joseph-m-projects.vercel.app | c351b7d, Ready |
+
+Merge order when Joseph says so: apply 53 first, then #55, #57, and #56 together with #58. Each PR's description holds its own smoke checklist and its "could not verify" list.
+
+## Needs Joseph
+
+In the order to do it.
+
+1. **Supabase confirmation box (blocks everything in the database).** In Chrome, the Supabase SQL editor tab named "Untitled query" is showing "Potential issue detected" with Cancel and Run query. The query in that tab is `cuna-security/53-growth-test.sql`: it creates everything inside one transaction, runs 71 checks as each role, and ends in ROLLBACK, so nothing is kept. Say **"yes, run the 53 test"** in chat (or press Run query yourself). After that, in order, each in a new tab: read the report (must be 0 FAIL), apply `53-growth.sql` (the same box may appear), run `53-growth-verify.sql`. Limits of this test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST.
+2. **"Confirm email" is OFF in Supabase Authentication** (checked, not changed). Messaging asks for a verified email, and with this setting off every new account counts as verified the moment it signs up. Decide whether to turn it on. Turning it on changes sign-up for everyone (people must click a link before they can sign in), so it is your call and your click: Supabase → Authentication → Sign In / Providers → Email → Confirm email.
+3. **Preview is missing four server settings that Production has**: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`, `CRON_SECRET`, `PUBLIC_BASE_URL`. Without them a preview saves the message but answers "Email is not set up here" (no lead email), and the freshness check reports "not configured". To test emails on a preview, add the first three to Preview yourself (they are secrets, so the assistant does not type them): Vercel → cuna → Settings → Environment Variables → Add Environment Variable → paste the name and value → Environments: tick Preview only → Save. If you would rather not put the service-role key on previews, skip this and test emails after merge with the flags still off for everyone but you.
+4. **Replies by email: DNS and Resend, waiting for your "go".** Nothing has been changed. The records and steps are in PR #56's description under "DNS and Resend steps". In short: add the domain `leads.hellocuna.com` in Resend, copy the four records Resend shows into GoDaddy (all on the `leads` subdomain; the Microsoft 365 mail records on the main domain are not touched), switch on Receiving, add a webhook to `https://hellocuna.com/api/inbound-email`, and put its signing secret in Vercel as `RESEND_WEBHOOK_SECRET` (your paste; it is a secret). Then `MESSAGING_INBOUND_DOMAIN=leads.hellocuna.com`, `MESSAGING_REPLY_BY_EMAIL=true`, `VITE_MESSAGING_REPLY_BY_EMAIL=true`, Preview first.
+5. **Signed-in smoke checks.** Each PR has one checklist of at most 8 steps; the steps that need your sign-in are marked. The messaging ones only work after step 1.
+6. **A lawyer's read** of the policy text (PR #58) and of `docs/messaging-web-listings.md` (emailing agents who never signed up) before either goes live.
+7. **Merge**, by saying "merge" and the PR number. #58 goes with #56.
+8. **Production flags**, after merging and only on your word: `MESSAGING_ENABLED`, `VITE_MESSAGING_ENABLED`, `LISTING_FRESHNESS_ENABLED`.
+
+## Flags
+
+| Flag | Where it is read | Production | Preview | What it does |
+|---|---|---|---|---|
+| `MESSAGING_ENABLED` | server (`api/messages.js`, `api/inbound-email.js`) | not set (off) | `true`, added 2026-12-07 | Lead emails and the unsubscribe route answer; off means 404 |
+| `VITE_MESSAGING_ENABLED` | browser (`src/lib/messaging.js`) | not set (off) | `true`, added 2026-12-07 | Message buttons, Inbox, Messages tab, bell row |
+| `LISTING_FRESHNESS_ENABLED` | server (`api/_freshness.js`) | not set (off) | `true`, added 2026-12-07 | The 14-day "Is this still available?" check inside the daily cron |
+| `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL` | server and browser | not set | not set | After the DNS "go": replies go to a per-conversation address. Off: reply-to is the renter's own address and the email says so |
+| `MESSAGING_INBOUND_DOMAIN` | server | not set | not set | `leads.hellocuna.com`, after the DNS "go" |
+| `RESEND_WEBHOOK_SECRET` | server | not set | not set | Secret; Joseph adds it |
+| `LINK_SIGNING_SECRET` | server | not set | not set | Optional. Without it links are signed with a key derived from the service-role key |
+
+With every flag off the site is exactly the site before this round, plus the landing page (which has no flag).
+
+## Database changes
+
+Files are in the scratchpad `~/Desktop/CUNA/cuna-security/` and are never committed.
+
+| Script | State | What |
+|---|---|---|
+| Backup `backups/2026-12-07/` | done | 31 tables exported, row counts match |
+| `53-growth-test.sql` | **waiting on Joseph** (confirmation box) | The whole of 53 plus 71 role checks in one transaction ending in ROLLBACK |
+| `53-growth.sql` | **NOT applied** | Additive only. Tables: conversations, conversation_messages, conversation_reads, email_opt_outs, conversation_reports, listing_freshness. Functions: demand_buckets_public, start_conversation, send_message, mark_conversation_read, set_conversation_block, report_conversation, my_conversations, my_unread_conversations, admin_conversation_reports (no message text), admin_resolve_conversation_report, deliver_email_reply (service role), listings_verified |
+| `53-growth-verify.sql` | not run | Read-only check after applying |
+| `53-growth-rollback.sql` | not run | Removes only what 53 created; for Joseph's use only |
+
+## Checklist
+
+States: todo · done · blocked.
+
+| # | Item | State | Notes |
+|---|---|---|---|
+| 0.1 | This file, with the prompt | done | |
+| 0.2 | Report: branch `fix/polish-desktop`, PRs 50, 51, 52 | done | The branch holds one commit (48ccd79) that is already in main as PR #53 (c268e16); nothing left on it. PRs 50, 51 and 52 are already merged (9976d5c, e0c2c6d, c7167e8) |
+| 1.1 | Landing page at `/` for signed-out visitors; signed-in go to the chat | done | #55 |
+| 1.2 | Hero with the real Ask Cuna composer and three starters | done | #55 |
+| 1.3 | How it works, Why Cuna, brokers band, neighborhood grid, footer | done | #55 |
+| 1.4 | `/for-brokers` with live demand counts (buckets of 3+) | done, counts blocked on 53 | Shows the graceful line until `demand_buckets_public` exists |
+| 1.5 | Pre-render `/` and `/for-brokers` with titles and descriptions | done | `scripts/prerender-static.mjs` |
+| 1.6 | Waiting text "Cuna running command" | done | #55 |
+| 1.7 | Landing PR: build, tests, 375px and desktop, preview SHA check | done | |
+| 2.1 | Messaging SQL | written, **blocked** | Needs Joseph 1 |
+| 2.2 | "Message" on listing pages, listing cards and Ask Cuna listing cards | done | #56; tested against a local stand-in for the database, not the real one |
+| 2.3 | Inbox: list, thread, unread dots, bell; Leads links to the thread | done | Same limit |
+| 2.4 | Lead email to the poster, footer, unsubscribe | done | Tested with a fake mailer; no real email sent |
+| 2.5 | Reply by email: inbound webhook (built, off), DNS and steps shown | done, waits for "go" | Needs Joseph 4 |
+| 2.6 | Limits; block and report; reports in /admin | done | Limits live in 53 |
+| 2.7 | Messaging PR | done | #56 |
+| 2.8 | Stage 2 design doc `docs/messaging-web-listings.md` (not built) | done | In #56 |
+| 3.1 | Freshness check from the daily cron | done | #57; fake store and mailer only |
+| 3.2 | Admin poster review: email domain vs brokerage, free-mail flag | done | #57 |
+| 3.3 | "Verified" badge on listings and agent pages | done, blocked on 53 | No badge shows until `listings_verified` exists |
+| 3.4 | Report whether "Confirm email" is on in Supabase | done | It is OFF; not changed |
+| 3.5 | Verification PR | done | #57 |
+| 4.1 | Policy PR | done | #58, "Last updated: December 7, 2026", full text in the PR |
+
+## Could not verify
+
+- Anything against the real database: 53 is not applied. Messaging, the demand counts and the badge were exercised only against a local stand-in and in tests.
+- That the server may change a listing's status to Off-market (the freshness check): depends on the service role's rights and the existing status triggers on `listings`.
+- Replies by email end to end, including whether Vercel hands the function the raw request body the signature check needs.
+- Real email delivery of lead and freshness emails (Preview lacks the server keys; nothing was sent).
+- Signed-in behaviour on the previews (needs Joseph's sign-in).
+
+## Session notes
+
+- 2026-12-07: built sections 1 to 4, opened #55 to #58, added the three Preview-only flags, pushed one empty commit to each of the messaging and verification branches so their previews rebuilt with the flags. Writes outside git: the three Vercel Preview variables; one real question sent to Ask Cuna on the landing preview while testing the composer. Database: two read-only queries, no writes.
+
+## Exact next item
+
+Joseph answers Needs Joseph 1. Then: read the 53 test report, apply `53-growth.sql`, run the verify script, and run each PR's smoke checklist on its preview.
+
+## The prompt (copied verbatim)
+
+```text
+Build Cuna's growth round: landing page, messaging, verification. Read CLAUDE.md, ~/Desktop/CUNA/cuna-security/HANDOFF.md, docs/chat-build-progress.md and docs/audit-build-progress.md first and follow their rules, except where this message expands them. Work through as much as you can without stopping for routine questions.
+
+=== PERMISSIONS ===
+I explicitly allow you to:
+- Create branches, commit, push, and open pull requests. One PR per section below.
+- Run ADDITIVE SQL in Supabase (create table/column/index/function/policy), only after a backup export per HANDOFF.md and a role-simulation test in the SQL editor ending in ROLLBACK. State the limits of that test method each time.
+- Add new env vars in Vercel for Preview only, to test flagged features on previews.
+I do NOT allow, without my explicit command in chat:
+- Merging anything. I will say "merge" and the PR number.
+- Turning any flag on for Production.
+- Emailing real people. On previews, send only to INQUIRY_TEST_RECIPIENT.
+- Any SQL that drops, deletes, truncates, renames or rewrites existing data.
+- Changing DNS records, email-provider settings, or who is admin. For DNS and email setup, show me the exact records and steps and wait for my "go".
+- Committing any secret.
+- If a security check (2FA, password, confirmation prompt, permission error) blocks you, stop and ask me. Don't route around it.
+
+=== HOW TO WORK ===
+1. Create docs/growth-build-progress.md: this prompt copied in full, a checklist, and a "Needs Joseph" section. Update and commit it after each finished item.
+2. If something needs me, don't stop: mark it blocked, put the exact question or click-by-click steps in "Needs Joseph", and continue.
+3. Before a PR: npm run build passes, tests pass, works at 375px and full-width desktop, no console errors. Verify the preview's commit SHA before trusting any preview test.
+4. Each PR description: what changed, SQL applied, env vars and flags added, and one smoke checklist of at most 8 steps marking steps that need my sign-in. Say plainly what you could not verify.
+5. Brand: terracotta #C4714A, sand #F5F0E8, Cormorant Garamond + DM Sans. The assistant is called "Cuna"; the entry point is "Ask Cuna". Fair-housing rules apply to all copy.
+
+=== 1. LANDING PAGE ===
+Signed-out visitors see it at /. Signed-in users go straight to the chat.
+- Hero: a headline along the lines of "Tell Cuna what you're looking for", the real Ask Cuna composer under it, and three starter prompts.
+- How it works, three steps: describe your place; Cuna searches its own listings and the web; message the agent and get alerts for new matches.
+- Why Cuna: one search instead of many sites, an AI that does the legwork, screened posters.
+- For brokers and owners: "Post free. Leads land in your inbox.", linking to a /for-brokers page that shows live demand counts from the existing demand function (only buckets of 3 or more; a graceful line when there are none).
+- Neighborhood grid linking to the existing neighborhood pages.
+- Footer: Help, Terms, Privacy, contact.
+- Don't promise inventory Cuna doesn't have. The honest pitch: Cuna searches everywhere and alerts you when a match appears.
+- Pre-render the landing and /for-brokers pages the way neighborhood pages are, with titles and descriptions for search engines.
+
+=== 2. MESSAGING (behind MESSAGING_ENABLED / VITE_MESSAGING_ENABLED: off in Production, on for Preview) ===
+Stage 1, Cuna listings only:
+- "Message" on listing pages, listing cards and Ask Cuna listing cards. Sign-in and a verified email required. Starts or opens a conversation tied to that listing.
+- Inbox for renters and posters: conversation list, thread view, unread dots, bell notification. The posters' Leads page links to the thread.
+- Each new message to a poster also sends an email: subject "New lead from Cuna: [beds] at [address]", the message, a button to answer on Cuna, and the line "Reply to this email, or answer on Cuna." Footer: Cuna LLC, 433 Broadway, New York, NY 10013, and an unsubscribe link for these emails.
+- Replies by email flow back into the thread through an inbound-email webhook: a per-conversation reply address on a leads subdomain, signed token, sender checked, quoted text and signatures stripped. Work out what our email provider needs for inbound mail and a separate sending subdomain (leads.hellocuna.com), show me the DNS records and steps, and wait for my "go". Until that's set up, behind a second flag, the email's reply-to is the renter's own address and the email says so, as tour requests do today.
+- Limits: reuse the tour-request limits (10 an hour, 3 per listing a day). Block and report on any conversation; reports show in /admin.
+- Privacy: only the two people in a conversation can read it (RLS). No admin screen showing message text.
+- Tables: conversations, messages, read state, email opt-outs.
+Stage 2, design doc only (docs/messaging-web-listings.md): messaging agents of listings found on the web. Cover: only using an address from a page that names that agent; showing the renter the source and requiring confirmation before sending; checking deliverability and handling bounces; treating a first reply as confirming the address; a permanent do-not-contact list; anti-spam requirements for email to people who never signed up. No scraping of listing sites. Don't build it.
+
+=== 3. VERIFICATION ===
+- Freshness check, behind LISTING_FRESHNESS_ENABLED (off in Production): every 14 days the poster gets an email "Is this still available?" with one-tap Yes and No links (signed tokens). No answer in 4 days sets the listing Off-market and notifies the poster. Run it from the existing daily cron route, not a new cron.
+- Admin poster review: show whether the poster's email domain matches their brokerage, and flag free-mail addresses, beside the existing license check. Information only; I still approve.
+- "Verified" badge on listings and agent pages when the poster is approved and the listing passed its checks (address matched, not flagged, no unresolved report). A short explanation on tap. Web listings never get it.
+- Check whether "Confirm email" is on in Supabase Authentication and tell me. Don't change it.
+
+=== 4. POLICY (its own PR) ===
+Update Privacy and Terms for messaging (the Terms currently say Cuna has no messaging), the freshness emails and the Verified badge, with a new "Last updated" date. Put the full text in the PR description. It merges together with the messaging PR, on my word.
+
+=== ALSO ===
+- The chat's waiting text still reads "Cuna is thinking". Change it to "Cuna running command"; keep the specific status lines. Put it in the landing-page PR.
+- Tell me what is on the branch fix/polish-desktop, and whether PRs 50, 51 and 52 still merge cleanly.
+
+=== WHEN YOU STOP ===
+Update docs/growth-build-progress.md, commit and push, and give me: the PRs with their preview links, the smoke checklists, what you could not verify, the "Needs Joseph" list in the order to do it, and the exact next item.
+```
