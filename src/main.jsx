@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import './index.css'
 
 import Landing from './pages/Landing'
+import ForBrokers from './pages/ForBrokers'
 import Login from './pages/Login'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
@@ -42,6 +43,14 @@ import Neighborhood from './pages/Neighborhood'
 import AuthCallback from './pages/AuthCallback'
 import Application from './pages/Application'
 
+// True when this browser holds a Supabase sign-in (the auth token key).
+function hasStoredSession() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) if (/^sb-.*-auth-token/.test(localStorage.key(i) || '')) return true
+  } catch { /* storage blocked: treat as signed out */ }
+  return false
+}
+
 function ProtectedRoute({ children, role }) {
   const { user, profile, loading } = useAuth()
   const location = useLocation()
@@ -56,9 +65,12 @@ function AppRoutes() {
   const { user, profile, loading } = useAuth()
   const location = useLocation()
 
+  // A visitor with no stored sign-in gets the landing page at once, without
+  // a spinner first, so it takes over from the pre-rendered page smoothly.
+  if (loading && location.pathname === '/' && !hasStoredSession()) return <Landing />
   if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
 
-  const publicPaths = ['/reset-password', '/terms', '/privacy', '/new-to-ny', '/new-to-ny/classic', '/new-to-ny/results', '/help', '/market', '/neighborhoods', '/auth/callback']
+  const publicPaths = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/new-to-ny/classic', '/new-to-ny/results', '/help', '/market', '/neighborhoods', '/auth/callback']
   const publicPrefixes = ['/listing/', '/agent/', '/building/', '/neighborhoods/']
   if (user && !profile && !publicPaths.includes(location.pathname) && !publicPrefixes.some(p => location.pathname.startsWith(p))) {
     return <CompleteProfile />
@@ -69,8 +81,11 @@ function AppRoutes() {
       <Route path="/" element={
         user
           ? (profile?.role === 'renter' ? <Navigate to="/feed" /> : <Navigate to="/dashboard" />)
-          : (CHAT_ENABLED ? <AskCuna /> : <Landing />)
+          : <Landing />
       } />
+      {/* The full chat for a visitor (the landing page's composer sends here). */}
+      <Route path="/ask" element={CHAT_ENABLED ? <AskCuna /> : <Navigate to="/new-to-ny" replace />} />
+      <Route path="/for-brokers" element={<ForBrokers />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={user ? <Navigate to="/" /> : <Register />} />
       <Route path="/register/pro" element={user ? <Navigate to="/" /> : <RegisterPro />} />
