@@ -10,7 +10,7 @@ still apply.
 ## Where things stand (2026-12-07)
 
 - All four sections are built and each has an open pull request. **Nothing is merged.** Merging is Joseph's word only ("merge" and the PR number).
-- **The database script for this round (`53-growth.sql`) is NOT applied.** The backup is done, but running the rollback test brought up Supabase's "Potential issue detected" box, which is a confirmation prompt, so the build stopped there and it waits for Joseph. Until 53 is applied: the /for-brokers demand counts show the graceful "no counts yet" line, sending a message fails with an error line, no Verified badge appears, and the freshness check has no table to write to.
+- **The database script for this round (`53-growth.sql`) is NOT applied.** The backup is done, but its rollback test ran on Joseph's yes and reported 4 failed checks out of 70 (all four are faults in the test, not in 53), so nothing was applied. A corrected test waits for Joseph's word. Until 53 is applied: the /for-brokers demand counts show the graceful "no counts yet" line, sending a message fails with an error line, no Verified badge appears, and the freshness check has no table to write to.
 - No Production flag was touched. Three flags were added in Vercel for **Preview only**.
 - No email was sent to anyone. No DNS or email-provider setting was changed.
 - The four branches were merged together locally as a trial (the trial branch was deleted): no conflicts, the build passes, `test:ai` 82/82, `test:growth` 30/30, 11 server routes (Vercel Hobby allows 12).
@@ -30,7 +30,7 @@ Merge order when Joseph says so: apply 53 first, then #55, #57, and #56 together
 
 In the order to do it.
 
-1. **Supabase confirmation box (blocks everything in the database).** In Chrome, the Supabase SQL editor tab named "Untitled query" is showing "Potential issue detected" with Cancel and Run query. The query in that tab is `cuna-security/53-growth-test.sql`: it creates everything inside one transaction, runs 71 checks as each role, and ends in ROLLBACK, so nothing is kept. Say **"yes, run the 53 test"** in chat (or press Run query yourself). After that, in order, each in a new tab: read the report (must be 0 FAIL), apply `53-growth.sql` (the same box may appear), run `53-growth-verify.sql`. Limits of this test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST.
+1. **The 53 rollback test ran and did not pass: 66 of 70 checks passed, 4 failed. It was rolled back; nothing was kept and 53 is still NOT applied.** All four failures trace to the test script, not to 53: three read a result inside the same statement that made the change, so they saw the state from before it (checks 24, 28, 51), and one counted two older, unrelated admin functions from 49-ai.sql that hold neighborhood write-up text (check 68). A corrected test is at `cuna-security/53-growth-test-v2.sql` (73 checks; `53-growth.sql` is unchanged). Say **"run the v2 test"** in chat: it goes in a new SQL tab, the same "Potential issue detected" box will appear, and it ends in ROLLBACK. Only if it reports 0 FAIL does 53 get applied, then verified, each in a new tab. Limits of this test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST.
 2. **"Confirm email" is OFF in Supabase Authentication** (checked, not changed). Messaging asks for a verified email, and with this setting off every new account counts as verified the moment it signs up. Decide whether to turn it on. Turning it on changes sign-up for everyone (people must click a link before they can sign in), so it is your call and your click: Supabase → Authentication → Sign In / Providers → Email → Confirm email.
 3. **Preview is missing four server settings that Production has**: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`, `CRON_SECRET`, `PUBLIC_BASE_URL`. Without them a preview saves the message but answers "Email is not set up here" (no lead email), and the freshness check reports "not configured". To test emails on a preview, add the first three to Preview yourself (they are secrets, so the assistant does not type them): Vercel → cuna → Settings → Environment Variables → Add Environment Variable → paste the name and value → Environments: tick Preview only → Save. If you would rather not put the service-role key on previews, skip this and test emails after merge with the flags still off for everyone but you.
 4. **Replies by email: DNS and Resend, waiting for your "go".** Nothing has been changed. The records and steps are in PR #56's description under "DNS and Resend steps". In short: add the domain `leads.hellocuna.com` in Resend, copy the four records Resend shows into GoDaddy (all on the `leads` subdomain; the Microsoft 365 mail records on the main domain are not touched), switch on Receiving, add a webhook to `https://hellocuna.com/api/inbound-email`, and put its signing secret in Vercel as `RESEND_WEBHOOK_SECRET` (your paste; it is a secret). Then `MESSAGING_INBOUND_DOMAIN=leads.hellocuna.com`, `MESSAGING_REPLY_BY_EMAIL=true`, `VITE_MESSAGING_REPLY_BY_EMAIL=true`, Preview first.
@@ -60,7 +60,8 @@ Files are in the scratchpad `~/Desktop/CUNA/cuna-security/` and are never commit
 | Script | State | What |
 |---|---|---|
 | Backup `backups/2026-12-07/` | done | 31 tables exported, row counts match |
-| `53-growth-test.sql` | **waiting on Joseph** (confirmation box) | The whole of 53 plus 71 role checks in one transaction ending in ROLLBACK |
+| `53-growth-test.sql` | run 2026-12-07 on Joseph's yes: 66 pass, 4 FAIL, rolled back | The whole of 53 plus 70 role checks in one transaction ending in ROLLBACK. The 4 failures are faults in the test, see Needs Joseph 1 |
+| `53-growth-test-v2.sql` | **waiting on Joseph** | The same test with the 4 faulty checks corrected (73 checks) |
 | `53-growth.sql` | **NOT applied** | Additive only. Tables: conversations, conversation_messages, conversation_reads, email_opt_outs, conversation_reports, listing_freshness. Functions: demand_buckets_public, start_conversation, send_message, mark_conversation_read, set_conversation_block, report_conversation, my_conversations, my_unread_conversations, admin_conversation_reports (no message text), admin_resolve_conversation_report, deliver_email_reply (service role), listings_verified |
 | `53-growth-verify.sql` | not run | Read-only check after applying |
 | `53-growth-rollback.sql` | not run | Removes only what 53 created; for Joseph's use only |
@@ -109,7 +110,7 @@ States: todo · done · blocked.
 
 ## Exact next item
 
-Joseph answers Needs Joseph 1. Then: read the 53 test report, apply `53-growth.sql`, run the verify script, and run each PR's smoke checklist on its preview.
+Joseph answers Needs Joseph 1. Then: run the v2 test, read its report (must be 0 FAIL), apply `53-growth.sql`, run the verify script, and run each PR's smoke checklist on its preview.
 
 ## The prompt (copied verbatim)
 
