@@ -35,7 +35,7 @@ export default function Terms() {
       <div style={{ maxWidth: '680px', margin: '0 auto', padding: '24px' }}>
         <div className="card">
           <p style={{ fontSize: '13px', color: 'var(--warm-gray)', marginBottom: '20px' }}>
-            Last updated: November 30, 2026
+            Last updated: December 7, 2026
           </p>
 
           <P>
@@ -56,7 +56,8 @@ export default function Terms() {
             whether renting or buying) with people offering homes for rent or sale ("Posters"),
             including licensed real estate agents, brokerages and owners. Renters browse listings and,
             when they want to see one or know more, send a tour request or a question that Cuna emails
-            to the Poster. Renters can save listings and searches and be told when something changes,
+            to the Poster, or, where messaging is switched on, write to the Poster in a conversation
+            on Cuna (Section 5A). Renters can save listings and searches and be told when something changes,
             and may keep an optional rental application to share with a Poster when they choose.
             Cuna also publishes pages built from public records: building pages, neighborhood pages,
             market data and the optional "New to NY" neighborhood guide.
@@ -65,7 +66,7 @@ export default function Terms() {
           <UL>
             <li>Is <strong>not a party</strong> to any lease, rental agreement, or transaction between Renters and Posters;</li>
             <li>Does <strong>not</strong> act as a real estate broker, agent, or salesperson through the Service, and does not represent any user in any transaction;</li>
-            <li>Does <strong>not</strong> verify, inspect, or guarantee any listing, apartment, price, fee, availability, or the identity or conduct of any user, beyond the licence check described in Section 4;</li>
+            <li>Does <strong>not</strong> verify, inspect, or guarantee any listing, apartment, price, fee, availability, or the identity or conduct of any user, beyond the licence check described in Section 4 and the listing checks behind the "Verified" badge described in Section 4A, neither of which is a guarantee;</li>
             <li>Does <strong>not</strong> collect rent, deposits, or fees on behalf of any Poster, never asks you to pay anything through the Service, and charges no application fee;</li>
             <li>Is <strong>not</strong> a tenant-screening company or consumer reporting agency: a rental application on Cuna is information a Renter chose to write down and share, not a report Cuna prepared or verified.</li>
           </UL>
@@ -120,13 +121,31 @@ export default function Terms() {
             <li><strong>If a Renter shares a rental application with you</strong>, you will use it only to evaluate that Renter for that home, keep it confidential, not copy or forward it beyond the people who need it for that decision, delete any copies when the decision is made, and never use it to discriminate on any ground protected by law, including lawful source of income;</li>
             <li><strong>You will keep each listing's status current</strong> — Active, In contract, Rented, Off-market or De-listed — and change it as soon as the facts change. Listings cannot be deleted: De-listed is the final state, and every listing remains viewable at its own link with its status, the date it changed, its days on market and its last price change;</li>
             <li>Open house times you post are public. You will keep them accurate and cancel any that will not take place; cancelled times stay on record, marked cancelled;</li>
-            <li>You will use the contact details a Renter sends you in a tour request or a question only to respond to that request or question.</li>
+            <li>You will use the contact details a Renter sends you in a tour request or a question, and anything a Renter writes to you in a message, only to respond to that Renter about that home;</li>
+            <li><strong>You will answer Cuna's availability check.</strong> Where it is switched on, Cuna emails you every 14 days for each Active listing to ask whether it is still available, with a Yes link and a No link. Yes keeps the listing Active. No sets it to Off-market. If you do not answer within 4 days, Cuna sets the listing to Off-market and emails you to say so. Nothing is deleted, and you can set the listing back to Active from your dashboard at any time. Anyone who has the email can use its links, so do not forward it. The check does not replace your duty to keep the status current yourself.</li>
           </UL>
           <P>
             Cuna provides fields for disclosing fees (such as security deposit, application fee, and
             move-in fees) as a convenience. <strong>Providing these fields does not constitute legal
             advice, and completing them does not guarantee your compliance with the FARE Act or any
             other law.</strong> You are responsible for your own compliance.
+          </P>
+
+          <H>4A. The "Verified" Badge</H>
+          <P>
+            A listing on Cuna may show a "Verified" badge. It appears only when all of these are
+            true at that moment: a Cuna administrator has approved the Poster's account as described
+            in Section 4; the listing is Active or In contract; its address matched New York City's
+            address records when it was posted; it has no open flag from our automatic checks; and
+            it has no unresolved report. The badge is worked out again each time a page asks, so it
+            can disappear, for example while a report is being looked at.
+          </P>
+          <P>
+            <strong>The badge is not a guarantee.</strong> It does not mean Cuna inspected the home,
+            confirmed the price, fees, availability or condition, or vouches for the Poster's
+            conduct. Section 1 still applies to a Verified listing. See a home in person before you
+            pay anything. Homes that Ask Cuna finds on other websites never carry the badge. A
+            Poster has no right to the badge, and Cuna may change what it requires.
           </P>
 
           <H>5. Renter Responsibilities, Tour Requests and Questions</H>
@@ -151,6 +170,24 @@ export default function Terms() {
             tour requests and questions from one account in an hour, or more than 3 for the same
             listing in a day. A request over the limit is refused and nothing is sent.
           </P>
+
+          <H>5A. Messages</H>
+          <P>
+            Where messaging is switched on, a Renter can write to the Poster of a listing on Cuna
+            from the "Message" button, and the two of them can carry on that conversation in their
+            Cuna inboxes. A conversation is about one listing, between one Renter and that
+            listing's Poster. Only a Renter can start one. You need to be signed in with a
+            confirmed email address. Messaging may be switched on or off at any time.
+          </P>
+          <UL>
+            <li><strong>Who can read a conversation.</strong> The two people in it. Cuna does not show message text on any administrator screen and does not read conversations as a matter of course. The Privacy Policy says when the people who operate the Service could access stored messages.</li>
+            <li><strong>Emails about messages.</strong> When someone writes to you, Cuna also emails you the message, with a link to answer on Cuna. You can switch these emails off from the link in any of them or on your profile; messages still reach your Cuna inbox.</li>
+            <li><strong>Replying by email.</strong> You can answer on Cuna or by replying to the email. Until replies by email are routed through Cuna, a reply by email goes directly to the other person's own email address, outside Cuna, so they see your email address and the reply does not appear in the conversation; the email and the app say which applies. Where replies by email are routed through Cuna, your reply is added to the conversation after we remove the quoted earlier text and your signature as well as we can. Check that what was added is what you meant.</li>
+            <li><strong>Limits.</strong> Until the other person has answered you, you can send at most 10 messages in an hour across all conversations and at most 3 a day about the same listing; there is also an overall hourly limit. A message over a limit is refused.</li>
+            <li><strong>Block and report.</strong> Either person can block a conversation, which stops both from sending in it, and can report it to Cuna with a reason. We see who was reported, the listing, your reason and your note, not the messages. We may suspend or close an account on the strength of reports.</li>
+            <li><strong>Your responsibilities.</strong> What you write is yours and Section 8 applies to it. Posters must follow fair housing law in every message exactly as in a listing. Never send money, or bank, card or identity details, in a message or because of one, before you have independently confirmed who you are dealing with. Cuna never asks for payment in a message.</li>
+            <li><strong>Not a record you can rely on us to keep.</strong> A conversation is removed when either account or the listing is removed. Keep your own copy of anything you need.</li>
+          </UL>
 
           <H>6. Neighborhood Guide, Building, Market and Neighborhood Pages, Public Data and Estimates</H>
           <P>
@@ -213,12 +250,13 @@ export default function Terms() {
           <UL>
             <li>Post false, misleading, discriminatory, or unlawful content, including listings that violate fair housing laws;</li>
             <li>Advertise a property you are not authorized to advertise;</li>
-            <li>Harass, threaten, or abuse other users, including in a tour request, a question, a listing, an open house time, or in email replies that begin with a tour request or question;</li>
-            <li>Use tour requests or questions, or the contact details received through them, to send spam or unsolicited commercial messages, or try to get around the sending limits;</li>
+            <li>Harass, threaten, or abuse other users, including in a tour request, a question, a message, a listing, an open house time, or in email replies that begin with a tour request, question or message;</li>
+            <li>Use tour requests, questions or messages, or the contact details received through them, to send spam or unsolicited commercial messages, to advertise anything other than the home the conversation is about, or try to get around the sending limits;</li>
             <li>Scrape, copy, or harvest data, listings, or user information from the Service;</li>
             <li>Use photos, descriptions or details from another Poster's listing, or post a listing for a home you do not control;</li>
             <li>Use a rental application a Renter shared with you for anything other than evaluating that Renter for that home, or keep it after the decision;</li>
-            <li>Report a listing you know to be accurate, or use reports to harass a Poster;</li>
+            <li>Report a listing you know to be accurate or a conversation you know to be innocent, or use reports or blocks to harass anyone;</li>
+            <li>Answer Cuna's availability check untruthfully, or keep a home marked Active after it is no longer available;</li>
             <li>Attempt to circumvent security measures, access other users' accounts, or interfere with the operation of the Service;</li>
             <li>Impersonate any person or misrepresent your affiliation with any person or entity;</li>
             <li>Use the Service for any purpose other than seeking or offering homes to rent or buy.</li>
@@ -231,7 +269,7 @@ export default function Terms() {
           <H>9. Content You Submit</H>
           <P>
             You retain ownership of the content you submit to the Service (listings, photos,
-            descriptions, open house times, tour-request messages, questions, profile information). By submitting content, you
+            descriptions, open house times, tour-request messages, questions, messages, profile information). By submitting content, you
             grant Cuna a non-exclusive, worldwide, royalty-free license to host, store, display, and
             distribute that content as needed to operate and promote the Service.
           </P>
@@ -243,7 +281,9 @@ export default function Terms() {
           <H>10. Third-Party Services and Content</H>
           <P>
             The Service is built on third-party infrastructure (hosting, database, sign-in, email
-            delivery, a scheduled job for summary emails, maps and address lookups, and fonts), named
+            delivery and, where replies by email are routed through Cuna, email receiving, a
+            scheduled job for summary emails and availability checks, maps and address lookups, and
+            fonts), named
             in the Privacy Policy, and reads public datasets from New York City and New York State
             for maps, verification checks and the building, market and neighborhood pages. If sign-in
             with Google or Apple is offered, your use of it is also subject to their terms. The Service links to outside sites,
