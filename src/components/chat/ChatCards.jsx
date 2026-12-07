@@ -12,6 +12,7 @@ import { EMPTY_FILTERS, normalizeFilters, describeFilters } from '../../lib/sear
 import { logAiAction } from '../../lib/aiActions'
 import { WEB_LABEL, WEB_WARNING, stashSearch } from '../../lib/chat'
 import RequestTour from '../RequestTour'
+import MessageButton from '../MessageButton'
 
 // The cards Ask Cuna shows inside a chat. Every card is built by the server
 // from Cuna's own rows (or, for web finds, from a link that came back in
@@ -64,6 +65,7 @@ function ListingCards({ card }) {
                   <>
                     <button type="button" className="ck-chip" onClick={() => addLocalCard({ type: 'action', action: 'save_listing', listing: l })}><Heart size={14} aria-hidden="true" /> Save</button>
                     <button type="button" className="ck-chip ck-chip-strong" onClick={() => addLocalCard({ type: 'action', action: 'tour_request', listing: l, message: '' })}><CalendarCheck size={14} aria-hidden="true" /> Request a tour</button>
+                    <MessageButton listing={l} className="ck-chip" iconSize={14} />
                   </>
                 )}
                 <Link to={`/listing/${l.id}`} className="ck-chip">Open listing</Link>

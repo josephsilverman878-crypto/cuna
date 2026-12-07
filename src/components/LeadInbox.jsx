@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Mail, Phone, ExternalLink, RefreshCw, Inbox, AlertTriangle } from 'lucide-react'
+import { Mail, Phone, ExternalLink, RefreshCw, Inbox, AlertTriangle, MessageCircle } from 'lucide-react'
 import EmptyState, { IconBadge } from './EmptyState'
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
+import { MESSAGING_ON, myConversations } from '../lib/messaging'
 import { fetchLeads, setLeadStatus, LEAD_STATUSES, leadStatusLabel, mailtoFor } from '../lib/leads'
 import { documentUrl, documentLabel } from '../lib/applications'
 import { ListingListSkeleton } from './Skeleton'
@@ -37,8 +38,26 @@ export default function LeadInbox({ compact = false }) {
   const [kind, setKind] = useState('all')
   const [listingFilter, setListingFilter] = useState('all')
   const [busy, setBusy] = useState(null)
+  // Conversations on the poster's listings (messaging). A lead links to the
+  // conversation with the same person about the same listing, when there is one.
+  const [conversations, setConversations] = useState([])
 
   useEffect(() => { load() }, [])
+  useEffect(() => {
+    if (!MESSAGING_ON) return
+    myConversations().then(({ data, error }) => {
+      if (error) { console.error('Conversations failed:', error); return }
+      setConversations(Array.isArray(data) ? data : [])
+    })
+  }, [])
+
+  function conversationFor(lead) {
+    const name = (lead.renter_name || '').trim().toLowerCase()
+    if (!name) return null
+    const hits = conversations.filter(c => c.listing_id === lead.listing_id && (c.other_name || '').trim().toLowerCase() === name)
+    return hits.length === 1 ? hits[0] : null
+  }
+  const unreadConversations = conversations.filter(c => c.unread).length
 
   async function load() {
     setFailed(false)
@@ -102,6 +121,19 @@ export default function LeadInbox({ compact = false }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      {MESSAGING_ON && conversations.length > 0 && (
+        <button type="button" onClick={() => navigate('/inbox')} className="card" style={{
+          padding: '14px 18px', display: 'flex', alignItems: 'center', gap: '12px', border: 'none', cursor: 'pointer',
+          textAlign: 'left', width: '100%',
+        }}>
+          <MessageCircle size={18} color="var(--terracotta)" aria-hidden="true" />
+          <span style={{ flex: 1, fontSize: '14px', color: 'var(--charcoal)' }}>
+            <strong>{conversations.length === 1 ? '1 conversation' : `${conversations.length} conversations`}</strong>
+            {unreadConversations > 0 ? ` · ${unreadConversations} with a new message` : ''}
+          </span>
+          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)' }}>Open messages</span>
+        </button>
+      )}
       <div className="scroll-row" style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
         <button onClick={() => setStatus('open')} style={pill(status === 'open')}>Open ({counts.open})</button>
         {LEAD_STATUSES.map(s => (
@@ -220,6 +252,12 @@ export default function LeadInbox({ compact = false }) {
                   {LEAD_STATUSES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
                 </select>
               </label>
+              {conversationFor(lead) && (
+                <button type="button" className="btn-ghost" onClick={() => navigate('/inbox/' + conversationFor(lead).id)}
+                  style={{ fontSize: '12px', padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <MessageCircle size={12} /> Open conversation
+                </button>
+              )}
               {mailto && (
                 <a href={mailto} className="btn-ghost" style={{ fontSize: '12px', padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}>
                   Reply by email <ExternalLink size={12} />

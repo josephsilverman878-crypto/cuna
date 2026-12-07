@@ -41,6 +41,8 @@ import Neighborhoods from './pages/Neighborhoods'
 import Neighborhood from './pages/Neighborhood'
 import AuthCallback from './pages/AuthCallback'
 import Application from './pages/Application'
+import Inbox from './pages/Inbox'
+import { MESSAGING_ON } from './lib/messaging'
 
 function ProtectedRoute({ children, role }) {
   const { user, profile, loading } = useAuth()
@@ -130,6 +132,9 @@ function AppRoutes() {
       <Route path="/bulk" element={
         <ProtectedRoute role="poster"><BulkUpload /></ProtectedRoute>
       } />
+
+      {MESSAGING_ON && <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />}
+      {MESSAGING_ON && <Route path="/inbox/:id" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />}
 
       <Route path="/matches" element={<Navigate to="/history" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />

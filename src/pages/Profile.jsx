@@ -5,6 +5,7 @@ import BottomNav from '../components/BottomNav'
 import SavedSearchesCard from '../components/SavedSearchesCard'
 import AssistantActivity from '../components/AssistantActivity'
 import ChatHistoryCard from '../components/chat/ChatHistoryCard'
+import MessageEmailsCard from '../components/MessageEmailsCard'
 import toast from 'react-hot-toast'
 import { LogOut, Save, ExternalLink, MapPin } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -375,6 +376,8 @@ export default function Profile() {
             </div>
           </div>
         )}
+
+        <MessageEmailsCard userId={user?.id} />
 
         <ChatHistoryCard />
 

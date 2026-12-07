@@ -211,6 +211,40 @@ server-side only. Don't add a third model endpoint.
   Cuna". Never write "Cuna's assistant" in anything a person can read.
 - State of the build: docs/chat-build-progress.md.
 
+## Messaging (behind MESSAGING_ENABLED / VITE_MESSAGING_ENABLED)
+A renter and the poster of a Cuna listing write to each other at /inbox.
+One conversation per renter per listing; only a renter can start one.
+
+- Tables (53-growth.sql): conversations, conversation_messages,
+  conversation_reads, email_opt_outs, conversation_reports. The message table
+  is `conversation_messages`; the old empty `public.messages` belongs to the
+  retired match loop and is not used. Don't touch it.
+- The browser has SELECT only (RLS: the two people in the conversation).
+  Every write is a database function: start_conversation, send_message,
+  mark_conversation_read, set_conversation_block, report_conversation. The
+  limits live in messages_add(): until the other person has answered, 10
+  messages an hour and 3 a day per listing; 60 an hour overall. A sender
+  needs a confirmed email address.
+- All client reads and writes go through src/lib/messaging.js. The UI is
+  src/pages/Inbox.jsx, src/components/MessageButton.jsx and the ms- classes
+  in src/messaging.css.
+- The bell and the bottom bar count unread conversations with
+  my_unread_conversations(). Messages do NOT go into `notifications`.
+- No admin screen or function shows message text. /admin → Messages shows
+  reports with names, reason and counts only. Don't add one that reads text.
+- Email: api/messages.js (notify + unsubscribe link) and api/inbound-email.js
+  (replies by email, Resend webhook), with the pure parts in
+  api/_messaging.js. The email is built from the saved message read back
+  with the service role, never from what the browser sends. Outside
+  Production, mail goes only to INQUIRY_TEST_RECIPIENT.
+- Replies by email are behind a second flag, MESSAGING_REPLY_BY_EMAIL (and
+  VITE_MESSAGING_REPLY_BY_EMAIL), plus MESSAGING_INBOUND_DOMAIN and
+  RESEND_WEBHOOK_SECRET. Off: Reply-To is the sender's own address and both
+  the email and the app say so.
+- Messaging agents of listings found on the web is a design only:
+  docs/messaging-web-listings.md. Not built.
+- Tests: `npm run test:growth`.
+
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero
 rows, a field quietly dropped from an insert, a stale deploy. When something shows
