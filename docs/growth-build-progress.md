@@ -17,6 +17,16 @@ still apply.
 - Nothing was saved in Supabase's auth or email settings, no DNS, no provider setting, no Production flag, no email or text to anyone, no merge.
 - Still open: the three Preview keys, the signed-in smoke checklists, DNS for replies by email, the policy read, the merges.
 
+## Go-live of 2026-12-08 (late)
+
+On Joseph's word, in order: **#61 merged** (main eb272a8), **#57 merged** (ca8c7da), **#56 merged** (25afa48), **#58 merged** (4fb5cfb). Each Production deployment was Ready on its commit before the next merge, and the live bundle was checked for the confirm page, the Verified badge, the messaging screens and the new Terms section. #57 and #56 first needed main merged into their branches: one clash each, the list of test commands in package.json, both sides kept; build and tests passed before pushing. 11 server routes on main.
+
+- `MESSAGING_ENABLED=true` and `VITE_MESSAGING_ENABLED=true` were **added for Production** in Vercel. **They are not live yet:** Vercel asked for an authenticator code on Redeploy, so the redeploy waits for Joseph. Until then `/api/messages` answers 404 and no Message button shows. `LISTING_FRESHNESS_ENABLED` is not set for Production.
+- Email templates: rendered previews shown to Joseph; **not saved in Supabase yet** (waiting for his OK after seeing them).
+- DNS for `leads.hellocuna.com`: table shown; today there are no records on `leads`, `send.leads` or `resend._domainkey.leads`, and the Microsoft 365 records (root MX to outlook.com, `autodiscover`, root SPF, root `_dmarc`) are on other names. Nothing changed; waiting for "go".
+- #62 (phone) stays open; its base branch `feature/growth-messaging` is now merged, so it needs retargeting to main before it can merge.
+- To switch messaging off fast: Vercel → cuna → Settings → Environment Variables → delete the two Production entries (or set them to `false`) → Redeploy.
+
 ## Unattended session of 2026-12-08 (summary of the prompt, not word for word)
 
 Joseph: "apply 54", then stepped away. Rules added for the session: additive SQL may be applied without waiting, but only after a fresh backup and a role-simulation test ending in ROLLBACK that passes every check; still Joseph's alone: merging, Production flags, saving anything in Supabase auth or email settings, DNS, email or SMS provider settings, emailing or texting real people, deleting or rewriting data, changing admin, any secret; a security check that blocks is skipped and listed, not routed around. Work asked for: PR A (sign-up confirmation flow), PR B (phone verification and contact sharing), then every PR 56 and PR 57 smoke step the assistant can run itself, then this file and one short report.
