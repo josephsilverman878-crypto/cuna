@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bell } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { MESSAGING_ON, useMessageBell } from '../lib/messaging'
 import { getMyNotifications, getUnreadCount, markAllRead, markRead, timeAgo } from '../lib/notifications'
 
 // Header bell for signed-in users: unread count, newest-first dropdown, each
@@ -14,6 +15,9 @@ export default function NotificationBell() {
   const [unread, setUnread] = useState(0)
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
+  // Unread conversations count toward the badge and get one row at the top.
+  const unreadMessages = useMessageBell(user?.id)
+  const total = unread + unreadMessages
 
   useEffect(() => {
     if (!user) return
@@ -58,7 +62,7 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={toggle}
-        aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+        aria-label={total > 0 ? `Notifications, ${total} unread` : 'Notifications'}
         aria-expanded={open}
         style={{
           background: 'none', border: 'none', cursor: 'pointer', padding: '6px',
@@ -66,14 +70,14 @@ export default function NotificationBell() {
         }}
       >
         <Bell size={20} />
-        {unread > 0 && (
+        {total > 0 && (
           <span style={{
             position: 'absolute', top: 0, right: 0, minWidth: '16px', height: '16px',
             borderRadius: '8px', background: 'var(--terracotta)', color: 'white',
             fontSize: '10px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
             padding: '0 4px',
           }}>
-            {unread > 99 ? '99+' : unread}
+            {total > 99 ? '99+' : total}
           </span>
         )}
       </button>
@@ -104,6 +108,23 @@ export default function NotificationBell() {
               </button>
             </div>
             <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+              {MESSAGING_ON && unreadMessages > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { setOpen(false); navigate('/inbox') }}
+                  style={{
+                    display: 'flex', gap: '10px', width: '100%', textAlign: 'left', cursor: 'pointer',
+                    padding: '12px 14px', border: 'none', borderBottom: '1px solid var(--sand-dark)',
+                    background: 'rgba(180,74,54,0.05)', alignItems: 'center',
+                  }}
+                >
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0, background: 'var(--terracotta)' }} />
+                  <span style={{ flex: 1, fontSize: '13px', fontWeight: 600, color: 'var(--charcoal)' }}>
+                    {unreadMessages === 1 ? '1 conversation has a new message' : `${unreadMessages} conversations have new messages`}
+                  </span>
+                  <span style={{ fontSize: '12px', color: 'var(--terracotta)', fontWeight: 600 }}>Open</span>
+                </button>
+              )}
               {loading ? (
                 <p style={{ padding: '16px 14px', fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>Loading…</p>
               ) : items.length === 0 ? (

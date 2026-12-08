@@ -7,6 +7,8 @@ import { hasPosterContact } from '../lib/posterContacts'
 import { statusBadge, availabilityBox, lastPriceChangeText, formatPriceDelta, withinDays } from '../lib/listingStatus'
 import RequestTour from '../components/RequestTour'
 import AskQuestion from '../components/AskQuestion'
+import MessageButton from '../components/MessageButton'
+import { MESSAGING_ON } from '../lib/messaging'
 import AskAboutListing from '../components/AskAboutListing'
 import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { useChat } from '../context/ChatContext'
@@ -515,7 +517,20 @@ export default function ListingDetail() {
         >
           {canRequestTour ? 'Request a tour' : 'Agent not reachable'}
         </button>
-        {(!user || profile?.role === 'renter') && (
+        {/* With messaging on, Message takes the place of "Ask a question". */}
+        {MESSAGING_ON && (
+          <MessageButton
+            listing={listing}
+            label="Message the agent"
+            iconSize={16}
+            style={{
+              flexBasis: '100%', padding: '11px', borderRadius: '12px', fontWeight: 600, fontSize: '14px',
+              background: 'var(--white)', border: '1px solid var(--sand-dark)', color: 'var(--charcoal)',
+              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+            }}
+          />
+        )}
+        {!MESSAGING_ON && (!user || profile?.role === 'renter') && (
           <button
             onClick={handleAskQuestion}
             disabled={!canRequestTour}

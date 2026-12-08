@@ -231,6 +231,68 @@ server-side only. Don't add a third model endpoint.
   Cuna". Never write "Cuna's assistant" in anything a person can read.
 - State of the build: docs/chat-build-progress.md.
 
+## Messaging (behind MESSAGING_ENABLED / VITE_MESSAGING_ENABLED)
+A renter and the poster of a Cuna listing write to each other at /inbox.
+One conversation per renter per listing; only a renter can start one.
+
+- Tables (53-growth.sql): conversations, conversation_messages,
+  conversation_reads, email_opt_outs, conversation_reports. The message table
+  is `conversation_messages`; the old empty `public.messages` belongs to the
+  retired match loop and is not used. Don't touch it.
+- The browser has SELECT only (RLS: the two people in the conversation).
+  Every write is a database function: start_conversation, send_message,
+  mark_conversation_read, set_conversation_block, report_conversation. The
+  limits live in messages_add(): until the other person has answered, 10
+  messages an hour and 3 a day per listing; 60 an hour overall. A sender
+  needs a confirmed email address.
+- All client reads and writes go through src/lib/messaging.js. The UI is
+  src/pages/Inbox.jsx, src/components/MessageButton.jsx and the ms- classes
+  in src/messaging.css.
+- The bell and the bottom bar count unread conversations with
+  my_unread_conversations(). Messages do NOT go into `notifications`.
+- No admin screen or function shows message text. /admin → Messages shows
+  reports with names, reason and counts only. Don't add one that reads text.
+- Email: api/messages.js (notify, read, closed, emails_off + the unsubscribe
+  link) and api/inbound-email.js (replies by email, Resend webhook), with the
+  pure parts in api/_messaging.js and the decisions in
+  api/_messaging-store.js. The email is built from the saved messages read
+  back with the service role, never from what the browser sends. Outside
+  Production, mail goes only to INQUIRY_TEST_RECIPIENT.
+- Emails go BOTH ways: the poster gets "New lead from Cuna: ...", the renter
+  gets "[Name] replied about ...". One switch for both roles: Profile →
+  "Email me new messages" (email_opt_outs, kind 'messages').
+- One email per burst (54-message-batches.sql, conversation_email_batches):
+  queueNotification() hands the email to Resend as a SCHEDULED send (two quiet
+  minutes after the sender's last message, five minutes at most after the
+  first) and cancels and re-queues it when another message arrives. It is
+  cancelled when the recipient reads the conversation, switches message
+  emails off, or the conversation is blocked. At most 6 emails an hour per
+  conversation per recipient; a held email goes out later with everything in
+  it. There is no cron behind this (Vercel Hobby runs cron daily), so don't
+  add a timer. The table holds times, counts and the provider's id, never
+  text or an address. Settings: MESSAGING_BATCH_QUIET_SECONDS,
+  MESSAGING_BATCH_CEILING_SECONDS, MESSAGING_EMAILS_PER_HOUR.
+- The bell waits the same way: my_message_bell() (54) counts a conversation
+  only once its newest unread message is two minutes old (or its oldest five).
+  The inbox itself is instant. conversation_messages.notified_at is unused.
+- Emails in one conversation share a subject and Message-ID / In-Reply-To /
+  References headers (threadHeaders()), so they thread.
+- Replies by email are behind a second flag, MESSAGING_REPLY_BY_EMAIL (and
+  VITE_MESSAGING_REPLY_BY_EMAIL), plus MESSAGING_INBOUND_DOMAIN and
+  RESEND_WEBHOOK_SECRET. On: From is "[Name] via Cuna" at
+  messages@<inbound domain> (MESSAGING_FROM_ADDRESS overrides) and Reply-To is
+  that person's own signed relay address, so neither real address appears in
+  any relayed email. Off: Reply-To is the sender's own address and both the
+  email and the app say so.
+- An inbound reply is rejected (reason logged, never content; the sender gets
+  a short note pointing to Cuna) when the address was altered, the From is
+  not the person that address belongs to, the conversation is blocked or its
+  listing is no longer active or in contract. Attachments are dropped and the
+  thread gets ATTACHMENT_LINE.
+- Messaging agents of listings found on the web is a design only:
+  docs/messaging-web-listings.md. Not built.
+- Tests: `npm run test:growth`.
+
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero
 rows, a field quietly dropped from an insert, a stale deploy. When something shows
