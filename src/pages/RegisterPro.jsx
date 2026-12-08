@@ -48,7 +48,7 @@ export default function RegisterPro() {
     }
   }
 
-  if (confirmEmail) return <CheckEmail email={confirmEmail} />
+  if (confirmEmail) return <CheckEmail email={confirmEmail} onWrongAddress={() => setConfirmEmail('')} />
 
   return (
     <div style={{

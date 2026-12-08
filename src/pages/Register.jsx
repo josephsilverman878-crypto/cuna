@@ -27,7 +27,7 @@ export default function Register() {
     if (!accepted) { toast.error('Please accept the Terms of Service and Privacy Policy'); return }
     setLoading(true)
     try {
-      const data = await signUp({ ...form, role: 'renter', accepted_terms_at: new Date().toISOString() })
+      const data = await signUp({ ...form, role: 'renter', accepted_terms_at: new Date().toISOString(), next })
       if (!data?.session) { setConfirmEmail(form.email); return }
       toast.success('Welcome to Cuna!')
       navigate(next)
@@ -38,7 +38,7 @@ export default function Register() {
     }
   }
 
-  if (confirmEmail) return <CheckEmail email={confirmEmail} />
+  if (confirmEmail) return <CheckEmail email={confirmEmail} onWrongAddress={() => setConfirmEmail('')} />
 
   return (
     <div style={{
