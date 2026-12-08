@@ -19,7 +19,7 @@ still apply.
 
 | Section | Branch | PR | Preview | Commit checked |
 |---|---|---|---|---|
-| 1 Landing page (+ waiting text) | `feature/growth-landing` | [#55](https://github.com/josephsilverman878-crypto/cuna/pull/55) | https://cuna-beqk902pp-joseph-m-projects.vercel.app | a63a6e2, Ready |
+| 1 Landing page (+ waiting text) | `feature/growth-landing` | [#55](https://github.com/josephsilverman878-crypto/cuna/pull/55) **MERGED 2026-12-08** | live on hellocuna.com | main 74ad7d4, Production Ready |
 | 2 Messaging (+ stage 2 design doc) | `feature/growth-messaging` | [#56](https://github.com/josephsilverman878-crypto/cuna/pull/56) | https://cuna-5ggzkwap1-joseph-m-projects.vercel.app | bf52508, Ready, built with the Preview flags |
 | 3 Verification | `feature/growth-verification` | [#57](https://github.com/josephsilverman878-crypto/cuna/pull/57) | https://cuna-njlckipu2-joseph-m-projects.vercel.app | 7cc8d73, Ready, built with the Preview flags |
 | 4 Policy | `docs/growth-policy` | [#58](https://github.com/josephsilverman878-crypto/cuna/pull/58) | https://cuna-htzfonze5-joseph-m-projects.vercel.app | c351b7d, Ready |
@@ -110,9 +110,12 @@ States: todo · done · blocked.
 
 - 2026-12-08: finishing walk-through started (step 1 of 8). Found that on #55 a signed-in renter opening `/` went to the feed, not the chat as the prompt asks; fixed on the branch (a63a6e2): renters go to `/ask` when the chat is on, posters still go to their dashboard. Signed-out checks re-run on the new preview by the assistant: hero, composer, 3 starters, 12 neighborhood tiles plus "All neighborhoods", footer links, one real question answered, waiting text "Cuna running command", no console errors. Waiting on Joseph's own check (desktop and phone) and his "merge 55".
 
+- 2026-12-08: **#55 merged on Joseph's "Merge 55"** (squash, main 74ad7d4). Production deployment for 74ad7d4 Ready. Signed out on hellocuna.com: landing page with composer, 3 starters, 12 neighborhood tiles plus "All neighborhoods", no Message buttons, no console errors. Joseph's signed-in Chrome went from `/` to the chat. #56, #57, #58 still merge cleanly.
+- 2026-12-08, for step 2: Supabase's built-in email sends at most 2 emails an hour and ONLY to addresses on the project's team (Supabase docs, auth-smtp). With "Confirm email" on and no custom SMTP, a real person signing up gets no confirmation email and cannot sign in. Sign-up emails need to go through Resend (custom SMTP) before or together with switching it on.
+
 ## Exact next item
 
-Walk-through step 1: Joseph runs the #55 checklist on the preview (desktop and phone), then says "merge 55".
+Walk-through step 2: Joseph decides how to switch on "Confirm email" (with Resend SMTP first, or not yet).
 
 ## The prompt (copied verbatim)
 
