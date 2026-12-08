@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
+import CheckEmail from '../components/CheckEmail'
 
 export default function RegisterPro() {
   const navigate = useNavigate()
   const { signUp } = useAuth()
   const [loading, setLoading] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  // Set when the account needs its email confirmed before it can sign in.
+  const [confirmEmail, setConfirmEmail] = useState('')
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '',
     license_name: '', license_number: '', license_type: '', brokerage_name: '',
@@ -26,7 +29,7 @@ export default function RegisterPro() {
     if (!accepted) { toast.error('Please accept the Terms of Service and Privacy Policy'); return }
     setLoading(true)
     try {
-      await signUp({
+      const data = await signUp({
         name: form.name, email: form.email, phone: form.phone, password: form.password,
         role: 'poster',
         license_name: form.license_name.trim(),
@@ -35,6 +38,7 @@ export default function RegisterPro() {
         brokerage_name: form.brokerage_name.trim() || null,
         accepted_terms_at: new Date().toISOString(),
       })
+      if (!data?.session) { setConfirmEmail(form.email); return }
       toast('🕐 Account created! Your license details are under review — you can post listings once verified.', { duration: 6000 })
       navigate('/')
     } catch (err) {
@@ -43,6 +47,8 @@ export default function RegisterPro() {
       setLoading(false)
     }
   }
+
+  if (confirmEmail) return <CheckEmail email={confirmEmail} onWrongAddress={() => setConfirmEmail('')} />
 
   return (
     <div style={{

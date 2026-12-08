@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Search, Home } from 'lucide-react'
 import { compareLicense } from '../lib/licenseCheck'
 import { compareOwner } from '../lib/ownerCheck'
+import { checkEmailDomain } from '../lib/emailDomainCheck'
 
 // /admin: on-demand checks of a poster against public records. Both read
 // public NYC / NY State open data from the admin's browser and show a
@@ -52,9 +53,18 @@ export default function VerificationChecks({ poster }) {
   }
 
   const isOwner = poster.license_type === 'owner'
+  // Email domain against the brokerage name, and a free-mail flag. Worked
+  // out here from the profile; no lookup. Information only.
+  const mail = checkEmailDomain(poster)
+  const mailColor = { match: 'var(--like-green)', differs: 'var(--terracotta)', free: 'var(--terracotta)' }[mail.status] || 'var(--warm-gray)'
 
   return (
     <div style={{ borderTop: '1px solid var(--sand-dark)', paddingTop: '12px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div>
+        <div style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--warm-gray)' }}>Email address</div>
+        <div style={{ fontSize: '13px', fontWeight: 600, color: mailColor, marginTop: '4px' }}>{mail.label}</div>
+        {mail.detail && <div style={{ fontSize: '12px', color: 'var(--warm-gray)', marginTop: '3px', lineHeight: 1.45 }}>{mail.detail}</div>}
+      </div>
       <div>
         <button type="button" onClick={runLicense} disabled={busy === 'license' || isOwner} className="btn-ghost"
           style={{ fontSize: '13px', padding: '8px 12px', display: 'inline-flex', alignItems: 'center', gap: '6px', opacity: isOwner ? 0.5 : 1 }}>
