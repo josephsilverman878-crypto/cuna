@@ -544,6 +544,21 @@ export default function Privacy() {
             places, not people, and it is not personal information about you.
           </P>
 
+          <H>9A. Phone numbers, verification and sharing your contact details</H>
+          <P>
+            This section applies where phone verification is switched on. A verified phone number
+            is optional. You can browse, save listings, use Ask Cuna and message people without
+            one, and you can remove your number on your profile at any time.
+          </P>
+          <UL>
+            <li><strong>How verification works.</strong> When you press Verify on your profile, we send the number you entered to Twilio, the company that delivers our verification codes, so it can send you a 6-digit code by text message, by a phone call or on WhatsApp. Twilio uses the number to deliver the code and to detect fraud. When you type the code, we ask Twilio whether it is right and, if it is, we record that the number is verified and when. Your email address and password remain how you sign in. Changing your number makes it unverified until you verify the new one.</li>
+            <li><strong>Who sees your number.</strong> Nobody, unless you share it. Your verified number is visible only to you. We do not show other people a badge, a mark or any other sign that your phone is or is not verified.</li>
+            <li><strong>Sharing your contact details in a conversation.</strong> Inside a conversation you can choose "Share my contact info". A card lists exactly what will be sent (your phone number, your email address, or both) and you tick each item yourself. A phone number can be shared only once it is verified. What you share appears in that one conversation, and in the email we send the other person about it, and nowhere else. <strong>It cannot be unsent</strong>: the other person keeps what you shared even if you later change or remove your number. Until you share, the other person sees only your name and your messages.</li>
+            <li><strong>Tour requests.</strong> A tour request includes your phone number only when your phone sharing switch is on and the number is verified. If it is not verified, the number is left out and the form tells you so.</li>
+            <li><strong>What we record.</strong> For each code we record a count, the country of the number, how the code was sent (text, call or WhatsApp), the result (for example sent, verified, wrong code or expired) and an estimate of what it cost. To apply limits we keep a scrambled fingerprint of the number that cannot be turned back into the number. We never store the code, and we do not write your full number into our logs.</li>
+            <li><strong>Limits.</strong> To prevent abuse we limit how many codes can be sent to one number and from one account, how many wrong tries a code allows, and how many accounts one number can be verified on (two). You need a confirmed email address before a code is sent.</li>
+          </UL>
+
           <H>10. Automatic information and browser storage</H>
           <P>
             <strong>We set no cookies of our own and use no analytics or advertising trackers.</strong>{' '}

@@ -9,11 +9,13 @@
     "preview": "vite preview",
     "test:ai": "node --test tests/ai-*.test.mjs",
     "test:growth": "node --test tests/growth-*.test.mjs",
+    "test:phone": "node --test tests/phone-*.test.mjs",
     "test:tz": "TZ=Asia/Tokyo node --test tests/nyTime.test.mjs && TZ=America/Los_Angeles node --test tests/nyTime.test.mjs && TZ=UTC node --test tests/nyTime.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.9.0",
     "@supabase/supabase-js": "^2.39.0",
+    "libphonenumber-js": "^1.13.18",
     "lucide-react": "^0.303.0",
     "mapbox-gl": "^3.34.2",
     "react": "^18.2.0",

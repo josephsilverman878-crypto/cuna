@@ -18,6 +18,8 @@ import { embedUrl } from '../components/ListingMedia'
 import SaleFinancialsFields, { saleColumns } from '../components/SaleFinancialsFields'
 import { LISTING_TYPES, propertyTypeLabel } from '../lib/listingTypes'
 import toast from 'react-hot-toast'
+import { POSTER_PHONE_REQUIRED, myPhone } from '../lib/phone'
+import { posterMayPublish } from '../lib/phoneShare'
 import { Loader, ChevronLeft, X, Upload, ChevronRight, AlertTriangle } from 'lucide-react'
 import { IconBadge } from '../components/EmptyState'
 import { Clock as ClockBadgeIcon } from 'lucide-react'
@@ -233,6 +235,16 @@ export default function PostListing() {
       toast.error(quality[0].message)
       setTab(quality[0].tab)
       return
+    }
+
+    // POSTER_PHONE_REQUIRED (off by default): a verified phone before
+    // publishing a new listing. Listings already live are not touched.
+    if (POSTER_PHONE_REQUIRED) {
+      const { phone } = await myPhone(user.id)
+      if (!posterMayPublish({ required: true, phoneRow: phone })) {
+        toast.error('Verify your phone number in your profile before publishing a listing.')
+        return
+      }
     }
 
     setSubmitting(true)

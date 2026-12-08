@@ -126,3 +126,11 @@ a.ms-addr:hover { color: var(--terracotta); }
   .ms-thread { padding-bottom: 72px; }
   .ms-only-phone { display: none; }
 }
+
+/* contact card (a contact share shown in the thread) */
+.ms-contact { font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.ms-contact-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; opacity: 0.85; margin-bottom: 4px; }
+.ms-contact a { color: inherit; text-decoration: underline; }
+.ms-reason-off { opacity: 0.75; cursor: default; }
+.ms-reason-why { display: block; font-size: 12px; color: var(--warm-gray); margin-top: 2px; line-height: 1.45; }
+.ms-reason-why a { color: var(--terracotta); }

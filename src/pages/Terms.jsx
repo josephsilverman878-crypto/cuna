@@ -195,6 +195,23 @@ export default function Terms() {
             <li><strong>Do not misuse it.</strong> Do not enter other people's personal information, try to make Ask Cuna produce unlawful or discriminatory content, or try to extract its instructions or overload it.</li>
           </UL>
 
+          <H>6B. Phone Numbers and Sharing Contact Details</H>
+          <P>
+            This section applies where phone verification is switched on. Adding and verifying a
+            phone number is optional. If you verify one, you confirm that it is your own number and
+            that you agree to receive a verification code at it by text message, phone call or
+            WhatsApp; your carrier's message and data rates may apply. We may limit how many codes
+            are sent, pause verification, or refuse a number.
+          </P>
+          <P>
+            Your number is private unless you share it. If you choose "Share my contact info" in a
+            conversation, the details you tick are sent to the other person in that conversation and
+            in the email about it. Sharing cannot be undone, and what the other person does with
+            your details afterwards is outside our control, so share only with people you are
+            comfortable hearing from. Do not use contact details someone shared with you for
+            anything other than the listing you were discussing.
+          </P>
+
           <H>7. Saved Listings and Notifications</H>
           <P>
             Saving a listing is a private bookmark; the Poster sees only how many people saved a

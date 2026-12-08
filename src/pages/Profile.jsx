@@ -6,6 +6,8 @@ import SavedSearchesCard from '../components/SavedSearchesCard'
 import AssistantActivity from '../components/AssistantActivity'
 import ChatHistoryCard from '../components/chat/ChatHistoryCard'
 import MessageEmailsCard from '../components/MessageEmailsCard'
+import PhoneCard from '../components/PhoneCard'
+import { PHONE_ON } from '../lib/phone'
 import toast from 'react-hot-toast'
 import { LogOut, Save, ExternalLink, MapPin } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -257,7 +259,7 @@ export default function Profile() {
             {[
               { label: 'Name', value: profile?.name },
               { label: 'Email', value: profile?.email },
-              { label: 'Phone', value: profile?.phone },
+              ...(PHONE_ON ? [] : [{ label: 'Phone', value: profile?.phone }]),
               { label: 'Role', value: profile?.role === 'renter' ? 'Renter' : 'Landlord / Agent' },
             ].map(({ label, value }) => (
               <div key={label} style={{ display: 'flex', gap: '12px', padding: '8px 0', borderBottom: '1px solid var(--sand-dark)' }}>
@@ -377,6 +379,7 @@ export default function Profile() {
           </div>
         )}
 
+        <PhoneCard userId={user?.id} profilePhone={profile?.phone} />
         <MessageEmailsCard userId={user?.id} />
 
         <ChatHistoryCard />
