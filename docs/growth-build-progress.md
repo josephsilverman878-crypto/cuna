@@ -19,7 +19,7 @@ still apply.
 
 | Section | Branch | PR | Preview | Commit checked |
 |---|---|---|---|---|
-| 1 Landing page (+ waiting text) | `feature/growth-landing` | [#55](https://github.com/josephsilverman878-crypto/cuna/pull/55) | https://cuna-eqwgm3g27-joseph-m-projects.vercel.app | dc523ca, Ready |
+| 1 Landing page (+ waiting text) | `feature/growth-landing` | [#55](https://github.com/josephsilverman878-crypto/cuna/pull/55) | https://cuna-beqk902pp-joseph-m-projects.vercel.app | a63a6e2, Ready |
 | 2 Messaging (+ stage 2 design doc) | `feature/growth-messaging` | [#56](https://github.com/josephsilverman878-crypto/cuna/pull/56) | https://cuna-5ggzkwap1-joseph-m-projects.vercel.app | bf52508, Ready, built with the Preview flags |
 | 3 Verification | `feature/growth-verification` | [#57](https://github.com/josephsilverman878-crypto/cuna/pull/57) | https://cuna-njlckipu2-joseph-m-projects.vercel.app | 7cc8d73, Ready, built with the Preview flags |
 | 4 Policy | `docs/growth-policy` | [#58](https://github.com/josephsilverman878-crypto/cuna/pull/58) | https://cuna-htzfonze5-joseph-m-projects.vercel.app | c351b7d, Ready |
@@ -108,9 +108,11 @@ States: todo · done · blocked.
 
 - 2026-12-07: built sections 1 to 4, opened #55 to #58, added the three Preview-only flags, pushed one empty commit to each of the messaging and verification branches so their previews rebuilt with the flags. Writes outside git: the three Vercel Preview variables; one real question sent to Ask Cuna on the landing preview while testing the composer. Database: two read-only queries, no writes.
 
+- 2026-12-08: finishing walk-through started (step 1 of 8). Found that on #55 a signed-in renter opening `/` went to the feed, not the chat as the prompt asks; fixed on the branch (a63a6e2): renters go to `/ask` when the chat is on, posters still go to their dashboard. Signed-out checks re-run on the new preview by the assistant: hero, composer, 3 starters, 12 neighborhood tiles plus "All neighborhoods", footer links, one real question answered, waiting text "Cuna running command", no console errors. Waiting on Joseph's own check (desktop and phone) and his "merge 55".
+
 ## Exact next item
 
-Run the smoke checklists in #55, #56 and #57 on their previews (the signed-in steps are Joseph's). Then Needs Joseph 2 onward.
+Walk-through step 1: Joseph runs the #55 checklist on the preview (desktop and phone), then says "merge 55".
 
 ## The prompt (copied verbatim)
 
