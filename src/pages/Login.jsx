@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { safeNextPath } from '../lib/safeNext'
 import toast from 'react-hot-toast'
 import OAuthButtons from '../components/OAuthButtons'
+import { resendConfirmation } from '../components/CheckEmail'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -11,6 +12,8 @@ export default function Login() {
   const { user, signIn } = useAuth()
   const [loading, setLoading] = useState(false)
   const [form, setForm] = useState({ email: '', password: '' })
+  // True after a sign-in was refused because the email is not confirmed yet.
+  const [unconfirmed, setUnconfirmed] = useState(false)
 
   // Was unvalidated: any absolute URL in `next` would have been followed.
   const next = safeNextPath(searchParams.get('next'))
@@ -27,7 +30,12 @@ export default function Login() {
       await signIn(form)
       navigate(next, { replace: true })
     } catch (err) {
-      toast.error(err.message || 'Sign in failed')
+      if (err?.code === 'email_not_confirmed' || /not confirmed/i.test(err?.message || '')) {
+        setUnconfirmed(true)
+        toast.error('Confirm your email first. Tap the link we sent you.')
+      } else {
+        toast.error(err.message || 'Sign in failed')
+      }
     } finally {
       setLoading(false)
     }
@@ -79,6 +87,20 @@ export default function Login() {
               </Link>
             </div>
           </form>
+          {unconfirmed && (
+            <div style={{ marginTop: '16px', padding: '14px', borderRadius: '12px', background: 'var(--sand, #F5F0E8)', fontSize: '14px', lineHeight: 1.5 }}>
+              Your email address is not confirmed yet. Tap the link in the email we sent to {form.email}.
+              <button
+                type="button" className="btn-ghost" style={{ display: 'block', marginTop: '8px', padding: 0, color: 'var(--terracotta)', fontWeight: 500 }}
+                onClick={async () => {
+                  try { await resendConfirmation(form.email); toast.success('Sent again. Check your inbox.') }
+                  catch (err) { toast.error(err.message || 'Could not send the email. Try again in a minute.') }
+                }}
+              >
+                Send the link again
+              </button>
+            </div>
+          )}
           <OAuthButtons next={next} />
         </div>
 
