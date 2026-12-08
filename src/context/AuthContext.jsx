@@ -1,3 +1,5 @@
+import { safeNextPath } from '../lib/safeNext'
+import { NEXT_KEY } from '../lib/confirmFlow'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
@@ -34,7 +36,15 @@ export function AuthProvider({ children }) {
     setLoading(false)
   }
 
-  async function signUp({ email, password, name, phone, role, accepted_terms_at, license_name, license_number, license_type, brokerage_name }) {
+  async function signUp({ email, password, name, phone, role, accepted_terms_at, license_name, license_number, license_type, brokerage_name, next }) {
+    // Where to send the person once their email is confirmed. Kept in this
+    // browser, and in the metadata so the confirmation email can carry it to
+    // another device. /auth/confirm validates it as a same-site path.
+    const signupNext = safeNextPath(next, '')
+    try {
+      if (signupNext && signupNext !== '/') localStorage.setItem(NEXT_KEY, signupNext)
+      else localStorage.removeItem(NEXT_KEY)
+    } catch { /* private mode */ }
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -64,6 +74,7 @@ export function AuthProvider({ children }) {
           license_number: license_number || null,
           license_type: license_type || null,
           brokerage_name: brokerage_name || null,
+          ...(signupNext && signupNext !== '/' ? { signup_next: signupNext } : {}),
         },
       },
     })
