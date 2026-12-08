@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prerender-neighborhoods.mjs",
+    "build": "vite build && node scripts/prerender-neighborhoods.mjs && node scripts/prerender-static.mjs",
     "preview": "vite preview",
     "test:ai": "node --test tests/ai-*.test.mjs",
     "test:growth": "node --test tests/growth-*.test.mjs",
+    "test:auth": "node --test tests/auth-*.test.mjs",
+    "emails": "node emails/build.mjs",
     "test:tz": "TZ=Asia/Tokyo node --test tests/nyTime.test.mjs && TZ=America/Los_Angeles node --test tests/nyTime.test.mjs && TZ=UTC node --test tests/nyTime.test.mjs"
   },
   "dependencies": {
