@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Ban, ChevronLeft, Flag, Home, Mail, MessageCircle, MoreVertical, Send, X } from 'lucide-react'
+import { Ban, ChevronLeft, Contact, Flag, Home, Mail, MessageCircle, MoreVertical, Send, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
@@ -8,8 +8,10 @@ import BottomNav from '../components/BottomNav'
 import EmptyState from '../components/EmptyState'
 import {
   REPORT_REASONS, fetchMessages, markRead, messageError, myConversations, reportConversation,
-  sendMessage, setBlocked, timeLabel,
+  notifyMessage, sendMessage, setBlocked, timeLabel,
 } from '../lib/messaging'
+import { PHONE_ON, contactShares, myPhone, shareContact } from '../lib/phone'
+import { prettyPhone, shareOptions, shareSelection } from '../lib/phoneShare'
 import '../messaging.css'
 
 // /inbox and /inbox/:id — the conversation list and one thread. On a phone
@@ -127,12 +129,16 @@ function Thread({ conv, userId, onChanged }) {
   const [sending, setSending] = useState(false)
   const [menu, setMenu] = useState(false)
   const [reporting, setReporting] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  // Contact cards: the messages in this thread that are a contact share.
+  const [shares, setShares] = useState({})
   const endRef = useRef(null)
   const countRef = useRef(0)
 
   const load = useCallback(async () => {
     const { data, error } = await fetchMessages(conv.id)
     if (error) { console.error('Thread failed:', error); setMessages(prev => prev || []); return }
+    if (PHONE_ON) setShares(await contactShares(conv.id))
     setMessages(data || [])
   }, [conv.id])
 
@@ -203,6 +209,11 @@ function Thread({ conv, userId, onChanged }) {
             <>
               <div className="ms-scrim" onClick={() => setMenu(false)} />
               <div className="ms-menu" role="menu">
+                {PHONE_ON && !conv.closed && (
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setSharing(true) }}>
+                    <Contact size={15} aria-hidden="true" /> Share my contact info
+                  </button>
+                )}
                 <button type="button" role="menuitem" onClick={toggleBlock}>
                   <Ban size={15} aria-hidden="true" /> {conv.blocked_by_me ? 'Unblock' : 'Block'}
                 </button>
@@ -231,7 +242,15 @@ function Thread({ conv, userId, onChanged }) {
                   )}
                   <div className={'ms-bubble-row' + (mine ? ' ms-mine' : '')}>
                     <div className="ms-bubble">
-                      <div className="ms-body">{m.body}</div>
+                      {shares[m.id] ? (
+                        <div className="ms-contact">
+                          <div className="ms-contact-head"><Contact size={14} aria-hidden="true" /> {mine ? 'You shared your contact info' : otherLabel + ' shared contact info'}</div>
+                          {shares[m.id].phone && <div>Phone: <a href={'tel:' + shares[m.id].phone}>{prettyPhone(shares[m.id].phone)}</a></div>}
+                          {shares[m.id].email && <div>Email: <a href={'mailto:' + shares[m.id].email}>{shares[m.id].email}</a></div>}
+                        </div>
+                      ) : (
+                        <div className="ms-body">{m.body}</div>
+                      )}
                       <div className="ms-meta">
                         {m.via === 'email' && <><Mail size={11} aria-hidden="true" /> by email · </>}
                         {new Date(m.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
@@ -270,6 +289,16 @@ function Thread({ conv, userId, onChanged }) {
         </form>
       )}
 
+      {sharing && (
+        <ShareContact
+          conv={conv}
+          userId={userId}
+          otherLabel={otherLabel}
+          onClose={() => setSharing(false)}
+          onDone={async () => { await load(); onChanged() }}
+        />
+      )}
+
       {reporting && (
         <ReportConversation
           conv={conv}
@@ -278,6 +307,88 @@ function Thread({ conv, userId, onChanged }) {
         />
       )}
     </>
+  )
+}
+
+// "Share my contact info": a card that lists exactly what will be sent, each
+// item tickable. Nothing is ticked for the person. The phone can be ticked
+// only when it is verified. It goes to this one conversation and cannot be
+// unsent, and the card says so before the button is pressed. The database
+// reads the values itself (share_contact()); the browser sends two ticks.
+function ShareContact({ conv, userId, otherLabel, onClose, onDone }) {
+  const { profile, user } = useAuth()
+  const [phoneRow, setPhoneRow] = useState(undefined)
+  const [wantPhone, setWantPhone] = useState(false)
+  const [wantEmail, setWantEmail] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const email = user?.email || profile?.email || null
+
+  useEffect(() => {
+    myPhone(userId).then(({ phone }) => setPhoneRow(phone || null))
+  }, [userId])
+
+  const options = shareOptions({ phoneRow, email })
+  const pick = shareSelection({ phoneRow, email, wantPhone, wantEmail })
+
+  async function submit() {
+    if (busy || !pick.canSend) return
+    setBusy(true)
+    const { messageId, error } = await shareContact(conv.id, { phone: pick.phone, email: pick.email })
+    setBusy(false)
+    if (error) {
+      console.error('Share contact failed:', error)
+      toast.error(messageError(error, 'Your contact info could not be shared. Please try again.'))
+      return
+    }
+    notifyMessage(messageId)
+    toast.success('Contact info shared')
+    onClose()
+    onDone()
+  }
+
+  return (
+    <div className="ms-modal" onClick={onClose} role="presentation">
+      <div className="ms-modal-box" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="ms-share-title">
+        <div className="ms-modal-head">
+          <h2 id="ms-share-title">Share my contact info</h2>
+          <button type="button" className="ms-round" onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        <p className="ms-sub">Choose what {otherLabel} gets. It is sent in this conversation only, about {conv.address}.</p>
+        {phoneRow === undefined ? (
+          <div className="ms-loading"><div className="spinner" /></div>
+        ) : (
+          <>
+            <div className="ms-reasons">
+              <label className={'ms-reason' + (wantPhone ? ' ms-reason-on' : '') + (options.phone ? '' : ' ms-reason-off')}>
+                <input type="checkbox" checked={wantPhone && !!options.phone} disabled={!options.phone} onChange={e => setWantPhone(e.target.checked)} />
+                <span>
+                  Phone{options.phone ? ': ' + prettyPhone(options.phone) : ''}
+                  {!options.phone && (
+                    <span className="ms-reason-why">
+                      {options.phoneReason === 'unverified' ? 'Your number is not verified yet. ' : 'You have not added a phone number. '}
+                      <Link to="/profile#phone">{options.phoneReason === 'unverified' ? 'Verify it in your profile' : 'Add one in your profile'}</Link>
+                    </span>
+                  )}
+                </span>
+              </label>
+              <label className={'ms-reason' + (wantEmail ? ' ms-reason-on' : '') + (options.email ? '' : ' ms-reason-off')}>
+                <input type="checkbox" checked={wantEmail && !!options.email} disabled={!options.email} onChange={e => setWantEmail(e.target.checked)} />
+                <span>Email{options.email ? ': ' + options.email : ''}</span>
+              </label>
+            </div>
+            <div className="ms-note" aria-live="polite">
+              {pick.canSend
+                ? <>This will be sent to {otherLabel}:<br />{pick.lines.map(l => <span key={l}>{l}<br /></span>)}</>
+                : 'Tick what you want to send.'}
+              <strong>This cannot be unsent.</strong> {otherLabel} will see it in this conversation and in the email about it.
+            </div>
+            <button type="button" className="btn-primary" style={{ width: '100%' }} disabled={busy || !pick.canSend} onClick={submit}>
+              {busy ? 'Sharing…' : 'Share with ' + otherLabel}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
   )
 }
 

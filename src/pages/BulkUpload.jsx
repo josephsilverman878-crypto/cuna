@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext'
 import BottomNav from '../components/BottomNav'
 import { templateCsv, parseCsv, validateRow, rowToInsert, CSV_COLUMNS } from '../lib/csvListings'
 import { geocodeAddress } from '../lib/geocode'
+import { POSTER_PHONE_REQUIRED, myPhone } from '../lib/phone'
+import { posterMayPublish } from '../lib/phoneShare'
 import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/flags'
 
 // /bulk: post many listings from one CSV. Download the template, fill it in,
@@ -56,6 +58,14 @@ export default function BulkUpload() {
   async function createAll() {
     const valid = rows.filter(r => r.errors.length === 0)
     if (!valid.length) return
+    // POSTER_PHONE_REQUIRED (off by default), the same rule as PostListing.
+    if (POSTER_PHONE_REQUIRED) {
+      const { phone } = await myPhone(user.id)
+      if (!posterMayPublish({ required: true, phoneRow: phone })) {
+        toast.error('Verify your phone number in your profile before publishing listings.')
+        return
+      }
+    }
     if (!window.confirm(`Create ${valid.length} listing${valid.length === 1 ? '' : 's'} now? They go live immediately.`)) return
     setCreating(true)
     const out = []

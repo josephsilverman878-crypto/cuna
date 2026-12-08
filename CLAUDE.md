@@ -273,6 +273,45 @@ One conversation per renter per listing; only a renter can start one.
   docs/messaging-web-listings.md. Not built.
 - Tests: `npm run test:growth`.
 
+## Phone verification and contact sharing (behind PHONE_VERIFY_ENABLED / VITE_PHONE_VERIFY_ENABLED)
+A phone number is optional and private. Email and password stay the login.
+
+- Tables (55-phone.sql): phone_numbers (owner-only SELECT; e164, country,
+  verified_at), phone_verification_events (service role only: a keyed hash of
+  the number, country, channel, result, estimated cost; never a number or a
+  code), conversation_contact_shares (the two people in the conversation).
+  profiles.phone is the old sign-up phone: kept as is, treated as unverified,
+  never rewritten.
+- One route, api/phone.js (set, send, check, remove), signed in only. The
+  decisions are in api/_phone.js, the SMS provider (Twilio Verify) behind the
+  adapter in api/_phone-provider.js, the counting in the database
+  (phone_begin_send, phone_check_gate, phone_finish_verify). Don't log a
+  number or a code anywhere.
+- Limits (env, defaults): PHONE_CODES_PER_NUMBER_HOUR 3,
+  PHONE_CODES_PER_ACCOUNT_DAY 5, PHONE_MAX_WRONG_ATTEMPTS 5,
+  PHONE_RESEND_WAIT_SECONDS 30, PHONE_MAX_ACCOUNTS_PER_NUMBER 2,
+  PHONE_DAILY_COST_CAP $5 (estimated; when reached people are told to try
+  again tomorrow and /admin → Phone flags it). A confirmed email is needed
+  before a code is sent.
+- NO badge, checkmark or label anywhere tells another person that someone's
+  phone is verified. Only the owner's Profile card and the admin counts say
+  it. The "Verified" badge on agents (licence check) is a different thing.
+- A number reaches another person in two ways only, both needing it
+  verified: "Share my contact info" in a conversation (share_contact();
+  that conversation only; cannot be unsent; the browser sends two ticks and
+  the database reads the values), and a tour request when show_phone is on
+  (tourPhone() in src/lib/phoneShare.js; otherwise left out and the form
+  says why). With the flag off, tour requests work as before.
+- POSTER_PHONE_REQUIRED / VITE_POSTER_PHONE_REQUIRED (off by default): a
+  verified phone before publishing a NEW listing. Checked in the browser
+  (PostListing, BulkUpload), not by a database trigger. Existing listings
+  are not touched.
+- Client: src/lib/phone.js (all reads and writes), src/lib/phoneShare.js
+  (pure rules), src/components/PhoneCard.jsx, AdminPhone.jsx, the share card
+  in src/pages/Inbox.jsx. Tests: `npm run test:phone`.
+- Sign-up still asks for a phone (the handle_new_user trigger needs one).
+  Making it optional needs a change to that trigger; not done.
+
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero
 rows, a field quietly dropped from an insert, a stale deploy. When something shows
