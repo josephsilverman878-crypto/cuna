@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import './index.css'
 
 import Landing from './pages/Landing'
+import ForBrokers from './pages/ForBrokers'
 import Login from './pages/Login'
 import ForgotPassword from './pages/ForgotPassword'
 import ResetPassword from './pages/ResetPassword'
@@ -40,7 +41,18 @@ import Market from './pages/Market'
 import Neighborhoods from './pages/Neighborhoods'
 import Neighborhood from './pages/Neighborhood'
 import AuthCallback from './pages/AuthCallback'
+import ConfirmEmail from './pages/ConfirmEmail'
 import Application from './pages/Application'
+import Inbox from './pages/Inbox'
+import { MESSAGING_ON } from './lib/messaging'
+
+// True when this browser holds a Supabase sign-in (the auth token key).
+function hasStoredSession() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) if (/^sb-.*-auth-token/.test(localStorage.key(i) || '')) return true
+  } catch { /* storage blocked: treat as signed out */ }
+  return false
+}
 
 function ProtectedRoute({ children, role }) {
   const { user, profile, loading } = useAuth()
@@ -56,9 +68,12 @@ function AppRoutes() {
   const { user, profile, loading } = useAuth()
   const location = useLocation()
 
+  // A visitor with no stored sign-in gets the landing page at once, without
+  // a spinner first, so it takes over from the pre-rendered page smoothly.
+  if (loading && location.pathname === '/' && !hasStoredSession()) return <Landing />
   if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
 
-  const publicPaths = ['/reset-password', '/terms', '/privacy', '/new-to-ny', '/new-to-ny/classic', '/new-to-ny/results', '/help', '/market', '/neighborhoods', '/auth/callback']
+  const publicPaths = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/new-to-ny/classic', '/new-to-ny/results', '/help', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm']
   const publicPrefixes = ['/listing/', '/agent/', '/building/', '/neighborhoods/']
   if (user && !profile && !publicPaths.includes(location.pathname) && !publicPrefixes.some(p => location.pathname.startsWith(p))) {
     return <CompleteProfile />
@@ -68,15 +83,21 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={
         user
-          ? (profile?.role === 'renter' ? <Navigate to="/feed" /> : <Navigate to="/dashboard" />)
-          : (CHAT_ENABLED ? <AskCuna /> : <Landing />)
+          ? (profile?.role === 'renter'
+              ? <Navigate to={CHAT_ENABLED ? '/ask' : '/feed'} replace />
+              : <Navigate to="/dashboard" replace />)
+          : <Landing />
       } />
+      {/* The full chat for a visitor (the landing page's composer sends here). */}
+      <Route path="/ask" element={CHAT_ENABLED ? <AskCuna /> : <Navigate to="/new-to-ny" replace />} />
+      <Route path="/for-brokers" element={<ForBrokers />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={user ? <Navigate to="/" /> : <Register />} />
       <Route path="/register/pro" element={user ? <Navigate to="/" /> : <RegisterPro />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/auth/callback" element={<AuthCallback />} />
+      <Route path="/auth/confirm" element={<ConfirmEmail />} />
       <Route path="/terms" element={<Terms />} />
       <Route path="/listing/:id" element={<ListingDetail />} />
       <Route path="/agent/:id" element={<AgentPage />} />
@@ -130,6 +151,9 @@ function AppRoutes() {
       <Route path="/bulk" element={
         <ProtectedRoute role="poster"><BulkUpload /></ProtectedRoute>
       } />
+
+      {MESSAGING_ON && <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />}
+      {MESSAGING_ON && <Route path="/inbox/:id" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />}
 
       <Route path="/matches" element={<Navigate to="/history" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />

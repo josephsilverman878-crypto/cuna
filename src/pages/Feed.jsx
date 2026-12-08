@@ -10,8 +10,10 @@ import { CHAT_ENABLED } from '../lib/ai'
 import { takeSearch } from '../lib/chat'
 import ChatShell from '../components/chat/ChatShell'
 import RequestTour from '../components/RequestTour'
+import VerifiedBadge from '../components/VerifiedBadge'
 import FairHousingNotice from '../components/FairHousingNotice'
 import NotificationBell from '../components/NotificationBell'
+import MessageButton from '../components/MessageButton'
 import FilterSheet from '../components/FilterSheet'
 import { ListingListSkeleton } from '../components/Skeleton'
 import FeedMap from '../components/FeedMap'
@@ -183,6 +185,7 @@ function FeedCard({ listing, liked, onToggleLike, onHide, onRequestTour, onOpen 
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, lineHeight: 1.2 }}>
             {listing.address}
           </h2>
+          <VerifiedBadge listingId={listing.id} size="sm" style={{ marginTop: '6px' }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', color: 'var(--warm-gray)' }}>
             <MapPin size={13} />
             <span style={{ fontSize: '13px' }}>
@@ -267,6 +270,18 @@ function FeedCard({ listing, liked, onToggleLike, onHide, onRequestTour, onOpen 
           >
             {isSale(listing) ? 'Details' : 'Details & fees'}
           </button>
+          {/* Icon only: three worded buttons do not fit a phone-width card. */}
+          <MessageButton
+            listing={listing}
+            label=""
+            iconSize={17}
+            style={{
+              flex: '0 0 44px',
+              background: 'none', border: '1px solid var(--sand-dark)', borderRadius: '10px',
+              padding: '10px 0', fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)',
+              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+            }}
+          />
           <button
             onClick={() => onRequestTour(listing)}
             className="btn-primary"

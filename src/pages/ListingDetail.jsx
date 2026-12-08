@@ -7,6 +7,8 @@ import { hasPosterContact } from '../lib/posterContacts'
 import { statusBadge, availabilityBox, lastPriceChangeText, formatPriceDelta, withinDays } from '../lib/listingStatus'
 import RequestTour from '../components/RequestTour'
 import AskQuestion from '../components/AskQuestion'
+import MessageButton from '../components/MessageButton'
+import { MESSAGING_ON } from '../lib/messaging'
 import AskAboutListing from '../components/AskAboutListing'
 import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { useChat } from '../context/ChatContext'
@@ -19,6 +21,7 @@ import NearbySubway from '../components/NearbySubway'
 import CommuteCalculator from '../components/CommuteCalculator'
 import ListingMedia from '../components/ListingMedia'
 import ShareButton from '../components/ShareButton'
+import VerifiedBadge from '../components/VerifiedBadge'
 import ReportListing from '../components/ReportListing'
 import SaleDetails from '../components/SaleDetails'
 import RecordedSales from '../components/RecordedSales'
@@ -285,6 +288,7 @@ export default function ListingDetail() {
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 600, margin: '6px 0 4px' }}>
               {listing.address}
             </h1>
+            <VerifiedBadge listingId={listing.id} style={{ marginBottom: '6px' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--warm-gray)' }}>
               <MapPin size={14} />
               <span style={{ fontSize: '14px' }}>
@@ -513,7 +517,20 @@ export default function ListingDetail() {
         >
           {canRequestTour ? 'Request a tour' : 'Agent not reachable'}
         </button>
-        {(!user || profile?.role === 'renter') && (
+        {/* With messaging on, Message takes the place of "Ask a question". */}
+        {MESSAGING_ON && (
+          <MessageButton
+            listing={listing}
+            label="Message the agent"
+            iconSize={16}
+            style={{
+              flexBasis: '100%', padding: '11px', borderRadius: '12px', fontWeight: 600, fontSize: '14px',
+              background: 'var(--white)', border: '1px solid var(--sand-dark)', color: 'var(--charcoal)',
+              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+            }}
+          />
+        )}
+        {!MESSAGING_ON && (!user || profile?.role === 'renter') && (
           <button
             onClick={handleAskQuestion}
             disabled={!canRequestTour}

@@ -7,6 +7,7 @@ import BottomNav from '../components/BottomNav'
 import { PageSkeleton } from '../components/Skeleton'
 import RequestTour from '../components/RequestTour'
 import NotificationBell from '../components/NotificationBell'
+import MessageButton from '../components/MessageButton'
 import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
 import { isPublicStatus, statusLabel } from '../lib/listingStatus'
 import toast from 'react-hot-toast'
@@ -235,6 +236,18 @@ export default function SwipeHistory() {
                   <CalendarCheck size={14} />
                   Request a tour
                 </button>
+              )}
+              {tab === 'saved' && canRequestTour && (
+                <MessageButton
+                  listing={listing}
+                  iconSize={14}
+                  style={{
+                    width: '100%', padding: '11px', border: 'none', cursor: 'pointer',
+                    borderTop: '1px solid var(--sand-dark)', background: 'var(--white)',
+                    fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+                  }}
+                />
               )}
               <div style={{ display: 'flex', borderTop: '1px solid var(--sand-dark)' }}>
                 <button
