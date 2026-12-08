@@ -7,7 +7,31 @@ Joseph. Earlier builds: `docs/audit-build-progress.md`,
 `docs/ai-build-progress.md`, `docs/chat-build-progress.md`; their rules
 still apply.
 
-## Where things stand (2026-12-07)
+## Where things stand (2026-12-08, evening)
+
+- **Merged and live:** #55 landing (main 74ad7d4) and #60 sign-up "Check your email" (main cdb7ba2, Production Ready).
+- **"Confirm email" in Supabase is still OFF** (checked read-only after #60 merged). Sign-up emails already go through Resend (custom SMTP on). The switch is Joseph's click; all 4 existing accounts are confirmed (4 of 4 in the 2026-12-08 backup), so nobody is locked out when it goes on.
+- **Messaging got two changes on #56 (0a24ed0):** one email per burst of messages, and emails in both directions with relay addresses. Details under "Messaging changes of 2026-12-08" below. They need one more additive database script, **54-message-batches.sql: tested (23 of 23, rolled back), NOT applied, waiting for Joseph's go-ahead.**
+- Policy text on #58 updated to match (75609e0).
+- Still to do in the walk-through: step 3 (Preview email keys), then 4 to 8.
+
+## Messaging changes of 2026-12-08
+
+**Change 1, one email for a burst.** Cuna waits until the sender has been quiet for 2 minutes, 5 minutes at most after their first unsent message, then sends ONE email with every unsent message in order, each with its time. Skipped if the recipient read them on Cuna first. At most 6 emails an hour per conversation per recipient; held messages go in the next email. Same subject and threading headers per conversation. The bell waits the same way; the inbox is instant.
+
+**How (chosen and why):** Vercel's free plan runs scheduled jobs once a day, so nothing on our side can wake up two minutes later. The email is handed to Resend at once as a *scheduled send*; when another message arrives the scheduled email is cancelled and a new one scheduled with everything; reading, switching emails off or blocking cancels it. No new service, no paid plan, no timer to look after. The alternatives were a database timer (pg_cron + pg_net: two extensions to switch on in Supabase and a secret stored in the database) or a paid Vercel plan for minute-by-minute cron.
+
+**What it needs from Joseph:** the go-ahead for 54; and possibly a Resend API key with "Full access" in Vercel, if the first preview test shows the current key may not cancel a scheduled email (Resend's docs do not say). If cancelling is refused, nothing is lost or sent twice: each message would simply go out as its own email again.
+
+**Change 2, emails in both directions.** A poster's reply is emailed to the renter: subject "[Poster name] replied about [beds] at [address]", the reply, the listing line, "View on Cuna", "Reply to this email, or answer on Cuna.", same footer and unsubscribe. With replies by email on, each person has their own signed relay address per conversation, From is "[Name] via Cuna" at messages@leads.hellocuna.com, and neither real address appears. Renters can reply by email too. Attachments are dropped with a line in the thread. A reply from another address, to an altered address, in a blocked conversation or for a closed listing is rejected, logged by reason only, and the sender gets a short note. Profile → "Email me new messages" for both roles, on by default.
+
+**New optional settings (defaults in brackets):** `MESSAGING_BATCH_QUIET_SECONDS` (120), `MESSAGING_BATCH_CEILING_SECONDS` (300), `MESSAGING_EMAILS_PER_HOUR` (6), `MESSAGING_FROM_ADDRESS` (messages@ the inbound domain), and for the bell `VITE_MESSAGING_BATCH_QUIET_SECONDS` / `VITE_MESSAGING_BATCH_CEILING_SECONDS`. None needs setting.
+
+**Tests:** `test:growth` 24 of 24 on the messaging branch (fake store, mailer and clock): three messages in a minute give one email with all three; a message 10 minutes later gives a second email in the same thread; a read message gives none; the 7th email in an hour is held; a poster reply reaches the renter in the app and by email; a renter's email reply lands in the thread; no real address in any relayed email; the Profile switch off sends nothing. `test:ai` 82 of 82, build passes.
+
+**Order that matters:** apply 54 BEFORE #56 is merged. Without the table no message email can be queued (messages still save and show; the bell falls back to counting at once).
+
+## Where things stood on 2026-12-07
 
 - All four sections are built and each has an open pull request. **Nothing is merged.** Merging is Joseph's word only ("merge" and the PR number).
 - **The database script for this round (`53-growth.sql`) IS APPLIED (2026-12-07). Do not re-run it.** The first rollback test reported 4 failed checks out of 70, all faults in the test; the corrected test (`53-growth-test-v2.sql`) passed 73 of 73 and rolled back; 53 was then applied and the read-only verify script matched. The six new tables are empty. With the Production flags off nothing on hellocuna.com uses them. `/for-brokers` shows the "no counts yet" line because no saved-search group has reached 3.
@@ -20,18 +44,21 @@ still apply.
 | Section | Branch | PR | Preview | Commit checked |
 |---|---|---|---|---|
 | 1 Landing page (+ waiting text) | `feature/growth-landing` | [#55](https://github.com/josephsilverman878-crypto/cuna/pull/55) **MERGED 2026-12-08** | live on hellocuna.com | main 74ad7d4, Production Ready |
-| 2 Messaging (+ stage 2 design doc) | `feature/growth-messaging` | [#56](https://github.com/josephsilverman878-crypto/cuna/pull/56) | https://cuna-5ggzkwap1-joseph-m-projects.vercel.app | bf52508, Ready, built with the Preview flags |
+| 2 Messaging (+ stage 2 design doc) | `feature/growth-messaging` | [#56](https://github.com/josephsilverman878-crypto/cuna/pull/56) | https://cuna-2sbg8e34x-joseph-m-projects.vercel.app | 0a24ed0, Ready, built with the Preview flags |
 | 3 Verification | `feature/growth-verification` | [#57](https://github.com/josephsilverman878-crypto/cuna/pull/57) | https://cuna-njlckipu2-joseph-m-projects.vercel.app | 7cc8d73, Ready, built with the Preview flags |
-| 4 Policy | `docs/growth-policy` | [#58](https://github.com/josephsilverman878-crypto/cuna/pull/58) | https://cuna-htzfonze5-joseph-m-projects.vercel.app | c351b7d, Ready |
+| 4 Policy | `docs/growth-policy` | [#58](https://github.com/josephsilverman878-crypto/cuna/pull/58) | https://cuna-ke0lz4rjx-joseph-m-projects.vercel.app | 75609e0, Ready |
+| Sign-up "Check your email" | `fix/confirm-email-signup` | [#60](https://github.com/josephsilverman878-crypto/cuna/pull/60) **MERGED 2026-12-08** | live on hellocuna.com | main cdb7ba2, Production Ready |
 
-Merge order when Joseph says so (53 is already applied): #55, #57, and #56 together with #58. Each PR's description holds its own smoke checklist and its "could not verify" list.
+Merge order when Joseph says so: #57, then #56 together with #58 (54 must be applied before #56). Each PR's description holds its own smoke checklist and its "could not verify" list.
 
 ## Needs Joseph
 
 In the order to do it.
 
 1. ~~Database script 53~~ **Done 2026-12-07** on Joseph's "Run the v2 test": test passed 73/73, 53 applied, verify matched. Limits of the test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST. The smoke checklists on the previews are what cover the live app.
-2. **"Confirm email" is OFF in Supabase Authentication** (checked, not changed). Messaging asks for a verified email, and with this setting off every new account counts as verified the moment it signs up. Decide whether to turn it on. Turning it on changes sign-up for everyone (people must click a link before they can sign in), so it is your call and your click: Supabase → Authentication → Sign In / Providers → Email → Confirm email.
+2. **Switch on "Confirm email"** (still OFF on 2026-12-08, checked after #60 merged). Supabase → Authentication → Sign In / Providers → User Signups → Confirm email → Save changes. Then sign up at https://hellocuna.com/register with a fresh address: expect the "Check your email" screen and an email from Cuna <hello@hellocuna.com>. Background: Supabase's own built-in email sends at most 2 emails an hour and only to the project's team addresses, which is why sign-up emails were moved to Resend first (custom SMTP: smtp.resend.com, port 465, user `resend`; done 2026-12-08). With custom SMTP Supabase allows 30 emails an hour to start with; raise it under Authentication → Rate Limits when sign-ups grow.
+2a. **Go-ahead for database script 54** (say "apply 54"). Additive only: one table, one function. Backup taken 2026-12-08 (37 groups, counts match, 4 of 4 accounts confirmed); rollback test 23 of 23. Limits of the test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST.
+2b. **Possibly a Resend key with "Full access"** in Vercel, only if the preview test shows scheduled emails cannot be cancelled with the current key.
 3. **Preview is missing four server settings that Production has**: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`, `CRON_SECRET`, `PUBLIC_BASE_URL`. Without them a preview saves the message but answers "Email is not set up here" (no lead email), and the freshness check reports "not configured". To test emails on a preview, add the first three to Preview yourself (they are secrets, so the assistant does not type them): Vercel → cuna → Settings → Environment Variables → Add Environment Variable → paste the name and value → Environments: tick Preview only → Save. If you would rather not put the service-role key on previews, skip this and test emails after merge with the flags still off for everyone but you.
 4. **Replies by email: DNS and Resend, waiting for your "go".** Nothing has been changed. The records and steps are in PR #56's description under "DNS and Resend steps". In short: add the domain `leads.hellocuna.com` in Resend, copy the four records Resend shows into GoDaddy (all on the `leads` subdomain; the Microsoft 365 mail records on the main domain are not touched), switch on Receiving, add a webhook to `https://hellocuna.com/api/inbound-email`, and put its signing secret in Vercel as `RESEND_WEBHOOK_SECRET` (your paste; it is a secret). Then `MESSAGING_INBOUND_DOMAIN=leads.hellocuna.com`, `MESSAGING_REPLY_BY_EMAIL=true`, `VITE_MESSAGING_REPLY_BY_EMAIL=true`, Preview first.
 5. **Signed-in smoke checks.** Each PR has one checklist of at most 8 steps; the steps that need your sign-in are marked. The messaging ones only work after step 1.
@@ -65,6 +92,11 @@ Files are in the scratchpad `~/Desktop/CUNA/cuna-security/` and are never commit
 | `53-growth.sql` | **APPLIED 2026-12-07. Do not re-run** | Additive only. Tables: conversations, conversation_messages, conversation_reads, email_opt_outs, conversation_reports, listing_freshness. Functions: demand_buckets_public, start_conversation, send_message, mark_conversation_read, set_conversation_block, report_conversation, my_conversations, my_unread_conversations, admin_conversation_reports (no message text), admin_resolve_conversation_report, deliver_email_reply (service role), listings_verified |
 | `53-growth-verify.sql` | run 2026-12-07, matched | RLS on all six tables; no table grant to signed-out visitors; signed-in people can write only their own email opt-out; 0 rows; admin count still 1. Its line F reads 2: those are the two neighborhood write-up functions from 49-ai.sql, not message text |
 | `53-growth-rollback.sql` | not run | Removes only what 53 created; for Joseph's use only |
+| Backup `backups/2026-12-08/` | done | 34 public tables + auth.users + storage, row counts match, no password fields |
+| `54-message-batches-test.sql` | run 2026-12-08: 23 of 23 pass, rolled back; no confirmation dialog appeared | 54 plus 23 role checks in one transaction ending in ROLLBACK |
+| `54-message-batches.sql` | **NOT applied. Waiting for Joseph's go-ahead** | Additive only. Table `conversation_email_batches` (service role only, RLS on, no policies; times, counts and the provider's id, never text or an address). Function `my_message_bell(quiet, ceiling)` for the bell |
+| `54-message-batches-verify.sql` | not run (after apply) | Read-only |
+| `54-message-batches-rollback.sql` | not run | Removes only what 54 creates; for Joseph's use only |
 
 ## Checklist
 
@@ -118,9 +150,13 @@ States: todo · done · blocked.
 - 2026-12-08, step 2: Joseph set Supabase custom SMTP to Resend; checked on the settings page: on, sender hello@hellocuna.com / Cuna, host smtp.resend.com, port 465, user resend (the key was not read). "Confirm email" is still OFF. Found that the sign-up pages do not handle a confirmation step (they say "Welcome" and leave the person signed out), so opened [#60](https://github.com/josephsilverman878-crypto/cuna/pull/60) `fix/confirm-email-signup`: a "Check your email" screen and a "not confirmed yet" notice on sign-in. Order: test the Resend sender with a password reset, merge #60, then switch on "Confirm email", then test a sign-up.
 - The repo folder is under a synced Desktop and git's bookkeeping files keep getting stuck half-renamed (`HEAD.lock` on 2026-12-07, `index.lock` on 2026-12-08). Both were restored by renaming the lock back; no work was lost. Worth moving the repo out of Desktop one day.
 
+- 2026-12-08: Joseph confirmed the reset email arrived from the Resend sender and said "merge 60": **#60 merged** (squash, main cdb7ba2), Production Ready for that commit, sign-up page spot-checked signed out. "Confirm email" read again afterwards: still OFF. Then built the two messaging changes on #56 (0a24ed0), updated the policy on #58 (75609e0) and #56's description and checklist, took the 2026-12-08 backup and ran the 54 rollback test (23 of 23). Writes outside git: none to the database (the test rolled back), no settings changed, no email sent. Three new SQL editor tabs opened (counts, backup, 54 test).
+
 ## Exact next item
 
-Walk-through step 2: Joseph tests the Resend sender with "Forgot your password?", says "merge 60", then switches on "Confirm email".
+1. Joseph switches on "Confirm email" and signs up with a fresh address (Needs Joseph 2).
+2. Joseph says "apply 54"; the assistant applies it in a new SQL tab and runs the verify script.
+3. Walk-through step 3: Joseph adds `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` to Vercel for Preview only; the assistant confirms the names, redeploys the messaging and verification previews and checks the commits. Then step 4 (the two smoke checklists).
 
 ## The prompt (copied verbatim)
 
