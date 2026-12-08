@@ -115,9 +115,12 @@ States: todo · done · blocked.
 
 - 2026-12-08, step 2: Joseph said yes to sending sign-up emails through Resend first. Checked (read-only): Supabase custom SMTP is OFF today. Values from Resend's guide: host `smtp.resend.com`, port `465`, username `resend`, password = a Resend API key (Joseph pastes it), sender `hello@hellocuna.com` / `Cuna`. Waiting on Joseph to create the key and fill the form, then to switch on "Confirm email".
 
+- 2026-12-08, step 2: Joseph set Supabase custom SMTP to Resend; checked on the settings page: on, sender hello@hellocuna.com / Cuna, host smtp.resend.com, port 465, user resend (the key was not read). "Confirm email" is still OFF. Found that the sign-up pages do not handle a confirmation step (they say "Welcome" and leave the person signed out), so opened [#60](https://github.com/josephsilverman878-crypto/cuna/pull/60) `fix/confirm-email-signup`: a "Check your email" screen and a "not confirmed yet" notice on sign-in. Order: test the Resend sender with a password reset, merge #60, then switch on "Confirm email", then test a sign-up.
+- The repo folder is under a synced Desktop and git's bookkeeping files keep getting stuck half-renamed (`HEAD.lock` on 2026-12-07, `index.lock` on 2026-12-08). Both were restored by renaming the lock back; no work was lost. Worth moving the repo out of Desktop one day.
+
 ## Exact next item
 
-Walk-through step 2: Joseph sets Supabase custom SMTP to Resend (his paste of the API key), then switches on "Confirm email"; the assistant then checks both read-only.
+Walk-through step 2: Joseph tests the Resend sender with "Forgot your password?", says "merge 60", then switches on "Confirm email".
 
 ## The prompt (copied verbatim)
 
