@@ -113,9 +113,11 @@ States: todo · done · blocked.
 - 2026-12-08: **#55 merged on Joseph's "Merge 55"** (squash, main 74ad7d4). Production deployment for 74ad7d4 Ready. Signed out on hellocuna.com: landing page with composer, 3 starters, 12 neighborhood tiles plus "All neighborhoods", no Message buttons, no console errors. Joseph's signed-in Chrome went from `/` to the chat. #56, #57, #58 still merge cleanly.
 - 2026-12-08, for step 2: Supabase's built-in email sends at most 2 emails an hour and ONLY to addresses on the project's team (Supabase docs, auth-smtp). With "Confirm email" on and no custom SMTP, a real person signing up gets no confirmation email and cannot sign in. Sign-up emails need to go through Resend (custom SMTP) before or together with switching it on.
 
+- 2026-12-08, step 2: Joseph said yes to sending sign-up emails through Resend first. Checked (read-only): Supabase custom SMTP is OFF today. Values from Resend's guide: host `smtp.resend.com`, port `465`, username `resend`, password = a Resend API key (Joseph pastes it), sender `hello@hellocuna.com` / `Cuna`. Waiting on Joseph to create the key and fill the form, then to switch on "Confirm email".
+
 ## Exact next item
 
-Walk-through step 2: Joseph decides how to switch on "Confirm email" (with Resend SMTP first, or not yet).
+Walk-through step 2: Joseph sets Supabase custom SMTP to Resend (his paste of the API key), then switches on "Confirm email"; the assistant then checks both read-only.
 
 ## The prompt (copied verbatim)
 
