@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { safeNextPath } from '../lib/safeNext'
 import toast from 'react-hot-toast'
 import OAuthButtons from '../components/OAuthButtons'
+import CheckEmail from '../components/CheckEmail'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -13,6 +14,8 @@ export default function Register() {
   const next = safeNextPath(searchParams.get('next'))
   const [loading, setLoading] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  // Set when the account needs its email confirmed before it can sign in.
+  const [confirmEmail, setConfirmEmail] = useState('')
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' })
 
   function update(field, value) {
@@ -24,7 +27,8 @@ export default function Register() {
     if (!accepted) { toast.error('Please accept the Terms of Service and Privacy Policy'); return }
     setLoading(true)
     try {
-      await signUp({ ...form, role: 'renter', accepted_terms_at: new Date().toISOString() })
+      const data = await signUp({ ...form, role: 'renter', accepted_terms_at: new Date().toISOString() })
+      if (!data?.session) { setConfirmEmail(form.email); return }
       toast.success('Welcome to Cuna!')
       navigate(next)
     } catch (err) {
@@ -33,6 +37,8 @@ export default function Register() {
       setLoading(false)
     }
   }
+
+  if (confirmEmail) return <CheckEmail email={confirmEmail} />
 
   return (
     <div style={{
