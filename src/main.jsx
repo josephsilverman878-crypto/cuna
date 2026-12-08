@@ -80,7 +80,9 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={
         user
-          ? (profile?.role === 'renter' ? <Navigate to="/feed" /> : <Navigate to="/dashboard" />)
+          ? (profile?.role === 'renter'
+              ? <Navigate to={CHAT_ENABLED ? '/ask' : '/feed'} replace />
+              : <Navigate to="/dashboard" replace />)
           : <Landing />
       } />
       {/* The full chat for a visitor (the landing page's composer sends here). */}
