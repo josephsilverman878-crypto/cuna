@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/" }
+    { "source": "/(.*)", "destination": "/app.html" }
   ],
   "crons": [
     { "path": "/api/alerts-digest", "schedule": "0 14 * * *" }
