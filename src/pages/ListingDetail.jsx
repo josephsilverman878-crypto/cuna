@@ -19,6 +19,7 @@ import NearbySubway from '../components/NearbySubway'
 import CommuteCalculator from '../components/CommuteCalculator'
 import ListingMedia from '../components/ListingMedia'
 import ShareButton from '../components/ShareButton'
+import VerifiedBadge from '../components/VerifiedBadge'
 import ReportListing from '../components/ReportListing'
 import SaleDetails from '../components/SaleDetails'
 import RecordedSales from '../components/RecordedSales'
@@ -285,6 +286,7 @@ export default function ListingDetail() {
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 600, margin: '6px 0 4px' }}>
               {listing.address}
             </h1>
+            <VerifiedBadge listingId={listing.id} style={{ marginBottom: '6px' }} />
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--warm-gray)' }}>
               <MapPin size={14} />
               <span style={{ fontSize: '14px' }}>
