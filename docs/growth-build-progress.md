@@ -50,8 +50,8 @@ Joseph: "apply 54", then stepped away. Rules added for the session: additive SQL
 | Section | Branch | PR | Preview | Commit checked |
 |---|---|---|---|---|
 | 1 Landing page (+ waiting text) | `feature/growth-landing` | [#55](https://github.com/josephsilverman878-crypto/cuna/pull/55) **MERGED 2026-12-08** | live on hellocuna.com | main 74ad7d4, Production Ready |
-| 2 Messaging (+ stage 2 design doc) | `feature/growth-messaging` | [#56](https://github.com/josephsilverman878-crypto/cuna/pull/56) | https://cuna-2sbg8e34x-joseph-m-projects.vercel.app | 0a24ed0, Ready, built with the Preview flags |
-| 3 Verification | `feature/growth-verification` | [#57](https://github.com/josephsilverman878-crypto/cuna/pull/57) | https://cuna-njlckipu2-joseph-m-projects.vercel.app | 7cc8d73, Ready, built with the Preview flags |
+| 2 Messaging (+ stage 2 design doc) | `feature/growth-messaging` | [#56](https://github.com/josephsilverman878-crypto/cuna/pull/56) | https://cuna-git-feature-growth-messaging-joseph-m-projects.vercel.app | 7be7349 (empty rebuild commit on top of 0a24ed0), Ready, built with the Preview flags and keys |
+| 3 Verification | `feature/growth-verification` | [#57](https://github.com/josephsilverman878-crypto/cuna/pull/57) | https://cuna-git-feature-growth-verification-joseph-m-projects.vercel.app | e0f85da (empty rebuild commit on top of 7cc8d73), Ready, built with the Preview flags and keys |
 | 4 Policy | `docs/growth-policy` | [#58](https://github.com/josephsilverman878-crypto/cuna/pull/58) | https://cuna-ke0lz4rjx-joseph-m-projects.vercel.app | 75609e0, Ready |
 | Sign-up confirmation flow (PR A) | `feature/auth-confirm` | [#61](https://github.com/josephsilverman878-crypto/cuna/pull/61) | https://cuna-git-feature-auth-confirm-joseph-m-projects.vercel.app | 0f6c15b, checks green; signed out `/auth/confirm` shows "This link isn't complete" |
 | Phone verification and contact sharing (PR B) | `feature/phone-verify` (on top of `feature/growth-messaging`) | [#62](https://github.com/josephsilverman878-crypto/cuna/pull/62) | https://cuna-git-feature-phone-verify-joseph-m-projects.vercel.app | ca9bdbd; Privacy 9A present; `/api/phone` answers 404 (flag off) |
@@ -63,7 +63,7 @@ Merge order when Joseph says so: #61 any time (then the email templates, on "go"
 
 In the order to do it. Items 1 to 3 of the old list are done (53 applied, "Confirm email" is on, 54 applied).
 
-1. **Three Preview keys in Vercel** (secrets, so only you can paste them). Vercel → cuna → Settings → Environment Variables → **Add Environment Variable** → Name, Value → Environments: tick **Preview** only, untick the others → tick **Sensitive** → Save. Do it three times:
+1. ~~Three Preview keys in Vercel~~ **Done 2026-12-08 by Joseph**: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` are listed for Preview only (names read, values not). Both previews rebuilt. The messaging route now answers "Sign in first" instead of "Email is not set up here", so the keys are picked up there; the cron secret can only be confirmed by Joseph's own call (#57 step 6). Original steps, for the record: (secrets, so only you can paste them). Vercel → cuna → Settings → Environment Variables → **Add Environment Variable** → Name, Value → Environments: tick **Preview** only, untick the others → tick **Sensitive** → Save. Do it three times:
    - `SUPABASE_URL`: the same value Production has (Supabase → Project Settings → API → Project URL).
    - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Project Settings → API keys → `service_role` → Reveal → copy.
    - `CRON_SECRET`: the preview value given in chat on 2026-12-08 (or any long random text; it only has to match what you send when calling the cron route).
@@ -193,8 +193,8 @@ States: todo · done · blocked.
 
 ## Exact next item
 
-1. Joseph adds the three Preview keys (Needs Joseph 1) and says "keys are in".
-2. The assistant redeploys the #56 and #57 previews, checks the commits, and Joseph runs the two checklists (#57 after setting the test listing Active).
+1. Joseph runs the #56 and #57 checklists on the rebuilt previews (#57 after setting the test listing Active).
+2. Joseph checks a fresh sign-up end to end (Needs Joseph 2).
 3. Joseph runs the #61 checklist and says "merge 61"; then "go" for the email templates.
 
 ## The prompt (copied verbatim)
