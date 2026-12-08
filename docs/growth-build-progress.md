@@ -7,13 +7,19 @@ Joseph. Earlier builds: `docs/audit-build-progress.md`,
 `docs/ai-build-progress.md`, `docs/chat-build-progress.md`; their rules
 still apply.
 
-## Where things stand (2026-12-08, evening)
+## Where things stand (2026-12-08, night, after the unattended session)
 
-- **Merged and live:** #55 landing (main 74ad7d4) and #60 sign-up "Check your email" (main cdb7ba2, Production Ready).
-- **"Confirm email" in Supabase is still OFF** (checked read-only after #60 merged). Sign-up emails already go through Resend (custom SMTP on). The switch is Joseph's click; all 4 existing accounts are confirmed (4 of 4 in the 2026-12-08 backup), so nobody is locked out when it goes on.
-- **Messaging got two changes on #56 (0a24ed0):** one email per burst of messages, and emails in both directions with relay addresses. Details under "Messaging changes of 2026-12-08" below. They need one more additive database script, **54-message-batches.sql: tested (23 of 23, rolled back), NOT applied, waiting for Joseph's go-ahead.**
-- Policy text on #58 updated to match (75609e0).
-- Still to do in the walk-through: step 3 (Preview email keys), then 4 to 8.
+- **Merged and live:** #55 landing (main 74ad7d4) and #60 sign-up "Check your email" (main cdb7ba2). Nothing else is merged.
+- **54-message-batches.sql is APPLIED** (on Joseph's "apply 54") and its read-only check matched. Do not re-run.
+- **55-phone.sql is APPLIED** under the session rule (additive only, fresh backup, role test 68 of 68 rolled back, then applied, read-only check matched). Do not re-run.
+- **"Confirm email" in Supabase is now ON** (read on the settings page, not changed by the assistant). auth.users went from 4 to 5 accounts, all 5 confirmed.
+- **Two new pull requests are open:** [#61](https://github.com/josephsilverman878-crypto/cuna/pull/61) sign-up confirmation flow (page `/auth/confirm` + the two branded emails as files) and [#62](https://github.com/josephsilverman878-crypto/cuna/pull/62) phone verification and contact sharing (stacked on #56).
+- Nothing was saved in Supabase's auth or email settings, no DNS, no provider setting, no Production flag, no email or text to anyone, no merge.
+- Still open: the three Preview keys, the signed-in smoke checklists, DNS for replies by email, the policy read, the merges.
+
+## Unattended session of 2026-12-08 (summary of the prompt, not word for word)
+
+Joseph: "apply 54", then stepped away. Rules added for the session: additive SQL may be applied without waiting, but only after a fresh backup and a role-simulation test ending in ROLLBACK that passes every check; still Joseph's alone: merging, Production flags, saving anything in Supabase auth or email settings, DNS, email or SMS provider settings, emailing or texting real people, deleting or rewriting data, changing admin, any secret; a security check that blocks is skipped and listed, not routed around. Work asked for: PR A (sign-up confirmation flow), PR B (phone verification and contact sharing), then every PR 56 and PR 57 smoke step the assistant can run itself, then this file and one short report.
 
 ## Messaging changes of 2026-12-08
 
@@ -47,24 +53,31 @@ still apply.
 | 2 Messaging (+ stage 2 design doc) | `feature/growth-messaging` | [#56](https://github.com/josephsilverman878-crypto/cuna/pull/56) | https://cuna-2sbg8e34x-joseph-m-projects.vercel.app | 0a24ed0, Ready, built with the Preview flags |
 | 3 Verification | `feature/growth-verification` | [#57](https://github.com/josephsilverman878-crypto/cuna/pull/57) | https://cuna-njlckipu2-joseph-m-projects.vercel.app | 7cc8d73, Ready, built with the Preview flags |
 | 4 Policy | `docs/growth-policy` | [#58](https://github.com/josephsilverman878-crypto/cuna/pull/58) | https://cuna-ke0lz4rjx-joseph-m-projects.vercel.app | 75609e0, Ready |
+| Sign-up confirmation flow (PR A) | `feature/auth-confirm` | [#61](https://github.com/josephsilverman878-crypto/cuna/pull/61) | https://cuna-git-feature-auth-confirm-joseph-m-projects.vercel.app | 0f6c15b, checks green; signed out `/auth/confirm` shows "This link isn't complete" |
+| Phone verification and contact sharing (PR B) | `feature/phone-verify` (on top of `feature/growth-messaging`) | [#62](https://github.com/josephsilverman878-crypto/cuna/pull/62) | https://cuna-git-feature-phone-verify-joseph-m-projects.vercel.app | ca9bdbd; Privacy 9A present; `/api/phone` answers 404 (flag off) |
 | Sign-up "Check your email" | `fix/confirm-email-signup` | [#60](https://github.com/josephsilverman878-crypto/cuna/pull/60) **MERGED 2026-12-08** | live on hellocuna.com | main cdb7ba2, Production Ready |
 
-Merge order when Joseph says so: #57, then #56 together with #58 (54 must be applied before #56). Each PR's description holds its own smoke checklist and its "could not verify" list.
+Merge order when Joseph says so: #61 any time (then the email templates, on "go"); #57; then #56 together with #58 (54 is applied); then #62, which is stacked on #56 and adds its own policy sections. Previews are behind the Vercel login, so open them in the Chrome where you are signed in to Vercel. Each PR's description holds its own smoke checklist and its "could not verify" list.
 
 ## Needs Joseph
 
-In the order to do it.
+In the order to do it. Items 1 to 3 of the old list are done (53 applied, "Confirm email" is on, 54 applied).
 
-1. ~~Database script 53~~ **Done 2026-12-07** on Joseph's "Run the v2 test": test passed 73/73, 53 applied, verify matched. Limits of the test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST. The smoke checklists on the previews are what cover the live app.
-2. **Switch on "Confirm email"** (still OFF on 2026-12-08, checked after #60 merged). Supabase → Authentication → Sign In / Providers → User Signups → Confirm email → Save changes. Then sign up at https://hellocuna.com/register with a fresh address: expect the "Check your email" screen and an email from Cuna <hello@hellocuna.com>. Background: Supabase's own built-in email sends at most 2 emails an hour and only to the project's team addresses, which is why sign-up emails were moved to Resend first (custom SMTP: smtp.resend.com, port 465, user `resend`; done 2026-12-08). With custom SMTP Supabase allows 30 emails an hour to start with; raise it under Authentication → Rate Limits when sign-ups grow.
-2a. **Go-ahead for database script 54** (say "apply 54"). Additive only: one table, one function. Backup taken 2026-12-08 (37 groups, counts match, 4 of 4 accounts confirmed); rollback test 23 of 23. Limits of the test method: it proves what each role can do under RLS and grants, not what the live app does through PostgREST.
-2b. **Possibly a Resend key with "Full access"** in Vercel, only if the preview test shows scheduled emails cannot be cancelled with the current key.
-3. **Preview is missing four server settings that Production has**: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_URL`, `CRON_SECRET`, `PUBLIC_BASE_URL`. Without them a preview saves the message but answers "Email is not set up here" (no lead email), and the freshness check reports "not configured". To test emails on a preview, add the first three to Preview yourself (they are secrets, so the assistant does not type them): Vercel → cuna → Settings → Environment Variables → Add Environment Variable → paste the name and value → Environments: tick Preview only → Save. If you would rather not put the service-role key on previews, skip this and test emails after merge with the flags still off for everyone but you.
-4. **Replies by email: DNS and Resend, waiting for your "go".** Nothing has been changed. The records and steps are in PR #56's description under "DNS and Resend steps". In short: add the domain `leads.hellocuna.com` in Resend, copy the four records Resend shows into GoDaddy (all on the `leads` subdomain; the Microsoft 365 mail records on the main domain are not touched), switch on Receiving, add a webhook to `https://hellocuna.com/api/inbound-email`, and put its signing secret in Vercel as `RESEND_WEBHOOK_SECRET` (your paste; it is a secret). Then `MESSAGING_INBOUND_DOMAIN=leads.hellocuna.com`, `MESSAGING_REPLY_BY_EMAIL=true`, `VITE_MESSAGING_REPLY_BY_EMAIL=true`, Preview first.
-5. **Signed-in smoke checks.** Each PR has one checklist of at most 8 steps; the steps that need your sign-in are marked. The messaging ones only work after step 1.
-6. **A lawyer's read** of the policy text (PR #58) and of `docs/messaging-web-listings.md` (emailing agents who never signed up) before either goes live.
-7. **Merge**, by saying "merge" and the PR number. #58 goes with #56.
-8. **Production flags**, after merging and only on your word: `MESSAGING_ENABLED`, `VITE_MESSAGING_ENABLED`, `LISTING_FRESHNESS_ENABLED`.
+1. **Three Preview keys in Vercel** (secrets, so only you can paste them). Vercel → cuna → Settings → Environment Variables → **Add Environment Variable** → Name, Value → Environments: tick **Preview** only, untick the others → tick **Sensitive** → Save. Do it three times:
+   - `SUPABASE_URL`: the same value Production has (Supabase → Project Settings → API → Project URL).
+   - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Project Settings → API keys → `service_role` → Reveal → copy.
+   - `CRON_SECRET`: the preview value given in chat on 2026-12-08 (or any long random text; it only has to match what you send when calling the cron route).
+   Then tell the assistant "keys are in"; it redeploys the previews and checks the commits.
+2. **Check "Confirm email" end to end** (it is ON). Sign up at https://hellocuna.com/register with a fresh address: "Check your email" screen appears (yes/no), an email from Cuna <hello@hellocuna.com> arrives (yes/no), its link signs you in (yes/no).
+3. **PR #61, in this order.** (a) Run its checklist on the preview, then say "merge 61". (b) Only after it is live, say "go" for the email templates. The assistant then walks you through Supabase → Authentication → Emails: paste `emails/templates/confirm-signup.html` and subject "Confirm your email for Cuna" into "Confirm sign up", and `emails/templates/reset-password.html` and subject "Reset your Cuna password" into "Reset password", Save each. **Do not save the new confirmation template before #61 is live**: its button points at `/auth/confirm`, which does not exist on hellocuna.com until then. Today's templates are saved in `cuna-security/supabase-email-templates-2026-12-08/` to go back to. Redirect URLs need no change (read: Site URL https://hellocuna.com; allowed: the two `/reset-password` addresses).
+4. **Smoke checklists for #56 and #57** (after item 1). Every #56 step needs a renter, a poster and the test inbox. For #57: the poster sets "TEST LISTING – please ignore" to Active first (it is the only listing and it is Off-market), then steps 1, 2, 4, 5, 6, 7, 8. Step 3 was run by the assistant: 3 web cards, 0 Verified badges.
+5. **Replies by email: DNS and Resend, on your "go".** Unchanged; the records and steps are in #56's description. Add `leads.hellocuna.com` in Resend, copy its four records into GoDaddy on the `leads` subdomain, switch on Receiving, add the webhook `https://hellocuna.com/api/inbound-email`, paste its signing secret into Vercel as `RESEND_WEBHOOK_SECRET`, then `MESSAGING_INBOUND_DOMAIN`, `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, Preview first.
+6. **Possibly a Resend key with "Full access"** in Vercel, only if the #56 preview test shows scheduled emails cannot be cancelled with the current key.
+7. **Twilio for #62** (your account, card and keys). The ten click-by-click steps are in #62's description under "Needs Joseph: Twilio": sign up, add billing with auto-recharge off, a $10 usage alert, a Verify service named Cuna with SMS, Call and WhatsApp, Fraud Guard on, Geo permissions US and Canada, an API key, then the four `TWILIO_…` values into Vercel as Sensitive, Preview only, plus `PHONE_VERIFY_ENABLED=true` and `VITE_PHONE_VERIFY_ENABLED=true` for Preview. Then the #62 checklist (all 8 steps are yours: they need your sign-in and a real phone).
+8. **Decide: should sign-up stop asking for a phone?** Today the database function that creates a profile needs one. Making it optional changes that function, which is not an additive change, so it was not done. Say "make sign-up phone optional" and the assistant writes and tests that script.
+9. **A lawyer's read** of the policy text (#58, and the two new sections in #62) and of `docs/messaging-web-listings.md`.
+10. **Merge**, by saying "merge" and the number: #61; #57; #56 with #58; then #62.
+11. **Production flags**, after merging and only on your word: `MESSAGING_ENABLED`, `VITE_MESSAGING_ENABLED`, `LISTING_FRESHNESS_ENABLED`, later `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED`.
 
 ## Flags
 
@@ -76,6 +89,10 @@ In the order to do it.
 | `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL` | server and browser | not set | not set | After the DNS "go": replies go to a per-conversation address. Off: reply-to is the renter's own address and the email says so |
 | `MESSAGING_INBOUND_DOMAIN` | server | not set | not set | `leads.hellocuna.com`, after the DNS "go" |
 | `RESEND_WEBHOOK_SECRET` | server | not set | not set | Secret; Joseph adds it |
+| `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | server (`api/phone.js`) and browser (`src/lib/phone.js`) | not set (off) | not set (Joseph adds them with the Twilio keys) | #62: phone card, share card, the verified-phone rule on tour requests, /admin → Phone |
+| `POSTER_PHONE_REQUIRED`, `VITE_POSTER_PHONE_REQUIRED` | browser gate | not set (off) | not set | #62: a verified phone before publishing a new listing. Do not turn on yet |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` | server | not set | not set | Secrets; Joseph adds them |
+| `PHONE_CODES_PER_NUMBER_HOUR` (3), `PHONE_CODES_PER_ACCOUNT_DAY` (5), `PHONE_MAX_WRONG_ATTEMPTS` (5), `PHONE_RESEND_WAIT_SECONDS` (30), `PHONE_MAX_ACCOUNTS_PER_NUMBER` (2), `PHONE_DAILY_COST_CAP` (5) | server | not set | not set | Optional; the defaults are in brackets |
 | `LINK_SIGNING_SECRET` | server | not set | not set | Optional. Without it links are signed with a key derived from the service-role key |
 
 With every flag off the site is exactly the site before this round, plus the landing page (which has no flag).
@@ -94,9 +111,15 @@ Files are in the scratchpad `~/Desktop/CUNA/cuna-security/` and are never commit
 | `53-growth-rollback.sql` | not run | Removes only what 53 created; for Joseph's use only |
 | Backup `backups/2026-12-08/` | done | 34 public tables + auth.users + storage, row counts match, no password fields |
 | `54-message-batches-test.sql` | run 2026-12-08: 23 of 23 pass, rolled back; no confirmation dialog appeared | 54 plus 23 role checks in one transaction ending in ROLLBACK |
-| `54-message-batches.sql` | **NOT applied. Waiting for Joseph's go-ahead** | Additive only. Table `conversation_email_batches` (service role only, RLS on, no policies; times, counts and the provider's id, never text or an address). Function `my_message_bell(quiet, ceiling)` for the bell |
-| `54-message-batches-verify.sql` | not run (after apply) | Read-only |
+| `54-message-batches.sql` | **APPLIED 2026-12-08 on Joseph's "apply 54". Do not re-run** | Additive only. Table `conversation_email_batches` (service role only, RLS on, no policies; times, counts and the provider's id, never text or an address). Function `my_message_bell(quiet, ceiling)` for the bell |
+| `54-message-batches-verify.sql` | run 2026-12-08, matched | Table has RLS, 0 policies, 0 grants to signed-out or signed-in people; bell function: signed-in only; 0 rows; admin count still 1 |
 | `54-message-batches-rollback.sql` | not run | Removes only what 54 creates; for Joseph's use only |
+| Backup `backups/2026-12-08b/` | done | 38 groups, row counts match, 5 accounts all confirmed, no password fields |
+| `55-phone-test.sql` | run 2026-12-08: 68 of 68 pass, rolled back; no confirmation dialog appeared | 55 plus 68 role checks in one transaction ending in ROLLBACK. Limits: it proves what each role can do under RLS and grants, not what the live app does through PostgREST |
+| `55-phone.sql` | **APPLIED 2026-12-08 under the session rule. Do not re-run** | Additive only. Tables `phone_numbers` (owner-only read), `phone_verification_events` (service role only; no number, no code), `conversation_contact_shares` (the two people in the conversation). Functions `phone_set`, `phone_begin_send`, `phone_check_gate`, `phone_finish_verify` (service role), `share_contact` (signed in), `admin_phone_stats` (admin) |
+| `55-phone-verify.sql` | run 2026-12-08, matched | 3 tables with RLS; 2 read policies; 0 grants to signed-out visitors; signed-in people can read two tables and run two functions; 0 rows in all three; the 5 old profile phones untouched; admin count still 1 |
+| `55-phone-rollback.sql` | not run | Removes only what 55 created; for Joseph's use only |
+| `supabase-email-templates-2026-12-08/` | saved | Today's "Confirm sign up" and "Reset password" templates and subjects, copied before anything changes |
 
 ## Checklist
 
@@ -127,6 +150,17 @@ States: todo · done · blocked.
 | 3.4 | Report whether "Confirm email" is on in Supabase | done | It is OFF; not changed |
 | 3.5 | Verification PR | done | #57 |
 | 4.1 | Policy PR | done | #58, "Last updated: December 7, 2026", full text in the PR |
+| A.1 | Branded confirmation and reset emails as files, with previews | done | #61, `emails/`; not saved in Supabase |
+| A.2 | `/auth/confirm` page and the "Check your email" screen with Resend and "wrong address?" | done | #61; `test:auth` 9 of 9 |
+| A.3 | PR A | done | #61 |
+| B.1 | Provider comparison; Twilio Verify behind an adapter | done | #62 description |
+| B.2 | Profile phone card: every country, E.164, text / call / WhatsApp, all states | done | #62; not seen signed in |
+| B.3 | Limits, cost cap, no code or number stored, /admin → Phone | done | 55 + #62 |
+| B.4 | Private number, no verified-phone label, Share my contact info, verified-only phone on tour requests, POSTER_PHONE_REQUIRED (off) | done | #62; the poster gate is in the browser only |
+| B.5 | Privacy 9A and Terms 6B, tests, PR B | done | #62; `test:phone` 15 of 15 |
+| B.x | Sign-up without a phone | not done | Needs a non-additive change to the sign-up function: Needs Joseph 8 |
+| S.1 | #56 smoke steps run by the assistant | 0 of 8 | Every step needs two signed-in people and the Preview keys |
+| S.2 | #57 smoke steps run by the assistant | 1 of 8 | Step 3: 3 web cards, 0 Verified badges. Steps 1 and 2 need an Active listing (the only one is Off-market); 4 to 8 need sign-in, the cron secret or the test inbox |
 
 ## Could not verify
 
@@ -135,6 +169,9 @@ States: todo · done · blocked.
 - Replies by email end to end, including whether Vercel hands the function the raw request body the signature check needs.
 - Real email delivery of lead and freshness emails (Preview lacks the server keys; nothing was sent).
 - Signed-in behaviour on the previews (needs Joseph's sign-in).
+- #61: the confirmation email in real mail apps (rendered previews only), whether Supabase accepts the `{{ if .Data.signup_next }}` line in a template, and the "Check your email" screen after a real sign-up.
+- #62: everything signed in (phone card, share card, the tour-form note, /admin → Phone) and every real Twilio answer; Twilio's error codes are mapped from its documentation. Provider prices were read through a summarising tool on 2026-12-08; re-check before relying on them.
+- Whether the Resend key in Vercel may cancel a scheduled email, and whether Resend keeps a custom Message-ID (both from the messaging changes; still untested).
 
 ## Session notes
 
@@ -152,11 +189,13 @@ States: todo · done · blocked.
 
 - 2026-12-08: Joseph confirmed the reset email arrived from the Resend sender and said "merge 60": **#60 merged** (squash, main cdb7ba2), Production Ready for that commit, sign-up page spot-checked signed out. "Confirm email" read again afterwards: still OFF. Then built the two messaging changes on #56 (0a24ed0), updated the policy on #58 (75609e0) and #56's description and checklist, took the 2026-12-08 backup and ran the 54 rollback test (23 of 23). Writes outside git: none to the database (the test rolled back), no settings changed, no email sent. Three new SQL editor tabs opened (counts, backup, 54 test).
 
+- 2026-12-08, unattended session: applied 54 on Joseph's word and verified it. Built and opened #61 and #62. Took backup 2026-12-08b, ran the 55 role test (68 of 68, rolled back), applied 55 and verified it. Ran #57 step 3 on its preview (one real question to Ask Cuna). Read, without changing anything: Supabase URL configuration, the two email templates, the sign-in settings ("Confirm email" is ON). **One mistake, put right at once:** while opening a new SQL tab the click missed and a paste replaced the text of the existing "54 verify" tab; it was undone immediately (text restored and checked), nothing was run in that state. Since then every paste is preceded by a check that the tab is new and empty. Writes outside git: 54 and 55 applied; nothing else. SQL editor tabs opened: 54 apply, 54 verify, counts, backup, 55 test, 55 apply, 55 verify. One request to Supabase with a made-up confirmation token from the local dev page, which Supabase refused, as expected. No email, no text, no setting saved, no merge, no Production flag.
+
 ## Exact next item
 
-1. Joseph switches on "Confirm email" and signs up with a fresh address (Needs Joseph 2).
-2. Joseph says "apply 54"; the assistant applies it in a new SQL tab and runs the verify script.
-3. Walk-through step 3: Joseph adds `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `CRON_SECRET` to Vercel for Preview only; the assistant confirms the names, redeploys the messaging and verification previews and checks the commits. Then step 4 (the two smoke checklists).
+1. Joseph adds the three Preview keys (Needs Joseph 1) and says "keys are in".
+2. The assistant redeploys the #56 and #57 previews, checks the commits, and Joseph runs the two checklists (#57 after setting the test listing Active).
+3. Joseph runs the #61 checklist and says "merge 61"; then "go" for the email templates.
 
 ## The prompt (copied verbatim)
 
