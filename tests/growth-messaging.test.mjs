@@ -1,68 +1,239 @@
-// Messaging: the server pieces, with a fake store and a fake mailer. No
-// network, no database, no email.  Run: npm run test:growth
+// Messaging: the server pieces, with a fake store, a fake mailer and a fake
+// clock. No network, no database, no email.  Run: npm run test:growth
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import {
-  COMPANY_FOOTER, bareEmail, bedsLabel, checkUnsubscribe, htmlToText, parseReplyAddress, recipientFor,
-  renderMessageEmail, replyAddress, replyByEmailOn, stripQuotedReply, unsubscribeUrl, verifyWebhook,
+  ATTACHMENT_LINE, COMPANY_FOOTER, bareEmail, batchRules, bedsLabel, checkUnsubscribe, fromLine, htmlToText,
+  parseReplyAddress, recipientFor, renderMessageEmail, replyAddress, replyByEmailOn, stripQuotedReply, threadHeaders,
+  unsubscribeUrl, verifyWebhook,
 } from '../api/_messaging.js'
-import { deliverNotification } from '../api/_messaging-store.js'
+import { cancelPending, queueNotification } from '../api/_messaging-store.js'
 import { handleInbound, isAutomatic } from '../api/inbound-email.js'
 
 const CONV = '11111111-2222-4333-8444-555555555555'
 const RENTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const POSTER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const RENTER_EMAIL = 'rae@example.com'
+const POSTER_EMAIL = 'pat@brokerage.example'
 const ENV = {
   MESSAGING_ENABLED: 'true', MESSAGING_REPLY_BY_EMAIL: 'true', MESSAGING_INBOUND_DOMAIN: 'leads.hellocuna.com',
   LINK_SIGNING_SECRET: 'test-secret-test-secret-test-secret', VERCEL_ENV: 'production', PUBLIC_BASE_URL: 'https://hellocuna.com',
 }
 const DIRECT = { ...ENV, MESSAGING_REPLY_BY_EMAIL: 'false' }
+const T0 = Date.parse('2026-12-08T15:00:00Z')
+const SEC = 1000
+const MIN = 60 * SEC
 
-function fakeStore(over = {}) {
-  const state = {
-    message: { id: 'm1', conversation_id: CONV, sender_id: RENTER, body: 'Is it still available?', created_at: '2026-12-07T15:00:00Z', notified_at: null },
+// A small world: one conversation, its messages, who read what, the batch
+// rows, the mail handed to the provider, and a clock the test moves.
+function world({ env = ENV, cancelWorks = true, sendWorks = true } = {}) {
+  const w = {
+    t: T0, env,
     conv: { id: CONV, listing_id: 'l1', renter_id: RENTER, poster_id: POSTER, renter_blocked_at: null, poster_blocked_at: null },
-    optedOut: new Set(), delivered: [], ...over,
+    listing: { id: 'l1', address: '12 Example St #3', bedrooms: 2, price: 3400, listing_type: 'rental', status: 'active' },
+    messages: [], reads: new Map(), batches: [], optedOut: new Set(), mails: [], cancelled: [], delivered: [],
   }
-  return {
-    state,
-    async claimMessage(id, senderId) {
-      const m = state.message
-      if (!m || m.id !== id || m.notified_at || (senderId && m.sender_id !== senderId)) return null
-      m.notified_at = 'now'
-      return m
-    },
-    async unclaimMessage() { state.message.notified_at = null },
-    async conversation(id) { return id === CONV ? state.conv : null },
-    async listing() { return { id: 'l1', address: '12 Example St #3', bedrooms: 2, price: 3400, listing_type: 'rental' } },
+  const iso = (ms) => new Date(ms).toISOString()
+  const now = () => w.t
+  w.now = now
+  w.store = {
+    async conversation(id) { return id === CONV ? w.conv : null },
+    async listing() { return w.listing },
     async profile(id) {
-      return id === RENTER ? { id, name: 'Rae Renter', email: 'rae@example.com' } : { id, name: 'Pat Poster', email: 'pat@brokerage.example' }
+      return id === RENTER ? { id, name: 'Rae Renter', email: RENTER_EMAIL } : { id, name: 'Pat Poster', email: POSTER_EMAIL }
     },
-    async profileIdByEmail(email) { return email === 'pat@brokerage.example' ? POSTER : null },
-    async optedOut(id) { return state.optedOut.has(id) },
-    async optOut(id) { state.optedOut.add(id) },
+    async profileIdByEmail(email) { return email === POSTER_EMAIL ? POSTER : email === RENTER_EMAIL ? RENTER : null },
+    async optedOut(id) { return w.optedOut.has(id) },
+    async optOut(id) { w.optedOut.add(id) },
     async deliverReply(conv, sender, body, emailId) {
-      state.delivered.push({ conv, sender, body, emailId })
-      state.message = { id: 'm2', conversation_id: conv, sender_id: sender, body, notified_at: null }
-      return 'm2'
+      if (w.delivered.some(d => d.emailId === emailId)) return w.delivered.find(d => d.emailId === emailId).id
+      const id = 'm' + (w.messages.length + 1)
+      w.messages.push({ id, conversation_id: conv, sender_id: sender, body, created_at: iso(w.t) })
+      w.delivered.push({ id, conv, sender, body, emailId })
+      return id
     },
+    async lastReadAt(conv, user) { return w.reads.get(user) || null },
+    async messagesAfter(conv, sender, after) {
+      return w.messages.filter(m => m.sender_id === sender && (!after || Date.parse(m.created_at) > Date.parse(after)))
+        .map(m => ({ id: m.id, body: m.body, created_at: m.created_at }))
+    },
+    async pendingBatch(conv, user) { return w.batches.find(b => b.recipient_id === user && b.status === 'pending') || null },
+    async pendingBatchesFor(user) { return w.batches.filter(b => b.recipient_id === user && b.status === 'pending') },
+    async sentBatches(conv, user, limit = 12) {
+      return w.batches.filter(b => b.recipient_id === user && b.status === 'sent')
+        .sort((a, b) => Date.parse(b.scheduled_for) - Date.parse(a.scheduled_for)).slice(0, limit)
+    },
+    async insertBatch(row) {
+      if (w.batches.some(b => b.recipient_id === row.recipient_id && b.status === 'pending')) return null
+      const n = String(w.batches.length + 1).padStart(12, '0')
+      const b = { id: `cccccccc-cccc-4ccc-8ccc-${n}`, status: 'pending', provider_email_id: null, created_at: iso(w.t), ...row }
+      w.batches.push(b)
+      return b
+    },
+    async closeBatch(id, status, reason) {
+      const b = w.batches.find(x => x.id === id && x.status === 'pending')
+      if (!b) return null
+      Object.assign(b, { status, reason: reason || null })
+      return { id }
+    },
+    async setBatch(id, fields) { const b = w.batches.find(x => x.id === id); Object.assign(b, fields); return { id } },
   }
+  w.mail = {
+    async send(payload) {
+      if (!sendWorks) return { ok: false, id: null }
+      const id = 're_' + (w.mails.length + 1)
+      w.mails.push({ id, handedAt: w.t, ...payload })
+      return { ok: true, id }
+    },
+    async cancel(id) { if (cancelWorks) w.cancelled.push(id); return cancelWorks },
+  }
+  const deps = () => ({ store: w.store, mail: w.mail, env: w.env, now, sleep: async () => {} })
+  // What the app does when a person sends: save, then tell the server.
+  w.say = async (sender, body) => {
+    w.messages.push({ id: 'm' + (w.messages.length + 1), conversation_id: CONV, sender_id: sender, body, created_at: iso(w.t) })
+    await cancelPending({ userId: sender, conversationId: CONV, reason: 'read' }, deps())
+    return queueNotification({ conversationId: CONV, recipientId: sender === RENTER ? POSTER : RENTER }, deps())
+  }
+  // What the app does when a person opens the conversation.
+  w.read = async (user) => {
+    w.reads.set(user, iso(w.t))
+    return cancelPending({ userId: user, conversationId: CONV, reason: 'read' }, deps())
+  }
+  w.wait = (ms) => { w.t += ms }
+  // The emails that really reach an inbox by now: sent at once, or scheduled,
+  // not cancelled, and due.
+  w.inbox = () => w.mails.filter(m => !w.cancelled.includes(m.id) && (!m.scheduled_at || Date.parse(m.scheduled_at) <= w.t))
+  w.inbound = (over = {}, extra = {}) => handleInbound(
+    { type: 'email.received', data: { email_id: 'em_123456', from: `Pat Poster <${POSTER_EMAIL}>`, to: [replyAddress(CONV, 'poster', w.env)], ...over } },
+    { store: w.store, mail: w.mail, env: w.env, now, fetchEmail: extra.fetchEmail || emailBody },
+  )
+  return w
 }
-function fakeMailer(ok = true) {
-  const sent = []
-  const send = async (p) => { sent.push(p); return ok }
-  return { sent, send }
-}
+const emailBody = async () => ({ text: 'Yes it is.\n\nOn Mon Cuna <hello@hellocuna.com> wrote:\n> Is it still available?', headers: {} })
+const order = (text, parts) => parts.map(p => text.indexOf(p))
 
+// ---------------------------------------------------------------- one email for a burst
+test('three messages within a minute produce exactly one email with all three, in order, each with its time', async () => {
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(20 * SEC); await w.say(RENTER, 'I can see it this weekend.')
+  w.wait(20 * SEC); const last = await w.say(RENTER, 'Does it allow a cat?')
+  assert.equal(last.queued, true)
+  assert.equal(last.count, 3)
+  // Nothing has gone out yet: the email waits for two quiet minutes.
+  assert.equal(w.inbox().length, 0)
+  w.wait(2 * MIN - SEC); assert.equal(w.inbox().length, 0)
+  w.wait(2 * SEC)
+  const got = w.inbox()
+  assert.equal(got.length, 1)
+  assert.deepEqual(got[0].to, [POSTER_EMAIL])
+  for (const part of [got[0].html, got[0].text]) {
+    const at = order(part, ['Is it still available?', 'I can see it this weekend.', 'Does it allow a cat?'])
+    assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2])
+    assert.equal(part.split('10:00 AM').length - 1, 3) // New York time, once per message
+  }
+  w.wait(30 * MIN)
+  assert.equal(w.inbox().length, 1)
+  assert.equal(w.cancelled.length, 2) // the two earlier scheduled emails were withdrawn
+})
+
+test('the email goes out five minutes after the first message even if the sender keeps typing', async () => {
+  const w = world()
+  for (let i = 0; i < 6; i++) { await w.say(RENTER, 'line ' + i); w.wait(55 * SEC) } // a message every 55 s
+  // 5 min 30 s in: the ceiling passed at 5 min.
+  const got = w.inbox()
+  assert.equal(got.length, 1)
+  assert.equal(Date.parse(got[0].scheduled_at), T0 + 5 * MIN)
+  assert.ok(got[0].text.includes('line 5'))
+  assert.deepEqual(batchRules({ MESSAGING_BATCH_QUIET_SECONDS: '30', MESSAGING_BATCH_CEILING_SECONDS: '90', MESSAGING_EMAILS_PER_HOUR: '3' }),
+    { quietMs: 30000, ceilingMs: 90000, perHour: 3 })
+  assert.deepEqual(batchRules({}), { quietMs: 120000, ceilingMs: 300000, perHour: 6 })
+})
+
+test('a message ten minutes later produces a second email in the same thread', async () => {
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(10 * MIN)
+  await w.say(RENTER, 'Still interested.')
+  w.wait(3 * MIN)
+  const got = w.inbox()
+  assert.equal(got.length, 2)
+  assert.equal(got[0].subject, got[1].subject)
+  assert.ok(got[1].text.includes('Still interested.'))
+  assert.ok(!got[1].text.includes('Is it still available?')) // already emailed
+  const [a, b] = got.map(m => m.headers)
+  assert.match(a['Message-ID'], /^<b\.[0-9a-f]+@leads\.hellocuna\.com>$/)
+  assert.notEqual(a['Message-ID'], b['Message-ID'])
+  assert.equal(b['In-Reply-To'], a['Message-ID'])
+  const root = a['In-Reply-To']
+  assert.match(root, /^<c\.[0-9a-f]+\.p@leads\.hellocuna\.com>$/)
+  assert.equal(a.References, root)
+  assert.equal(b.References, `${root} ${a['Message-ID']}`)
+  // The renter's thread has its own root.
+  assert.notEqual(threadHeaders({ conversationId: CONV, side: 'renter', batchId: 'x' }, ENV)['In-Reply-To'], root)
+})
+
+test('a message read on Cuna before the email is due produces no email', async () => {
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(30 * SEC)
+  const out = await w.read(POSTER)
+  assert.equal(out.cancelled, 1)
+  w.wait(30 * MIN)
+  assert.equal(w.inbox().length, 0)
+  // A later message is emailed alone: the read one is not repeated.
+  await w.say(RENTER, 'Thanks!')
+  w.wait(3 * MIN)
+  assert.equal(w.inbox().length, 1)
+  assert.ok(!w.inbox()[0].text.includes('Is it still available?'))
+})
+
+test('if the provider cannot withdraw an email, its messages count as emailed and are not sent twice', async () => {
+  const w = world({ cancelWorks: false })
+  await w.say(RENTER, 'one')
+  w.wait(30 * SEC)
+  await w.say(RENTER, 'two')
+  w.wait(10 * MIN)
+  const got = w.inbox()
+  assert.equal(got.length, 2)
+  assert.ok(got[0].text.includes('one') && !got[0].text.includes('two'))
+  assert.ok(got[1].text.includes('two') && !got[1].text.includes('one'))
+})
+
+test('the seventh email in an hour is held, and its messages go out with the next one', async () => {
+  const w = world()
+  for (let i = 1; i <= 6; i++) { await w.say(RENTER, 'burst ' + i); w.wait(5 * MIN) }
+  assert.equal(w.inbox().length, 6) // 30 minutes in
+  const seventh = await w.say(RENTER, 'burst 7')
+  assert.equal(seventh.queued, true)
+  assert.equal(seventh.held, true)
+  assert.equal(w.messages.length, 7) // saved and visible on Cuna all the same
+  w.wait(10 * MIN)
+  const eighth = await w.say(RENTER, 'burst 8')
+  assert.equal(eighth.held, true)
+  assert.equal(eighth.count, 2)
+  w.wait(15 * MIN) // 55 minutes in
+  assert.equal(w.inbox().length, 6)
+  w.wait(10 * MIN) // an hour after the first email went out
+  const got = w.inbox()
+  assert.equal(got.length, 7)
+  assert.ok(got[6].text.includes('burst 7') && got[6].text.includes('burst 8'))
+  assert.ok(Date.parse(got[6].scheduled_at) >= Date.parse(got[0].scheduled_at) + 60 * MIN)
+  // Never more than six in any hour.
+  const times = got.map(m => Date.parse(m.scheduled_at || new Date(m.handedAt).toISOString()))
+  for (const t of times) assert.ok(times.filter(x => x > t - 60 * MIN && x <= t).length <= 6)
+})
+
+// ---------------------------------------------------------------- what the emails say
 test('the lead email has the required subject, line, footer and unsubscribe link', async () => {
-  const store = fakeStore(); const { sent, send } = fakeMailer()
-  const out = await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send, env: DIRECT })
-  assert.equal(out.sent, true)
-  assert.equal(sent.length, 1)
-  const mail = sent[0]
+  const w = world({ env: DIRECT })
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(3 * MIN)
+  const mail = w.inbox()[0]
   assert.equal(mail.subject, 'New lead from Cuna: 2 bed at 12 Example St #3')
-  assert.deepEqual(mail.to, ['pat@brokerage.example'])
+  assert.deepEqual(mail.to, [POSTER_EMAIL])
+  assert.equal(mail.from, 'Cuna <hello@hellocuna.com>')
   for (const part of [mail.html, mail.text]) {
     assert.ok(part.includes('Reply to this email, or answer on Cuna.'))
     assert.ok(part.includes(COMPANY_FOOTER))
@@ -72,40 +243,91 @@ test('the lead email has the required subject, line, footer and unsubscribe link
   }
   assert.ok(mail.headers['List-Unsubscribe'].startsWith('<https://hellocuna.com/api/messages?u=' + POSTER))
   assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click')
+  // Replies by email off: Reply-To is the renter, and the email says so.
+  assert.equal(mail.reply_to, RENTER_EMAIL)
+  assert.ok(mail.text.includes("goes straight to the renter's own email address"))
 })
 
-test('reply-by-email off: Reply-To is the renter and the email says so', async () => {
-  const store = fakeStore(); const { sent, send } = fakeMailer()
-  await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send, env: DIRECT })
-  assert.equal(sent[0].reply_to, 'rae@example.com')
-  assert.ok(sent[0].text.includes("goes straight to the renter's own email address"))
+test('a poster reply reaches the renter in the app and by email', async () => {
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(3 * MIN)
+  await w.read(POSTER)
+  await w.say(POSTER, 'Yes. Saturday at 11 works.')
+  assert.equal(w.messages.at(-1).sender_id, POSTER) // in the thread on Cuna
+  w.wait(3 * MIN)
+  const mail = w.inbox().find(m => m.to[0] === RENTER_EMAIL)
+  assert.ok(mail)
+  assert.equal(mail.subject, 'Pat Poster replied about 2 bed at 12 Example St #3')
+  assert.equal(mail.from, 'Pat Poster via Cuna <messages@leads.hellocuna.com>')
+  assert.deepEqual(parseReplyAddress(mail.reply_to, ENV), { conversationId: CONV, side: 'renter' })
+  for (const part of [mail.html, mail.text]) {
+    assert.ok(part.includes('Yes. Saturday at 11 works.'))
+    assert.ok(part.includes('12 Example St #3'))
+    assert.ok(part.includes('2 bed · $3,400/mo'))
+    assert.ok(part.includes('View on Cuna'))
+    assert.ok(part.includes('https://hellocuna.com/inbox/' + CONV))
+    assert.ok(part.includes('Reply to this email, or answer on Cuna.'))
+    assert.ok(part.includes(COMPANY_FOOTER))
+    assert.ok(/[Uu]nsubscribe/.test(part))
+  }
+  assert.ok(mail.headers['List-Unsubscribe'].includes('u=' + RENTER))
+  assert.match(mail.headers['In-Reply-To'], /^<c\.[0-9a-f]+\.r@/)
 })
 
-test('reply-by-email on: Reply-To is the signed address for the poster side', async () => {
-  const store = fakeStore(); const { sent, send } = fakeMailer()
-  await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send, env: ENV })
-  const parsed = parseReplyAddress(sent[0].reply_to, ENV)
-  assert.deepEqual(parsed, { conversationId: CONV, side: 'poster' })
-  assert.ok(sent[0].text.includes('added to the conversation on Cuna'))
-  assert.ok(!sent[0].text.includes('rae@example.com'))
+test('no real email address appears in any relayed email', async () => {
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(3 * MIN)
+  await w.say(POSTER, 'Yes it is.')
+  w.wait(3 * MIN)
+  await w.inbound({ email_id: 'em_a', from: RENTER_EMAIL, to: [replyAddress(CONV, 'renter', ENV)] })
+  w.wait(3 * MIN)
+  const got = w.inbox()
+  assert.equal(got.length, 3)
+  for (const mail of got) {
+    const { to, ...rest } = mail
+    const everything = JSON.stringify(rest)
+    assert.ok(!everything.includes(RENTER_EMAIL))
+    assert.ok(!everything.includes(POSTER_EMAIL))
+    assert.ok(!everything.includes('hello@hellocuna.com'))
+    assert.match(mail.from, / via Cuna <messages@leads\.hellocuna\.com>$/)
+    assert.ok(parseReplyAddress(mail.reply_to, ENV))
+    assert.equal(to.length, 1)
+  }
+  // Each person has their own relay address, and one does not work as the other.
+  assert.notEqual(replyAddress(CONV, 'renter', ENV), replyAddress(CONV, 'poster', ENV))
+  assert.equal(fromLine('Evil" <x@y.z>, Name', ENV), 'Evil x y.z Name via Cuna <messages@leads.hellocuna.com>')
+  assert.equal(fromLine('Rae', { ...ENV, MESSAGING_FROM_ADDRESS: 'notes@leads.hellocuna.com' }), 'Rae via Cuna <notes@leads.hellocuna.com>')
 })
 
-test('one message is one email, and only its sender can trigger it', async () => {
-  const store = fakeStore(); const { sent, send } = fakeMailer()
-  const other = await deliverNotification({ messageId: 'm1', senderId: POSTER }, { store, send, env: DIRECT })
-  assert.equal(other.sent, false)
-  await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send, env: DIRECT })
-  const again = await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send, env: DIRECT })
-  assert.equal(again.reason, 'already_handled')
-  assert.equal(sent.length, 1)
+test('"Email me new messages" off: no email, in either direction, and a waiting one is withdrawn', async () => {
+  let w = world(); w.optedOut.add(POSTER)
+  assert.equal((await w.say(RENTER, 'Is it still available?')).reason, 'opted_out')
+  w.optedOut.add(RENTER)
+  assert.equal((await w.say(POSTER, 'Yes.')).reason, 'opted_out')
+  w.wait(30 * MIN)
+  assert.equal(w.mails.length, 0)
+  assert.equal(w.messages.length, 2) // both still reach the Cuna inbox
+
+  // Switched off while an email is waiting (Profile, or the unsubscribe link).
+  w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.optedOut.add(POSTER)
+  const out = await cancelPending({ userId: POSTER, reason: 'opted_out' }, { store: w.store, mail: w.mail, now: w.now })
+  assert.equal(out.cancelled, 1)
+  w.wait(30 * MIN)
+  assert.equal(w.inbox().length, 0)
 })
 
-test('no email to someone who opted out, or in a blocked conversation', async () => {
-  let store = fakeStore({ optedOut: new Set([POSTER]) }); let m = fakeMailer()
-  assert.equal((await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send: m.send, env: DIRECT })).reason, 'opted_out')
-  store = fakeStore(); store.state.conv.poster_blocked_at = 'x'; m = fakeMailer()
-  assert.equal((await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send: m.send, env: DIRECT })).reason, 'closed')
-  assert.equal(m.sent.length, 0)
+test('no email in a blocked conversation, and blocking withdraws a waiting one', async () => {
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.conv.poster_blocked_at = 'x'
+  for (const userId of [RENTER, POSTER]) await cancelPending({ userId, conversationId: CONV, reason: 'closed' }, { store: w.store, mail: w.mail, now: w.now })
+  assert.equal((await w.say(RENTER, 'Hello?')).reason, 'closed')
+  w.wait(30 * MIN)
+  assert.equal(w.inbox().length, 0)
 })
 
 test('outside Production mail goes only to the test inbox, or nowhere', async () => {
@@ -113,21 +335,27 @@ test('outside Production mail goes only to the test inbox, or nowhere', async ()
   assert.equal(recipientFor('real@example.com', { VERCEL_ENV: 'preview', INQUIRY_TEST_RECIPIENT: 'test@example.com' }), 'test@example.com')
   assert.equal(recipientFor('real@example.com', { VERCEL_ENV: 'production', INQUIRY_TEST_RECIPIENT: 'test@example.com' }), 'test@example.com')
   assert.equal(recipientFor('real@example.com', { VERCEL_ENV: 'production' }), 'real@example.com')
-  const store = fakeStore(); const { sent, send } = fakeMailer()
-  const out = await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send, env: { ...DIRECT, VERCEL_ENV: 'preview' } })
-  assert.equal(out.reason, 'no_recipient')
-  assert.equal(sent.length, 0)
+  let w = world({ env: { ...ENV, VERCEL_ENV: 'preview' } })
+  assert.equal((await w.say(RENTER, 'Hi')).reason, 'no_recipient')
+  assert.equal(w.mails.length, 0)
+  w = world({ env: { ...ENV, VERCEL_ENV: 'preview', INQUIRY_TEST_RECIPIENT: 'test@example.com' } })
+  await w.say(RENTER, 'Hi'); await w.say(POSTER, 'Hello')
+  assert.deepEqual(w.mails.map(m => m.to), [['test@example.com'], ['test@example.com']])
 })
 
-test('a failed send releases the message so it can be tried again', async () => {
-  const store = fakeStore(); const { send } = fakeMailer(false)
-  const out = await deliverNotification({ messageId: 'm1', senderId: RENTER }, { store, send, env: DIRECT })
-  assert.equal(out.reason, 'send_failed')
-  assert.equal(store.state.message.notified_at, null)
+test('a failed send leaves nothing waiting, so the next message tries again with both', async () => {
+  const w = world({ sendWorks: false })
+  assert.equal((await w.say(RENTER, 'one')).reason, 'send_failed')
+  assert.equal(w.batches.filter(b => b.status === 'pending').length, 0)
+  w.mail.send = async (p) => { w.mails.push({ id: 're_ok', ...p }); return { ok: true, id: 're_ok' } }
+  w.wait(10 * SEC)
+  const out = await w.say(RENTER, 'two')
+  assert.equal(out.count, 2)
 })
 
+// ---------------------------------------------------------------- pure pieces
 test('the message body is escaped in the HTML email', () => {
-  const mail = renderMessageEmail({ to: 'poster', listing: { address: 'A <b>', bedrooms: 0 }, senderName: '<i>x</i>', body: '<script>1</script>', threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'direct' })
+  const mail = renderMessageEmail({ to: 'poster', listing: { address: 'A <b>', bedrooms: 0 }, senderName: '<i>x</i>', messages: [{ body: '<script>1</script>', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'direct' })
   assert.ok(!mail.html.includes('<script>'))
   assert.ok(mail.html.includes('&lt;script&gt;'))
   assert.equal(mail.subject, 'New lead from Cuna: Studio at A <b>')
@@ -183,45 +411,117 @@ test('webhook signature: right secret and fresh timestamp only', () => {
   assert.equal(verifyWebhook({ ...base, secret: '' }), false)
 })
 
-function inbound(over = {}) {
-  return { type: 'email.received', data: { email_id: 'em_123456', from: 'Pat Poster <pat@brokerage.example>', to: [replyAddress(CONV, 'poster', ENV)], ...over } }
-}
-const emailBody = async () => ({ text: 'Yes it is.\n\nOn Mon Cuna <hello@hellocuna.com> wrote:\n> Is it still available?', headers: {} })
-
-test('an email reply from the right person is added and the other side is told', async () => {
-  const store = fakeStore(); const { sent, send } = fakeMailer()
-  const out = await handleInbound(inbound(), { store, send, fetchEmail: emailBody, env: ENV })
+// ---------------------------------------------------------------- replies by email
+test('an email reply from the poster is added and the renter is told', async () => {
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(3 * MIN)
+  const out = await w.inbound()
   assert.equal(out.delivered, true)
-  assert.deepEqual(store.state.delivered, [{ conv: CONV, sender: POSTER, body: 'Yes it is.', emailId: 'em_123456' }])
-  assert.equal(sent.length, 1)
-  assert.deepEqual(sent[0].to, ['rae@example.com'])
-  assert.deepEqual(parseReplyAddress(sent[0].reply_to, ENV), { conversationId: CONV, side: 'renter' })
+  assert.deepEqual(w.delivered.map(d => [d.sender, d.body, d.emailId]), [[POSTER, 'Yes it is.', 'em_123456']])
+  w.wait(3 * MIN)
+  const mail = w.inbox().find(m => m.to[0] === RENTER_EMAIL)
+  assert.ok(mail.text.includes('Yes it is.'))
+  assert.deepEqual(parseReplyAddress(mail.reply_to, ENV), { conversationId: CONV, side: 'renter' })
+  // The same webhook delivered twice adds one message.
+  await w.inbound()
+  assert.equal(w.delivered.length, 1)
 })
 
-test('an email reply is dropped when the sender, address or content is wrong', async () => {
-  const run = async (event, fetchEmail = emailBody) => {
-    const store = fakeStore(); const { sent, send } = fakeMailer()
-    const out = await handleInbound(event, { store, send, fetchEmail, env: ENV })
-    assert.equal(store.state.delivered.length, 0)
-    assert.equal(sent.length, 0)
+test("a renter's email reply lands in the thread and the poster is told", async () => {
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(3 * MIN)
+  await w.say(POSTER, 'Yes. Saturday at 11?')
+  w.wait(3 * MIN)
+  const out = await w.inbound({ email_id: 'em_r1', from: `Rae <${RENTER_EMAIL}>`, to: [replyAddress(CONV, 'renter', ENV)] },
+    { fetchEmail: async () => ({ text: 'Saturday works.\n-- \nRae\n212 555 0100', headers: {} }) })
+  assert.equal(out.delivered, true)
+  assert.deepEqual(w.messages.at(-1), { id: w.messages.at(-1).id, conversation_id: CONV, sender_id: RENTER, body: 'Saturday works.', created_at: w.messages.at(-1).created_at })
+  w.wait(3 * MIN)
+  const toPoster = w.inbox().filter(m => m.to[0] === POSTER_EMAIL)
+  assert.equal(toPoster.length, 2)
+  assert.ok(toPoster[1].text.includes('Saturday works.'))
+  assert.equal(toPoster[1].subject, toPoster[0].subject)
+  assert.equal(toPoster[1].headers['In-Reply-To'], toPoster[0].headers['Message-ID'])
+})
+
+test('an attachment is dropped and the thread says so', async () => {
+  const w = world()
+  let out = await w.inbound({ attachments: [{ filename: 'lease.pdf' }] })
+  assert.equal(out.attachment, true)
+  assert.equal(w.messages.at(-1).body, 'Yes it is.\n\n' + ATTACHMENT_LINE)
+  out = await w.inbound({ email_id: 'em_2', attachments: [{ filename: 'photo.jpg' }] }, { fetchEmail: async () => ({ text: '', headers: {} }) })
+  assert.equal(w.messages.at(-1).body, ATTACHMENT_LINE)
+  assert.ok(!JSON.stringify(w.messages).includes('lease.pdf'))
+})
+
+test('a reply that fails a check is rejected, nothing is added, and the sender gets a short note', async () => {
+  const flip = (a) => a.replace(/(.)@/, (m, c) => (c === 'f' ? 'e' : 'f') + '@')
+  const run = async (over, change = () => {}, extra) => {
+    const w = world(); change(w)
+    const out = await w.inbound(over, extra)
+    assert.equal(w.delivered.length, 0)
+    assert.equal(w.messages.length, 0)
+    return { out, w }
+  }
+  const cases = [
+    ['sender', { from: 'someone@else.example' }],
+    ['sender', { from: RENTER_EMAIL }], // the renter cannot post through the poster's address
+    ['token', { to: [flip(replyAddress(CONV, 'poster', ENV))] }],
+    ['blocked', {}, (w) => { w.conv.renter_blocked_at = 'x' }],
+    ['listing_closed', {}, (w) => { w.listing.status = 'off_market' }],
+    ['listing_closed', {}, (w) => { w.listing.status = 'rented' }],
+    ['refused', {}, (w) => { w.store.deliverReply = async () => { throw new Error('limit') } }],
+  ]
+  for (const [reason, over, change] of cases) {
+    const { out, w } = await run(over, change)
+    assert.equal(out.rejected, reason)
+    assert.equal(out.noted, true)
+    assert.equal(w.mails.length, 1)
+    const note = w.mails[0]
+    assert.deepEqual(note.to, [bareEmail(over.from || POSTER_EMAIL)])
+    assert.equal(note.subject, 'Your reply was not added on Cuna')
+    assert.ok(note.text.includes('https://hellocuna.com/inbox'))
+    assert.ok(!note.text.includes('Yes it is.') && !note.text.includes(CONV)) // nothing they wrote, nothing about the conversation
+    assert.equal(note.headers['Auto-Submitted'], 'auto-replied')
+    assert.equal(note.reply_to, undefined)
+    // What the route logs: the reason and a boolean, no address and no text.
+    assert.deepEqual(Object.keys(out).sort(), ['noted', 'rejected'])
+  }
+  // No note to a robot address or to an automatic reply.
+  let r = await run({ from: 'MAILER-DAEMON@mail.example' })
+  assert.deepEqual([r.out.rejected, r.out.noted, r.w.mails.length], ['sender', false, 0])
+  r = await run({ from: 'someone@else.example' }, () => {}, { fetchEmail: async () => ({ text: 'Away.', headers: { 'Auto-Submitted': 'auto-replied' } }) })
+  assert.deepEqual([r.out.rejected, r.out.noted, r.w.mails.length], ['sender', false, 0])
+})
+
+test('mail that is not a reply, is empty or is automatic is dropped silently', async () => {
+  const quiet = async (over, extra) => {
+    const w = world()
+    const out = await w.inbound(over, extra)
+    assert.equal(w.messages.length, 0)
+    assert.equal(w.mails.length, 0)
     return out.ignored
   }
-  assert.equal(await run(inbound({ from: 'someone@else.example' })), 'sender')
-  assert.equal(await run(inbound({ from: 'rae@example.com' })), 'sender') // the renter cannot post as the poster
-  assert.equal(await run(inbound({ to: ['hello@leads.hellocuna.com'] })), 'address')
-  assert.equal(await run(inbound({ to: [replyAddress(CONV, 'poster', ENV).replace(/(.)@/, (m, c) => (c === 'f' ? 'e' : 'f') + '@')] })), 'address')
-  assert.equal(await run(inbound(), async () => ({ text: '> quoted only', headers: {} })), 'empty')
-  assert.equal(await run(inbound(), async () => ({ text: 'I am away.', headers: { 'Auto-Submitted': 'auto-replied' } })), 'automatic')
-  assert.equal(await run({ type: 'email.sent', data: {} }), 'event')
+  assert.equal(await quiet({ to: ['hello@leads.hellocuna.com'] }), 'address')
+  assert.equal(await quiet({}, { fetchEmail: async () => ({ text: '> quoted only', headers: {} }) }), 'empty')
+  assert.equal(await quiet({}, { fetchEmail: async () => ({ text: 'I am away.', headers: { 'Auto-Submitted': 'auto-replied' } }) }), 'automatic')
+  const w = world()
+  assert.equal((await handleInbound({ type: 'email.sent', data: {} }, { store: w.store, mail: w.mail, fetchEmail: emailBody, env: ENV })).ignored, 'event')
   assert.equal(isAutomatic([{ name: 'Precedence', value: 'bulk' }]), true)
   assert.equal(isAutomatic({ 'auto-submitted': 'no' }), false)
 })
 
 test('a bounce or spam complaint switches message emails off for that address', async () => {
-  const store = fakeStore(); const { send } = fakeMailer()
-  const out = await handleInbound({ type: 'email.bounced', data: { to: ['pat@brokerage.example'] } }, { store, send, fetchEmail: emailBody, env: ENV })
+  const w = world()
+  await w.say(RENTER, 'Is it still available?')
+  const out = await handleInbound({ type: 'email.bounced', data: { to: [POSTER_EMAIL] } }, { store: w.store, mail: w.mail, fetchEmail: emailBody, env: ENV, now: w.now })
   assert.equal(out.optedOut, true)
-  assert.ok(store.state.optedOut.has(POSTER))
-  const preview = await handleInbound({ type: 'email.complained', data: { to: ['pat@brokerage.example'] } }, { store: fakeStore(), send, fetchEmail: emailBody, env: { ...ENV, VERCEL_ENV: 'preview' } })
+  assert.ok(w.optedOut.has(POSTER))
+  w.wait(30 * MIN)
+  assert.equal(w.inbox().length, 0)
+  const p = world()
+  const preview = await handleInbound({ type: 'email.complained', data: { to: [POSTER_EMAIL] } }, { store: p.store, mail: p.mail, fetchEmail: emailBody, env: { ...ENV, VERCEL_ENV: 'preview' } })
   assert.equal(preview.ignored, 'not_production')
 })

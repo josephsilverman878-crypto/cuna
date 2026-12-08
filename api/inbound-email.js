@@ -9,17 +9,26 @@
 //   1. The webhook signature, over the raw body (so only Resend can call).
 //   2. The address the mail was sent to: r.<conversation>.<side>.<signature>.
 //      The signature is ours, so the address cannot be made up or altered.
+//      Each person in a conversation has their own address; a reply that
+//      came through the renter's address is filed as the renter and nobody else.
 //   3. The sender: the From address must be the address of the person that
-//      reply address was given to. Anyone else is dropped.
-//   4. Automatic replies (out of office and the like) are dropped.
-// Then the quoted original and the signature are cut off, and the rest goes
-// through deliver_email_reply(), which applies the same limits as the app.
-// A webhook delivered twice adds one message (email_id is checked there).
+//      reply address was given to.
+//   4. Automatic replies (out of office and the like) are dropped silently.
+//   5. The conversation is not blocked and its listing is still open.
+// Then the quoted original and the signature are cut off, an attachment is
+// replaced by one line saying it was not included, and the rest goes through
+// deliver_email_reply(), which applies the same limits as the app. A webhook
+// delivered twice adds one message (email_id is checked there).
+//
+// A reply that fails 2, 3 or 5 is rejected: the log gets the reason and
+// nothing else, and the sender gets a short note pointing them to Cuna (never
+// to a robot address, never for an automatic reply).
 
 import {
-  bareEmail, htmlToText, inboundDomain, messagingOn, parseReplyAddress, replyByEmailOn, stripQuotedReply, verifyWebhook,
+  ATTACHMENT_LINE, DEFAULT_FROM, baseUrl, bareEmail, fromLine, htmlToText, inboundDomain, messagingOn, parseReplyAddress,
+  recipientFor, renderRejectionNote, replyByEmailOn, stripQuotedReply, verifyWebhook,
 } from './_messaging.js'
-import { deliverNotification, makeMailer, makeStore } from './_messaging-store.js'
+import { cancelPending, makeMailer, makeStore, queueNotification } from './_messaging-store.js'
 
 // The signature covers the exact bytes, so the body must not be parsed first.
 export const config = { api: { bodyParser: false } }
@@ -49,8 +58,12 @@ export function isAutomatic(headers) {
   return !!(headerValue(headers, 'x-autoreply') || headerValue(headers, 'x-autorespond') || headerValue(headers, 'x-auto-response-suppress'))
 }
 
+const ROBOT = /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|bounces?|notifications?)([+.-]|@)/i
+const OPEN_LISTING = ['active', 'in_contract']
+
 // The decision, with everything it touches passed in (tested with fakes).
-export async function handleInbound(event, { store, send, fetchEmail, env = process.env }) {
+// `mail` is { send, cancel } as in _messaging-store.js.
+export async function handleInbound(event, { store, mail, fetchEmail, env = process.env, now = () => Date.now() }) {
   const type = event?.type
   const data = event?.data || {}
 
@@ -61,41 +74,74 @@ export async function handleInbound(event, { store, send, fetchEmail, env = proc
     const userId = address ? await store.profileIdByEmail(address) : null
     if (!userId) return { ignored: 'unknown_address' }
     await store.optOut(userId)
+    await cancelPending({ userId, reason: 'opted_out' }, { store, mail, now }).catch(() => {})
     return { optedOut: true }
   }
   if (type !== 'email.received') return { ignored: 'event' }
 
+  const domain = inboundDomain(env)
   const candidates = [...(data.to || []), ...(data.received_for || [])].map(bareEmail)
   let target = null
   for (const a of candidates) { target = parseReplyAddress(a, env); if (target) break }
-  if (!target) return { ignored: 'address' }
+  // An address shaped like a reply address that does not check out was made
+  // up or altered. Mail to any other address here is not a reply at all.
+  const looksLikeReply = candidates.some(a => domain && a.startsWith('r.') && a.endsWith('@' + domain))
+  if (!target && !looksLikeReply) return { ignored: 'address' }
   if (!data.email_id) return { ignored: 'no_email_id' }
 
+  const from = bareEmail(data.from)
+  let email
+  const loadEmail = async () => { if (email === undefined) email = (await fetchEmail(data.email_id)) || null; return email }
+
+  // Rejected: the reason is all that is kept. The sender is told where to go.
+  const reject = async (reason) => {
+    let noted = false
+    const body = await loadEmail()
+    const to = from && !ROBOT.test(from) && body && !isAutomatic(body.headers) ? recipientFor(from, env) : ''
+    if (to) {
+      const note = renderRejectionNote({ inboxUrl: baseUrl(env) + '/inbox' })
+      const out = await mail.send({
+        from: replyByEmailOn(env) ? fromLine('', env) : DEFAULT_FROM,
+        to: [to], subject: note.subject, html: note.html, text: note.text,
+        headers: { 'Auto-Submitted': 'auto-replied', 'X-Auto-Response-Suppress': 'All' },
+      }).catch(() => ({ ok: false }))
+      noted = !!out?.ok
+    }
+    return { rejected: reason, noted }
+  }
+
+  if (!target) return reject('token')
   const conv = await store.conversation(target.conversationId)
-  if (!conv) return { ignored: 'conversation' }
+  if (!conv) return reject('conversation')
   const senderId = target.side === 'renter' ? conv.renter_id : conv.poster_id
   const person = await store.profile(senderId)
-  const from = bareEmail(data.from)
   const test = bareEmail(env.INQUIRY_TEST_RECIPIENT)
   const allowed = [bareEmail(person?.email)]
   if (test && env.VERCEL_ENV !== 'production') allowed.push(test)
-  if (!from || !allowed.includes(from)) return { ignored: 'sender' }
+  if (!from || !allowed.includes(from)) return reject('sender')
+  if (conv.renter_blocked_at || conv.poster_blocked_at) return reject('blocked')
+  const listing = await store.listing(conv.listing_id)
+  if (!listing || !OPEN_LISTING.includes(listing.status)) return reject('listing_closed')
 
-  const email = await fetchEmail(data.email_id)
-  if (!email) return { ignored: 'no_body' }
+  if (!(await loadEmail())) return { ignored: 'no_body' }
   if (isAutomatic(email.headers)) return { ignored: 'automatic' }
-  const body = stripQuotedReply(email.text || htmlToText(email.html))
+  let body = stripQuotedReply(email.text || htmlToText(email.html))
+  const hadAttachment = (data.attachments || email.attachments || []).length > 0
+  if (hadAttachment) body = (body ? body.slice(0, 3900) + '\n\n' : '') + ATTACHMENT_LINE
   if (!body) return { ignored: 'empty' }
 
   let messageId
   try {
     messageId = await store.deliverReply(conv.id, senderId, body, String(data.email_id))
-  } catch (err) {
-    // Closed conversation or a limit: the database said no. Nothing to retry.
-    return { ignored: 'refused', detail: err.message }
+  } catch {
+    // A limit, or the conversation closed meanwhile: the database said no.
+    return reject('refused')
   }
-  const out = await deliverNotification({ messageId }, { store, send, env })
-  return { delivered: true, notified: out.sent }
+  // Replying means having read it; then the other person is told the usual way.
+  await cancelPending({ userId: senderId, conversationId: conv.id, reason: 'read' }, { store, mail, now }).catch(() => {})
+  const recipientId = senderId === conv.renter_id ? conv.poster_id : conv.renter_id
+  const out = await queueNotification({ conversationId: conv.id, recipientId }, { store, mail, env, now })
+  return { delivered: true, messageId, attachment: hadAttachment, queued: out.queued }
 }
 
 export default async function handler(req, res) {
@@ -116,8 +162,8 @@ export default async function handler(req, res) {
   try { event = JSON.parse(raw) } catch { return res.status(400).json({ error: 'Bad body' }) }
 
   const store = makeStore()
-  const send = makeMailer()
-  if (!store || !send) return res.status(503).json({ error: 'Not set up' })
+  const mail = makeMailer()
+  if (!store || !mail) return res.status(503).json({ error: 'Not set up' })
   const fetchEmail = async (id) => {
     const r = await fetch('https://api.resend.com/emails/receiving/' + encodeURIComponent(id), {
       headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY },
@@ -126,9 +172,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    const out = await handleInbound(event, { store, send, fetchEmail })
-    // Counts and reasons only in the log: never an address or any text.
-    console.log('Inbound email:', JSON.stringify({ type: event?.type, ...out, detail: undefined }))
+    const out = await handleInbound(event, { store, mail, fetchEmail })
+    // Reasons only in the log: never an address, a message id or any text.
+    console.log('Inbound email:', JSON.stringify({ type: event?.type, ...out, messageId: undefined }))
     return res.status(200).json({ ok: true })
   } catch (err) {
     console.error('Inbound email failed:', err.message)

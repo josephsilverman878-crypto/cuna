@@ -33,12 +33,12 @@ export default function MessageEmailsCard({ userId }) {
     <div className="card" id="emails">
       <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', marginBottom: '4px' }}>Message emails</h2>
       <p style={{ fontSize: '12px', color: 'var(--warm-gray)', marginBottom: '8px', lineHeight: 1.5 }}>
-        When someone writes to you on Cuna you also get an email. Switch it off and messages still reach your Cuna inbox.
+        When someone writes to you on Cuna you also get an email, one for each burst of messages. Switch it off and messages still reach your Cuna inbox, with the bell.
       </p>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' }}>
-        <span style={{ fontSize: '14px', color: 'var(--charcoal-soft)' }}>Email me about new messages</span>
+        <span style={{ fontSize: '14px', color: 'var(--charcoal-soft)' }}>Email me new messages</span>
         <button
-          type="button" role="switch" aria-checked={!off} aria-label="Email me about new messages" onClick={toggle} disabled={busy}
+          type="button" role="switch" aria-checked={!off} aria-label="Email me new messages" onClick={toggle} disabled={busy}
           style={{
             width: '44px', height: '24px', borderRadius: '12px', background: !off ? 'var(--terracotta)' : 'var(--warm-gray-light)',
             border: 'none', cursor: 'pointer', position: 'relative', transition: 'background 0.2s',

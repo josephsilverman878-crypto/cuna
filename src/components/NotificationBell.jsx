@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bell } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { MESSAGING_ON, useUnreadMessages } from '../lib/messaging'
+import { MESSAGING_ON, useMessageBell } from '../lib/messaging'
 import { getMyNotifications, getUnreadCount, markAllRead, markRead, timeAgo } from '../lib/notifications'
 
 // Header bell for signed-in users: unread count, newest-first dropdown, each
@@ -16,7 +16,7 @@ export default function NotificationBell() {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
   // Unread conversations count toward the badge and get one row at the top.
-  const unreadMessages = useUnreadMessages(user?.id)
+  const unreadMessages = useMessageBell(user?.id)
   const total = unread + unreadMessages
 
   useEffect(() => {

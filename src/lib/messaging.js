@@ -44,23 +44,29 @@ export function fetchMessages(conversationId) {
     .limit(500)
 }
 
-// Tells the server to email the other person. The message is already saved,
-// so a failed email is logged and never shown as a failed message.
-async function notify(messageId) {
+// Tells the server about something that changes which email should go out.
+// The message or the read mark is already saved, so a failure here is logged
+// and never shown as a failed message. Actions (api/messages.js):
+//   notify      a message was sent: queue ONE email for the whole burst
+//   read        I read this conversation: cancel the email waiting for me
+//   closed      I blocked it: cancel the emails waiting on both sides
+//   emails_off  I switched message emails off: cancel what is waiting for me
+async function tellServer(payload) {
   try {
     const { data } = await supabase.auth.getSession()
     const token = data?.session?.access_token
-    if (!token || !messageId) return
+    if (!token) return
     const resp = await fetch('/api/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-      body: JSON.stringify({ action: 'notify', messageId }),
+      body: JSON.stringify(payload),
     })
-    if (!resp.ok) console.error('Message email was not sent:', resp.status)
+    if (!resp.ok) console.error('Message email step failed:', payload.action, resp.status)
   } catch (err) {
-    console.error('Message email was not sent:', err)
+    console.error('Message email step failed:', payload.action, err)
   }
 }
+const notify = (messageId) => { if (messageId) tellServer({ action: 'notify', messageId }) }
 
 // Returns { conversationId, error }.
 export async function startConversation(listingId, body) {
@@ -81,11 +87,15 @@ export async function sendMessage(conversationId, body) {
 export async function markRead(conversationId) {
   const out = await supabase.rpc('mark_conversation_read', { p_conversation: conversationId })
   refreshUnread()
+  // Read here, so no email about these messages is needed.
+  if (!out.error) tellServer({ action: 'read', conversationId })
   return out
 }
 
-export function setBlocked(conversationId, blocked) {
-  return supabase.rpc('set_conversation_block', { p_conversation: conversationId, p_blocked: blocked })
+export async function setBlocked(conversationId, blocked) {
+  const out = await supabase.rpc('set_conversation_block', { p_conversation: conversationId, p_blocked: blocked })
+  if (!out.error && blocked) tellServer({ action: 'closed', conversationId })
+  return out
 }
 
 export function reportConversation(conversationId, reason, note) {
@@ -97,10 +107,12 @@ export async function messageEmailsOff(userId) {
   const { data, error } = await supabase.from('email_opt_outs').select('user_id').eq('user_id', userId).eq('kind', 'messages').maybeSingle()
   return { off: !!data, error }
 }
-export function setMessageEmailsOff(userId, off) {
-  return off
-    ? supabase.from('email_opt_outs').upsert({ user_id: userId, kind: 'messages' }, { onConflict: 'user_id,kind', ignoreDuplicates: true })
-    : supabase.from('email_opt_outs').delete().eq('user_id', userId).eq('kind', 'messages')
+export async function setMessageEmailsOff(userId, off) {
+  const out = off
+    ? await supabase.from('email_opt_outs').upsert({ user_id: userId, kind: 'messages' }, { onConflict: 'user_id,kind', ignoreDuplicates: true })
+    : await supabase.from('email_opt_outs').delete().eq('user_id', userId).eq('kind', 'messages')
+  if (!out.error && off) tellServer({ action: 'emails_off' })
+  return out
 }
 
 export function adminConversationReports(open) {
@@ -119,8 +131,16 @@ export function messageError(error, fallback = 'That did not work. Please try ag
 }
 
 // ---------------------------------------------------------------- unread count
-// One count shared by the bell and the bottom bar, refreshed on demand and
-// every two minutes while a page is open.
+// Two counts. `unread` is instant and feeds the Messages tab: a message shows
+// the moment it is sent. `bell` is held back the way the email is (one
+// notification for a burst: 2 minutes after the last message, 5 minutes at
+// most after the first), through my_message_bell() (54-message-batches.sql).
+// Both refresh on demand and every minute while a page is open.
+const seconds = (v, fallback) => { const n = Number.parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? n : fallback }
+const BELL_QUIET = seconds(import.meta.env.VITE_MESSAGING_BATCH_QUIET_SECONDS, 120)
+const BELL_CEILING = seconds(import.meta.env.VITE_MESSAGING_BATCH_CEILING_SECONDS, 300)
+let bell = 0
+const bellListeners = new Set()
 let unread = 0
 let loadedFor = null
 const listeners = new Set()
@@ -131,6 +151,14 @@ export async function refreshUnread() {
   if (error) { console.error('Unread messages failed:', error); return }
   unread = Number(data) || 0
   listeners.forEach(fn => fn(unread))
+  if (!bellListeners.size) return
+  if (unread === 0) { bell = 0 } else {
+    const held = await supabase.rpc('my_message_bell', { p_quiet_seconds: BELL_QUIET, p_ceiling_seconds: BELL_CEILING })
+    // Before 54 is applied the function does not exist: the bell then shows
+    // the instant count, as it did before.
+    bell = held.error ? unread : Number(held.data) || 0
+  }
+  bellListeners.forEach(fn => fn(bell))
 }
 
 export function useUnreadMessages(userId) {
@@ -140,8 +168,22 @@ export function useUnreadMessages(userId) {
     listeners.add(setCount)
     if (loadedFor !== userId) { loadedFor = userId; unread = 0 }
     refreshUnread()
-    const timer = setInterval(() => { if (!document.hidden) refreshUnread() }, 120000)
+    const timer = setInterval(() => { if (!document.hidden) refreshUnread() }, 60000)
     return () => { listeners.delete(setCount); clearInterval(timer) }
+  }, [userId])
+  return count
+}
+
+// The bell's count of conversations with new messages (held back, see above).
+export function useMessageBell(userId) {
+  const [count, setCount] = useState(userId && loadedFor === userId ? bell : 0)
+  useEffect(() => {
+    if (!MESSAGING_ON || !userId) { setCount(0); return }
+    bellListeners.add(setCount)
+    if (loadedFor !== userId) { loadedFor = userId; unread = 0; bell = 0 }
+    refreshUnread()
+    const timer = setInterval(() => { if (!document.hidden) refreshUnread() }, 60000)
+    return () => { bellListeners.delete(setCount); clearInterval(timer) }
   }, [userId])
   return count
 }
