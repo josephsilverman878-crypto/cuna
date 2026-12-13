@@ -13,7 +13,20 @@ prompt expands them.
 Everything only Joseph can do, in the order to do it. Filled in as items
 come up.
 
-_(nothing yet)_
+Details and click-by-click steps are filled in at the end of each phase.
+
+1. **Resend: make room for the leads.hellocuna.com domain.** Resend's free plan
+   allows 3 domains and all 3 are used (hellocuna.com, one for another site,
+   and joysliva.com, which shows "Not Started"). Adding a domain showed
+   "Upgrade to add new domains", so replies by email (1.3) wait here. Either
+   upgrade to Pro ($20 a month; Phase 4 needs it anyway, see 1.8), or delete a
+   domain you don't use. Steps: resend.com → Settings → Billing → Upgrade → Pro
+   → enter the card. Then tell Claude "Resend has room" and the domain, DNS
+   records and webhook get set up.
+2. **One test sign-up** (needs a password typed, which is yours): after 1.2 is
+   live, go to hellocuna.com/register, sign up with a new test address, open
+   the "Confirm your email for Cuna" email, tap the button, and check you land
+   signed in.
 
 ## Where things stand
 
@@ -27,12 +40,12 @@ States: todo · doing · done · blocked (see Joseph's sitting).
 | # | Item | State | Notes |
 |---|---|---|---|
 | 0 | This file, with the prompt | done | |
-| 1.1 | Save the two email templates in Supabase; one test sign-up end to end | todo | |
-| 1.2 | Sign-up asks only for name, email, password | todo | |
-| 1.3 | Replies by email: DNS, Resend receiving, webhook | todo | |
-| 1.4 | `LISTING_FRESHNESS_ENABLED` on for Production | todo | |
+| 1.1 | Save the two email templates in Supabase; one test sign-up end to end | done, sign-up test is Joseph's | Both saved 2026-12-13 and read back after a hard reload (7,132 and 6,688 characters; subjects "Confirm your email for Cuna", "Reset your Cuna password"). Old ones are in `cuna-security/supabase-email-templates-2026-12-08/`. A reset email to the renter test account arrived with the new subject and design. The sign-up test needs a typed password: Joseph's sitting. |
+| 1.2 | Sign-up asks only for name, email, password | doing | Database part applied (56, below). Forms in progress. |
+| 1.3 | Replies by email: DNS, Resend receiving, webhook | blocked | Resend's 3-domain limit is reached: Joseph's sitting, item 1. No DNS record added. |
+| 1.4 | `LISTING_FRESHNESS_ENABLED` on for Production | done | Added in Vercel (Production) before the PR 59 merge; deploy 78aaebe picked it up: `/api/listing-freshness` answers 400 (was 404). First emails go out with the daily run at 14:00 UTC, only for active listings (there are none today). |
 | 1.5 | Phone verification (PR 62) merged with flags off | todo | |
-| 1.6 | Merge PR 59 | todo | |
+| 1.6 | Merge PR 59 | done | main 78aaebe, production deployment success. |
 | 1.7 | Messaging tested signed in | todo | |
 | 1.8 | Email volume vs Resend's free plan; Supabase legacy keys note | todo | |
 | 2.1 | One design system: tokens and shared components | todo | |
@@ -68,7 +81,7 @@ _(none yet)_
 | Flag | Production | What it does |
 |---|---|---|
 | `MESSAGING_ENABLED`, `VITE_MESSAGING_ENABLED` | `true` since 2026-12-08 | Messaging |
-| `LISTING_FRESHNESS_ENABLED` | not set | The 14-day "Is this still available?" check |
+| `LISTING_FRESHNESS_ENABLED` | `true` since 2026-12-13 (live from deploy 78aaebe) | The 14-day "Is this still available?" check |
 | `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | not set | Replies by email |
 | `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | not set | Phone verification (needs the Twilio keys) |
 
@@ -83,10 +96,14 @@ under RLS and grants, not what the live app does through PostgREST.
 | Script | State | What |
 |---|---|---|
 | 53, 54, 55 | applied before this round | Do not re-run |
+| `56-signup-no-phone.sql` | APPLIED 2026-12-13. Do not re-run | Approved non-additive change 1. `profiles.phone` may be empty, and the sign-up trigger `handle_new_user()` no longer declines a sign-up without a phone (one condition changed; the rest is the live function, copied). Backup `cuna-security/backups/2026-12-13/` (41 groups, 5 users). Role test 27 of 27, rolled back, no dialog. Verify after apply: phone nullable, guard has no phone, trigger attached, not callable by anon or signed-in users, 5 profiles, 0 empty phones, 1 admin. No existing row touched. Rollback script kept (`56-signup-no-phone-rollback.sql`, not run). |
 
 ## Choices made where the prompt did not say
 
-_(none yet)_
+- 1.2: besides the trigger function, the `phone` column on `profiles` had to
+  stop being required (it was NOT NULL). No row was changed.
+- 1.1: tested the reset email on the renter test account; did not open its
+  link (that would need a new password typed).
 
 ## Could not verify
 
@@ -95,6 +112,10 @@ _(none yet)_
 ## Session notes
 
 - 2026-12-13: round started.
+- 2026-12-13: SQL editor tabs opened by Claude today, all new: backup dump,
+  56 preflight (read-only), 56 test, 56 apply, 56 verify. Vercel: one new
+  Production variable. Supabase: two email templates saved. Resend: opened
+  Domains, clicked Add domain, closed the upgrade box; nothing changed.
 
 ## The prompt (copied word for word)
 
