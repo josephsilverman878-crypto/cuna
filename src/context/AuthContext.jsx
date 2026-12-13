@@ -36,7 +36,7 @@ export function AuthProvider({ children }) {
     setLoading(false)
   }
 
-  async function signUp({ email, password, name, phone, role, accepted_terms_at, license_name, license_number, license_type, brokerage_name, next }) {
+  async function signUp({ email, password, name, role, accepted_terms_at, license_name, license_number, license_type, brokerage_name, next }) {
     // Where to send the person once their email is confirmed. Kept in this
     // browser, and in the metadata so the confirmation email can carry it to
     // another device. /auth/confirm validates it as a same-site path.
@@ -52,8 +52,15 @@ export function AuthProvider({ children }) {
         // This lands in auth.users.raw_user_meta_data and is the ONLY input to
         // handle_new_user(), the trigger on auth.users that now writes the
         // profiles row. Change a key name here and the trigger stops seeing
-        // that field: name and phone go missing and it declines to create the
-        // row at all, sending the user to CompleteProfile instead.
+        // that field: without a name it declines to create the row at all,
+        // sending the user to CompleteProfile instead.
+        //
+        // No `phone` here. Sign-up asks only for name, email and password; a
+        // phone is optional and is added later in Profile. The trigger used
+        // to require a phone as well; 56-signup-no-phone.sql (a separate SQL
+        // script) changes it so that it no longer does, and lets
+        // profiles.phone be NULL. Until that script is applied, a sign-up
+        // from this code gets no profiles row and lands on CompleteProfile.
         //
         // Attacker-controlled by definition -- anyone can call signUp with any
         // options.data. is_admin and verified are deliberately absent, and the
@@ -68,7 +75,6 @@ export function AuthProvider({ children }) {
         data: {
           role,
           name,
-          phone,
           accepted_terms_at: accepted_terms_at || new Date().toISOString(),
           license_name: license_name || null,
           license_number: license_number || null,

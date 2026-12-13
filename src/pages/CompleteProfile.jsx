@@ -9,7 +9,7 @@ export default function CompleteProfile() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [accepted, setAccepted] = useState(false)
-  const [form, setForm] = useState({ role: '', name: '', phone: '' })
+  const [form, setForm] = useState({ role: '', name: '' })
 
   function update(field, value) { setForm(f => ({ ...f, [field]: value })) }
 
@@ -35,11 +35,15 @@ export default function CompleteProfile() {
       // profile row (src/main.jsx:41), so this is an insert, the guard allows
       // role on insert, and these users have no signup metadata for
       // handle_new_user to have read -- which is exactly why they have no row.
+      //
+      // No `phone` key. Sign-up asks only for name, email and password; a
+      // phone is optional and is added later in Profile. The key is left out
+      // (not sent as an empty string) so the column stays NULL. This needs
+      // 56-signup-no-phone.sql, which lets profiles.phone be NULL.
       const { error } = await supabase.from('profiles').insert({
         id: user.id,
         name: form.name.trim(),
         email: user.email,
-        phone: form.phone.trim(),
         role: form.role,
         accepted_terms_at: new Date().toISOString(),
       })
@@ -128,11 +132,6 @@ export default function CompleteProfile() {
               <label className="label">Full name *</label>
               <input type="text" required placeholder="Your full name"
                 value={form.name} onChange={e => update('name', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Cell phone *</label>
-              <input type="tel" required placeholder="(555) 000-0000"
-                value={form.phone} onChange={e => update('phone', e.target.value)} />
             </div>
             <label style={{
               display: 'flex', alignItems: 'flex-start', gap: '10px',
