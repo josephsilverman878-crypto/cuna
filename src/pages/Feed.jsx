@@ -303,8 +303,10 @@ export default function Feed() {
       setSearchParams({}, { replace: true })
     }
 
-    // /feed?map=1 (the sidebar's "Map") opens on the map.
-    if (searchParams.get('map') === '1' && mapsEnabled() && !savedId && !hoodId) next = { ...next, view: 'map' }
+    // The address says which view, as it does when the page is restored from
+    // its cache: /feed?map=1 (the sidebar's "Map") opens on the map and /feed
+    // (Browse) on the list, whichever one was used last time.
+    if (!savedId && !hoodId) next = { ...next, view: searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list' }
 
     setCriteria(next)
     setReady(true)

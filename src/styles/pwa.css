@@ -90,3 +90,7 @@ body {
 
 .pw-update { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
 .pw-update .pw-title { flex: 1; font-size: 15px; }
+
+/* A dialog is open (the welcome tour, a tour request, a filter sheet): the
+   install banner waits underneath instead of competing with it. */
+body:has(.sheet-scrim) .pw-card:not(.pw-ios) { display: none; }
