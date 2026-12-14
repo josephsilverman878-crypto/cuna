@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { Pencil, Check, X, Eraser } from 'lucide-react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { Pencil, Check, X, Eraser, Undo2 } from 'lucide-react'
 import MapView from './MapView'
+import { Button } from './ui'
+import '../styles/pages/browse.css'
 import { MAP_COLORS, ringToPolygon, bboxOf } from '../lib/mapbox'
 import { loadAreaShapes } from '../lib/areas'
 import { shortMoney } from '../lib/listingTypes'
@@ -16,8 +18,22 @@ import { shortMoney } from '../lib/listingTypes'
 //   area          GeoJSON Polygon | null      the drawn area
 //   onAreaChange  (polygon | null) => void
 //   onClear       () => void                  clears areas + drawn polygon
-//   onOpenListing (id) => void
-//   height        CSS height
+//   onSelectPin   (id) => void                a pin was pressed (the feed scrolls
+//                                             to its card or shows a small card)
+//   onOpenListing (id) => void                used when onSelectPin is not given
+//   onHoverPin    (id | null) => void         the pointer is over a pin, or left
+//   note          a short line shown beside the map's buttons ("12 homes on the map")
+//   quietHint     leave out the "Tap a neighborhood" line (something else is there)
+//   className     sizes the map (default: the fm-map class, 62vh tall)
+//   children      drawn over the map (the feed's small card for a pressed pin)
+//
+// Through its ref the feed can light up one pin WITHOUT a render:
+//   mapRef.current.highlight(id | null)   the card under the pointer
+//   mapRef.current.select(id | null)      the pin that was pressed
+//   mapRef.current.resize()               after the map was hidden and shown
+// The look is the fm- classes in src/styles/pages/browse.css. The colours
+// inside the map itself are Mapbox paint values from MAP_COLORS (src/lib/mapbox.js),
+// which mirror the tokens: a map layer cannot read a CSS variable.
 
 const SRC_AREAS = 'cuna-areas'
 const SRC_PINS = 'cuna-pins'
@@ -52,16 +68,34 @@ function areaToGeoJSON(area) {
   return area ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: area }] } : EMPTY_FC
 }
 
-export default function FeedMap({ points, selectedIds, onToggleArea, area, onAreaChange, onClear, onOpenListing, height = '62vh' }) {
+const NO_PIN = '__none__'
+
+const FeedMap = forwardRef(function FeedMap(
+  { points, selectedIds, onToggleArea, area, onAreaChange, onClear, onOpenListing, onSelectPin, onHoverPin, quietHint = false, note, className = '', children }, ref) {
   const mapRef = useRef(null)
+  const hoverId = useRef(null)
+  const pressedId = useRef(null)
   const [ready, setReady] = useState(false)
   const [drawing, setDrawing] = useState(false)
   const [draft, setDraft] = useState([])
   const [areasError, setAreasError] = useState(false)
   const drawingRef = useRef(false)
   const propsRef = useRef({})
-  propsRef.current = { onToggleArea, onOpenListing, selectedIds }
+  propsRef.current = { onToggleArea, onOpenListing, onSelectPin, onHoverPin, selectedIds }
   const fittedRef = useRef(false)
+
+  // One pin drawn larger and darker: the one under the pointer (or whose
+  // card is), else the one that was pressed.
+  function paintLit() {
+    const map = mapRef.current
+    if (!map?.getLayer('pins-lit')) return
+    map.setFilter('pins-lit', ['==', ['get', 'id'], hoverId.current ?? pressedId.current ?? NO_PIN])
+  }
+  useImperativeHandle(ref, () => ({
+    highlight(id) { hoverId.current = id || null; paintLit() },
+    select(id) { pressedId.current = id || null; paintLit() },
+    resize() { try { mapRef.current?.resize() } catch { /* the map is gone */ } },
+  }), [])
 
   function handleReady(map) {
     mapRef.current = map
@@ -138,6 +172,14 @@ export default function FeedMap({ points, selectedIds, onToggleArea, area, onAre
       },
     })
     map.addLayer({
+      id: 'pins-lit', type: 'circle', source: SRC_PINS,
+      filter: ['==', ['get', 'id'], hoverId.current ?? pressedId.current ?? NO_PIN],
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 8, 14, 13],
+        'circle-color': MAP_COLORS.charcoal, 'circle-stroke-color': MAP_COLORS.white, 'circle-stroke-width': 3,
+      },
+    })
+    map.addLayer({
       id: 'pins-label', type: 'symbol', source: SRC_PINS, minzoom: 13,
       layout: {
         'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, -1.4],
@@ -152,7 +194,12 @@ export default function FeedMap({ points, selectedIds, onToggleArea, area, onAre
         return
       }
       const pin = map.queryRenderedFeatures(e.point, { layers: ['pins'] })[0]
-      if (pin) { propsRef.current.onOpenListing?.(pin.properties.id); return }
+      if (pin) {
+        const { onSelectPin: pick, onOpenListing: open } = propsRef.current
+        if (pick) pick(pin.properties.id)
+        else open?.(pin.properties.id)
+        return
+      }
       const hood = map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0]
       if (hood) propsRef.current.onToggleArea?.(hood.properties.id)
     })
@@ -160,6 +207,21 @@ export default function FeedMap({ points, selectedIds, onToggleArea, area, onAre
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer' })
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = '' })
     }
+    // The pin under the pointer lights up, and the feed is told so it can
+    // light up the matching card.
+    map.on('mousemove', 'pins', e => {
+      const id = e.features?.[0]?.properties?.id || null
+      if (id === hoverId.current) return
+      hoverId.current = id
+      paintLit()
+      propsRef.current.onHoverPin?.(id)
+    })
+    map.on('mouseleave', 'pins', () => {
+      if (hoverId.current === null) return
+      hoverId.current = null
+      paintLit()
+      propsRef.current.onHoverPin?.(null)
+    })
 
     loadAreaShapes()
       .then(({ geojson }) => { if (map.getSource(SRC_AREAS)) map.getSource(SRC_AREAS).setData(geojson) })
@@ -226,67 +288,46 @@ export default function FeedMap({ points, selectedIds, onToggleArea, area, onAre
   }
 
   const hasSelection = (selectedIds && selectedIds.size > 0) || Boolean(area)
-  const btn = {
-    display: 'inline-flex', alignItems: 'center', gap: '6px',
-    padding: '8px 12px', borderRadius: '20px', fontSize: '13px', fontWeight: 600,
-    background: 'var(--white)', color: 'var(--charcoal)', border: '1px solid var(--sand-dark)',
-    boxShadow: 'var(--shadow-sm)', cursor: 'pointer',
-  }
-  const btnPrimary = { ...btn, background: 'var(--terracotta)', color: 'white', border: '1px solid var(--terracotta)' }
 
   return (
-    <MapView onReady={handleReady} style={{ height, borderRadius: 'var(--radius)', overflow: 'hidden' }} ariaLabel="Map of listings and neighborhoods">
-      <div style={{ position: 'absolute', top: '10px', left: '10px', right: '10px', display: 'flex', justifyContent: 'space-between', gap: '8px', pointerEvents: 'none' }}>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', pointerEvents: 'auto' }}>
-          {!drawing ? (
-            <>
-              <button type="button" onClick={startDrawing} style={btn} aria-label="Draw your own area">
-                <Pencil size={14} /> Draw area
-              </button>
-              {hasSelection && (
-                <button type="button" onClick={onClear} style={btn} aria-label="Clear selected areas">
-                  <Eraser size={14} /> Clear
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={finishDrawing} disabled={draft.length < 3} style={{ ...btnPrimary, opacity: draft.length < 3 ? 0.5 : 1 }} aria-label="Finish drawing">
-                <Check size={14} /> Done{draft.length ? ` (${draft.length})` : ''}
-              </button>
-              {draft.length > 0 && (
-                <button type="button" onClick={undoPoint} style={btn} aria-label="Remove last corner">Undo</button>
-              )}
-              <button type="button" onClick={cancelDrawing} style={btn} aria-label="Cancel drawing">
-                <X size={14} /> Cancel
-              </button>
-            </>
-          )}
-        </div>
+    <MapView onReady={handleReady} className={('fm-map ' + className).trim()} ariaLabel="Map of homes and neighborhoods">
+      <div className="fm-tools">
+        {!drawing ? (
+          <>
+            <Button variant="secondary" size="sm" icon={Pencil} className="fm-btn" onClick={startDrawing}>Draw area</Button>
+            {hasSelection && (
+              <Button variant="secondary" size="sm" icon={Eraser} className="fm-btn" onClick={onClear} aria-label="Clear the chosen areas">Clear</Button>
+            )}
+          </>
+        ) : (
+          <>
+            <Button size="sm" icon={Check} disabled={draft.length < 3} onClick={finishDrawing} aria-label="Finish drawing">
+              Done{draft.length ? ` (${draft.length})` : ''}
+            </Button>
+            {draft.length > 0 && (
+              <Button variant="secondary" size="sm" icon={Undo2} className="fm-btn" onClick={undoPoint} aria-label="Remove the last corner">Undo</Button>
+            )}
+            <Button variant="secondary" size="sm" icon={X} className="fm-btn" onClick={cancelDrawing} aria-label="Cancel drawing">Cancel</Button>
+          </>
+        )}
+        {note && <p className="fm-note" role="status">{note}</p>}
       </div>
       {drawing && (
-        <div style={{
-          position: 'absolute', bottom: '12px', left: '50%', transform: 'translateX(-50%)',
-          background: 'rgba(44,36,32,0.85)', color: 'white', fontSize: '12px', padding: '6px 12px',
-          borderRadius: '14px', pointerEvents: 'none', whiteSpace: 'nowrap',
-        }}>
+        <div className="fm-hint fm-hint-dark" role="status">
           {draft.length < 3 ? 'Tap the map to add corners (at least 3)' : 'Add more corners or tap Done'}
         </div>
       )}
-      {!drawing && !hasSelection && (
-        <div style={{
-          position: 'absolute', bottom: '12px', left: '50%', transform: 'translateX(-50%)',
-          background: 'rgba(253,251,248,0.92)', color: 'var(--charcoal-soft)', fontSize: '12px', padding: '6px 12px',
-          borderRadius: '14px', pointerEvents: 'none', whiteSpace: 'nowrap', boxShadow: 'var(--shadow-sm)',
-        }}>
-          Tap a neighborhood to search inside it
-        </div>
+      {!drawing && !hasSelection && !areasError && !quietHint && (
+        <div className="fm-hint">Tap a neighborhood to search inside it</div>
       )}
       {areasError && (
-        <div style={{ position: 'absolute', bottom: '12px', left: '12px', right: '12px', background: 'rgba(224,85,85,0.9)', color: 'white', fontSize: '12px', padding: '6px 10px', borderRadius: '10px', textAlign: 'center' }}>
-          Neighborhood shapes could not load. Pins and drawing still work.
+        <div className="fm-hint fm-hint-error" role="status">
+          Neighborhood outlines did not load. Pins and drawing still work.
         </div>
       )}
+      {children}
     </MapView>
   )
-}
+})
+
+export default FeedMap

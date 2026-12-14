@@ -51,7 +51,7 @@ export async function buildingFacts(bbl) {
 export async function buildingListings(bbl) {
   return supabase
     .from('listings')
-    .select('id, address, price, listing_type, property_type, bedrooms, bathrooms, sqft, status, photos, neighborhood, months_free, lease_term_months')
+    .select('id, address, price, listing_type, property_type, bedrooms, bathrooms, sqft, status, photos, neighborhood, months_free, lease_term_months, city, created_at')
     .eq('bbl', bbl)
     .in('status', PUBLIC_STATUSES)
     .order('price', { ascending: true })

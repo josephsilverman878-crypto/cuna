@@ -60,18 +60,18 @@ function Bullet({ route }) {
   return (
     <span aria-label={`${route} train`} style={{
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '22px', height: '22px',
-      padding: route.length > 1 ? '0 6px' : 0, borderRadius: '11px', fontSize: '12px', fontWeight: 700,
-      background: ROUTE_COLORS[route] || '#808183', color: DARK_TEXT_ROUTES.has(route) ? '#2C2420' : 'white',
+      padding: route.length > 1 ? '0 6px' : 0, borderRadius: '11px', fontSize: 'var(--text-xs)', fontWeight: 700,
+      background: ROUTE_COLORS[route] || '#808183', color: DARK_TEXT_ROUTES.has(route) ? 'var(--charcoal)' : 'var(--color-on-primary)',
     }}>{route}</span>
   )
 }
 
-const card = { background: 'var(--white)', borderRadius: 'var(--radius)', padding: '20px', boxShadow: 'var(--shadow-sm)' }
+const card = { background: 'var(--color-surface)', borderRadius: 'var(--radius)', padding: 'var(--space-5)', boxShadow: 'var(--shadow-sm)' }
 const input = {
-  width: '100%', padding: '12px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--sand-dark)',
-  background: 'var(--white)', fontSize: '15px', fontFamily: 'var(--font-body)', color: 'var(--charcoal)',
+  width: '100%', padding: '12px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)',
+  background: 'var(--color-surface)', fontSize: 'var(--text-base)', fontFamily: 'var(--font-body)', color: 'var(--color-text)',
 }
-const label = { display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--warm-gray)', margin: '14px 0 6px' }
+const label = { display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', margin: '14px 0 6px' }
 
 export default function NeighborhoodGuide() {
   const navigate = useNavigate()
@@ -160,25 +160,25 @@ export default function NeighborhoodGuide() {
 
   const chips = criteriaChips(result)
   const seg = (on) => ({
-    flex: 1, padding: '10px 0', borderRadius: '999px', border: 'none', cursor: 'pointer', fontSize: '14px', fontWeight: 600,
-    background: on ? 'var(--terracotta)' : 'transparent', color: on ? 'white' : 'var(--warm-gray)',
+    flex: 1, padding: '10px 0', borderRadius: 'var(--radius-full)', border: 'none', cursor: 'pointer', fontSize: 'var(--text-sm-plus)', fontWeight: 600,
+    background: on ? 'var(--color-primary-solid)' : 'transparent', color: on ? 'var(--color-on-primary)' : 'var(--text-muted)',
   })
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'linear-gradient(160deg, #F5F0E8 0%, #EDE6D6 100%)' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', gap: '12px' }}>
-        <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, color: 'var(--terracotta)' }}>cuna</Link>
-        <Link to={CLASSIC} style={{ fontSize: '13px', color: 'var(--warm-gray)', textDecoration: 'underline' }}>Step-by-step quiz</Link>
+    <div style={{ minHeight: '100dvh', background: 'linear-gradient(160deg, var(--sand) 0%, var(--sand-dark) 100%)' }}>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', gap: 'var(--space-3)' }}>
+        <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, color: 'var(--color-primary-text)' }}>cuna</Link>
+        <Link to={CLASSIC} style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', textDecoration: 'underline' }}>Step-by-step quiz</Link>
       </header>
 
       <main style={{ maxWidth: '560px', margin: '0 auto', padding: '8px 24px 48px' }}>
-        <h1 style={{ fontSize: '34px', lineHeight: 1.1, marginBottom: '8px' }}>Find your neighborhood</h1>
-        <p style={{ fontSize: '15px', color: 'var(--charcoal-soft)', lineHeight: 1.5, marginBottom: '20px' }}>
+        <h1 style={{ fontSize: '34px', lineHeight: 1.1, marginBottom: 'var(--space-2)' }}>Find your neighborhood</h1>
+        <p style={{ fontSize: 'var(--text-base)', color: 'var(--color-text-soft)', lineHeight: 1.5, marginBottom: 'var(--space-5)' }}>
           Say what you are looking for in your own words: price, size, where you need to get to, what you want nearby.
         </p>
 
         <form onSubmit={submit} style={card}>
-          <div role="group" aria-label="Rent or buy" style={{ display: 'flex', background: 'var(--sand)', borderRadius: '999px', padding: '4px', marginBottom: '16px' }}>
+          <div role="group" aria-label="Rent or buy" style={{ display: 'flex', background: 'var(--color-bg)', borderRadius: 'var(--radius-full)', padding: 'var(--space-1)', marginBottom: 'var(--space-4)' }}>
             <button type="button" onClick={() => setMode('rent')} aria-pressed={mode === 'rent'} style={seg(mode === 'rent')}>Rent</button>
             <button type="button" onClick={() => setMode('buy')} aria-pressed={mode === 'buy'} style={seg(mode === 'buy')}>Buy</button>
           </div>
@@ -192,7 +192,7 @@ export default function NeighborhoodGuide() {
           />
           <button type="button" onClick={() => setDetailsOpen(o => !o)} aria-expanded={detailsOpen} style={{
             display: 'flex', alignItems: 'center', gap: '6px', background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--terracotta)', fontSize: '13px', fontWeight: 600, padding: '12px 0 0',
+            color: 'var(--color-primary-text)', fontSize: 'var(--text-sm)', fontWeight: 600, padding: '12px 0 0',
           }}>
             {detailsOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />} Add details (optional)
           </button>
@@ -202,14 +202,14 @@ export default function NeighborhoodGuide() {
               <input id="guide-budget" inputMode="numeric" value={hints.budget} placeholder={mode === 'buy' ? '900000' : '3200'}
                 onChange={e => setHints(h => ({ ...h, budget: e.target.value.replace(/[^\d]/g, '').slice(0, 9) }))} style={input} />
               <span style={label}>Bedrooms</span>
-              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
                 {BEDROOMS.map(([v, l]) => (
                   <button key={v} type="button" aria-pressed={hints.bedrooms === v}
                     onClick={() => setHints(h => ({ ...h, bedrooms: h.bedrooms === v ? '' : v }))}
                     style={{
-                      padding: '8px 14px', borderRadius: '999px', fontSize: '13px', fontWeight: 500, cursor: 'pointer',
+                      padding: '8px 14px', borderRadius: 'var(--radius-full)', fontSize: 'var(--text-sm)', fontWeight: 500, cursor: 'pointer',
                       border: '1px solid ' + (hints.bedrooms === v ? 'var(--terracotta)' : 'var(--sand-dark)'),
-                      background: hints.bedrooms === v ? 'var(--terracotta)' : 'var(--white)', color: hints.bedrooms === v ? 'white' : 'var(--charcoal)',
+                      background: hints.bedrooms === v ? 'var(--color-primary-solid)' : 'var(--color-surface)', color: hints.bedrooms === v ? 'var(--color-on-primary)' : 'var(--color-text)',
                     }}>{l}</button>
                 ))}
               </div>
@@ -228,92 +228,92 @@ export default function NeighborhoodGuide() {
         </form>
 
         {message && (
-          <div role="status" style={{ ...card, marginTop: '16px', fontSize: '14px', lineHeight: 1.5 }}>
+          <div role="status" style={{ ...card, marginTop: 'var(--space-4)', fontSize: 'var(--text-sm-plus)', lineHeight: 1.5 }}>
             {message.text}
             {message.classic && (
               <div style={{ marginTop: '10px' }}>
-                <Link to={CLASSIC} style={{ color: 'var(--terracotta)', fontWeight: 600 }}>Use the step-by-step quiz instead</Link>
+                <Link to={CLASSIC} style={{ color: 'var(--color-primary-text)', fontWeight: 600 }}>Use the step-by-step quiz instead</Link>
               </div>
             )}
           </div>
         )}
 
         {busy && result && (
-          <div className="center" style={{ padding: '24px' }}><div className="spinner" /></div>
+          <div className="center" style={{ padding: 'var(--space-6)' }}><div className="spinner" /></div>
         )}
 
         {result?.kind === 'picks' && (
           <section ref={resultsRef} aria-live="polite" style={{ marginTop: '28px', scrollMarginTop: '16px' }}>
-            <h2 style={{ fontSize: '26px', marginBottom: '8px' }}>
+            <h2 style={{ fontSize: '26px', marginBottom: 'var(--space-2)' }}>
               {result.picks.length} neighborhood{result.picks.length === 1 ? '' : 's'} to look at
             </h2>
             {result.note && (
-              <p style={{ ...card, padding: '12px 16px', fontSize: '13px', lineHeight: 1.5, marginBottom: '12px' }}>{result.note}</p>
+              <p style={{ ...card, padding: '12px 16px', fontSize: 'var(--text-sm)', lineHeight: 1.5, marginBottom: 'var(--space-3)' }}>{result.note}</p>
             )}
-            <p style={{ fontSize: '15px', lineHeight: 1.5, color: 'var(--charcoal-soft)', marginBottom: '12px' }}>{result.intro}</p>
+            <p style={{ fontSize: 'var(--text-base)', lineHeight: 1.5, color: 'var(--color-text-soft)', marginBottom: 'var(--space-3)' }}>{result.intro}</p>
             {chips.length > 0 && (
-              <div style={{ marginBottom: '16px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--warm-gray)', marginBottom: '6px' }}>What I used</div>
+              <div style={{ marginBottom: 'var(--space-4)' }}>
+                <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>What I used</div>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                   {chips.map(ch => (
-                    <span key={ch} style={{ padding: '5px 10px', borderRadius: '999px', background: 'var(--white)', border: '1px solid var(--sand-dark)', fontSize: '12px' }}>{ch}</span>
+                    <span key={ch} style={{ padding: '5px 10px', borderRadius: 'var(--radius-full)', background: 'var(--color-surface)', border: '1px solid var(--color-border)', fontSize: 'var(--text-xs)' }}>{ch}</span>
                   ))}
                 </div>
                 {result.destination?.not_found && (
-                  <p style={{ fontSize: '12px', color: 'var(--warm-gray)', marginTop: '8px' }}>
+                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: 'var(--space-2)' }}>
                     I could not find the place you need to get to on the map, so distances are not shown. Try a street address.
                   </p>
                 )}
               </div>
             )}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
               {result.picks.map(p => (
                 <article key={p.slug} style={card}>
                   <h3 style={{ fontSize: '24px', lineHeight: 1.15 }}>{p.name}</h3>
-                  <div style={{ fontSize: '13px', color: 'var(--warm-gray)', marginBottom: '10px' }}>{p.borough}</div>
+                  <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginBottom: '10px' }}>{p.borough}</div>
                   {p.lines.length > 0 ? (
-                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginBottom: '12px' }} aria-label="Subway lines">
+                    <div style={{ display: 'flex', gap: 'var(--space-1)', flexWrap: 'wrap', marginBottom: 'var(--space-3)' }} aria-label="Subway lines">
                       {p.lines.map(l => <Bullet key={l} route={l} />)}
                     </div>
                   ) : (
-                    <div style={{ fontSize: '13px', color: 'var(--warm-gray)', marginBottom: '12px' }}>No subway station inside this neighborhood.</div>
+                    <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginBottom: 'var(--space-3)' }}>No subway station inside this neighborhood.</div>
                   )}
-                  <ul style={{ margin: '0 0 12px', paddingLeft: '18px', fontSize: '14px', lineHeight: 1.5 }}>
-                    {p.reasons.map((r, i) => <li key={i} style={{ marginBottom: '4px' }}>{r}</li>)}
+                  <ul style={{ margin: '0 0 12px', paddingLeft: '18px', fontSize: 'var(--text-sm-plus)', lineHeight: 1.5 }}>
+                    {p.reasons.map((r, i) => <li key={i} style={{ marginBottom: 'var(--space-1)' }}>{r}</li>)}
                   </ul>
                   {p.commute && result.destination?.label && (
-                    <p style={{ fontSize: '13px', lineHeight: 1.5, marginBottom: '12px' }}>
+                    <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, marginBottom: 'var(--space-3)' }}>
                       About {p.commute.miles} miles in a straight line from {result.destination.label}
                       {p.commute.shared_lines.length > 0 ? `, and on the ${p.commute.shared_lines.join(', ')} with stations near it.` : '.'}
-                      <span style={{ color: 'var(--warm-gray)' }}> Distance, not travel time.</span>
+                      <span style={{ color: 'var(--text-muted)' }}> Distance, not travel time.</span>
                     </p>
                   )}
                   {p.figures.length > 0 ? (
-                    <div style={{ borderTop: '1px solid var(--sand-dark)', paddingTop: '10px', marginBottom: '12px' }}>
+                    <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '10px', marginBottom: 'var(--space-3)' }}>
                       {p.figures.map(f => (
-                        <div key={f.label} style={{ marginBottom: '8px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '14px' }}>
+                        <div key={f.label} style={{ marginBottom: 'var(--space-2)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--space-3)', fontSize: 'var(--text-sm-plus)' }}>
                             <span>{f.label}</span>
                             <span style={{ fontWeight: 600, textAlign: 'right' }}>{f.value}</span>
                           </div>
-                          <div style={{ fontSize: '11px', color: 'var(--warm-gray)', lineHeight: 1.4 }}>
+                          <div style={{ fontSize: 'var(--text-2xs)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                             Source: {f.source}, {f.as_of}. Area: {f.boundary}.
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p style={{ fontSize: '13px', color: 'var(--warm-gray)', borderTop: '1px solid var(--sand-dark)', paddingTop: '10px', marginBottom: '12px' }}>
+                    <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', borderTop: '1px solid var(--color-border)', paddingTop: '10px', marginBottom: 'var(--space-3)' }}>
                       Cuna does not hold a price figure for this neighborhood yet.
                     </p>
                   )}
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    <button className="btn btn-primary" style={{ padding: '10px 16px', fontSize: '14px' }}
+                  <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                    <button className="btn btn-primary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm-plus)' }}
                       onClick={() => navigate(`/feed?hood=${encodeURIComponent(p.id)}&type=${result.mode === 'buy' ? 'sale' : 'rent'}`)}>
                       See listings{p.listings_count > 0 ? ` (${p.listings_count})` : ''}
                     </button>
-                    <Link to={`/neighborhoods/${p.slug}`} className="btn btn-secondary" style={{ padding: '10px 16px', fontSize: '14px' }}>
+                    <Link to={`/neighborhoods/${p.slug}`} className="btn btn-secondary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm-plus)' }}>
                       About {p.name}
                     </Link>
                   </div>
@@ -322,30 +322,30 @@ export default function NeighborhoodGuide() {
             </div>
 
             {result.missing && (
-              <p style={{ fontSize: '13px', lineHeight: 1.5, marginTop: '16px' }}>{result.missing}</p>
+              <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, marginTop: 'var(--space-4)' }}>{result.missing}</p>
             )}
-            <p style={{ fontSize: '11px', color: 'var(--warm-gray)', lineHeight: 1.5, marginTop: '12px' }}>
+            <p style={{ fontSize: 'var(--text-2xs)', color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 'var(--space-3)' }}>
               {result.boundary_note} Cuna data as of {result.data_as_of}.
             </p>
 
-            <form onSubmit={refine} style={{ ...card, marginTop: '20px' }}>
+            <form onSubmit={refine} style={{ ...card, marginTop: 'var(--space-5)' }}>
               <label htmlFor="guide-followup" style={{ ...label, marginTop: 0 }}>Change something</label>
               <input id="guide-followup" value={followup} maxLength={400} onChange={e => setFollowup(e.target.value)}
                 placeholder="For example: cheaper, or closer to Midtown" style={input} />
-              <button type="submit" className="btn btn-secondary" disabled={!followup.trim() || busy} style={{ width: '100%', marginTop: '12px' }}>
+              <button type="submit" className="btn btn-secondary" disabled={!followup.trim() || busy} style={{ width: '100%', marginTop: 'var(--space-3)' }}>
                 {busy ? 'Updating…' : 'Update the list'}
               </button>
             </form>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '16px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: 'var(--space-4)' }}>
               <button className="btn btn-primary" onClick={saveSearch} disabled={saving || savedOnce} style={{ width: '100%' }}>
                 {savedOnce ? 'Search saved' : saving ? 'Saving…' : user ? 'Save this search' : 'Sign in to save this search'}
               </button>
-              <button onClick={startOver} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', fontSize: '13px', textDecoration: 'underline', padding: '8px' }}>
+              <button onClick={startOver} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 'var(--text-sm)', textDecoration: 'underline', padding: 'var(--space-2)' }}>
                 Start over
               </button>
             </div>
-            <AiLabel style={{ marginTop: '12px' }} />
+            <AiLabel style={{ marginTop: 'var(--space-3)' }} />
           </section>
         )}
 

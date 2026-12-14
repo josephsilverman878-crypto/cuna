@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
 import { AI_ENABLED, getUsage, subscribeUsage, loadUsage } from '../../lib/ai'
 import { useChat } from '../../context/ChatContext'
+import { Button } from '../ui'
+import { useSignIn } from './ChatCards'
 
 // The small ring under the Ask Cuna composer: how much of today's AI
 // allowance is used. A percentage only, never a dollar or token figure.
-// Pressing it (or hovering, with a mouse) opens a short note above it.
+// Pressing it (or hovering, with a mouse, or reaching it with Tab) opens a
+// short plain note above it; Escape or a press elsewhere closes it.
 // useUsage() is also what ChatView reads to switch Send off at 100%.
 
 export function useUsage() {
@@ -25,13 +27,12 @@ export function useUsage() {
   return { percent: usedUp ? 100 : percent, usedUp, near: !usedUp && (usage.level === 'near' || percent >= 80) }
 }
 
-const R = 7
+const R = 8
 const LENGTH = 2 * Math.PI * R
 
 export default function UsageRing({ usage }) {
   const chat = useChat()
-  const navigate = useNavigate()
-  const location = useLocation()
+  const signIn = useSignIn()
   const [pinned, setPinned] = useState(false)   // opened by a press
   const [hover, setHover] = useState(false)     // opened by a mouse
   const wrap = useRef(null)
@@ -50,36 +51,35 @@ export default function UsageRing({ usage }) {
   if (!usage) return null
 
   const { percent, usedUp, near } = usage
-  const line = usedUp ? "Today's AI is used up" : `${percent}% of today's AI used`
+  const line = usedUp ? "You have used all of today's Ask Cuna." : `You have used ${percent}% of today's Ask Cuna.`
   const tone = usedUp ? ' ck-ring-full' : near ? ' ck-ring-near' : ''
   const mouse = (on) => (e) => { if (e.pointerType === 'mouse') setHover(on) }
 
-  function signIn() {
-    // The chat is kept in this tab and carried into the account on sign-in.
-    try { if (chat?.panelOpen) sessionStorage.setItem('cuna_chat_panel', '1') } catch { /* private mode */ }
-    navigate('/login?next=' + encodeURIComponent(location.pathname + location.search))
-  }
-
   return (
-    <span className="ck-ring-wrap" ref={wrap} onPointerEnter={mouse(true)} onPointerLeave={mouse(false)}>
+    <span
+      className="ck-ring-wrap" ref={wrap} onPointerEnter={mouse(true)} onPointerLeave={mouse(false)}
+      onFocus={(e) => { try { if (e.target.matches(':focus-visible')) setHover(true) } catch { /* older browser: a press still opens it */ } }}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHover(false) }}
+    >
       <button
         type="button" className={'ck-ring' + tone}
-        aria-label={line} aria-expanded={open} aria-describedby={open ? tipId : undefined}
+        aria-label={line} aria-expanded={open ? 'true' : 'false'} aria-describedby={open ? tipId : undefined}
         onClick={() => { setPinned(p => !(p || hover)); setHover(false) }}
       >
-        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-          <circle className="ck-ring-track" cx="9" cy="9" r={R} fill="none" strokeWidth="2.5" />
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+          <circle className="ck-ring-track" cx="11" cy="11" r={R} fill="none" strokeWidth="3" />
           <circle
-            className="ck-ring-fill" cx="9" cy="9" r={R} fill="none" strokeWidth="2.5" strokeLinecap="round"
-            strokeDasharray={LENGTH} strokeDashoffset={LENGTH * (1 - percent / 100)} transform="rotate(-90 9 9)"
+            className="ck-ring-fill" cx="11" cy="11" r={R} fill="none" strokeWidth="3" strokeLinecap="round"
+            strokeDasharray={LENGTH} strokeDashoffset={LENGTH * (1 - percent / 100)} transform="rotate(-90 11 11)"
           />
         </svg>
+        {(near || usedUp) && <span className="ck-ring-num" aria-hidden="true">{percent}%</span>}
       </button>
       {open && (
         <span className="ck-ring-tip" id={tipId} role="tooltip">
           <span className="ck-ring-tip-main">{line}</span>
-          <span className="ck-ring-tip-sub">Resets at midnight, New York time.</span>
-          {!chat?.signedIn && <button type="button" className="ck-ring-tip-link" onClick={signIn}>Sign in for more</button>}
+          <span className="ck-ring-tip-sub">It starts fresh at midnight, New York time.</span>
+          {!chat?.signedIn && <Button variant="text" size="sm" className="ck-ring-tip-link" onClick={signIn}>Sign in for more</Button>}
         </span>
       )}
     </span>

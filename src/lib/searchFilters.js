@@ -1,0 +1,176 @@
+// The pure half of the feed search: the sort list, the filter vocabulary,
+// and the helpers that normalise, count, describe and "chip" a filter set.
+// No network and no imports that need a browser, so it runs in plain Node
+// (tests/listings-card.test.mjs). src/lib/search.js re-exports everything
+// here, so pages keep importing from '../lib/search'.
+
+export const SORTS = [
+  { id: 'newest',     label: 'Newest',                     col: 'created_at',          asc: false },
+  { id: 'price_asc',  label: 'Price: low to high',         col: 'price',               asc: true },
+  { id: 'price_desc', label: 'Price: high to low',         col: 'price',               asc: false },
+  { id: 'net_asc',    label: 'Net effective: low to high', col: 'net_effective_price', asc: true },
+  { id: 'sqft_desc',  label: 'Largest',                    col: 'sqft',                asc: false },
+  { id: 'updated',    label: 'Recently updated',           col: 'updated_at',          asc: false },
+]
+export const PRICE_BASIS_OPTIONS = [
+  { value: 'gross', label: 'Gross rent' },
+  { value: 'net', label: 'Net effective rent' },
+]
+export const DEFAULT_SORT = 'newest'
+
+// Stored labels, exactly as PostListing/EditListing write them into
+// listings.amenities, so the array containment filter matches.
+export const AMENITY_OPTIONS = [
+  'Doorman', 'Elevator', 'Gym', 'Laundry', 'Dishwasher', 'Hardwood floors',
+  'Roof deck', 'Central air', 'Washer/dryer', 'Parking', 'Storage',
+]
+export const PETS_OPTIONS = [
+  { value: 'allowed', label: 'Pets allowed' },
+  { value: 'cats_only', label: 'Cats only' },
+  { value: 'none', label: 'No pets' },
+]
+export const BEDS_OPTIONS = [
+  { value: '', label: 'Any' }, { value: '0', label: 'Studio+' }, { value: '1', label: '1+' },
+  { value: '2', label: '2+' }, { value: '3', label: '3+' }, { value: '4', label: '4+' },
+]
+export const BATHS_OPTIONS = [
+  { value: '', label: 'Any' }, { value: '1', label: '1+' }, { value: '1.5', label: '1.5+' },
+  { value: '2', label: '2+' }, { value: '3', label: '3+' },
+]
+
+export const EMPTY_FILTERS = Object.freeze({
+  price_min: '', price_max: '', beds_min: '', baths_min: '', sqft_min: '',
+  amenities: [], pets: [], price_basis: 'gross', listing_type: 'rent',
+})
+
+export function normalizeFilters(f) {
+  const n = { ...EMPTY_FILTERS, ...(f || {}) }
+  n.amenities = Array.isArray(n.amenities) ? n.amenities.filter(a => AMENITY_OPTIONS.includes(a)) : []
+  n.pets = Array.isArray(n.pets) ? n.pets.filter(p => PETS_OPTIONS.some(o => o.value === p)) : []
+  n.price_basis = n.price_basis === 'net' ? 'net' : 'gross'
+  n.listing_type = n.listing_type === 'sale' ? 'sale' : 'rent'
+  for (const k of ['price_min', 'price_max', 'beds_min', 'baths_min', 'sqft_min']) {
+    n[k] = n[k] === null || n[k] === undefined ? '' : String(n[k])
+  }
+  return n
+}
+
+function num(v) {
+  if (v === '' || v === null || v === undefined) return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
+export function countActiveFilters(filters, neighborhoodIds = [], area = null) {
+  const f = normalizeFilters(filters)
+  let n = 0
+  if (num(f.price_min) !== null) n++
+  if (num(f.price_max) !== null) n++
+  if (num(f.beds_min) !== null) n++
+  if (num(f.baths_min) !== null) n++
+  if (num(f.sqft_min) !== null) n++
+  if (f.amenities.length) n++
+  if (f.pets.length) n++
+  if ((neighborhoodIds || []).length) n++
+  if (area) n++
+  return n
+}
+
+// Filters as the RPC and the saved_searches.filters column store them.
+export function filtersForServer(filters) {
+  const f = normalizeFilters(filters)
+  const out = {}
+  const pmin = num(f.price_min), pmax = num(f.price_max)
+  const bmin = num(f.beds_min), bath = num(f.baths_min), sq = num(f.sqft_min)
+  if (pmin !== null) out.price_min = Math.max(0, Math.round(pmin))
+  if (pmax !== null) out.price_max = Math.max(0, Math.round(pmax))
+  if (bmin !== null) out.beds_min = bmin
+  if (bath !== null) out.baths_min = bath
+  if (sq !== null) out.sqft_min = Math.max(0, Math.round(sq))
+  if (f.amenities.length) out.amenities = f.amenities
+  if (f.pets.length) out.pets = f.pets
+  if (f.price_basis === 'net' && f.listing_type !== 'sale' && (pmin !== null || pmax !== null)) out.price_basis = 'net'
+  if (f.listing_type === 'sale') out.listing_type = 'sale'
+  return out
+}
+
+// Plain-English summary of a filter set, for saved searches and chips.
+export function describeFilters(filters, neighborhoodNames = [], hasArea = false) {
+  const f = normalizeFilters(filters)
+  const parts = []
+  if (f.listing_type === 'sale') parts.push('For sale')
+  const pmin = num(f.price_min), pmax = num(f.price_max)
+  const basis = f.price_basis === 'net' && f.listing_type !== 'sale' && (pmin !== null || pmax !== null) ? ' net' : ''
+  if (pmin !== null && pmax !== null) parts.push(`$${pmin.toLocaleString()}–$${pmax.toLocaleString()}${basis}`)
+  else if (pmin !== null) parts.push(`$${pmin.toLocaleString()}+${basis}`)
+  else if (pmax !== null) parts.push(`up to $${pmax.toLocaleString()}${basis}`)
+  if (num(f.beds_min) !== null) parts.push(num(f.beds_min) === 0 ? 'studio+' : `${f.beds_min}+ bed`)
+  if (num(f.baths_min) !== null) parts.push(`${f.baths_min}+ bath`)
+  if (num(f.sqft_min) !== null) parts.push(`${num(f.sqft_min).toLocaleString()}+ sqft`)
+  if (f.pets.length) parts.push(f.pets.map(p => PETS_OPTIONS.find(o => o.value === p)?.label || p).join(' or '))
+  if (f.amenities.length) parts.push(f.amenities.join(', '))
+  if (neighborhoodNames.length) {
+    parts.push(neighborhoodNames.length <= 3 ? neighborhoodNames.join(', ') : `${neighborhoodNames.slice(0, 2).join(', ')} +${neighborhoodNames.length - 2} more`)
+  }
+  if (hasArea) parts.push('drawn area')
+  if (parts.length === 1 && f.listing_type === 'sale') return 'All homes for sale'
+  return parts.length ? parts.join(' · ') : 'All rentals'
+}
+
+// The sorts on offer for rentals or for sales (net effective rent means
+// nothing for a sale). For the one-tap sort control.
+export function sortOptions(listingType = 'rent') {
+  return SORTS.filter(s => listingType !== 'sale' || s.id !== 'net_asc')
+}
+
+export function sortLabel(sortId) {
+  return (SORTS.find(s => s.id === sortId) || SORTS.find(s => s.id === DEFAULT_SORT)).label
+}
+
+// The filters that are on, one removable chip each.
+//   names: the chosen neighborhoods as [{ id, name }]
+//   area:  the drawn map area (GeoJSON) or null
+// Returns [{ key, label, patch }]. `patch` is what the feed's applyCriteria()
+// takes to switch that one filter off: { filters } carries the WHOLE next
+// filter set (applyCriteria replaces filters, it does not merge them),
+// { neighborhoodIds } the ids that stay, { area: null } clears the drawing.
+// Rent / Buy is not a chip: it has its own control and cannot be "removed".
+export function activeFilterChips(filters, names = [], area = null) {
+  const f = normalizeFilters(filters)
+  const chips = []
+  const without = (changes) => ({ filters: { ...f, ...changes } })
+  const usd = (n) => '$' + n.toLocaleString('en-US')
+
+  const pmin = num(f.price_min), pmax = num(f.price_max)
+  if (pmin !== null || pmax !== null) {
+    const net = f.price_basis === 'net' && f.listing_type !== 'sale' ? ' net' : ''
+    const label = pmin !== null && pmax !== null ? `${usd(pmin)} to ${usd(pmax)}${net}`
+      : pmin !== null ? `${usd(pmin)} or more${net}` : `Up to ${usd(pmax)}${net}`
+    chips.push({ key: 'price', label, patch: without({ price_min: '', price_max: '', price_basis: 'gross' }) })
+  }
+  if (num(f.beds_min) !== null) {
+    chips.push({ key: 'beds', label: num(f.beds_min) === 0 ? 'Studio or larger' : `${f.beds_min}+ beds`, patch: without({ beds_min: '' }) })
+  }
+  if (num(f.baths_min) !== null) chips.push({ key: 'baths', label: `${f.baths_min}+ baths`, patch: without({ baths_min: '' }) })
+  if (num(f.sqft_min) !== null) {
+    chips.push({ key: 'sqft', label: `${num(f.sqft_min).toLocaleString('en-US')}+ sqft`, patch: without({ sqft_min: '' }) })
+  }
+  for (const p of f.pets) {
+    chips.push({ key: `pets:${p}`, label: PETS_OPTIONS.find(o => o.value === p)?.label || p, patch: without({ pets: f.pets.filter(x => x !== p) }) })
+  }
+  for (const a of f.amenities) {
+    chips.push({ key: `amenity:${a}`, label: a, patch: without({ amenities: f.amenities.filter(x => x !== a) }) })
+  }
+  const hoods = (names || []).filter(n => n && n.id !== undefined && n.id !== null)
+  for (const n of hoods) {
+    chips.push({ key: `hood:${n.id}`, label: n.name || 'Neighborhood', patch: { neighborhoodIds: hoods.filter(x => x.id !== n.id).map(x => x.id) } })
+  }
+  if (area) chips.push({ key: 'area', label: 'Drawn area', patch: { area: null } })
+  return chips
+}
+
+// What "Clear all" applies: every filter off, Rent / Buy kept.
+export function clearFiltersPatch(filters) {
+  const f = normalizeFilters(filters)
+  return { filters: { ...EMPTY_FILTERS, listing_type: f.listing_type }, neighborhoodIds: [], area: null }
+}

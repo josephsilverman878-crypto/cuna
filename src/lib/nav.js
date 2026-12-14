@@ -148,14 +148,15 @@ export function needsCompleteProfile({ user, profile, pathname = '' } = {}) {
   return Boolean(user) && !profile && !isPublicPath(pathname)
 }
 
-// Pages with their own action bar fixed along the bottom. The shell lifts
-// the floating Ask Cuna button above it (--page-bar-h). These heights are
-// the starting guess for pages that do not measure their bar; a page that
-// does (useBottomBarRef() from the shell, as the listing page does) wins.
-// The listing page's bar is two rows (Save and Request a tour, then Message
-// or Ask a question), so it is taller.
+// Pages with their own action bar along the bottom. The shell lifts the
+// floating Ask Cuna button above it (--page-bar-h). These heights are only
+// the starting guess, used until the page's bar reports its real height
+// (useBottomBarRef() from the shell). The listing page is NOT here: its bar
+// is not there while the listing loads or when it is not found, and when it
+// is there it says how tall it is (StickyActionBar, useBottomBar). A guess
+// would only lift the button over an empty page.
 export const PAGE_BAR_HEIGHT = 72
-export const PAGE_BARS = [['/listing/', 130], ['/post-listing', PAGE_BAR_HEIGHT], ['/edit-listing/', PAGE_BAR_HEIGHT]]
+export const PAGE_BARS = [['/post-listing', PAGE_BAR_HEIGHT], ['/edit-listing/', PAGE_BAR_HEIGHT]]
 export const PAGE_BAR_PREFIXES = PAGE_BARS.map(([p]) => p)
 export function pageBarHeight(pathname = '') {
   const hit = PAGE_BARS.find(([p]) => pathname.startsWith(p))

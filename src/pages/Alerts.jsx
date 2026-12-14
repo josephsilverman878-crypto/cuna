@@ -13,6 +13,7 @@ import Button from '../components/ui/Button'
 import EmptyState from '../components/EmptyState'
 import { RowListSkeleton } from '../components/Skeleton'
 import SavedSearchesCard from '../components/SavedSearchesCard'
+import '../styles/pages/browse.css'
 
 // Alerts (/alerts): everything the bell shows, as a page. The rows come from
 // the `notifications` table, which only database triggers write; this page
@@ -60,7 +61,7 @@ export default function Alerts() {
   }
 
   return (
-    <div style={{ minHeight: '100dvh' }}>
+    <div className="br-screen">
       <PageHeader
         title="Alerts"
         back={!desktop}

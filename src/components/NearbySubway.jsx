@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react'
 import { TrainFront } from 'lucide-react'
 import { nearbyStations, addWalkingTimes, formatDistance, ROUTE_COLORS, DARK_TEXT_ROUTES } from '../lib/subway'
+import { Button } from './ui'
+import '../listings.css'
+import '../styles/pages/listing.css'
 
+// One subway line's round bullet. The colour is the MTA's own for that line,
+// so it comes from the data (src/lib/subway.js), not from the design tokens;
+// a line with no colour on record gets the neutral one from the stylesheet.
 export function RouteBullet({ route }) {
-  const bg = ROUTE_COLORS[route] || '#808183'
+  const colour = ROUTE_COLORS[route]
   return (
-    <span aria-label={`${route} train`} style={{
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      width: '22px', height: '22px', borderRadius: '50%', background: bg,
-      color: DARK_TEXT_ROUTES.has(route) ? '#2C2420' : 'white', fontSize: '12px', fontWeight: 700,
-      fontFamily: 'var(--font-body)', flexShrink: 0,
-    }}>{route}</span>
+    <span
+      aria-label={`${route} train`}
+      className={'ls-route ld-route' + (DARK_TEXT_ROUTES.has(route) ? ' is-dark' : '') + (String(route).length > 1 ? ' is-wide' : '')}
+      style={colour ? { '--ls-route': colour } : undefined}
+    >{route}</span>
   )
 }
 
@@ -20,10 +25,13 @@ export function RouteBullet({ route }) {
 export default function NearbySubway({ lat, lng }) {
   const [stations, setStations] = useState(null)
   const [source, setSource] = useState('estimate')
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
     let cancelled = false
+    setFailed(false)
     nearbyStations(lng, lat, { limit: 5, maxM: 1600 })
       .then(async list => {
         if (cancelled) return
@@ -33,37 +41,46 @@ export default function NearbySubway({ lat, lng }) {
         setStations(timed)
         setSource(timed.some(s => s.walk_source === 'mapbox') ? 'mapbox' : 'estimate')
       })
-      .catch(err => { console.error('Nearby stations failed:', err); if (!cancelled) setStations([]) })
+      .catch(err => { console.error('Nearby stations failed:', err); if (!cancelled) { setStations([]); setFailed(true) } })
     return () => { cancelled = true }
-  }, [lat, lng])
+  }, [lat, lng, attempt])
 
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || stations === null) return null
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
 
   return (
-    <div style={{ marginBottom: '20px' }}>
-      <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <TrainFront size={15} color="var(--terracotta)" /> Subway nearby
-      </p>
-      {stations.length === 0 ? (
-        <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>No subway station within a 20-minute walk.</p>
+    <div className="ld-block">
+      <h3 className="ld-h3"><TrainFront size={15} aria-hidden="true" /> Subway nearby</h3>
+      {stations === null ? (
+        <div role="status" aria-label="Loading subway stations" className="ld-lines">
+          <div className="skeleton ld-line-sk" /><div className="skeleton ld-line-sk" /><div className="skeleton ld-line-sk" />
+        </div>
+      ) : failed ? (
+        <div className="ld-retry" role="alert">
+          <p className="ld-muted">We could not load the subway stations.</p>
+          <Button variant="text" size="sm" onClick={() => { setStations(null); setAttempt(a => a + 1) }}>Try again</Button>
+        </div>
+      ) : stations.length === 0 ? (
+        <p className="ld-muted">No subway station within a 20-minute walk.</p>
       ) : (
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <ul className="ld-stations">
           {stations.map(s => (
-            <li key={s.complex_id} style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px' }}>
-              <span style={{ display: 'flex', gap: '3px', flexShrink: 0 }}>
+            <li key={s.complex_id} className="ld-station">
+              <span className="ld-station-routes">
                 {s.routes.map(r => <RouteBullet key={r} route={r} />)}
               </span>
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-              <span style={{ color: 'var(--warm-gray)', fontSize: '13px', flexShrink: 0 }}>
+              <span className="ld-station-name">{s.name}</span>
+              <span className="ld-station-walk">
                 {s.walk_min} min walk · {formatDistance(s.walk_m ?? s.distance_m)}
               </span>
             </li>
           ))}
         </ul>
       )}
-      <p style={{ fontSize: '11px', color: 'var(--warm-gray)', margin: '8px 0 0', lineHeight: 1.5 }}>
-        Stations: MTA, via NY Open Data. Walking times: {source === 'mapbox' ? 'Mapbox walking directions' : 'estimated from distance'}.
-      </p>
+      {stations !== null && !failed && (
+        <p className="ld-fine">
+          Stations: MTA, via NY Open Data. Walking times: {source === 'mapbox' ? 'Mapbox walking directions' : 'estimated from distance'}.
+        </p>
+      )}
     </div>
   )
 }

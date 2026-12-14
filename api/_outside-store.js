@@ -1,0 +1,460 @@
+// Messages to agents of homes found on the web: the database and email side.
+// The decisions live in the exported functions below, which take their
+// store and their mailer as arguments so the tests can hand them fakes
+// (tests/outside-*.test.mjs). The pure pieces are in api/_outside.js.
+// A leading underscore keeps Vercel from exposing this file as a route.
+//
+// Tables and functions: 57-outside-messaging.sql. Every limit is enforced
+// there (outside_begin_send and friends); this file passes the numbers in and
+// does what the database says. Nothing here stores text or photos from
+// another site's listing: a conversation keeps the listing's link and two
+// short labels for the subject line, and an agent row keeps business contact
+// details only (name, brokerage, email, the page it was read on, a status).
+
+import { createClient } from '@supabase/supabase-js'
+import { baseUrl, recipientFor } from './_links.js'
+import { ATTACHMENT_LINE, bareEmail, fromLine, htmlToText, stripQuotedReply, threadHeaders, unsubscribeUrl } from './_messaging.js'
+import { cancelPending, queueNotification } from './_messaging-store.js'
+import {
+  MAX_FIRST_MESSAGE, addressProblem, checkCardToken, checkProof, cleanCard, hostOf, outsideLimits, outsideNo, outsideOn,
+  outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail, sourceSiteOf,
+} from './_outside.js'
+import { urlKey } from './_chat-check.js'
+import { FREE_MAIL } from '../src/lib/emailDomainCheck.js'
+
+// A database function refused, with a sentence written for the person.
+class Refusal extends Error {
+  constructor(message) { super(message); this.refusal = true }
+}
+
+// Service-role access to the outside_ tables. Needs only the service-role
+// key, not the feature flag: the "Don't email me again" link, bounces and
+// spam complaints must keep working when the feature is switched off.
+export function makeOutsideStore(env = process.env) {
+  const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
+  const key = env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return null
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  const one = async (q) => { const { data, error } = await q; if (error) throw new Error(error.message); return data }
+  const rpc = async (fn, args) => {
+    const { data, error } = await db.rpc(fn, args)
+    if (error) {
+      if (error.code === 'P0001') throw new Refusal(error.message)
+      const err = new Error(error.message); err.code = error.code; throw err
+    }
+    return data
+  }
+  const SEND = 'id, conversation_id, renter_id, agent_id, to_side, kind, first_message_at, through_message_at, message_count, scheduled_for, provider_email_id, status, dry_run, created_at'
+  return {
+    async userFromToken(token) {
+      if (!token) return null
+      const { data, error } = await db.auth.getUser(token)
+      return error ? null : data?.user?.id || null
+    },
+    profile(id) { return one(db.from('profiles').select('id, name, email').eq('id', id).maybeSingle()) },
+    async isAdmin(id) { return (await one(db.from('profiles').select('is_admin').eq('id', id).maybeSingle()))?.is_admin === true },
+    async renterOptedOut(userId) {
+      return !!(await one(db.from('email_opt_outs').select('user_id').eq('user_id', userId).eq('kind', 'messages').maybeSingle()))
+    },
+
+    // ---- the rules, all in the database
+    precheck(userId, listingKey, limits) {
+      return rpc('outside_precheck', { p_renter: userId, p_listing_key: listingKey, p_renter_daily: limits.renterDaily, p_site_daily: limits.siteDaily })
+    },
+    beginSend({ userId, contact, card, message, limits, dryRun }) {
+      return rpc('outside_begin_send', {
+        p_renter: userId, p_email: contact.email, p_name: contact.name, p_brokerage: contact.brokerage || null,
+        p_source_url: contact.source_url, p_source_site: contact.source_site,
+        p_listing_url: card.url, p_listing_key: urlKey(card.url), p_listing_site: card.source,
+        p_beds: card.beds || null, p_area: card.area || null, p_body: message,
+        p_renter_daily: limits.renterDaily, p_site_daily: limits.siteDaily, p_agent_weekly: limits.agentWeekly, p_dry_run: !!dryRun,
+      })
+    },
+    abortSend(sendId) { return rpc('outside_abort_send', { p_send: sendId }) },
+    blocked(email) { return rpc('outside_blocked', { p_email: email }) },
+    stop({ agentId = null, email = null, domain = null, reason }) {
+      return rpc('outside_stop', { p_agent: agentId, p_email: email, p_domain: domain, p_reason: reason })
+    },
+    async recordOutcome(providerEmailId, outcome, limits) {
+      try {
+        return await rpc('outside_record_outcome', {
+          p_provider_email_id: providerEmailId, p_outcome: outcome,
+          p_bounce_rate: limits.bounceRate, p_complaint_rate: limits.complaintRate, p_min_sends: limits.minSends,
+        })
+      } catch (err) {
+        // 57-outside-messaging.sql is not applied: no email to an outside
+        // agent can exist, so this one was not one. Every other failure is
+        // thrown, so the provider delivers the event again.
+        if (err?.code === 'PGRST202' || err?.code === '42883') return { matched: false }
+        throw err
+      }
+    },
+    deliverReply(conversationId, side, body, emailId, held, confirmAgent) {
+      return rpc('outside_deliver_reply', {
+        p_conversation: conversationId, p_side: side, p_body: body, p_email_id: emailId, p_held: !!held, p_confirm_agent: !!confirmAgent,
+      })
+    },
+    async paused() { return !!(await one(db.from('outside_state').select('paused_at').maybeSingle()))?.paused_at },
+
+    // ---- reads
+    conversation(id) {
+      return one(db.from('outside_conversations')
+        .select('id, renter_id, agent_id, listing_url, listing_site, listing_beds, listing_area, dry_run, agent_confirmed_at, renter_blocked_at, renter_last_read_at')
+        .eq('id', id).maybeSingle())
+    },
+    agent(id) {
+      return one(db.from('outside_agents').select('id, name, brokerage, email, email_domain, status').eq('id', id).maybeSingle())
+    },
+    message(id) {
+      return one(db.from('outside_messages').select('id, conversation_id, sender, body, created_at').eq('id', id).maybeSingle())
+    },
+    messagesAfter(conversationId, sender, afterIso) {
+      let q = db.from('outside_messages').select('id, body, created_at').eq('conversation_id', conversationId).eq('sender', sender).eq('held', false)
+      if (afterIso) q = q.gt('created_at', afterIso)
+      return one(q.order('created_at', { ascending: true }).limit(50))
+    },
+
+    // ---- outside_sends: the log the caps count from, and the batch rows
+    pendingSend(conversationId, toSide) {
+      return one(db.from('outside_sends').select(SEND).eq('conversation_id', conversationId).eq('to_side', toSide).eq('status', 'pending').maybeSingle())
+    },
+    pendingSendsToRenter(renterId) {
+      return one(db.from('outside_sends').select(SEND).eq('renter_id', renterId).eq('to_side', 'renter').eq('status', 'pending').limit(200))
+    },
+    sentSends(conversationId, toSide, limit = 12) {
+      return one(db.from('outside_sends').select('id, through_message_at, scheduled_for')
+        .eq('conversation_id', conversationId).eq('to_side', toSide).eq('status', 'sent')
+        .order('scheduled_for', { ascending: false }).limit(limit))
+    },
+    async insertSend(row) {
+      const { data, error } = await db.from('outside_sends').insert(row).select(SEND).maybeSingle()
+      if (error) { if (error.code === '23505') return null; throw new Error(error.message) }
+      return data
+    },
+    closeSend(id, status, reason) {
+      return one(db.from('outside_sends').update({ status, reason: reason || null, closed_at: new Date().toISOString() })
+        .eq('id', id).eq('status', 'pending').select('id').maybeSingle())
+    },
+    setSend(id, fields) { return one(db.from('outside_sends').update(fields).eq('id', id).select('id').maybeSingle()) },
+  }
+}
+
+// ---------------------------------------------------------------- one email per burst, reused
+// queueNotification() and cancelPending() (api/_messaging-store.js) do the
+// batching for stage 1: one email for a burst, two quiet minutes, five at
+// most, six an hour, cancelled when the conversation is read. This adapter
+// lets them work on an outside conversation unchanged. The agent stands in
+// the "poster" seat under the id 'agent:<agent id>'.
+export const agentKey = (agentId) => 'agent:' + agentId
+const isAgentKey = (id) => String(id || '').startsWith('agent:')
+const sideOf = (id) => (isAgentKey(id) ? 'agent' : 'renter')
+const asBatch = (s) => (s ? { ...s, recipient_id: s.to_side === 'agent' ? agentKey(s.agent_id) : s.renter_id } : null)
+
+export function batchStore(outside) {
+  return {
+    async conversation(id) {
+      const c = await outside.conversation(id)
+      if (!c) return null
+      return { id: c.id, listing_id: c.id, renter_id: c.renter_id, poster_id: agentKey(c.agent_id), renter_blocked_at: c.renter_blocked_at, poster_blocked_at: null }
+    },
+    // The "listing" of an outside conversation: its link and two short labels.
+    async listing(conversationId) {
+      const c = await outside.conversation(conversationId)
+      return c ? { url: c.listing_url, site: c.listing_site, beds: c.listing_beds, area: c.listing_area } : null
+    },
+    async profile(id) {
+      if (!isAgentKey(id)) return outside.profile(id)
+      const a = await outside.agent(String(id).slice(6))
+      return a ? { id, name: a.name, email: a.email, status: a.status } : null
+    },
+    // May this person be emailed? An agent: never once they asked to stop,
+    // bounced, are on the do-not-contact list, or while the feature is paused.
+    async optedOut(id) {
+      if (!isAgentKey(id)) return outside.renterOptedOut(id)
+      const a = await outside.agent(String(id).slice(6))
+      if (!a?.email || a.status === 'bounced' || a.status === 'do_not_contact') return true
+      if (await outside.blocked(a.email)) return true
+      return outside.paused()
+    },
+    async lastReadAt(conversationId, id) {
+      if (isAgentKey(id)) return null
+      return (await outside.conversation(conversationId))?.renter_last_read_at || null
+    },
+    messagesAfter(conversationId, senderId, afterIso) { return outside.messagesAfter(conversationId, sideOf(senderId), afterIso) },
+    async pendingBatch(conversationId, id) { return asBatch(await outside.pendingSend(conversationId, sideOf(id))) },
+    async pendingBatchesFor(id) { return isAgentKey(id) ? [] : (await outside.pendingSendsToRenter(id)).map(asBatch) },
+    sentBatches(conversationId, id, limit) { return outside.sentSends(conversationId, sideOf(id), limit) },
+    async insertBatch(row) {
+      const c = await outside.conversation(row.conversation_id)
+      if (!c) return null
+      return asBatch(await outside.insertSend({
+        conversation_id: c.id, renter_id: c.renter_id, agent_id: c.agent_id, to_side: sideOf(row.recipient_id), kind: 'followup',
+        first_message_at: row.first_message_at, through_message_at: row.through_message_at, message_count: row.message_count,
+        scheduled_for: row.scheduled_for, dry_run: !!c.dry_run,
+      }))
+    },
+    closeBatch(id, status, reason) { return outside.closeSend(id, status, reason) },
+    setBatch(id, fields) { return outside.setSend(id, fields) },
+  }
+}
+
+// Where an email for the agent of this conversation really goes. A dry run
+// (a conversation started while mail was redirected) never reaches the agent.
+function agentAddress(conv, agentEmail, env) {
+  if (conv?.dry_run) return outsideLimits(env).dryRunTo || String(env.INQUIRY_TEST_RECIPIENT || '').trim()
+  return recipientFor(agentEmail, env)
+}
+
+function leadEmail({ conv, agentId, renterName, listing, messages, sendId, previousIds, env }) {
+  const stopUrl = outsideStopUrl(agentId, env)
+  const body = renderOutsideLeadEmail({ renterName, messages, listing, stopUrl })
+  return {
+    // "[Renter name] via Cuna" at the leads subdomain. The reply address is the
+    // agent's own signed relay address: the renter's address appears nowhere.
+    from: fromLine(renterName, env),
+    reply_to: outsideReplyAddress(conv.id, 'agent', env),
+    subject: body.subject, html: body.html, text: body.text,
+    headers: {
+      ...threadHeaders({ conversationId: conv.id, side: 'poster', batchId: sendId, previousBatchIds: previousIds }, env),
+      'List-Unsubscribe': `<${stopUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  }
+}
+
+// After a message was saved in an outside conversation: make sure exactly one
+// email is waiting for the other side. toSide: 'agent' | 'renter'.
+// With the feature switched off (outsideOn) nothing is queued, to either
+// side, whichever path asked: the app or a reply that arrived by email.
+export async function queueOutsideNotification({ conversationId, toSide }, { outside, mail, env = process.env, now, sleep }) {
+  if (!outsideOn(env)) return { queued: false, reason: 'off' }
+  const c = await outside.conversation(conversationId)
+  if (!c) return { queued: false, reason: 'no_conversation' }
+  const recipientId = toSide === 'agent' ? agentKey(c.agent_id) : c.renter_id
+  const deps = { store: batchStore(outside), mail, env }
+  if (now) deps.now = now
+  if (sleep) deps.sleep = sleep
+  return queueNotification({ conversationId, recipientId }, {
+    ...deps,
+    addressFor: ({ recipient, toSide: seat }) => (seat === 'poster' ? agentAddress(c, recipient?.email, env) : recipientFor(recipient?.email, env)),
+    compose: ({ toSide: seat, sender, listing, messages, row, sent }) => {
+      const previousIds = sent.map(b => b.id).reverse()
+      if (seat === 'poster') {
+        return leadEmail({ conv: c, agentId: c.agent_id, renterName: sender?.name, listing, messages, sendId: row.id, previousIds, env })
+      }
+      const unsubscribe = unsubscribeUrl(c.renter_id, env)
+      const body = renderOutsideReplyEmail({ agentName: sender?.name, messages, listing, threadUrl: `${baseUrl(env)}/inbox/${c.id}`, unsubscribe })
+      const headers = {
+        ...threadHeaders({ conversationId: c.id, side: 'renter', batchId: row.id, previousBatchIds: previousIds }, env),
+        'List-Unsubscribe': `<${unsubscribe}>`,
+      }
+      if (unsubscribe.includes('/api/messages?')) headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
+      return {
+        from: fromLine(sender?.name, env), reply_to: outsideReplyAddress(c.id, 'renter', env),
+        subject: body.subject, html: body.html, text: body.text, headers,
+      }
+    },
+  })
+}
+
+// Stops the email waiting for one side (or both) of an outside conversation.
+export async function cancelOutsidePending({ conversationId, sides, reason }, { outside, mail, now }) {
+  const c = await outside.conversation(conversationId)
+  if (!c) return { cancelled: 0 }
+  const deps = { store: batchStore(outside), mail }
+  if (now) deps.now = now
+  let cancelled = 0
+  for (const side of sides) {
+    const userId = side === 'agent' ? agentKey(c.agent_id) : c.renter_id
+    cancelled += (await cancelPending({ userId, conversationId, reason }, deps)).cancelled
+  }
+  return { cancelled }
+}
+
+// ---------------------------------------------------------------- the first email
+// The renter tapped Send on the confirmation card.
+//   input: { userId, card, contact, proof, expiresAt, message }
+//   deps:  { outside, mail, env, now, resolveMx }
+// -> { ok: true, conversationId } | { ok: false, reason, message }
+export async function sendFirstContact(input, { outside, mail, env = process.env, now = () => Date.now(), resolveMx }) {
+  if (!outsideOn(env)) return outsideNo('off')
+  const { userId } = input
+  if (!userId) return outsideNo('sign_in')
+  const card = cleanCard(input.card)
+  if (!card || !checkCardToken(card, env, now())) return outsideNo('card')
+  const contact = {
+    name: String(input.contact?.name || '').slice(0, 80), brokerage: String(input.contact?.brokerage || '').slice(0, 120),
+    email: String(input.contact?.email || '').trim().toLowerCase(), source_url: String(input.contact?.source_url || '').slice(0, 600),
+  }
+  // The site's name is worked out here from the page's link (which the proof
+  // covers). It is never taken from the request: other renters see it later.
+  contact.source_site = sourceSiteOf(contact.source_url)
+  // The contact must be the one the server verified for this person and card.
+  if (!checkProof({ userId, contact, cardUrl: card.url, expiresAt: input.expiresAt, proof: input.proof }, env, now())) return outsideNo('proof')
+  const message = String(input.message || '').trim()
+  if (!message) return outsideNo('empty')
+  if (message.length > MAX_FIRST_MESSAGE) return outsideNo('too_long')
+  if (addressProblem(contact.email) || !hostOf(contact.source_url)) return outsideNo('not_found')
+
+  // The domain must be able to receive mail. No mailbox is probed.
+  let mx = false
+  try { mx = await resolveMx(contact.email.split('@')[1]) } catch { mx = false }
+  if (!mx) return outsideNo('no_mail_server')
+
+  const limits = outsideLimits(env)
+  const to = limits.dryRunTo || recipientFor(contact.email, env)
+  if (!to) return outsideNo('no_recipient')
+  const dryRun = to.toLowerCase() !== contact.email
+
+  const renter = await outside.profile(userId)
+  let begun
+  try {
+    begun = await outside.beginSend({ userId, contact, card, message, limits, dryRun })
+  } catch (err) {
+    if (err?.refusal) return { ok: false, reason: 'refused', message: err.message }
+    throw err
+  }
+
+  // The email is built from what the database now holds, never from the request.
+  let payload
+  try {
+    const saved = await outside.message(begun.message_id)
+    const conv = await outside.conversation(begun.conversation_id)
+    payload = leadEmail({
+      conv, agentId: begun.agent_id, renterName: renter?.name, sendId: begun.send_id, previousIds: [], env,
+      listing: { url: conv.listing_url, site: conv.listing_site, beds: conv.listing_beds, area: conv.listing_area },
+      messages: [{ body: saved.body, created_at: saved.created_at }],
+    })
+  } catch (err) {
+    // Nothing was handed to the provider: nothing is kept, nothing counts.
+    console.error('Outside first email could not be built:', String(err?.message || '').slice(0, 120))
+    await outside.abortSend(begun.send_id).catch(e => console.error('Outside abort failed:', String(e?.message || '').slice(0, 120)))
+    return outsideNo('send_failed')
+  }
+
+  let out = null
+  let threw = false
+  try { out = await mail.send({ ...payload, to: [to] }) } catch (err) {
+    threw = true
+    console.error('Outside first email: no answer from the provider:', String(err?.message || '').slice(0, 120))
+  }
+  if (threw) {
+    // No answer (a timeout, a dropped connection) is NOT a "no": the provider
+    // may have taken the email. So everything is kept: the "Don't email me
+    // again" link and the reply address in that email keep working, and the
+    // renter cannot send the same thing twice. The send is marked failed,
+    // which is the honest state: Cuna does not know.
+    await outside.closeSend(begun.send_id, 'failed', 'unconfirmed').catch(e => console.error('Outside send could not be marked:', String(e?.message || '').slice(0, 120)))
+    return outsideNo('unconfirmed', { conversation_id: begun.conversation_id })
+  }
+  if (!out?.ok) {
+    // The provider answered and refused: nothing left Cuna. The conversation
+    // and the message go, and the send counts toward nothing. The agent's
+    // row stays (outside_abort_send never deletes one).
+    await outside.abortSend(begun.send_id).catch(err => console.error('Outside abort failed:', String(err?.message || '').slice(0, 120)))
+    return outsideNo('send_failed')
+  }
+  // The email is out. Writing down the provider's id must not turn that into
+  // "it did not work": try twice, and say "sent" either way. Without the id a
+  // later bounce cannot be matched to this send, so the failure is logged.
+  const fields = { provider_email_id: out.id, status: 'sent', closed_at: new Date(now()).toISOString() }
+  let noted = false
+  for (let attempt = 0; attempt < 2 && !noted; attempt++) {
+    try { noted = !!(await outside.setSend(begun.send_id, fields)) } catch (err) {
+      console.error('Outside send id could not be saved:', String(err?.message || '').slice(0, 120))
+    }
+  }
+  if (!noted) console.error('Outside send left without its provider id: a bounce for it cannot be matched.')
+  return { ok: true, conversationId: begun.conversation_id, dryRun }
+}
+
+// ---------------------------------------------------------------- stop, bounce, complaint
+// Adds the do-not-contact entry and withdraws the emails still waiting.
+export async function stopAgent({ agentId = null, email = null, domain = null, reason }, { outside, mail }) {
+  const out = await outside.stop({ agentId, email, domain, reason })
+  let cancelled = 0
+  for (const id of Array.isArray(out?.provider_ids) ? out.provider_ids : []) {
+    if (mail && await mail.cancel(id).catch(() => false)) cancelled++
+  }
+  return { listed: !!out?.listed, agents: Number(out?.agents) || 0, cancelled }
+}
+
+// A bounce or a spam complaint from the email provider. Returns
+// { matched: false } when the email was not one to an outside agent, so the
+// caller can go on to its stage 1 handling.
+export async function recordOutsideOutcome(event, { outside, mail, env = process.env }) {
+  const data = event?.data || {}
+  const outcome = event?.type === 'email.bounced' ? 'bounced' : event?.type === 'email.complained' ? 'complained' : null
+  if (!outcome || !data.email_id) return { matched: false }
+  // Only a permanent bounce stops an address; the provider retries the rest.
+  const kind = String(data.bounce?.type || '').toLowerCase()
+  if (outcome === 'bounced' && kind && kind !== 'permanent' && kind !== 'hard') return { matched: false, soft: true }
+  const out = await outside.recordOutcome(String(data.email_id), outcome, outsideLimits(env))
+  if (!out?.matched) return { matched: false }
+  for (const id of Array.isArray(out.provider_ids) ? out.provider_ids : []) await mail.cancel(id).catch(() => false)
+  return { matched: true, outcome, paused: !!out.paused, dryRun: !!out.dry_run, repeat: !!out.repeat }
+}
+
+// ---------------------------------------------------------------- replies by email
+// Mail that arrived at an outside conversation's signed reply address.
+//   target        { conversationId, side } from parseOutsideReplyAddress
+//   isAutomatic   the caller's check for out-of-office mail
+//   reject        the caller's "send a short note" helper, used ONLY toward
+//                 the renter. An agent who is not on Cuna never gets a note.
+export async function handleOutsideInbound(event, target, { outside, mail, fetchEmail, env = process.env, now, isAutomatic, reject }) {
+  const data = event?.data || {}
+  const from = bareEmail(data.from)
+  const conv = await outside.conversation(target.conversationId)
+  if (!conv) return { ignored: 'conversation' }
+  const email = (await fetchEmail(data.email_id)) || null
+  if (!email) return { ignored: 'no_body' }
+  // An automatic reply is never a message and never confirms an address.
+  if (isAutomatic(email.headers)) return { ignored: 'automatic' }
+
+  let body = stripQuotedReply(email.text || htmlToText(email.html))
+  const hadAttachment = (data.attachments || email.attachments || []).length > 0
+  if (hadAttachment) body = (body ? body.slice(0, 3900) + '\n\n' : '') + ATTACHMENT_LINE
+  if (!body) return { ignored: 'empty' }
+  const test = env.VERCEL_ENV !== 'production' ? bareEmail(env.INQUIRY_TEST_RECIPIENT) : ''
+
+  if (target.side === 'renter') {
+    const renter = await outside.profile(conv.renter_id)
+    const allowed = [bareEmail(renter?.email), test].filter(Boolean)
+    if (!from || !allowed.includes(from)) return reject('sender')
+    if (conv.renter_blocked_at) return reject('blocked')
+    // Switched off: no email goes to an outside agent by any path, so the
+    // renter's reply is not taken (they get the short note).
+    if (!outsideOn(env)) return reject('off')
+    let messageId
+    try { messageId = await outside.deliverReply(conv.id, 'renter', body, String(data.email_id), false, false) } catch { return reject('refused') }
+    await cancelOutsidePending({ conversationId: conv.id, sides: ['renter'], reason: 'read' }, { outside, mail, now }).catch(() => {})
+    const out = await queueOutsideNotification({ conversationId: conv.id, toSide: 'agent' }, { outside, mail, env, now })
+    return { delivered: true, outside: true, messageId, attachment: hadAttachment, queued: out.queued }
+  }
+
+  // The agent's side. A blocked conversation takes nothing, silently.
+  if (conv.renter_blocked_at) return { ignored: 'blocked' }
+  const agent = await outside.agent(conv.agent_id)
+  const dryTo = conv.dry_run ? [outsideLimits(env).dryRunTo, test].filter(Boolean) : []
+  const fromDomain = from.split('@')[1] || ''
+  // From the address Cuna wrote to: delivered, and the address is confirmed.
+  // From a colleague at the same firm (never a free-mail domain): delivered.
+  // From anywhere else: kept back until the renter taps Show.
+  const own = !!from && ((!!agent?.email && from === agent.email) || dryTo.includes(from))
+  const colleague = !own && !!fromDomain && fromDomain === agent?.email_domain && !FREE_MAIL.has(fromDomain) && !!agent?.email
+  const held = !own && !colleague
+  let messageId
+  try { messageId = await outside.deliverReply(conv.id, 'agent', body, String(data.email_id), held, own) } catch { return { ignored: 'refused' } }
+  if (held) return { delivered: true, outside: true, held: true, messageId, attachment: hadAttachment, queued: false }
+  // Switched off: an agent's answer is still kept (it is never thrown away),
+  // but the renter is not emailed about it until the feature is back on.
+  const out = await queueOutsideNotification({ conversationId: conv.id, toSide: 'renter' }, { outside, mail, env, now })
+  return { delivered: true, outside: true, held: false, confirmed: own, messageId, attachment: hadAttachment, queued: out.queued }
+}
+
+// node:dns, behind a function so the tests can replace it.
+export async function resolveMxDefault(domain) {
+  const { resolveMx } = await import('node:dns/promises')
+  const records = await resolveMx(domain)
+  return Array.isArray(records) && records.some(r => r?.exchange && r.exchange !== '.')
+}

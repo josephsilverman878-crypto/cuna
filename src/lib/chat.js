@@ -16,6 +16,14 @@ export const CHAT_LABEL = AI_LABEL
 export const CHAT_DISCLAIMER = 'Cuna is an AI and can be wrong. Check details before you rely on them.'
 export const WEB_LABEL = 'Found on the web, not verified by Cuna.'
 export const WEB_WARNING = "Confirm a home is real and available, and never send money before you've seen it."
+// The ONE line under the composer. The full wording (the three lines below)
+// is one tap away, behind "More".
+export const CHAT_SMALL_PRINT = 'Cuna is an AI and can be wrong. It recommends homes from Cuna and the web.'
+export const CHAT_FULL_PRINT = [CHAT_DISCLAIMER, CHAT_LABEL, `${WEB_LABEL} ${WEB_WARNING}`]
+// Shown while Cuna has not written anything yet and no tool is running.
+export const CHAT_WAITING = 'Cuna is thinking'
+// When today's allowance is used up or Ask Cuna is paused for everyone.
+export const CHAT_RESTING = 'Ask Cuna is resting until midnight, New York time.'
 export const MAX_INPUT = 4000
 
 const GENERIC = 'Cuna could not answer just now. Please try again in a moment.'

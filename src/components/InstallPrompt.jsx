@@ -6,6 +6,8 @@ import {
   subscribe, getState, promptInstall, reloadForUpdate, isStandalone, platform, isQuietPath,
   dismissedRecently, readFlag, writeFlag, DISMISS_KEY, IOS_GUIDE_KEY,
 } from '../lib/pwa'
+import { hidesTabBar } from '../lib/nav'
+import { Button } from './ui'
 import '../styles/pwa.css'
 
 // Everything a person sees about installing Cuna, mounted once in
@@ -45,7 +47,7 @@ function IosGuide({ safari, onClose }) {
         <li><PlusSquare size={18} aria-hidden="true" /><span>Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</span></li>
       </ol>
       {!safari && <div className="pw-note">No Add to Home Screen option? Open hellocuna.com in Safari and try there.</div>}
-      <div className="pw-actions"><button type="button" className="pw-btn pw-btn-quiet" onClick={onClose}>Got it</button></div>
+      <div className="pw-actions"><Button variant="text" onClick={onClose}>Got it</Button></div>
     </div>
   )
 }
@@ -59,7 +61,9 @@ export default function InstallPrompt() {
   const [updateClosed, setUpdateClosed] = useState(false)
 
   const installedHere = pwa.installed || device.wrapper || isStandalone()
-  const quiet = isQuietPath(pathname)
+  // Also not inside one conversation (/inbox/<id>): on a phone the message
+  // box owns the bottom of that screen and the card would sit over it.
+  const quiet = isQuietPath(pathname) || hidesTabBar(pathname)
 
   // iPhone and iPad Safari: the guide, once ever on this device.
   useEffect(() => {
@@ -87,7 +91,7 @@ export default function InstallPrompt() {
     return (
       <div className={card + ' pw-update'} role="status">
         <div className="pw-title">New version available.</div>
-        <button type="button" className="pw-btn" onClick={reloadForUpdate}>Refresh</button>
+        <Button variant="secondary" size="sm" onClick={reloadForUpdate}>Refresh</Button>
         <button type="button" className="pw-close pw-close-inline" onClick={() => setUpdateClosed(true)} aria-label="Close"><X size={18} /></button>
       </div>
     )
@@ -104,8 +108,9 @@ export default function InstallPrompt() {
           </div>
         </div>
         <div className="pw-actions">
-          <button type="button" className="pw-btn pw-btn-quiet" onClick={notNow}>Not now</button>
-          <button type="button" className="pw-btn" onClick={install}>Install</button>
+          <Button variant="text" onClick={notNow}>Not now</Button>
+          {/* Outlined, not solid: the page under the card keeps its one main action. */}
+          <Button variant="secondary" onClick={install}>Install</Button>
         </div>
       </div>
     )
@@ -117,12 +122,12 @@ export default function InstallPrompt() {
 // The same action as a button, for a settings screen:
 //
 //   import { InstallButton } from '../components/InstallPrompt'
-//   <InstallButton className="btn-secondary" />
+//   <InstallButton />
 //
 // It renders nothing when there is nothing to offer: Cuna is already
 // installed, or this browser cannot install it. So it can be dropped into
 // a page without any check around it.
-export function InstallButton({ className = '', children = 'Install Cuna' }) {
+export function InstallButton({ variant = 'secondary', className = '', children = 'Install Cuna' }) {
   const pwa = usePwa()
   const device = useMemo(platform, [])
   const [guide, setGuide] = useState(false)
@@ -131,10 +136,10 @@ export function InstallButton({ className = '', children = 'Install Cuna' }) {
   const onClick = () => { if (pwa.canInstall) promptInstall(); else setGuide(true) }
   return (
     <>
-      <button type="button" className={'pw-install-btn ' + className} onClick={onClick}>
-        <Download size={17} aria-hidden="true" /> {children}
-      </button>
-      {guide && createPortal(<IosGuide safari={device.iosSafari} onClose={() => setGuide(false)} />, document.body)}
+      <Button variant={variant} icon={Download} className={className} onClick={onClick}>{children}</Button>
+      {/* Into the app shell, not the body: the card's place above the tab
+          bar comes from the shell's variables, which only exist inside it. */}
+      {guide && createPortal(<IosGuide safari={device.iosSafari} onClose={() => setGuide(false)} />, document.querySelector('.app-shell') || document.body)}
     </>
   )
 }

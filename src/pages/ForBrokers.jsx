@@ -48,7 +48,8 @@ export default function ForBrokers() {
         ) : (
           <>
             <Link className="btn-text" to={ROUTES.login}>Sign in</Link>
-            <Link className="btn-primary ck-top-cta" to={ROUTES.registerPro}>Post free</Link>
+            {/* Outlined: the hero's button is the one solid action on this screen. */}
+            <Link className="btn-secondary ck-top-cta" to={ROUTES.registerPro}>Post free</Link>
           </>
         )}
       </PublicHeader>

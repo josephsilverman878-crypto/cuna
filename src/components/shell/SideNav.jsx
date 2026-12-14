@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_ENABLED } from '../../lib/ai'
 import { MESSAGING_ON, useUnreadMessages } from '../../lib/messaging'
+import { useOutsideUnread } from '../../lib/outside'
 import { useAlertsCount } from '../../lib/alertsCount'
 import { mapsEnabled } from '../../lib/mapbox'
 import { sideItems, footerItems, isActive, homePath, LEGAL_LINKS } from '../../lib/nav'
@@ -22,7 +23,7 @@ export default function SideNav({ collapsed, onToggle }) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const items = sideItems({ role: profile?.role, messaging: MESSAGING_ON, chat: CHAT_ENABLED, isAdmin: Boolean(profile?.is_admin), maps: mapsEnabled() })
-  const unreadMessages = useUnreadMessages(user?.id)
+  const unreadMessages = useUnreadMessages(user?.id) + useOutsideUnread(user?.id)
   const unreadAlerts = useAlertsCount(items.some(i => i.key === 'alerts') ? user?.id : null)
   const counts = { messages: unreadMessages, alerts: unreadAlerts }
   const onChatScreen = pathname === '/ask' || pathname === '/new-to-ny'

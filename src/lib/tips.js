@@ -25,7 +25,7 @@ export const TIPS = [
   { id: 'feed-rent-buy', role: 'renter', route: '/feed',
     text: 'Looking to rent or to buy? Switch here any time.' },
   { id: 'feed-hide', role: 'renter', route: '/feed',
-    text: 'Not for you? Open this menu and choose Hide to take a home out of your feed.' },
+    text: 'Not for you? Open this menu and choose Hide to take a home out of Browse.' },
   { id: 'feed-save-search', role: 'renter', route: '/feed',
     text: 'Save this search and Cuna will let you know when a new match is posted.' },
   { id: 'saved-hidden', role: 'renter', route: '/history',

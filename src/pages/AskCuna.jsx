@@ -17,17 +17,17 @@ export default function AskCuna({ mode = 'home' }) {
   const location = useLocation()
   const guide = mode === 'neighborhoods'
   const footer = (
-    <div className="ck-foot-links">
+    <nav className="ck-foot-links" aria-label="About Cuna">
       {[...LEGAL_LINKS.slice(0, 2), { label: 'Help', path: ROUTES.help }, ...LEGAL_LINKS.slice(2)].map(l => <Link key={l.path} to={l.path}>{l.label}</Link>)}
       {guide && <Link to="/new-to-ny/classic">Take the quiz instead</Link>}
       <span>© 2026 Cuna</span>
-    </div>
+    </nav>
   )
   return (
     <div className="ck-page">
       {!chrome && (
         <PublicHeader next={location.pathname}>
-          {user ? (loading || profile ? <span /> : <Link className="btn-text" to={ROUTES.profile}>Finish your profile</Link>) : null}
+          {user ? (loading || profile ? <span /> : <Link className="btn-secondary btn-sm" to={ROUTES.profile}>Finish your profile</Link>) : null}
         </PublicHeader>
       )}
       <ChatShell

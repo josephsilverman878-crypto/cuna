@@ -243,13 +243,13 @@ test('the floating Ask Cuna button', () => {
 })
 
 test('pages with their own bottom bar lift the floating button', () => {
-  assert.ok(pageBarHeight('/listing/1') > 0)
   assert.ok(pageBarHeight('/post-listing') > 0)
   assert.ok(pageBarHeight('/edit-listing/4') > 0)
   assert.equal(pageBarHeight('/feed'), 0)
   assert.equal(pageBarHeight('/'), 0)
-  // The listing page's bar is two rows: Save and Request a tour, then Message.
-  assert.ok(pageBarHeight('/listing/1') >= 126)
+  // The listing page's bar reports its own height once it is on screen;
+  // there is no guess for it, so nothing is lifted while the listing loads.
+  assert.equal(pageBarHeight('/listing/1'), 0)
   assert.equal(pageBarHeight('/post-listing'), 72)
 })
 

@@ -197,8 +197,8 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
   const replyNote = replyMode === 'thread'
     ? 'Your reply by email is added to the conversation on Cuna. Attachments are not passed on.'
     : to === 'poster'
-      ? "A reply by email goes straight to the renter's own email address and will not show in your Cuna inbox."
-      : "A reply by email goes straight to the poster's own email address and will not show in your Cuna inbox."
+      ? "A reply by email goes straight to the renter's own email address and will not show in Messages on Cuna."
+      : "A reply by email goes straight to the poster's own email address and will not show in Messages on Cuna."
   const safety = to === 'renter'
     ? 'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.'
     : ''
@@ -228,7 +228,7 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
       ${safety ? `<p style="margin:10px 0 0;color:#9B8E88;font-size:13px">${esc(safety)}</p>` : ''}
       <div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:14px;color:#9B8E88;font-size:12px;line-height:1.6">
         <p style="margin:0">${COMPANY_FOOTER}</p>
-        <p style="margin:4px 0 0">You get this email because someone wrote to you on Cuna. <a href="${esc(unsubscribe)}" style="color:#9B8E88">Unsubscribe from message emails</a>. Messages still reach your Cuna inbox.</p>
+        <p style="margin:4px 0 0">You get this email because someone wrote to you on Cuna. <a href="${esc(unsubscribe)}" style="color:#9B8E88">Unsubscribe from message emails</a>. Messages still reach you on Cuna, under Messages.</p>
       </div>
     </div>`
 

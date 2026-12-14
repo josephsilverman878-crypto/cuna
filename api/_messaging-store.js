@@ -176,8 +176,15 @@ export async function cancelPending({ userId, conversationId = null, reason }, {
 // for the other person, holding every message they have not been emailed
 // about and have not read. Returns { queued, reason, ... }; never throws for
 // an ordinary "nothing to send".
+// Two optional hooks let another kind of conversation reuse the batching
+// (api/_outside-store.js, where the "poster" side is an agent who is not on
+// Cuna). Without them nothing here changes:
+//   addressFor({ recipient, toSide, conv }) -> the address the email goes to
+//   compose({ conv, toSide, recipient, sender, listing, messages, row, sent })
+//     -> { from, subject, html, text, headers, reply_to? }
 export async function queueNotification({ conversationId, recipientId }, {
   store, mail, env = process.env, now = () => Date.now(), sleep = (ms) => new Promise(r => setTimeout(r, ms)),
+  compose = null, addressFor = null,
 }) {
   const conv = await store.conversation(conversationId)
   if (!conv) return { queued: false, reason: 'no_conversation' }
@@ -218,7 +225,7 @@ export async function queueNotification({ conversationId, recipientId }, {
     const [recipient, sender, listing] = await Promise.all([
       store.profile(recipientId), store.profile(senderId), store.listing(conv.listing_id),
     ])
-    const to = recipientFor(recipient?.email, env)
+    const to = addressFor ? addressFor({ recipient, toSide, conv }) : recipientFor(recipient?.email, env)
     if (!to) return { queued: false, reason: 'no_recipient' }
 
     const immediate = sendAt <= now() + 15000
@@ -230,24 +237,30 @@ export async function queueNotification({ conversationId, recipientId }, {
     })
     if (!row) { await sleep(500); continue } // another call reserved the slot first
 
-    const threaded = replyByEmailOn(env)
-    const replyTo = threaded ? replyAddress(conv.id, toSide, env) : sender?.email
-    const unsubscribe = unsubscribeUrl(recipientId, env)
-    const mailBody = renderMessageEmail({
-      to: toSide, listing, senderName: sender?.name, messages,
-      threadUrl: `${baseUrl(env)}/inbox/${conv.id}`, unsubscribe,
-      replyMode: threaded && replyTo ? 'thread' : 'direct',
-    })
-    const headers = {
-      ...threadHeaders({ conversationId: conv.id, side: toSide, batchId: row.id, previousBatchIds: sent.map(b => b.id).reverse() }, env),
-      'List-Unsubscribe': `<${unsubscribe}>`,
+    let payload
+    if (compose) {
+      const custom = await compose({ conv, toSide, recipient, sender, listing, messages, row, sent })
+      payload = { ...custom, to: [to] }
+    } else {
+      const threaded = replyByEmailOn(env)
+      const replyTo = threaded ? replyAddress(conv.id, toSide, env) : sender?.email
+      const unsubscribe = unsubscribeUrl(recipientId, env)
+      const mailBody = renderMessageEmail({
+        to: toSide, listing, senderName: sender?.name, messages,
+        threadUrl: `${baseUrl(env)}/inbox/${conv.id}`, unsubscribe,
+        replyMode: threaded && replyTo ? 'thread' : 'direct',
+      })
+      const headers = {
+        ...threadHeaders({ conversationId: conv.id, side: toSide, batchId: row.id, previousBatchIds: sent.map(b => b.id).reverse() }, env),
+        'List-Unsubscribe': `<${unsubscribe}>`,
+      }
+      if (unsubscribe.includes('/api/messages?')) headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
+      payload = {
+        from: fromLine(sender?.name, env),
+        to: [to], subject: mailBody.subject, html: mailBody.html, text: mailBody.text, headers,
+      }
+      if (replyTo) payload.reply_to = replyTo
     }
-    if (unsubscribe.includes('/api/messages?')) headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'
-    const payload = {
-      from: fromLine(sender?.name, env),
-      to: [to], subject: mailBody.subject, html: mailBody.html, text: mailBody.text, headers,
-    }
-    if (replyTo) payload.reply_to = replyTo
     if (!immediate) payload.scheduled_at = scheduledFor
 
     let out

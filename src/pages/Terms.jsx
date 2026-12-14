@@ -1,43 +1,19 @@
-import { useNavigate, Link } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import LegalPage, { H, P, UL } from '../components/public/LegalPage'
+import { ACCOUNT_DELETE_ON as DEL } from '../lib/deleteAccount'
+import { OUTSIDE_ON } from '../lib/outside'
 
-const H = ({ children }) => (
-  <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '19px', margin: '28px 0 10px' }}>{children}</h2>
-)
-const P = ({ children }) => (
-  <p style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--charcoal-soft)', marginBottom: '14px' }}>{children}</p>
-)
-const UL = ({ children }) => (
-  <ul style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--charcoal-soft)', paddingLeft: '20px', marginBottom: '14px' }}>{children}</ul>
-)
-
+// /terms. The layout (reading width, heading sizes, the list of sections,
+// the "Last updated" line) is src/components/public/LegalPage.jsx. This
+// file is the words. A design change never edits them.
+//
+// Deleting an account has two wordings in three places. DEL
+// (VITE_ACCOUNT_DELETE_ENABLED) picks the "delete it yourself on Profile"
+// wording from docs/delete-account-policy.md; with it off the page keeps the
+// "by email" wording, which is true until 58-delete-account.sql is applied.
 export default function Terms() {
-  const navigate = useNavigate()
-
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
-        padding: '16px 24px', position: 'sticky', top: 0, zIndex: 50,
-        display: 'flex', alignItems: 'center', gap: '16px',
-      }}>
-        <button onClick={() => navigate(-1)} style={{
-          background: 'none', border: 'none', cursor: 'pointer',
-          color: 'var(--warm-gray)', display: 'flex',
-        }}>
-          <ChevronLeft size={24} />
-        </button>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600 }}>
-          Terms of Service
-        </h1>
-      </div>
-
-      <div style={{ maxWidth: '680px', margin: '0 auto', padding: '24px' }}>
-        <div className="card">
-          <p style={{ fontSize: '13px', color: 'var(--warm-gray)', marginBottom: '20px' }}>
-            Last updated: December 8, 2026
-          </p>
-
+          <LegalPage title="Terms of Service" updated="December 14, 2026">
           <P>
             Welcome to Cuna. These Terms of Service ("Terms") govern your access to and use of the
             Cuna website, application, and services (collectively, the "Service"), operated by{' '}
@@ -46,7 +22,7 @@ export default function Terms() {
           </P>
           <P>
             Your use of the Service is also governed by our{' '}
-            <Link to="/privacy" style={{ color: 'var(--terracotta)', fontWeight: 600 }}>Privacy Policy</Link>,
+            <Link to="/privacy">Privacy Policy</Link>,
             which describes how we collect and use your personal information.
           </P>
 
@@ -101,10 +77,10 @@ export default function Terms() {
           <P>If you post a listing, you represent and agree that:</P>
           <UL>
             <li>You are legally authorized to advertise the property (as owner, landlord's agent, or otherwise);</li>
-            <li>All listing information — including rent, fees, photos, availability, and descriptions — is accurate, current, and not misleading;</li>
+            <li>All listing information, including rent, fees, photos, availability, and descriptions, is accurate, current, and not misleading;</li>
             <li>
               <strong>You are solely responsible for compliance with all applicable laws</strong>, including but not limited to:
-              <ul style={{ paddingLeft: '20px', marginTop: '6px' }}>
+              <ul>
                 <li>the <strong>NYC FARE Act</strong> (Local Law 119 of 2024), including its fee disclosure requirements and its restrictions on charging tenant-paid broker fees where the broker represents the landlord;</li>
                 <li><strong>fair housing laws</strong> (the federal Fair Housing Act, the New York State Human Rights Law, and the New York City Human Rights Law), including prohibitions on discriminatory advertising and on discrimination based on lawful source of income;</li>
                 <li>New York State real estate licensing law and advertising regulations, if you are a licensed agent or broker, including holding a current licence registered with the New York Department of State, Division of Licensing Services;</li>
@@ -119,7 +95,9 @@ export default function Terms() {
             <li>Your public agent page describes your service and experience and nothing about the tenants you are looking for; Cuna may remove a bio that does not;</li>
             <li>If you signed up as an owner, the property address you give for verification is the property you actually own;</li>
             <li><strong>If a Renter shares a rental application with you</strong>, you will use it only to evaluate that Renter for that home, keep it confidential, not copy or forward it beyond the people who need it for that decision, delete any copies when the decision is made, and never use it to discriminate on any ground protected by law, including lawful source of income;</li>
-            <li><strong>You will keep each listing's status current</strong> — Active, In contract, Rented, Off-market or De-listed — and change it as soon as the facts change. Listings cannot be deleted: De-listed is the final state, and every listing remains viewable at its own link with its status, the date it changed, its days on market and its last price change;</li>
+            <li><strong>You will keep each listing's status current</strong> (Active, In contract, Rented, Off-market or De-listed) and change it as soon as the facts change. {DEL
+              ? 'A single listing cannot be deleted: De-listed is the final state, and every listing remains viewable at its own link with its status, the date it changed, its days on market and its last price change, for as long as your account exists. Deleting your account takes all of your listings off Cuna: a listing nobody else saved, asked about, wrote about, reported or flagged is deleted, and any other listing stays at its own link, off the market, with your name, contact details, description and photos removed. A new Poster account needs Cuna\'s approval again before it can publish;'
+              : 'Listings cannot be deleted: De-listed is the final state, and every listing remains viewable at its own link with its status, the date it changed, its days on market and its last price change;'}</li>
             <li>Open house times you post are public. You will keep them accurate and cancel any that will not take place; cancelled times stay on record, marked cancelled;</li>
             <li>You will use the contact details a Renter sends you in a tour request or a question, and anything a Renter writes to you in a message, only to respond to that Renter about that home;</li>
             <li><strong>You will answer Cuna's availability check.</strong> Where it is switched on, Cuna emails you every 14 days for each Active listing to ask whether it is still available, with a Yes link and a No link. Yes keeps the listing Active. No sets it to Off-market. If you do not answer within 4 days, Cuna sets the listing to Off-market and emails you to say so. Nothing is deleted, and you can set the listing back to Active from your dashboard at any time. Anyone who has the email can use its links, so do not forward it. The check does not replace your duty to keep the status current yourself.</li>
@@ -186,8 +164,35 @@ export default function Terms() {
             <li><strong>Limits.</strong> Until the other person has answered you, you can send at most 10 messages in an hour across all conversations and at most 3 a day about the same listing; there is also an overall hourly limit. A message over a limit is refused.</li>
             <li><strong>Block and report.</strong> Either person can block a conversation, which stops both from sending in it, and can report it to Cuna with a reason. We see who was reported, the listing, your reason and your note, not the messages. We may suspend or close an account on the strength of reports.</li>
             <li><strong>Your responsibilities.</strong> What you write is yours and Section 8 applies to it. Posters must follow fair housing law in every message exactly as in a listing. Never send money, or bank, card or identity details, in a message or because of one, before you have independently confirmed who you are dealing with. Cuna never asks for payment in a message.</li>
-            <li><strong>Not a record you can rely on us to keep.</strong> A conversation is removed when either account or the listing is removed. Keep your own copy of anything you need.</li>
+            <li><strong>Not a record you can rely on us to keep.</strong> {DEL
+              ? 'When one person deletes their account, the conversation is closed and their messages stay for the other person, shown as from "Deleted user". A conversation is removed completely when both accounts are deleted, or when we remove its listing.'
+              : 'A conversation is removed when either account or the listing is removed.'} Keep your own copy of anything you need.</li>
           </UL>
+
+          {/* Shown only once messages to outside agents are switched on (OUTSIDE_ON). */}
+          {OUTSIDE_ON && (
+            <>
+            <H>5B. Messages to agents who are not on Cuna</H>
+            <P>
+              Cuna can pass a message from you to the agent of a home that Cuna found on another
+              website. When you use this:
+            </P>
+            <UL>
+              <li><strong>You are the sender.</strong> Cuna delivers the message you wrote and approved. Cuna is your AI home-finder. It does not represent you or the agent, it does not negotiate, and it does not arrange tours for homes on other websites.</li>
+              <li><strong>Use it only to ask about a home you are really interested in.</strong> No advertising, no bulk messages, no messages on behalf of someone else, and nothing unlawful, threatening or discriminatory.</li>
+              <li><strong>There are limits.</strong> You can send one first message to an agent about a home, and at most 5 messages a day to agents who are not on Cuna. You can write again once the agent replies. Cuna may lower these limits, pause this feature, or switch it off at any time, for everyone or for one account.</li>
+              <li><strong>Cuna has not checked the agent or the listing.</strong> The home is advertised on another website, not on Cuna. Cuna does not verify the agent, the listing, the price or whether the home is still available. The address Cuna shows you comes from a public web page and may be out of date. Check it before you send.</li>
+              <li><strong>Protect yourself.</strong> Never send money, bank details or identity documents before you have confirmed who you are dealing with and seen the home. Cuna never processes payments.</li>
+              <li><strong>An agent may not answer.</strong> Cuna cannot promise a reply. If an agent has asked not to be contacted through Cuna, Cuna will tell you and will not send your message.</li>
+              <li><strong>Replies.</strong> An agent's reply is passed to your Cuna inbox and to your email. Attachments are not passed on.</li>
+            </UL>
+            <P>
+              If you are an agent who received an email through Cuna and do not want another, use the
+              "Don't email me again" link in that email or write to hello@hellocuna.com. Cuna will
+              stop, permanently.
+            </P>
+            </>
+          )}
 
           <H>6. Neighborhood Guide, Building, Market and Neighborhood Pages, Public Data and Estimates</H>
           <P>
@@ -203,7 +208,7 @@ export default function Terms() {
           </UL>
           <UL>
             <li><strong>Price ranges are estimates, not appraisals or offers.</strong> Rent ranges are derived from publicly listed asking rents and sale ranges from publicly recorded sales, for the period noted on each card. They are rounded, can be out of date, and do not describe any particular apartment. Always confirm the actual price with the Poster or seller.</li>
-            <li><strong>School, district and hospital information comes from public sources</strong> — the NYC Department of Education's school list as of the school year stated on the card (currently 2024–25), NYC Department of City Planning school-district boundaries, and the New York State Department of Health facility list. We list what is located within a neighborhood's boundaries as we have drawn them; those boundaries are approximate. School assignment depends on an exact address and the city's own rules. Confirm it with the Department of Education before relying on it. We publish names, grade spans, public or charter status and district numbers only, never ratings or rankings.</li>
+            <li><strong>School, district and hospital information comes from public sources</strong>: the NYC Department of Education's school list as of the school year stated on the card (currently 2024 to 2025), NYC Department of City Planning school-district boundaries, and the New York State Department of Health facility list. We list what is located within a neighborhood's boundaries as we have drawn them; those boundaries are approximate. School assignment depends on an exact address and the city's own rules. Confirm it with the Department of Education before relying on it. We publish names, grade spans, public or charter status and district numbers only, never ratings or rankings.</li>
             <li><strong>Commute times and neighborhood scores</strong> are our own general estimates for comparison between neighborhoods, not measurements for any address.</li>
           </UL>
           <P>
@@ -254,8 +259,8 @@ export default function Terms() {
             Saving a listing is a private bookmark; the Poster sees only how many people saved a
             listing, never who. Saving a search works the same way: you are told when new listings
             match it, and Posters see only counts of saved searches by neighborhood, bedrooms and
-            price band, for groups of three or more. When a listing you saved changes in any way — status, price, fees,
-            available date, open houses, or its details — Cuna tells you under the bell in the app.
+            price band, for groups of three or more. When a listing you saved changes in any way (status, price, fees,
+            available date, open houses, or its details), Cuna tells you under the bell in the app.
             Saving a listing also signs you up for email summaries of its changes, sent only when
             something has changed and at most twice a day; unsaving the listing stops them, and every
             such email links to your Saved listings. Notifications are informational: they are not a
@@ -323,8 +328,8 @@ export default function Terms() {
           <P>
             TO THE MAXIMUM EXTENT PERMITTED BY LAW, CUNA WILL NOT BE LIABLE FOR ANY INDIRECT,
             INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, DATA, OR
-            GOODWILL, ARISING OUT OF OR RELATED TO YOUR USE OF THE SERVICE — INCLUDING ANY DISPUTE,
-            TRANSACTION, OR INTERACTION BETWEEN USERS — EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
+            GOODWILL, ARISING OUT OF OR RELATED TO YOUR USE OF THE SERVICE, INCLUDING ANY DISPUTE,
+            TRANSACTION, OR INTERACTION BETWEEN USERS, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH
             DAMAGES.
           </P>
           <P>
@@ -339,18 +344,19 @@ export default function Terms() {
             You agree to indemnify and hold harmless Cuna LLC and its members, managers, affiliates,
             and personnel from any claims, damages, liabilities, and expenses (including reasonable
             attorneys' fees) arising out of your content, your use of the Service, your violation of
-            these Terms, or your violation of any law or the rights of any third party — including
+            these Terms, or your violation of any law or the rights of any third party, including
             any claim arising from a listing you post or a transaction you enter into with another
             user.
           </P>
 
           <H>14. Termination</H>
           <P>
-            You may stop using the Service at any time, and you may request deletion of your account
-            and associated data by emailing <strong>hello@hellocuna.com</strong>. We may suspend or
+            You may stop using the Service at any time, and {DEL
+              ? <>you may delete your account and the personal information tied to it yourself, at any time, under Profile, "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email <strong>hello@hellocuna.com</strong> and we will delete the account for you.</>
+              : <>you may request deletion of your account and associated data by emailing <strong>hello@hellocuna.com</strong>.</>} We may suspend or
             terminate your access at any time, with or without cause or notice, including for
             violations of these Terms. Sections that by their nature should survive termination
-            (including Sections 9 and 11–16) will survive.
+            (including Sections 9 and 11 to 16) will survive.
           </P>
 
           <H>15. Changes to the Service or Terms</H>
@@ -385,8 +391,6 @@ export default function Terms() {
             New York, NY 10013<br />
             <strong>hello@hellocuna.com</strong>
           </P>
-        </div>
-      </div>
-    </div>
+          </LegalPage>
   )
 }

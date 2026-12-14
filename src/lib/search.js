@@ -8,95 +8,11 @@ import { supabase } from './supabase'
 // Paging goes through PostgREST's range on the RPC result, so the ORDER BY
 // must be stable: every sort ends with id as the tiebreaker.
 
-export const SORTS = [
-  { id: 'newest',     label: 'Newest',                     col: 'created_at',          asc: false },
-  { id: 'price_asc',  label: 'Price: low to high',         col: 'price',               asc: true },
-  { id: 'price_desc', label: 'Price: high to low',         col: 'price',               asc: false },
-  { id: 'net_asc',    label: 'Net effective: low to high', col: 'net_effective_price', asc: true },
-  { id: 'sqft_desc',  label: 'Largest',                    col: 'sqft',                asc: false },
-  { id: 'updated',    label: 'Recently updated',           col: 'updated_at',          asc: false },
-]
-export const PRICE_BASIS_OPTIONS = [
-  { value: 'gross', label: 'Gross rent' },
-  { value: 'net', label: 'Net effective rent' },
-]
-export const DEFAULT_SORT = 'newest'
-
-// Stored labels, exactly as PostListing/EditListing write them into
-// listings.amenities, so the array containment filter matches.
-export const AMENITY_OPTIONS = [
-  'Doorman', 'Elevator', 'Gym', 'Laundry', 'Dishwasher', 'Hardwood floors',
-  'Roof deck', 'Central air', 'Washer/dryer', 'Parking', 'Storage',
-]
-export const PETS_OPTIONS = [
-  { value: 'allowed', label: 'Pets allowed' },
-  { value: 'cats_only', label: 'Cats only' },
-  { value: 'none', label: 'No pets' },
-]
-export const BEDS_OPTIONS = [
-  { value: '', label: 'Any' }, { value: '0', label: 'Studio+' }, { value: '1', label: '1+' },
-  { value: '2', label: '2+' }, { value: '3', label: '3+' }, { value: '4', label: '4+' },
-]
-export const BATHS_OPTIONS = [
-  { value: '', label: 'Any' }, { value: '1', label: '1+' }, { value: '1.5', label: '1.5+' },
-  { value: '2', label: '2+' }, { value: '3', label: '3+' },
-]
-
-export const EMPTY_FILTERS = Object.freeze({
-  price_min: '', price_max: '', beds_min: '', baths_min: '', sqft_min: '',
-  amenities: [], pets: [], price_basis: 'gross', listing_type: 'rent',
-})
-
-export function normalizeFilters(f) {
-  const n = { ...EMPTY_FILTERS, ...(f || {}) }
-  n.amenities = Array.isArray(n.amenities) ? n.amenities.filter(a => AMENITY_OPTIONS.includes(a)) : []
-  n.pets = Array.isArray(n.pets) ? n.pets.filter(p => PETS_OPTIONS.some(o => o.value === p)) : []
-  n.price_basis = n.price_basis === 'net' ? 'net' : 'gross'
-  n.listing_type = n.listing_type === 'sale' ? 'sale' : 'rent'
-  for (const k of ['price_min', 'price_max', 'beds_min', 'baths_min', 'sqft_min']) {
-    n[k] = n[k] === null || n[k] === undefined ? '' : String(n[k])
-  }
-  return n
-}
-
-function num(v) {
-  if (v === '' || v === null || v === undefined) return null
-  const n = Number(v)
-  return Number.isFinite(n) ? n : null
-}
-
-export function countActiveFilters(filters, neighborhoodIds = [], area = null) {
-  const f = normalizeFilters(filters)
-  let n = 0
-  if (num(f.price_min) !== null) n++
-  if (num(f.price_max) !== null) n++
-  if (num(f.beds_min) !== null) n++
-  if (num(f.baths_min) !== null) n++
-  if (num(f.sqft_min) !== null) n++
-  if (f.amenities.length) n++
-  if (f.pets.length) n++
-  if ((neighborhoodIds || []).length) n++
-  if (area) n++
-  return n
-}
-
-// Filters as the RPC and the saved_searches.filters column store them.
-export function filtersForServer(filters) {
-  const f = normalizeFilters(filters)
-  const out = {}
-  const pmin = num(f.price_min), pmax = num(f.price_max)
-  const bmin = num(f.beds_min), bath = num(f.baths_min), sq = num(f.sqft_min)
-  if (pmin !== null) out.price_min = Math.max(0, Math.round(pmin))
-  if (pmax !== null) out.price_max = Math.max(0, Math.round(pmax))
-  if (bmin !== null) out.beds_min = bmin
-  if (bath !== null) out.baths_min = bath
-  if (sq !== null) out.sqft_min = Math.max(0, Math.round(sq))
-  if (f.amenities.length) out.amenities = f.amenities
-  if (f.pets.length) out.pets = f.pets
-  if (f.price_basis === 'net' && f.listing_type !== 'sale' && (pmin !== null || pmax !== null)) out.price_basis = 'net'
-  if (f.listing_type === 'sale') out.listing_type = 'sale'
-  return out
-}
+// The sort list, the filter options and the pure helpers (normalizeFilters,
+// countActiveFilters, filtersForServer, describeFilters, activeFilterChips,
+// sortOptions) live in ./searchFilters.js and are re-exported here.
+export * from './searchFilters.js'
+import { SORTS, filtersForServer } from './searchFilters.js'
 
 function rpcParams({ filters, neighborhoodIds, area, exclude }) {
   const f = filtersForServer(filters)
@@ -146,6 +62,26 @@ export async function searchListingPoints({ filters, neighborhoodIds, area, excl
     .limit(limit)
 }
 
+// How many listings match, for "Show 42 homes" on the filter sheet. Same RPC
+// and the same parameters as the list (pass the feed's frozen hiddenIds as
+// `exclude`, so the number matches what the list can show). A POST, so a
+// long id list or a drawn polygon never ends up in the address. Asks for one
+// row and reads the total from the count. Returns { count, error }; count is
+// null when it could not be read, so the caller shows the button without a
+// number instead of a wrong one.
+export async function countListings({ filters, neighborhoodIds, area, exclude } = {}) {
+  try {
+    const { count, error } = await supabase
+      .rpc('search_listings', rpcParams({ filters, neighborhoodIds, area, exclude }), { count: 'exact' })
+      .select('id')
+      .limit(1)
+    if (error) return { count: null, error }
+    return { count: Number.isFinite(count) ? count : null, error: null }
+  } catch (error) {
+    return { count: null, error }
+  }
+}
+
 // Last-used feed state, kept on renter_profiles.search_state.
 export async function loadSearchState(userId) {
   const { data, error } = await supabase
@@ -162,27 +98,4 @@ export async function saveSearchState(userId, state) {
     .from('renter_profiles')
     .update({ search_state: state })
     .eq('id', userId)
-}
-
-// Plain-English summary of a filter set, for saved searches and chips.
-export function describeFilters(filters, neighborhoodNames = [], hasArea = false) {
-  const f = normalizeFilters(filters)
-  const parts = []
-  if (f.listing_type === 'sale') parts.push('For sale')
-  const pmin = num(f.price_min), pmax = num(f.price_max)
-  const basis = f.price_basis === 'net' && f.listing_type !== 'sale' && (pmin !== null || pmax !== null) ? ' net' : ''
-  if (pmin !== null && pmax !== null) parts.push(`$${pmin.toLocaleString()}–$${pmax.toLocaleString()}${basis}`)
-  else if (pmin !== null) parts.push(`$${pmin.toLocaleString()}+${basis}`)
-  else if (pmax !== null) parts.push(`up to $${pmax.toLocaleString()}${basis}`)
-  if (num(f.beds_min) !== null) parts.push(num(f.beds_min) === 0 ? 'studio+' : `${f.beds_min}+ bed`)
-  if (num(f.baths_min) !== null) parts.push(`${f.baths_min}+ bath`)
-  if (num(f.sqft_min) !== null) parts.push(`${num(f.sqft_min).toLocaleString()}+ sqft`)
-  if (f.pets.length) parts.push(f.pets.map(p => PETS_OPTIONS.find(o => o.value === p)?.label || p).join(' or '))
-  if (f.amenities.length) parts.push(f.amenities.join(', '))
-  if (neighborhoodNames.length) {
-    parts.push(neighborhoodNames.length <= 3 ? neighborhoodNames.join(', ') : `${neighborhoodNames.slice(0, 2).join(', ')} +${neighborhoodNames.length - 2} more`)
-  }
-  if (hasArea) parts.push('drawn area')
-  if (parts.length === 1 && f.listing_type === 'sale') return 'All homes for sale'
-  return parts.length ? parts.join(' · ') : 'All rentals'
 }

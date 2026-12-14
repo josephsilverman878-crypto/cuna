@@ -1,186 +1,234 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams, Link } from 'react-router-dom'
-import { ChevronLeft, TrainFront, School, HeartPulse, BedDouble, Bath } from 'lucide-react'
+import { useParams, Link } from 'react-router-dom'
+import { TrainFront, School, HeartPulse, Home, Landmark, SearchX } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { listNeighborhoods } from '../lib/areas'
 import { fetchSchoolsIn, fetchHospitalsIn, fetchStationsIn, fetchListingsIn, listingSummary, dofRowsFor, GROUP_LABELS, MIN_RECORDS, BOROUGH_DIGIT } from '../lib/neighborhoodPage'
 import { fetchDofMarket } from '../lib/market'
-import { priceText, money } from '../lib/listingTypes'
-import { ROUTE_COLORS } from '../lib/subway'
+import { money } from '../lib/listingTypes'
+import { ROUTES } from '../lib/nav'
+import { useShell } from '../components/shell'
+import { Badge, Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
+import { SubwayRoutes } from '../components/listing/ListingChips'
+import PublicPage, { PageError, InlineError, LinesSkeleton, useNextStep } from '../components/public/PublicPage'
+import HomesGrid from '../components/public/HomesGrid'
+import { useSaves } from '../components/public/useSaves'
 import NeighborhoodWriteup from '../components/NeighborhoodWriteup'
 
-// /neighborhoods/:slug — the live version of the pre-rendered neighborhood
+// /neighborhoods/:slug: the live version of the pre-rendered neighborhood
 // page. Same data module as the build script (src/lib/neighborhoodPage.js).
+const FAILED = 'failed'
+const SHOWN = 12
+// Browse is a renter's page. A visitor signs in first and lands there, the
+// same round trip the old "see all" link made through the route guard.
+const BROWSE_AFTER_SIGN_IN = `${ROUTES.login}?next=${encodeURIComponent(ROUTES.browse)}`
+
+// One part of the page: a card with a heading, its content and its source.
+// Declared here, outside the page, so it is the same component on every
+// render and its content is not rebuilt each time.
+function Part({ icon: Icon, title, count, source, children }) {
+  return (
+    <Card as="section" className="pp-card">
+      <div className="pp-section-head">
+        <h2 className="pp-h2">{Icon && <Icon size={19} aria-hidden="true" />}{title}</h2>
+        {count !== undefined && count !== null && <span className="pp-count">{count}</span>}
+      </div>
+      {children}
+      {source && <p className="pp-source">Source: {source}</p>}
+    </Card>
+  )
+}
+
 export default function Neighborhood() {
   const { slug } = useParams()
-  const navigate = useNavigate()
-  const [hood, setHood] = useState(undefined)
-  const [shape, setShape] = useState(null)
+  const { chrome } = useShell()
+  const next = useNextStep()
+  const saves = useSaves()
+  const [hood, setHood] = useState(undefined)   // undefined loading, null not found, FAILED, or the row
   const [stations, setStations] = useState(null)
   const [schools, setSchools] = useState(null)
   const [hospitals, setHospitals] = useState(null)
   const [listings, setListings] = useState(null)
   const [dof, setDof] = useState(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    setHood(undefined); setShape(null); setStations(null); setSchools(null); setHospitals(null); setListings(null); setDof(null)
+    const put = (set) => (value) => { if (!cancelled) set(value) }
+    const fail = (set) => (e) => { console.error(e); if (!cancelled) set(FAILED) }
+    setHood(undefined); setStations(null); setSchools(null); setHospitals(null); setListings(null); setDof(null)
     listNeighborhoods().then(async all => {
       const h = all.find(n => n.slug === slug)
       if (cancelled) return
       if (!h) { setHood(null); return }
       setHood(h)
       document.title = `${h.name}, ${h.borough} | Cuna`
-      fetchListingsIn(supabase, h.id).then(l => !cancelled && setListings(l)).catch(e => { console.error(e); setListings([]) })
-      fetchDofMarket(BOROUGH_DIGIT[h.borough]).then(m => !cancelled && setDof(dofRowsFor(h.name, m.rows || []))).catch(e => { console.error(e); setDof([]) })
+      fetchListingsIn(supabase, h.id).then(put(setListings)).catch(fail(setListings))
+      fetchDofMarket(BOROUGH_DIGIT[h.borough]).then(m => put(setDof)(dofRowsFor(h.name, m.rows || []))).catch(fail(setDof))
       const { data: geo, error } = await supabase.rpc('neighborhood_shape', { p_id: h.id })
       if (cancelled) return
-      if (error || !geo) { console.error('neighborhood_shape failed:', error); setStations([]); setSchools([]); setHospitals([]); return }
+      if (error || !geo) { console.error('neighborhood_shape failed:', error); setStations(FAILED); setSchools(FAILED); setHospitals(FAILED); return }
       const geometry = geo.type === 'Feature' ? geo.geometry : geo
-      setShape(geometry)
-      fetchStationsIn(supabase, geometry).then(s => !cancelled && setStations(s)).catch(e => { console.error(e); setStations([]) })
-      fetchSchoolsIn(geometry).then(s => !cancelled && setSchools(s)).catch(e => { console.error(e); setSchools([]) })
-      fetchHospitalsIn(geometry).then(s => !cancelled && setHospitals(s)).catch(e => { console.error(e); setHospitals([]) })
-    }).catch(e => { console.error(e); setHood(null) })
+      fetchStationsIn(supabase, geometry).then(put(setStations)).catch(fail(setStations))
+      fetchSchoolsIn(geometry).then(put(setSchools)).catch(fail(setSchools))
+      fetchHospitalsIn(geometry).then(put(setHospitals)).catch(fail(setHospitals))
+    }).catch(fail(setHood))
     return () => { cancelled = true }
-  }, [slug])
+  }, [slug, attempt])
 
-  if (hood === undefined) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
+  const retry = () => setAttempt(n => n + 1)
+
+  if (hood === undefined) {
+    return (
+      <PublicPage title="Neighborhood" heading="hidden" width="wide" fallback={ROUTES.neighborhoods}>
+        <div className="pp-head" aria-hidden="true"><Bone width={120} height={12} /><Bone width="46%" height={36} /><Bone width="80%" /></div>
+        <ListingListSkeleton count={4} size="compact" layout="grid" />
+      </PublicPage>
+    )
+  }
+  if (hood === FAILED) {
+    return (
+      <PublicPage title="Neighborhood" heading="hidden" fallback={ROUTES.neighborhoods}>
+        <PageError title="This neighborhood did not load" onRetry={retry} />
+      </PublicPage>
+    )
+  }
   if (hood === null) {
     return (
-      <div className="center" style={{ height: '100dvh', flexDirection: 'column', gap: '12px' }}>
-        <p style={{ color: 'var(--warm-gray)' }}>No neighborhood page for “{slug}”.</p>
-        <Link to="/neighborhoods" className="btn-primary" style={{ textDecoration: 'none' }}>All neighborhoods</Link>
-      </div>
+      <PublicPage title="Neighborhood" heading="hidden" fallback={ROUTES.neighborhoods}>
+        <EmptyState icon={SearchX} tone="quiet" title="We could not find that neighborhood" text={`There is no neighborhood page for “${slug}”. The full list has every one.`}>
+          <Link to={ROUTES.neighborhoods} className="btn-primary">All neighborhoods</Link>
+        </EmptyState>
+      </PublicPage>
     )
   }
 
-  const summary = listingSummary(listings || [])
-  const Section = ({ icon: Icon, title, children, source }) => (
-    <section className="card" style={{ padding: '18px 20px' }}>
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        {Icon && <Icon size={18} color="var(--terracotta)" />} {title}
-      </h2>
-      {children}
-      {source && <div style={{ fontSize: '11px', color: 'var(--warm-gray)', marginTop: '10px' }}>Source: {source}</div>}
-    </section>
-  )
-  const Loading = () => <div style={{ fontSize: '13px', color: 'var(--warm-gray)' }}>Loading…</div>
+  const rows = Array.isArray(listings) ? listings : []
+  const summary = listingSummary(rows)
+  const Name = chrome ? 'h2' : 'h1'
+  const ready = (v) => Array.isArray(v)
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '60px' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)', padding: '16px 24px',
-        position: 'sticky', top: 0, zIndex: 50, display: 'flex', alignItems: 'center', gap: '16px',
-      }}>
-        <button onClick={() => navigate('/neighborhoods')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex' }}>
-          <ChevronLeft size={24} />
-        </button>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, color: 'var(--terracotta)' }}>cuna</div>
+    <PublicPage title={hood.name} subtitle={hood.borough} heading={false} width="wide" fallback={ROUTES.neighborhoods}>
+      <div className="pp-head">
+        <div className="pp-eyebrow">
+          {!chrome && <><Link to={ROUTES.neighborhoods} className="pp-link">All neighborhoods</Link><span aria-hidden="true">·</span></>}
+          <span>{hood.borough}{hood.area_km2 ? ` · ${Number(hood.area_km2).toFixed(1)} km²` : ''}</span>
+        </div>
+        <Name className="pp-title">{hood.name}</Name>
+        <p className="pp-lede">
+          Homes on Cuna, how to get around, nearby public schools and hospitals, and what has sold, all from public records and Cuna’s own listings.
+        </p>
       </div>
 
-      <main style={{ maxWidth: '680px', margin: '0 auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div>
-          <div style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>{hood.borough}{hood.area_km2 ? ` · ${Number(hood.area_km2).toFixed(1)} km²` : ''}</div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '34px', fontWeight: 600, margin: '2px 0 0', lineHeight: 1.05 }}>{hood.name}</h1>
-          <p style={{ fontSize: '14px', color: 'var(--charcoal-soft)', lineHeight: 1.6, margin: '10px 0 0' }}>
-            Homes on Cuna, how to get around, nearby public schools and hospitals, and what has sold, all from public records and Cuna’s own listings.
-          </p>
+      <NeighborhoodWriteup slug={hood.slug} />
+
+      <section className="pp-section" aria-labelledby="hood-now">
+        <div className="pp-section-head">
+          <h2 className="pp-h2" id="hood-now"><Home size={19} aria-hidden="true" />On Cuna now</h2>
+          {ready(listings) && <span className="pp-count">{summary.count} {summary.count === 1 ? 'home' : 'homes'}</span>}
         </div>
+        {listings === null ? (
+          <ListingListSkeleton count={4} size="compact" layout="grid" />
+        ) : listings === FAILED ? (
+          <Card><InlineError text="Cuna's listings here did not load." onRetry={retry} /></Card>
+        ) : rows.length === 0 ? (
+          <Card>
+            <EmptyState icon={Home} tone="quiet" compact title={`Nothing in ${hood.name} right now`}
+              text={next.renter ? 'Save a search in Browse and you will hear first when a home is listed here.' : 'No home here is on Cuna at the moment. Other neighborhoods have some.'}>
+              {next.renter
+                ? <Link to={ROUTES.browse} className="btn-secondary">Go to Browse</Link>
+                : <Link to={ROUTES.neighborhoods} className="btn-secondary">All neighborhoods</Link>}
+            </EmptyState>
+          </Card>
+        ) : (
+          <>
+            {(summary.rent_median || summary.sale_median) && (
+              <dl className="pp-stats pp-stats-plain">
+                {summary.rent_median ? <div className="pp-stat"><dt>Median asking rent ({summary.rent} rentals)</dt><dd>{money(summary.rent_median)}/mo</dd></div> : null}
+                {summary.sale_median ? <div className="pp-stat"><dt>Median asking price ({summary.sale} for sale)</dt><dd>{money(summary.sale_median)}</dd></div> : null}
+              </dl>
+            )}
+            <HomesGrid listings={rows.slice(0, SHOWN)} saves={saves} />
+            {rows.length > SHOWN && next.renter && <p><Link to={ROUTES.browse} className="btn-secondary">See all {rows.length} in Browse</Link></p>}
+            {rows.length > SHOWN && next.signedOut && <p><Link to={BROWSE_AFTER_SIGN_IN} className="btn-secondary">Sign in to see all {rows.length}</Link></p>}
+          </>
+        )}
+        <p className="pp-source">Source: Cuna listings marked Active or In contract, read live.</p>
+      </section>
 
-        <NeighborhoodWriteup slug={hood.slug} />
-
-        <Section title={`On Cuna now${listings ? ` (${summary.count})` : ''}`} source="Cuna listings marked Active or In contract, read live.">
-          {listings === null ? <Loading /> : listings.length === 0 ? (
-            <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>Nothing in {hood.name} is listed on Cuna right now. <Link to="/feed" style={{ color: 'var(--terracotta)' }}>Save a search</Link> and you will hear first.</p>
+      <div className="pp-cols">
+        <Part icon={TrainFront} title="Subway" count={ready(stations) && stations.length ? stations.length : undefined}
+          source="MTA subway stations (NYC Open Data 39hk-dx4f), stations inside the neighborhood boundary.">
+          {stations === null ? <LinesSkeleton /> : stations === FAILED ? <InlineError text="The subway stations did not load." onRetry={retry} /> : stations.length === 0 ? (
+            <p className="pp-muted">No subway station inside {hood.name}. The nearest ones show on each listing page.</p>
           ) : (
-            <>
-              {(summary.rent_median || summary.sale_median) && (
-                <p style={{ fontSize: '13px', color: 'var(--charcoal-soft)', margin: '0 0 10px' }}>
-                  {summary.rent_median ? `Median asking rent ${money(summary.rent_median)}/mo (${summary.rent} rentals). ` : ''}
-                  {summary.sale_median ? `Median asking price ${money(summary.sale_median)} (${summary.sale} for sale).` : ''}
-                </p>
-              )}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px' }}>
-                {listings.slice(0, 12).map(l => (
-                  <Link key={l.id} to={'/listing/' + l.id} style={{ textDecoration: 'none', color: 'inherit' }}>
-                    <div style={{ height: '96px', borderRadius: '10px', background: 'var(--sand-dark)', overflow: 'hidden' }}>
-                      {l.photos?.[0] && <img src={l.photos[0]} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-                    </div>
-                    <div style={{ fontFamily: 'var(--font-display)', fontSize: '17px', fontWeight: 600, color: 'var(--terracotta)', marginTop: '6px' }}>{priceText(l)}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--charcoal-soft)', display: 'flex', gap: '8px' }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}><BedDouble size={11} /> {l.bedrooms}</span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}><Bath size={11} /> {l.bathrooms}</span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-              {listings.length > 12 && <Link to="/feed" style={{ fontSize: '13px', color: 'var(--terracotta)', display: 'inline-block', marginTop: '10px' }}>See all {listings.length} in the feed</Link>}
-            </>
-          )}
-        </Section>
-
-        <Section icon={TrainFront} title="Subway" source="MTA subway stations (NYC Open Data 39hk-dx4f), stations inside the neighborhood boundary.">
-          {stations === null ? <Loading /> : stations.length === 0 ? (
-            <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>No subway station inside {hood.name}; the nearest ones show on each listing page.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <ul className="pp-stations">
               {stations.map(s => (
-                <div key={s.name} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px' }}>
-                  <div style={{ display: 'flex', gap: '3px' }}>
-                    {s.routes.map(r => (
-                      <span key={r} style={{ width: '20px', height: '20px', borderRadius: '50%', background: ROUTE_COLORS?.[r] || 'var(--charcoal)', color: 'white', fontSize: '11px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{r}</span>
-                    ))}
-                  </div>
+                <li key={s.name} className="pp-station">
+                  <SubwayRoutes routes={s.routes} max={12} />
                   <span>{s.name}</span>
-                  {s.ada && <span className="tag" style={{ fontSize: '10px' }}>Accessible</span>}
-                </div>
+                  {s.ada && <Badge>Accessible</Badge>}
+                </li>
               ))}
-            </div>
-          )}
-        </Section>
-
-        <Section icon={School} title="Public schools" source="NYC Department of Education school locations (NYC Open Data wg9x-4ke6). Names, grades and addresses only.">
-          {schools === null ? <Loading /> : schools.length === 0 ? (
-            <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>No public school building inside this boundary.</p>
-          ) : (
-            <ul style={{ margin: 0, padding: '0 0 0 18px', fontSize: '14px', lineHeight: 1.7 }}>
-              {schools.map(s => <li key={s.name + s.address}>{s.name}{s.grades ? <span style={{ color: 'var(--warm-gray)' }}> · grades {s.grades}</span> : null}{s.address ? <span style={{ color: 'var(--warm-gray)' }}> · {s.address}</span> : null}</li>)}
             </ul>
           )}
-        </Section>
+        </Part>
 
-        <Section icon={HeartPulse} title="Hospitals" source="New York State Department of Health facility list (health.data.ny.gov vn5v-hh5r), hospitals inside the boundary.">
-          {hospitals === null ? <Loading /> : hospitals.length === 0 ? (
-            <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>No hospital inside this boundary.</p>
+        <Part icon={Landmark} title="Recorded sales, last 12 months"
+          source="NYC Department of Finance Rolling Sales (NYC Open Data usep-8jbt), by the Department’s own neighborhood names; shown with 10 or more sales.">
+          {dof === null ? <LinesSkeleton /> : dof === FAILED ? <InlineError text="The recorded sales did not load." onRetry={retry} /> : dof.length === 0 ? (
+            <p className="pp-muted">Fewer than {MIN_RECORDS} recorded sales matched this neighborhood’s name. See the <Link to={ROUTES.market} className="pp-link">Market page</Link> for the borough.</p>
           ) : (
-            <ul style={{ margin: 0, padding: '0 0 0 18px', fontSize: '14px', lineHeight: 1.7 }}>
-              {hospitals.map(h => <li key={h.name}>{h.name}{h.address ? <span style={{ color: 'var(--warm-gray)' }}> · {h.address}</span> : null}</li>)}
-            </ul>
-          )}
-        </Section>
-
-        <Section title="Recorded sales, last 12 months" source="NYC Department of Finance Rolling Sales (NYC Open Data usep-8jbt), by the Department’s own neighborhood names; shown with 10 or more sales.">
-          {dof === null ? <Loading /> : dof.length === 0 ? (
-            <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>Fewer than {MIN_RECORDS} recorded sales matched this neighborhood’s name. See the <Link to="/market" style={{ color: 'var(--terracotta)' }}>Market page</Link> for the borough.</p>
-          ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <table className="pp-table">
+              <thead>
+                <tr><th scope="col">Kind of home</th><th scope="col">Median sale</th></tr>
+              </thead>
               <tbody>
                 {dof.map(r => (
-                  <tr key={r.neighborhood + r.group} style={{ borderTop: '1px solid var(--sand-dark)' }}>
-                    <td style={{ padding: '8px 6px' }}>{GROUP_LABELS[r.group]}<div style={{ fontSize: '10px', color: 'var(--warm-gray)' }}>{r.neighborhood}</div></td>
-                    <td style={{ padding: '8px 6px', textAlign: 'right', whiteSpace: 'nowrap' }}><strong>{money(r.median)}</strong><div style={{ fontSize: '10px', color: 'var(--warm-gray)' }}>{r.n} sales · to {r.latest}</div></td>
+                  <tr key={r.neighborhood + r.group}>
+                    <th scope="row">{GROUP_LABELS[r.group]}<span className="pp-cell-sub">{r.neighborhood}</span></th>
+                    <td><span className="pp-cell-main">{money(r.median)}</span><span className="pp-cell-sub">{r.n} sales · to {r.latest}</span></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-        </Section>
+        </Part>
 
-        <p style={{ fontSize: '11px', color: 'var(--warm-gray)', lineHeight: 1.6, textAlign: 'center' }}>
-          Cuna describes neighborhoods by what is there, never by who lives there. Every home on Cuna is offered in line with federal, New York State and New York City fair housing law.
-        </p>
-      </main>
-    </div>
+        <Part icon={School} title="Public schools" count={ready(schools) && schools.length ? schools.length : undefined}
+          source="NYC Department of Education school locations (NYC Open Data wg9x-4ke6). Names, grades and addresses only.">
+          {schools === null ? <LinesSkeleton lines={5} /> : schools === FAILED ? <InlineError text="The school list did not load." onRetry={retry} /> : schools.length === 0 ? (
+            <p className="pp-muted">No public school building inside this boundary.</p>
+          ) : (
+            <ul className="pp-places">
+              {schools.map(s => (
+                <li key={s.name + s.address}>
+                  {s.name}
+                  {(s.grades || s.address) && <span className="pp-places-sub">{[s.grades && `Grades ${s.grades}`, s.address].filter(Boolean).join(' · ')}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Part>
+
+        <Part icon={HeartPulse} title="Hospitals" count={ready(hospitals) && hospitals.length ? hospitals.length : undefined}
+          source="New York State Department of Health facility list (health.data.ny.gov vn5v-hh5r), hospitals inside the boundary.">
+          {hospitals === null ? <LinesSkeleton /> : hospitals === FAILED ? <InlineError text="The hospital list did not load." onRetry={retry} /> : hospitals.length === 0 ? (
+            <p className="pp-muted">No hospital inside this boundary.</p>
+          ) : (
+            <ul className="pp-places">
+              {hospitals.map(h => (
+                <li key={h.name}>{h.name}{h.address && <span className="pp-places-sub">{h.address}</span>}</li>
+              ))}
+            </ul>
+          )}
+        </Part>
+      </div>
+
+      <p className="pp-note">
+        Cuna describes neighborhoods by what is there, never by who lives there. Every home on Cuna is offered in line with federal, New York State and New York City fair housing law.
+      </p>
+    </PublicPage>
   )
 }

@@ -1,7 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useShell } from '../components/shell'
+import { Button } from '../components/ui'
+import PublicPage from '../components/public/PublicPage'
+import { plain } from '../components/public/plain'
 import { supabase } from '../lib/supabase'
 import {
   getVisibleQuestions,
@@ -27,6 +31,19 @@ export default function NewToNY() {
   const [saved, setSaved] = useState(null)
   const [savedToAccount, setSavedToAccount] = useState(null)
   const advanceTimer = useRef(null)
+  // Inside the app shell the PageHeader holds the page's one <h1>, so the
+  // opening line is an <h2> there and the <h1> for a signed-out visitor.
+  const { chrome } = useShell()
+  const IntroHeading = chrome ? 'h2' : 'h1'
+  // Each new question takes keyboard focus, so a keyboard or screen-reader
+  // user is not left on a button that has gone (single answers move on by
+  // themselves). Not on the first draw: only when the step changes.
+  const promptRef = useRef(null)
+  const lastStep = useRef(INTRO)
+  useEffect(() => {
+    if (step !== lastStep.current && step !== INTRO) promptRef.current?.focus({ preventScroll: false })
+    lastStep.current = step
+  }, [step])
 
   // Which user's saved answers have already been loaded, and whether this
   // visitor has started answering. Refs, not state: both are read inside an
@@ -50,7 +67,7 @@ export default function NewToNY() {
 
   // Load the renter's saved answers exactly ONCE per user. This effect calls
   // setSavedToAccount(), and AuthContext hands down a NEW profile object on
-  // every auth event — a token refresh included — so without the identity guard
+  // every auth event (a token refresh included), so without the identity guard
   // it would re-run and could offer stale answers over ones already in progress.
   // The deps array is not the guard; the refs are.
   useEffect(() => {
@@ -83,7 +100,7 @@ export default function NewToNY() {
       // Release the one-shot guard on teardown. React StrictMode mounts, tears
       // down and remounts in development: without this the first run would claim
       // the guard, the cleanup would cancel its fetch, and the real mount would
-      // short-circuit — so the saved answers never arrived. Cleanup otherwise
+      // short-circuit, so the saved answers never arrived. Cleanup otherwise
       // only fires when user or role genuinely changed, where refetching is right.
       if (loadedSavedForUser.current === user.id) loadedSavedForUser.current = null
     }
@@ -181,223 +198,107 @@ export default function NewToNY() {
   const selected = question ? answers[question.id] : undefined
   const canContinue = question ? isAnswered(question, answers) : false
 
-  return (
-    <div style={{
-      minHeight: '100dvh',
-      display: 'flex',
-      flexDirection: 'column',
-      background: 'linear-gradient(160deg, #F5F0E8 0%, #EDE6D6 100%)',
-    }}>
-      <header style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '20px 24px', gap: '12px',
-      }}>
-        <Link to="/" style={{
-          fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600,
-          color: 'var(--terracotta)',
-        }}>
-          cuna
-        </Link>
-        {question && (
-          <span style={{ fontSize: '13px', color: 'var(--warm-gray)' }}>
-            {answers.tenure ? `${step + 1} of ${visible.length}` : `Question ${step + 1}`}
-          </span>
-        )}
-      </header>
+  const helper = question ? getHelper(question, answers) : null
 
-      {question && (
-        <div style={{ padding: '0 24px' }}>
-          <div style={{
-            height: '4px', borderRadius: '2px', background: 'var(--sand-dark)', overflow: 'hidden',
-          }}>
-            <div style={{
-              width: `${((step + 1) / visible.length) * 100}%`,
-              height: '100%', background: 'var(--terracotta)', transition: 'width 0.3s ease',
-            }} />
+  return (
+    <PublicPage title="Find your neighborhood" heading={false} foot={false} className="pp-quiz" mainClassName="pp-quiz-main">
+      {step === INTRO ? (
+        <div className="pp-quiz-intro">
+          <IntroHeading className="pp-quiz-title">
+            Looking in New York?<br />Find your neighborhood.
+          </IntroHeading>
+          <p className="pp-sub">
+            Rent or buy, new to the city or not. Tell us how you want to live and we'll show you the neighborhoods that fit.
+          </p>
+
+          <div className="pp-quiz-actions">
+            {saved ? (
+              <>
+                <Button onClick={resume}>Continue where you left off</Button>
+                <Button variant="text" onClick={startFresh}>Start over</Button>
+              </>
+            ) : savedToAccount ? (
+              <>
+                <Button onClick={useAccountAnswers}>Use your saved answers</Button>
+                <Button variant="text" onClick={startFresh}>Start over</Button>
+              </>
+            ) : (
+              <Button onClick={() => setStep(0)}>Start</Button>
+            )}
           </div>
         </div>
-      )}
+      ) : (
+        <>
+          {!chrome && <h1 className="sr-only">Find your neighborhood</h1>}
+          <div className="pp-quiz-meta">
+            <progress className="pp-progress" value={step + 1} max={visible.length} aria-label="How far along you are" />
+          </div>
+          <div className="pp-quiz-meta" aria-live="polite">
+            <span>{answers.tenure ? `Question ${step + 1} of ${visible.length}` : `Question ${step + 1}`}</span>
+            {question.type === 'multi' && <span>Pick any that fit</span>}
+          </div>
 
-      <main style={{
-        flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center',
-        padding: '32px 24px 48px',
-      }}>
-        <div style={{ width: '100%', maxWidth: '520px', margin: '0 auto' }}>
+          <div className="pp-quiz-q">
+            <h2 className="pp-quiz-prompt" id="quiz-prompt" tabIndex={-1} ref={promptRef}>{plain(question.prompt)}</h2>
+            {helper && <p className="pp-quiz-helper" id="quiz-helper">{plain(helper)}</p>}
 
-          {step === INTRO ? (
-            <div style={{ textAlign: 'center' }}>
-              <h1 style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(34px, 7.5vw, 54px)',
-                fontWeight: 500, lineHeight: 1.08,
-                color: 'var(--charcoal)', marginBottom: '20px',
-              }}>
-                Looking in New York?<br />Find your neighborhood.
-              </h1>
-              <p style={{
-                fontSize: '17px', color: 'var(--warm-gray)', lineHeight: 1.6,
-                maxWidth: '460px', margin: '0 auto 36px', fontWeight: 300,
-              }}>
-                Rent or buy, new to the city or not. Tell us how you want to live and we'll show you the neighborhoods that fit.
-              </p>
-
-              {saved ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
-                  <button
-                    className="btn-primary"
-                    style={{ fontSize: '17px', padding: '16px 40px' }}
-                    onClick={resume}
-                  >
-                    Continue where you left off
-                  </button>
-                  <button className="btn-ghost" onClick={startFresh}>
-                    Start over
-                  </button>
-                </div>
-              ) : savedToAccount ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
-                  <button
-                    className="btn-primary"
-                    style={{ fontSize: '17px', padding: '16px 40px' }}
-                    onClick={useAccountAnswers}
-                  >
-                    Use your saved answers
-                  </button>
-                  <button className="btn-ghost" onClick={startFresh}>
-                    Start over
-                  </button>
-                </div>
-              ) : (
-                <button
-                  className="btn-primary"
-                  style={{ fontSize: '17px', padding: '16px 40px' }}
-                  onClick={() => setStep(0)}
-                >
-                  Start
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              <h2 style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(28px, 6vw, 38px)',
-                fontWeight: 500, lineHeight: 1.15,
-                color: 'var(--charcoal)', marginBottom: '8px',
-              }}>
-                {question.prompt}
-              </h2>
-              {getHelper(question, answers) && (
-                <p style={{ fontSize: '15px', color: 'var(--warm-gray)', marginBottom: '24px', lineHeight: 1.5 }}>
-                  {getHelper(question, answers)}
-                </p>
-              )}
-              <div style={{ height: getHelper(question, answers) ? 0 : '24px' }} />
-
-              {question.type === 'matrix' ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                  {question.rows.map(row => (
-                    <div key={row.id}>
-                      <div style={{
-                        fontSize: '15px', fontWeight: 500, color: 'var(--charcoal)', marginBottom: '8px',
-                      }}>
-                        {row.label}
-                      </div>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        {question.options.map(option => {
-                          const on = (answers[question.id] || {})[row.id] === option.id
-                          return (
-                            <button
-                              key={option.id}
-                              aria-pressed={on}
-                              onClick={() => setMatrixRow(question, row.id, option.id)}
-                              style={{
-                                flex: 1, padding: '10px 4px', borderRadius: '10px',
-                                fontSize: '13px', fontWeight: on ? 600 : 400,
-                                border: `1.5px solid ${on ? 'var(--terracotta)' : 'var(--sand-dark)'}`,
-                                background: on ? 'rgba(196,113,74,0.08)' : 'var(--white)',
-                                color: on ? 'var(--terracotta)' : 'var(--charcoal-soft)',
-                              }}
-                            >
-                              {option.label}
-                            </button>
-                          )
-                        })}
-                      </div>
+            {question.type === 'matrix' ? (
+              <div className="pp-matrix">
+                {question.rows.map(row => (
+                  <div key={row.id} className="pp-matrix-row" role="group" aria-labelledby={'quiz-row-' + row.id}>
+                    <div className="pp-matrix-label" id={'quiz-row-' + row.id}>{plain(row.label)}</div>
+                    <div className="pp-matrix-opts">
+                      {question.options.map(option => {
+                        const on = (answers[question.id] || {})[row.id] === option.id
+                        return (
+                          <button
+                            key={option.id} type="button" className="pp-matrix-opt"
+                            aria-pressed={on}
+                            onClick={() => setMatrixRow(question, row.id, option.id)}
+                          >
+                            {plain(option.label)}
+                          </button>
+                        )
+                      })}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {getOptions(question, answers).map(option => {
-                    const on = question.type === 'multi'
-                      ? Array.isArray(selected) && selected.includes(option.id)
-                      : (selected && typeof selected === 'object' ? selected.id : selected) === option.id
-                    return (
-                      <button
-                        key={option.id}
-                        aria-pressed={on}
-                        onClick={() =>
-                          question.type === 'multi'
-                            ? toggleMulti(question, option)
-                            : handleSingle(question, option)
-                        }
-                        style={{
-                          width: '100%', textAlign: 'left',
-                          padding: '16px 18px', borderRadius: 'var(--radius-sm)',
-                          border: `1.5px solid ${on ? 'var(--terracotta)' : 'var(--sand-dark)'}`,
-                          background: on ? 'rgba(196,113,74,0.08)' : 'var(--white)',
-                          boxShadow: 'var(--shadow-sm)',
-                        }}
-                      >
-                        <span style={{
-                          display: 'block', fontSize: '16px', fontWeight: on ? 600 : 400,
-                          color: on ? 'var(--terracotta)' : 'var(--charcoal)',
-                        }}>
-                          {option.label}
-                        </span>
-                        {option.helper && (
-                          <span style={{
-                            display: 'block', marginTop: '4px',
-                            fontSize: '13px', lineHeight: 1.45, color: 'var(--warm-gray)',
-                          }}>
-                            {option.helper}
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                gap: '12px', marginTop: '28px',
-              }}>
-                <button
-                  className="btn-ghost"
-                  onClick={goBack}
-                  style={{ display: 'flex', alignItems: 'center', gap: '4px', paddingLeft: '10px' }}
-                >
-                  <ChevronLeft size={16} />
-                  Back
-                </button>
-
-                {question.type !== 'single' && (
-                  <button
-                    className="btn-primary"
-                    onClick={() => advance(answers)}
-                    disabled={!canContinue}
-                    style={{ opacity: canContinue ? 1 : 0.5, cursor: canContinue ? 'pointer' : 'default' }}
-                  >
-                    {step === visible.length - 1 ? 'See neighborhoods' : 'Next'}
-                  </button>
-                )}
+                  </div>
+                ))}
               </div>
-            </>
-          )}
-        </div>
-      </main>
-    </div>
+            ) : (
+              <div className="pp-options" role="group" aria-labelledby="quiz-prompt" aria-describedby={helper ? 'quiz-helper' : undefined}>
+                {getOptions(question, answers).map(option => {
+                  const on = question.type === 'multi'
+                    ? Array.isArray(selected) && selected.includes(option.id)
+                    : (selected && typeof selected === 'object' ? selected.id : selected) === option.id
+                  return (
+                    <button
+                      key={option.id} type="button" className="pp-option"
+                      aria-pressed={on}
+                      onClick={() =>
+                        question.type === 'multi'
+                          ? toggleMulti(question, option)
+                          : handleSingle(question, option)
+                      }
+                    >
+                      <span className="pp-option-label">{plain(option.label)}</span>
+                      {option.helper && <span className="pp-option-helper">{plain(option.helper)}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="pp-quiz-nav">
+            <Button variant="text" icon={ChevronLeft} onClick={goBack}>Back</Button>
+            {question.type !== 'single' && (
+              <Button onClick={() => advance(answers)} disabled={!canContinue}>
+                {step === visible.length - 1 ? 'See neighborhoods' : 'Next'}
+              </Button>
+            )}
+          </div>
+        </>
+      )}
+    </PublicPage>
   )
 }

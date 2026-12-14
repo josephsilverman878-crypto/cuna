@@ -1,30 +1,19 @@
-import { useNavigate } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
-import BottomNav from '../components/BottomNav'
 import LeadInbox from '../components/LeadInbox'
+import PageHeader from '../components/shell/PageHeader'
+import { useShell } from '../components/shell/ShellContext'
+import { DEST } from '../lib/nav'
+import '../styles/pages/poster.css'
 
 // /leads: the poster's lead inbox on its own page (the dashboard shows the
-// same list in its Requests tab).
+// same list, shortened, in its Leads tab).
 export default function Leads() {
-  const navigate = useNavigate()
+  const { side } = useShell()
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '100px' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)', padding: '16px 24px',
-        position: 'sticky', top: 0, zIndex: 50, display: 'flex', alignItems: 'center', gap: '16px',
-      }}>
-        <button onClick={() => navigate('/dashboard')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex' }}>
-          <ChevronLeft size={24} />
-        </button>
-        <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, margin: 0 }}>Leads</h1>
-          <div style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>Tour requests and questions on your listings</div>
-        </div>
-      </div>
-      <div style={{ maxWidth: '640px', margin: '0 auto', padding: '20px 24px' }}>
+    <div className="pd-page">
+      <PageHeader title={DEST.leads.label} subtitle="Tour requests and questions on your listings" back={!side} fallback={DEST.dashboard.path} />
+      <div className="pd-body pd-body-wide">
         <LeadInbox />
       </div>
-      <BottomNav />
     </div>
   )
 }
