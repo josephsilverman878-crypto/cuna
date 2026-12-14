@@ -14,7 +14,8 @@
 //                          posters only
 // The chat gives a poster the posting tools and everyone else the search
 // and save tools (toolsFor()), so the "For agents and owners" group is for
-// posters only, and a prompt marked `seeker` is left out for a poster.
+// posters only, and a prompt marked `seeker` is left out for a poster (the
+// whole "Tours and alerts" group, since every prompt in it is one).
 //
 // Rules: under 80 characters, no two the same, nothing about who lives
 // anywhere or who a home suits. A prompt ending in "\n" fills the message
@@ -33,24 +34,16 @@ export const PROMPT_GROUPS = [
       { text: '2 bed under $4,000 near the L' },
       { text: 'Rentals that allow cats and have a dishwasher' },
       { text: 'Homes for sale under $800,000 in Brooklyn' },
-      { text: 'Tell me when a 1 bed under $3,200 in Astoria is posted', seeker: true },
+      { text: 'Where can I rent a studio for under $2,500?' },
     ],
   },
   {
-    id: 'learn', label: 'Learn a neighborhood', icon: 'pin',
+    id: 'explore', label: 'Explore neighborhoods', icon: 'pin',
     prompts: [
       { text: 'What do one-bedrooms rent for in Astoria?' },
-      { text: 'Which neighborhoods have the G train?' },
       { text: 'Which subway lines run through Bushwick?' },
-      { text: 'What have homes sold for in Park Slope?' },
-    ],
-  },
-  {
-    id: 'compare', label: 'Compare and decide', icon: 'scale',
-    prompts: [
       { text: 'Compare Astoria and Park Slope for renting a one-bedroom' },
-      { text: 'Which neighborhoods fit a $3,500 budget and a Midtown commute?' },
-      { text: 'Compare Williamsburg and Long Island City for a 2 bed rental' },
+      { text: 'What have homes sold for in Park Slope?' },
     ],
   },
   {
@@ -58,7 +51,18 @@ export const PROMPT_GROUPS = [
     prompts: [
       { text: "I'm new to New York, where should I look?" },
       { text: 'I start a job near Grand Central. Where should I look?' },
-      { text: 'Where can I rent a studio for under $2,500?' },
+      { text: 'Which neighborhoods fit a $3,500 budget and a Midtown commute?' },
+    ],
+  },
+  {
+    // propose_action: a tour request and a saved search are cards the
+    // person confirms. The chat has no tool that writes a message to an
+    // agent, so this group does not offer one.
+    id: 'tours', label: 'Tours and alerts', icon: 'calendar',
+    prompts: [
+      { text: 'Show me 2 beds in Bushwick and help me request a tour', seeker: true },
+      { text: 'Tell me when a 1 bed under $3,200 in Astoria is posted', seeker: true },
+      { text: 'Save a search for studios under $2,500 in Harlem', seeker: true },
     ],
   },
   {
@@ -75,9 +79,9 @@ export const PROMPT_GROUPS = [
 export const PROMPTS_LABEL = 'Things to ask'
 export const MORE_LINK = { to: '/what-cuna-does', label: 'What can Cuna do?' }
 
-// The groups one person sees, in order. A poster gets their own group
-// first, then the others without the prompts only a renter can use.
-// Everyone else gets the four search groups.
+// The groups one person sees, in order: four each. A poster gets their
+// own group first, then the three search groups. Everyone else gets the
+// three search groups and "Tours and alerts".
 export function groupsFor(role) {
   const poster = role === 'poster'
   const list = PROMPT_GROUPS
@@ -89,6 +93,18 @@ export function groupsFor(role) {
 
 export function defaultGroup(role) {
   return groupsFor(role)[0]?.id || null
+}
+
+// The tabs are one row: Left and Right move along it and wrap, Home and
+// End jump to the ends. Returns the tab to move to, or null for a key the
+// tabs leave alone (Up and Down still scroll the page).
+export function tabForKey(key, index, count) {
+  if (!(count > 0)) return null
+  if (key === 'ArrowRight') return (index + 1) % count
+  if (key === 'ArrowLeft') return (index - 1 + count) % count
+  if (key === 'Home') return 0
+  if (key === 'End') return count - 1
+  return null
 }
 
 // "Fill a listing from my notes:\n" reads "Fill a listing from my notes…".

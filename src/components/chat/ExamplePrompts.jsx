@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, MapPin, Scale, Compass, Building2, ArrowRight } from 'lucide-react'
-import { groupsFor, defaultGroup, promptLabel, PROMPTS_LABEL, MORE_LINK } from '../../lib/examplePrompts'
+import { Search, MapPin, Compass, CalendarCheck, Building2, ArrowRight } from 'lucide-react'
+import { groupsFor, defaultGroup, tabForKey, promptLabel, PROMPTS_LABEL, MORE_LINK } from '../../lib/examplePrompts'
 import { WHAT_CUNA_DOES_READY } from '../../lib/nav'
 import '../../styles/example-prompts.css'
 
@@ -18,7 +18,7 @@ import '../../styles/example-prompts.css'
 //   moreLink  false leaves out the "What can Cuna do?" link (it also stays
 //             away until that page exists: WHAT_CUNA_DOES_READY in nav.js)
 //   onNavigate  called when that link is pressed (the side panel closes itself)
-const ICONS = { search: Search, pin: MapPin, scale: Scale, compass: Compass, building: Building2 }
+const ICONS = { search: Search, pin: MapPin, compass: Compass, calendar: CalendarCheck, building: Building2 }
 
 export default function ExamplePrompts({ onPick, role = 'visitor', disabled = false, moreLink = true, onNavigate, className = '' }) {
   const groups = groupsFor(role)
@@ -36,16 +36,14 @@ export default function ExamplePrompts({ onPick, role = 'visitor', disabled = fa
   const tabId = (g) => `${uid}-tab-${g.id}`
   const panelId = `${uid}-panel`
 
-  const go = (i) => {
-    const g = groups[(i + groups.length) % groups.length]
-    setPicked(g.id)
-    tabs.current[(i + groups.length) % groups.length]?.focus()
-  }
+  // Left, Right, Home and End move along the row of tabs. Any other key,
+  // Up and Down included, is left alone, so it still scrolls the page.
   const onKeyDown = (e, i) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); go(i + 1) }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); go(i - 1) }
-    else if (e.key === 'Home') { e.preventDefault(); go(0) }
-    else if (e.key === 'End') { e.preventDefault(); go(groups.length - 1) }
+    const to = tabForKey(e.key, i, groups.length)
+    if (to === null) return
+    e.preventDefault()
+    setPicked(groups[to].id)
+    tabs.current[to]?.focus()
   }
 
   return (

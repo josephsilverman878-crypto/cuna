@@ -21,13 +21,19 @@
 //           in "\n" fills the message box instead of sending (the person
 //           has to add to it), the same rule ChatView.pick() follows.
 //   link    { to, label, open } a screen to open. `open: true` means anyone
-//           can open it; otherwise it is shown only to the signed-in people
-//           the group is for (a renter's screens send a poster away).
+//           can open it. A renter's screen without it is also shown to a
+//           signed-out visitor (the screen asks them to sign in and then
+//           brings them back), but never to a poster, who would be sent
+//           away. A poster's screen is shown to a poster only.
 //   flag    the browser switch the item depends on: the name of an export
 //           of src/lib/ai.js or src/lib/messaging.js. The page hides the
 //           item while that switch is off.
 //   needs   one more condition the page works out for itself (NEEDS below),
 //           for the few things no single switch decides.
+//
+// Every card has something to press for the person it is written for: a
+// prompt, a link, or both (tests/what-cuna-does.test.mjs checks it). The
+// one exception is "Checked once", which describes a step and opens nothing.
 
 export const PAGE = {
   path: '/what-cuna-does',
@@ -39,9 +45,19 @@ export const PAGE = {
   intro: 'Cuna is your AI home-finder for New York City. Tell it what you want and it does the looking. Here is everything it can help with.',
   // The chat is off: nothing here promises a conversation.
   introClassic: 'Cuna is your AI home-finder for New York City. Here is everything it can help with.',
+  // Every AI switch is off (the kill switch): the page does not say "AI".
+  descriptionPlain: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings for free.',
+  eyebrowPlain: 'Your home-finder',
+  introPlain: 'Cuna is your home-finder for New York City. Here is everything it can help with.',
   tryLabel: 'Try it',
   limitsTitle: 'Good to know',
   limitsText: 'A few honest limits, so nothing surprises you.',
+}
+
+// The words at the top of the page, by what is switched on.
+export function pageCopy({ aiOn = false, chatOn = false } = {}) {
+  if (!aiOn) return { title: PAGE.title, description: PAGE.descriptionPlain, eyebrow: PAGE.eyebrowPlain, intro: PAGE.introPlain }
+  return { title: PAGE.title, description: PAGE.description, eyebrow: PAGE.eyebrow, intro: chatOn ? PAGE.intro : PAGE.introClassic }
 }
 
 // The extra conditions an item can name in `needs`. The page supplies each
@@ -49,7 +65,11 @@ export const PAGE = {
 //   maps         the map can be shown (mapsEnabled() in src/lib/mapbox.js)
 //   posterTools  Fill from notes and the listing checkup are reachable: the
 //                chat is on, or the 'poster' AI feature is (aiFeature('poster'))
-export const NEEDS = ['maps', 'posterTools']
+//   webSearch    the chat may look on the web. The server decides that
+//                (AI_WEB_SEARCH_ENABLED) and the browser cannot see it, so
+//                this is true only once src/lib/ai.js exports
+//                WEB_SEARCH_ENABLED as true. Until then the card is hidden.
+export const NEEDS = ['maps', 'posterTools', 'webSearch']
 
 export const GROUPS = [
   {
@@ -67,10 +87,11 @@ export const GROUPS = [
       },
       {
         // api/_chat-tools.js: web_search and show_web_listings. The server
-        // decides (AI_WEB_SEARCH_ENABLED), so the sentence says "can".
-        id: 'web', icon: 'globe', flag: 'CHAT_ENABLED',
+        // decides (AI_WEB_SEARCH_ENABLED): see `webSearch` in NEEDS.
+        id: 'web', icon: 'globe', flag: 'CHAT_ENABLED', needs: 'webSearch',
         title: 'Look beyond Cuna',
         text: 'When Cuna has no match, it can look on the web and show what it finds as link cards.',
+        prompt: 'Studio under $2,400 in Inwood, and look on the web if Cuna has none',
       },
       {
         // api/_chat-tools.js: neighborhood_facts with criteria.
@@ -100,6 +121,7 @@ export const GROUPS = [
         id: 'listing', icon: 'home', flag: 'CHAT_ENABLED',
         title: 'Ask about a listing',
         text: 'Open a home on Cuna and ask about the price, the fees, pets or the subway. Cuna answers from what the listing says.',
+        link: { to: '/feed', label: 'Find a home to ask about' },
       },
       {
         // src/pages/Feed.jsx and src/components/FilterSheet.jsx: filters, Rent or Buy.
@@ -131,10 +153,13 @@ export const GROUPS = [
         link: { to: '/alerts', label: 'Open Alerts' },
       },
       {
-        // src/components/RequestTour.jsx and AskQuestion.jsx.
+        // src/components/RequestTour.jsx and AskQuestion.jsx; propose_action
+        // tour_request in the chat (a card the person confirms).
         id: 'tour', icon: 'calendar',
         title: 'Request a tour or ask a question',
-        text: 'Pick the times that work for you. Cuna sends your request to the agent of a Cuna listing, who replies to you directly.',
+        text: 'Pick the times that work for you. Cuna sends your request to the agent of a Cuna listing. Any reply comes from the agent.',
+        prompt: 'Show me 2 beds in Bushwick and help me request a tour',
+        link: { to: '/feed', label: 'Find a home to tour' },
       },
       {
         // src/lib/messaging.js, src/pages/Inbox.jsx.
@@ -171,6 +196,7 @@ export const GROUPS = [
         title: 'Fill a listing from your notes',
         text: 'Paste your notes and Cuna fills in the form with only what the notes say. Nothing is posted until you post it.',
         prompt: 'Fill a listing from my notes:\n',
+        link: { to: '/post-listing', label: 'Open the listing form' },
       },
       {
         // draft_description in the chat.
@@ -180,11 +206,13 @@ export const GROUPS = [
         prompt: 'Draft a description for a 2 bed, 1 bath rental in Astoria with a dishwasher',
       },
       {
-        // listing_checkup in the chat; src/lib/listingCheckup.js.
+        // listing_checkup in the chat; src/lib/listingCheckup.js. Without the
+        // chat it sits in the form of each listing (PostListing, EditListing).
         id: 'checkup', icon: 'check', flag: 'AI_ENABLED', needs: 'posterTools',
         title: 'Check a listing',
         text: 'Cuna points out what is missing or weak in one of your listings: photos, fees, price against the area, wording.',
         prompt: 'Check one of my listings',
+        link: { to: '/dashboard?tab=listings', label: 'Open your listings' },
       },
       {
         // posting_help in the chat (src/lib/helpContent.js and the posting rules).
@@ -208,10 +236,10 @@ export const GROUPS = [
         link: { to: '/inbox', label: 'Open Messages' },
       },
       {
-        // src/pages/Demand.jsx.
+        // src/pages/Demand.jsx: verified posters only.
         id: 'demand', icon: 'chart',
         title: 'See what people are looking for',
-        text: 'Counts of the searches people have saved on Cuna, by neighborhood, bedrooms and budget. Nothing says who is searching.',
+        text: 'Once your account is approved, see counts of the searches people have saved on Cuna, by neighborhood, bedrooms and budget. Nothing says who is searching.',
         link: { to: '/demand', label: 'Open Demand' },
       },
       {
@@ -227,7 +255,7 @@ export const GROUPS = [
 // Honest limits. `flag` works the same way as on an item.
 export const LIMITS = [
   { id: 'ai', flag: 'AI_ENABLED', text: 'Cuna is an AI and can be wrong. Check details before you rely on them.' },
-  { id: 'tours', text: 'Cuna does not schedule tours itself. It sends your request to the agent, and the agent confirms a time with you.' },
+  { id: 'tours', text: 'Cuna does not schedule tours itself. It sends your request to the agent. Setting a time is between you and the agent.' },
   { id: 'likes', text: 'A like is a private save. It does not contact anyone.' },
   { id: 'web', flag: 'CHAT_ENABLED', text: 'Homes found on the web are not verified by Cuna. Confirm a home is real and available, and never send money before you have seen it.' },
   { id: 'fees', text: 'Every Cuna listing discloses its fees, and there is no tenant-paid broker fee on Cuna listings.' },
@@ -241,8 +269,15 @@ export const POSTER_CTA = {
 }
 
 // The closing call to action, by who is looking.
-//   visitor / renter with the chat on, with it off, and a poster.
+//   visitor / renter with the chat on, with it off, a poster, and a
+//   signed-in person who has not finished their profile (one button: the
+//   sign-up pages would only send them back).
 export const CLOSING = {
+  unfinished: {
+    title: 'One more step',
+    text: 'Finish your profile to start using Cuna.',
+    primary: { to: '/profile', label: 'Finish your profile' },
+  },
   visitor: {
     title: 'Ready when you are',
     text: 'Tell Cuna what you are looking for. It is free for renters and buyers.',
@@ -276,6 +311,7 @@ export const CLOSING = {
 }
 
 export function closingFor(role, chatOn) {
+  if (role === 'unfinished') return CLOSING.unfinished
   if (role === 'poster') return CLOSING.poster
   if (role === 'renter') return chatOn ? CLOSING.renter : CLOSING.renterClassic
   return chatOn ? CLOSING.visitor : CLOSING.visitorClassic
@@ -303,7 +339,8 @@ export function limitsFor(flags = {}, needs = {}) {
 }
 
 // Is this group written for the person looking? A visitor (and a signed-in
-// person with no role yet) is treated as someone looking for a home.
+// person with no role yet, 'unfinished') is treated as someone looking for
+// a home.
 export function isAudience(group, role) {
   return group.audience === 'poster' ? role === 'poster' : role !== 'poster'
 }
@@ -315,12 +352,15 @@ export function showsPrompt(item, group, { role, chatOn } = {}) {
   return Boolean(item.prompt) && Boolean(chatOn) && isAudience(group, role)
 }
 
-// A link to a screen: public pages for everyone; the rest only for a
-// signed-in person of the group's kind.
+// A link to a screen. Public pages: everyone. A poster's screen: a poster.
+// A renter's screen: a renter, and a signed-out visitor too, because the
+// screen sends a visitor to sign in and then back (ProtectedRoute in
+// src/main.jsx). Not a poster, who would be sent away, and not someone who
+// still has to finish their profile.
 export function showsLink(item, group, { role } = {}) {
   if (!item.link) return false
   if (item.link.open) return true
-  return group.audience === 'poster' ? role === 'poster' : role === 'renter'
+  return group.audience === 'poster' ? role === 'poster' : role === 'renter' || role === 'visitor'
 }
 
 // "Fill a listing from my notes:\n" reads "Fill a listing from my notes…".
@@ -329,4 +369,20 @@ export function promptLabel(prompt) {
 }
 export function fillsOnly(prompt) {
   return String(prompt || '').endsWith('\n')
+}
+
+// What pressing an example does, given the conversation as it stands.
+//   fresh  start a new chat first. Only when a SAVED chat is open (it has
+//          an id, so it stays in the person's list). A chat that lives in
+//          this tab only is never cleared: the example is added to it, as
+//          the landing page's message box does. Never while an answer is
+//          being written, which starting a new chat would cut off.
+//   how    'send' it, or put it in the message box as a 'draft': a prompt
+//          the person has to add to, one pressed while an answer is being
+//          written, or one pressed when today's allowance is used up
+//          (ChatView.pick() follows the same rule).
+export function tryPlan(prompt, { busy = false, usedUp = false, chatId = null, count = 0 } = {}) {
+  const fresh = Boolean(chatId) && count > 0 && !busy
+  const how = fillsOnly(prompt) || busy || usedUp ? 'draft' : 'send'
+  return { fresh, how }
 }

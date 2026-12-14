@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Search, Globe, Scale, MapPin, Compass, Home, Map, SlidersHorizontal, Heart, BellRing, CalendarCheck, MessageCircle, BarChart3,
@@ -6,13 +6,14 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
-import { AI_ENABLED, CHAT_ENABLED, aiFeature } from '../lib/ai'
+import * as ai from '../lib/ai'
 import { mapsEnabled } from '../lib/mapbox'
-import { MESSAGING_ON, REPLY_BY_EMAIL_ON } from '../lib/messaging'
+import { MESSAGING_ON } from '../lib/messaging'
 import { ROUTES } from '../lib/nav'
 import {
-  PAGE, POSTER_CTA, groupsFor, limitsFor, closingFor, isAudience, showsPrompt, showsLink, promptLabel, fillsOnly,
+  PAGE, POSTER_CTA, pageCopy, groupsFor, limitsFor, closingFor, isAudience, showsPrompt, showsLink, promptLabel, tryPlan,
 } from '../lib/capabilities'
+import { useUsage } from '../components/chat/UsageRing'
 import PageHeader from '../components/shell/PageHeader'
 import PublicHeader from '../components/shell/PublicHeader'
 import { useShell } from '../components/shell/ShellContext'
@@ -24,6 +25,10 @@ import '../styles/what-cuna-does.css'
 // header. Everything on it comes from src/lib/capabilities.js; this file
 // only draws it, hides what is switched off, and starts a chat when an
 // example is pressed.
+// Every switch src/lib/ai.js has today, by name (a copy, so that asking
+// for one it does not have yet is simply undefined).
+const SWITCHES = { ...ai }
+const { AI_ENABLED, CHAT_ENABLED, aiFeature } = SWITCHES
 const ICONS = {
   search: Search, globe: Globe, scale: Scale, pin: MapPin, compass: Compass, home: Home, map: Map, list: SlidersHorizontal, heart: Heart,
   bell: BellRing, calendar: CalendarCheck, message: MessageCircle, chart: BarChart3, plus: PlusCircle, file: FileText,
@@ -31,9 +36,13 @@ const ICONS = {
 }
 
 // The switches the items name, as they are in this build.
-const FLAGS = { AI_ENABLED, CHAT_ENABLED, MESSAGING_ON, REPLY_BY_EMAIL_ON }
+const FLAGS = { AI_ENABLED, CHAT_ENABLED, MESSAGING_ON }
 // The conditions no single switch decides (NEEDS in capabilities.js).
-const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster') }
+// webSearch: the server decides whether the chat may look on the web, and
+// the browser cannot see that. It counts as on only once src/lib/ai.js
+// exports WEB_SEARCH_ENABLED as true; until then it is off and the card
+// that promises it stays hidden.
+const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster'), webSearch: CHAT_ENABLED && SWITCHES.WEB_SEARCH_ENABLED === true }
 
 // The page's own title and description while it is open; the ones the site
 // came with are put back on the way out.
@@ -63,24 +72,48 @@ export default function WhatCunaDoes() {
   const { user, profile } = useAuth()
   const chat = useChat()
   const navigate = useNavigate()
-  usePageMeta(PAGE.title, PAGE.description)
+  const usage = useUsage()
+  const [pending, setPending] = useState(null)
 
   const chatOn = Boolean(chat?.enabled) && CHAT_ENABLED
-  const role = profile?.role === 'poster' ? 'poster' : profile?.role === 'renter' ? 'renter' : 'visitor'
+  // 'unfinished': signed in, but the profile is not filled in yet.
+  const role = profile?.role === 'poster' ? 'poster' : profile?.role === 'renter' ? 'renter' : user ? 'unfinished' : 'visitor'
+  const copy = pageCopy({ aiOn: AI_ENABLED, chatOn })
+  usePageMeta(copy.title, copy.description)
   const groups = groupsFor(role, FLAGS, NEEDS)
   const limits = limitsFor(FLAGS, NEEDS)
   const closing = closingFor(role, chatOn)
 
   // The same path the landing page's message box uses: hand the words to
-  // the one shared conversation, then open the chat page. A prompt that
-  // needs adding to (or one pressed while an answer is still being
-  // written) waits in the message box instead.
+  // the one shared conversation, then open the chat page.
+  //
+  // A signed-in person may have a saved chat open. The example then starts
+  // a new chat instead of being added to the end of that one (the saved
+  // chat stays in their list). The new chat is sent from the effect below,
+  // one render later, because the conversation is only empty once React
+  // has cleared it. A chat that is not saved anywhere (signed out, in this
+  // tab only) is never cleared: the example is added to it, as on the
+  // landing page.
+  //
+  // A prompt that needs adding to, one pressed while an answer is still
+  // being written, or one pressed when today's allowance is used up waits
+  // in the message box instead of being sent. The rule is tryPlan() in
+  // src/lib/capabilities.js.
   function ask(prompt) {
     if (!chatOn) return
-    if (fillsOnly(prompt) || chat.busy) chat.setDraft(prompt)
-    else chat.send(prompt)
+    const { fresh, how } = tryPlan(prompt, { busy: chat.busy, usedUp: Boolean(usage?.usedUp), chatId: chat.chatId, count: chat.messages.length })
+    if (fresh) chat.newChat()
+    if (how === 'draft') { chat.setDraft(prompt); navigate(ROUTES.ask); return }
+    if (fresh) { setPending(prompt); return }
+    chat.send(prompt)
     navigate(ROUTES.ask)
   }
+  useEffect(() => {
+    if (!pending || !chat || chat.busy || chat.chatId || chat.messages.length > 0) return
+    setPending(null)
+    chat.send(pending)
+    navigate(ROUTES.ask)
+  }, [pending, chat, navigate])
 
   return (
     <div className="wcd">
@@ -88,16 +121,16 @@ export default function WhatCunaDoes() {
         <PageHeader title={PAGE.heading} />
       ) : (
         <PublicHeader next={PAGE.path}>
-          {user ? (profile ? <span /> : <Link className="btn-text" to={ROUTES.profile}>Finish your profile</Link>) : null}
+          {user ? <Link className="btn-text" to={profile ? '/' : ROUTES.profile}>{profile ? 'Open Cuna' : 'Finish your profile'}</Link> : null}
         </PublicHeader>
       )}
 
       <main className="wcd-main">
         <section className="wcd-hero">
-          <div className="wcd-eyebrow"><Sparkles size={14} aria-hidden="true" /> {PAGE.eyebrow}</div>
+          <div className="wcd-eyebrow"><Sparkles size={14} aria-hidden="true" /> {copy.eyebrow}</div>
           {/* Inside the shell the page header already holds the h1. */}
           {!chrome && <h1 className="wcd-h1">{PAGE.heading}</h1>}
-          <p className="wcd-intro">{chatOn ? PAGE.intro : PAGE.introClassic}</p>
+          <p className="wcd-intro">{copy.intro}</p>
         </section>
 
         {groups.map(group => {
@@ -122,7 +155,7 @@ export default function WhatCunaDoes() {
                       {(prompt || link) && (
                         <div className="wcd-card-actions">
                           {prompt && (
-                            <button type="button" className="wcd-try" onClick={() => ask(item.prompt)}>
+                            <button type="button" className="wcd-try" disabled={pending !== null} onClick={() => ask(item.prompt)}>
                               <span className="wcd-try-label">{PAGE.tryLabel}</span>
                               <span className="wcd-try-text">{promptLabel(item.prompt)}</span>
                             </button>
@@ -165,7 +198,7 @@ export default function WhatCunaDoes() {
           <p className="wcd-lead">{closing.text}</p>
           <div className="wcd-row wcd-row-center">
             <Link className="btn-primary" to={closing.primary.to}>{closing.primary.label}</Link>
-            <Link className="btn-secondary" to={closing.secondary.to}>{closing.secondary.label}</Link>
+            {closing.secondary && <Link className="btn-secondary" to={closing.secondary.to}>{closing.secondary.label}</Link>}
           </div>
         </section>
       </main>
