@@ -1,0 +1,97 @@
+// Example prompts for the empty chat, in groups. Plain data: no React, no
+// import.meta.env, no icons (an `icon` is a key that
+// src/components/chat/ExamplePrompts.jsx turns into a picture), so
+// tests/what-cuna-does.test.mjs can read it.
+//
+// Every prompt is something the chat really handles (api/_chat-tools.js):
+//   search_cuna_listings   homes on Cuna by price, size, area, subway line,
+//                          pets and amenities, to rent or to buy
+//   neighborhood_facts     rents, recorded sales, subway lines, and
+//                          neighborhoods ranked by budget, size and commute
+//   propose_action         save a search (an alert), save a home, a tour
+//                          request: renters and visitors only
+//   posting_help, fill_from_notes, draft_description, listing_checkup
+//                          posters only
+// The chat gives a poster the posting tools and everyone else the search
+// and save tools (toolsFor()), so the "For agents and owners" group is for
+// posters only, and a prompt marked `seeker` is left out for a poster.
+//
+// Rules: under 80 characters, no two the same, nothing about who lives
+// anywhere or who a home suits. A prompt ending in "\n" fills the message
+// box instead of sending, because the person has to add to it
+// (ChatView.pick() follows the same rule).
+//
+// The older flat lists (STARTERS in src/lib/chat.js) are still used where
+// the chat opens about one listing and on /new-to-ny.
+
+export const FILL_FROM_NOTES = 'Fill a listing from my notes:\n'
+
+export const PROMPT_GROUPS = [
+  {
+    id: 'find', label: 'Find a home', icon: 'search',
+    prompts: [
+      { text: '2 bed under $4,000 near the L' },
+      { text: 'Rentals that allow cats and have a dishwasher' },
+      { text: 'Homes for sale under $800,000 in Brooklyn' },
+      { text: 'Tell me when a 1 bed under $3,200 in Astoria is posted', seeker: true },
+    ],
+  },
+  {
+    id: 'learn', label: 'Learn a neighborhood', icon: 'pin',
+    prompts: [
+      { text: 'What do one-bedrooms rent for in Astoria?' },
+      { text: 'Which neighborhoods have the G train?' },
+      { text: 'Which subway lines run through Bushwick?' },
+      { text: 'What have homes sold for in Park Slope?' },
+    ],
+  },
+  {
+    id: 'compare', label: 'Compare and decide', icon: 'scale',
+    prompts: [
+      { text: 'Compare Astoria and Park Slope for renting a one-bedroom' },
+      { text: 'Which neighborhoods fit a $3,500 budget and a Midtown commute?' },
+      { text: 'Compare Williamsburg and Long Island City for a 2 bed rental' },
+    ],
+  },
+  {
+    id: 'moving', label: 'Moving to New York', icon: 'compass',
+    prompts: [
+      { text: "I'm new to New York, where should I look?" },
+      { text: 'I start a job near Grand Central. Where should I look?' },
+      { text: 'Where can I rent a studio for under $2,500?' },
+    ],
+  },
+  {
+    id: 'posting', label: 'For agents and owners', icon: 'building', poster: true,
+    prompts: [
+      { text: FILL_FROM_NOTES },
+      { text: 'Which fees do I have to disclose on a rental?' },
+      { text: 'Check one of my listings' },
+      { text: 'Draft a description for a 2 bed, 1 bath rental in Astoria with a dishwasher' },
+    ],
+  },
+]
+
+export const PROMPTS_LABEL = 'Things to ask'
+export const MORE_LINK = { to: '/what-cuna-does', label: 'What can Cuna do?' }
+
+// The groups one person sees, in order. A poster gets their own group
+// first, then the others without the prompts only a renter can use.
+// Everyone else gets the four search groups.
+export function groupsFor(role) {
+  const poster = role === 'poster'
+  const list = PROMPT_GROUPS
+    .filter(g => poster || !g.poster)
+    .map(g => ({ ...g, prompts: g.prompts.filter(p => !(poster && p.seeker)) }))
+    .filter(g => g.prompts.length > 0)
+  return poster ? [...list.filter(g => g.poster), ...list.filter(g => !g.poster)] : list
+}
+
+export function defaultGroup(role) {
+  return groupsFor(role)[0]?.id || null
+}
+
+// "Fill a listing from my notes:\n" reads "Fill a listing from my notes…".
+export function promptLabel(text) {
+  return String(text || '').replace(/:\n$/, '…')
+}
