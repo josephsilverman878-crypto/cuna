@@ -234,7 +234,9 @@ export default function ListingDetail() {
 
   const sale = isSale(listing)
   const isOwner = Boolean(user && listing.poster_id === user.id)
-  const viewer = !user ? 'visitor' : profile?.role === 'renter' ? 'renter' : 'other'
+  // 'other' only once the profile says so: while it is still loading, a
+  // signed-in person keeps the buttons (the handlers above check the role).
+  const viewer = !user ? 'visitor' : profile && profile.role !== 'renter' ? 'other' : 'renter'
   const where = [listing.neighborhood, listing.city, listing.state].filter(Boolean).join(', ')
   const facts = factsLine(listing)
   const change = listing.last_price_change
@@ -385,7 +387,7 @@ export default function ListingDetail() {
           </div>
         </div>
 
-        <SimilarHomes listing={listing} canBrowse={viewer === 'renter'} />
+        <SimilarHomes listing={listing} canBrowse={profile?.role === 'renter'} />
       </div>
 
       {/* The page owns the ONE tour request modal. */}

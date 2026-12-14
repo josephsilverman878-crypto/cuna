@@ -44,7 +44,8 @@ export function listingFacts(listing) {
     const future = day && new Date(String(listing.available_date).slice(0, 10) + 'T00:00:00').getTime() > Date.now()
     available = future ? day : 'Now'
   }
-  if (listing.status) add('available', listing.status === 'active' ? 'Available' : 'Status', available, CalendarDays)
+  // availabilityBox() answers with a placeholder for a status it does not know: leave that out.
+  if (listing.status && available && /[a-z]/i.test(available)) add('available', listing.status === 'active' ? 'Available' : 'Status', available, CalendarDays)
 
   if (!sale && Number(listing.lease_term_months) > 0) add('lease', 'Lease', `${Number(listing.lease_term_months)} months`, FileText)
   add('pets', 'Pets', petsPolicyLabel(listing.pets_policy), PawPrint)

@@ -90,10 +90,13 @@ function Stage({ items, alt, noun = 'photo', start = 0, contain = true }) {
 
   return (
     <div className="ld-stage" role="group" aria-roledescription="carousel" aria-label={`${label}s of ${alt}, ${total} in all`}>
-      <div className={'ld-stage-view' + (contain ? '' : ' is-cover')}>
+      {/* Focus lands here when the viewer opens (the Sheet looks for
+          data-autofocus), so Left and Right move the pictures straight away
+          instead of changing tab. */}
+      <div className={'ld-stage-view' + (contain ? '' : ' is-cover')} tabIndex={-1} data-autofocus>
         <div ref={track} className="ld-stage-track" onScroll={onScroll}>
           {items.map((src, i) => (
-            <div key={src} className="ld-stage-slide" aria-hidden={i === index ? undefined : 'true'}>
+            <div key={i + src} className="ld-stage-slide" aria-hidden={i === index ? undefined : 'true'}>
               {failed.has(i)
                 ? <div className="ld-stage-none"><ImageOff size={24} aria-hidden="true" /><span>This {noun} could not be loaded</span></div>
                 : <img src={src} alt={`${alt}, ${noun} ${i + 1} of ${total}`} loading={i === first ? 'eager' : 'lazy'} decoding="async" draggable="false" onError={() => markFailed(i)} />}
@@ -115,7 +118,7 @@ function Stage({ items, alt, noun = 'photo', start = 0, contain = true }) {
         <div ref={strip} className="ld-thumbs" role="group" aria-label={`All ${noun}s`}>
           {items.map((src, i) => (
             <button
-              key={src} type="button" className="ld-thumb"
+              key={i + src} type="button" className="ld-thumb"
               aria-label={`${label} ${i + 1} of ${total}`} aria-current={i === index ? 'true' : undefined}
               onClick={() => go(i)}
             ><img src={src} alt="" loading="lazy" decoding="async" draggable="false" /></button>

@@ -30,7 +30,7 @@ export default function NeighborhoodWriteup({ slug }) {
         <p key={i} className="ld-writeup-para">{para}</p>
       ))}
       <p className="ld-fine">
-        {w.label || 'Written by Cuna from public data'}{date ? `, ${date}` : ''}.
+        {w.label || "Written by Cuna's AI from public data"}{date ? `, ${date}` : ''}.
       </p>
       {w.sources?.length > 0 && (
         <details className="ld-writeup-sources">
