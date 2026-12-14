@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Footprints, Car, Search } from 'lucide-react'
 import { findDestination, commuteTimes, loadDestination, saveDestination, formatMinutes } from '../lib/commute'
 import { mapsEnabled } from '../lib/mapbox'
+import { Button, Field } from './ui'
+import '../styles/pages/listing.css'
 
 // "How long to get to work?" The renter types a destination; walking and
 // driving times come from Mapbox. There is no transit time: Mapbox does not
@@ -40,7 +42,7 @@ export default function CommuteCalculator({ lat, lng }) {
       setText(d.label)
       saveDestination(d)
     } catch (err) {
-      setError(err.message || 'Could not find that place')
+      setError(err.message || 'We could not find that place. Try a full street address.')
     } finally {
       setBusy(false)
     }
@@ -52,40 +54,38 @@ export default function CommuteCalculator({ lat, lng }) {
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !mapsEnabled()) return null
 
+  const waiting = busy && !times
   return (
-    <div style={{ marginBottom: '20px' }}>
-      <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Commute from here</p>
-      <form onSubmit={lookUp} style={{ display: 'flex', gap: '8px' }}>
-        <input
-          value={text}
-          onChange={e => setText(e.target.value)}
-          placeholder="Work or school address"
-          aria-label="Commute destination"
-          style={{ padding: '10px 12px', fontSize: '14px', flex: 1 }}
-        />
-        <button type="submit" className="btn-primary" disabled={busy || !text.trim()} aria-label="Check commute"
-          style={{ padding: '10px 14px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', opacity: busy ? 0.7 : 1 }}>
-          <Search size={14} /> Check
-        </button>
+    <div className="ld-block">
+      <h3 className="ld-h3">Commute from here</h3>
+      <form onSubmit={lookUp}>
+        <Field label="Work or school address" hint="Remembered in this browser, so every listing answers at once." error={error}>
+          {(control) => (
+            <div className="ld-commute-row">
+              <input
+                {...control}
+                className="field-input"
+                value={text}
+                onChange={e => setText(e.target.value)}
+                placeholder="350 5th Ave, New York"
+                autoComplete="off"
+              />
+              <Button type="submit" variant="secondary" icon={Search} loading={busy} disabled={!text.trim()}>Check</Button>
+            </div>
+          )}
+        </Field>
       </form>
-      {error && <p style={{ fontSize: '12px', color: 'var(--pass-red)', margin: '6px 0 0' }}>{error}</p>}
       {dest && (
-        <div style={{ marginTop: '10px', background: 'var(--sand)', borderRadius: '10px', padding: '10px 12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'baseline' }}>
-            <span style={{ fontSize: '12px', color: 'var(--warm-gray)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>To {dest.label}</span>
-            <button type="button" onClick={clear} className="btn-ghost" style={{ padding: '2px 6px', fontSize: '12px' }}>Change</button>
+        <div className="ld-commute-result" aria-live="polite">
+          <div className="ld-commute-to">
+            <span className="ld-fine ld-clip">To {dest.label}</span>
+            <Button variant="text" size="sm" onClick={clear}>Clear</Button>
           </div>
-          <div style={{ display: 'flex', gap: '18px', marginTop: '6px', fontSize: '14px' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Footprints size={15} color="var(--terracotta)" /> {busy && !times ? '…' : formatMinutes(times?.walking?.minutes)}
-            </span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Car size={15} color="var(--terracotta)" /> {busy && !times ? '…' : formatMinutes(times?.driving?.minutes)}
-            </span>
+          <div className="ld-commute-times">
+            <span><Footprints size={15} aria-hidden="true" /><span className="sr-only">Walking: </span>{waiting ? 'Checking…' : formatMinutes(times?.walking?.minutes)}</span>
+            <span><Car size={15} aria-hidden="true" /><span className="sr-only">Driving: </span>{waiting ? 'Checking…' : formatMinutes(times?.driving?.minutes)}</span>
           </div>
-          <p style={{ fontSize: '11px', color: 'var(--warm-gray)', margin: '6px 0 0', lineHeight: 1.5 }}>
-            Walking and driving by Mapbox, typical traffic. Subway times are not available yet.
-          </p>
+          <p className="ld-fine">Walking and driving by Mapbox, typical traffic. Subway times are not available yet.</p>
         </div>
       )}
     </div>
