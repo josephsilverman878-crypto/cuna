@@ -150,9 +150,16 @@ and one private window). Answer with a count or yes/no.
 - 2026-12-14: production is **f51cc3e**. Merged: #65 Phase 3 (94c364e), #66
   installable app and iOS project (f51cc3e). After each: deployment
   "success", home / feed / what-cuna-does 200, still 12 server functions.
-- In progress, not merged: the page-by-page design pass (ten groups on the
-  shared listing card), and four independent builds (outside-agent messaging,
-  installable app, account deletion, iOS wrapper with docs/app-store.md).
+- 2026-12-14: production is **e03c966**. Merged: #67 the page design pass,
+  with outside-agent messaging and account deletion as code that is switched
+  off (630607c), then #68 two small fixes seen live (e03c966). After each:
+  deployment "success"; home, /feed, /privacy, /terms, /what-cuna-does 200;
+  still 12 server functions. Signed in as the renter test account on
+  hellocuna.com: 10 screens, no sideways scroll, no console errors, the page
+  runs the same bundle the server serves, "Delete my account" is not shown,
+  section 5B of the policy is not shown.
+- Not live, waiting on Joseph: the two database scripts (57, 58), the Resend
+  room, Twilio. See "Joseph's sitting".
 
 ## Checklist
 
@@ -169,33 +176,84 @@ States: todo · doing · done · blocked (see Joseph's sitting).
 | 1.6 | Merge PR 59 | done | main 78aaebe, production deployment success. |
 | 1.7 | Messaging tested signed in | partly; rest is Joseph's (smoke steps 2 to 8) | Your Chrome is signed in to hellocuna.com as the renter test account only, and the one listing is Off-market, so no conversation can be started and nobody can answer as the poster. Checked live as the renter: /inbox loads with its empty state and a next step; "Email me new messages" switches off, stays off after a reload, switches back on (left on). Not checked: three messages as one email, the poster's reply, block and report, the Verified badge. |
 | 1.8 | Email volume vs Resend's free plan; Supabase legacy keys note | done | See "Email volume" and "Supabase keys" below. |
-| 2.1 | One design system: tokens and shared components | foundation done; pages in progress | PR #64, live in 218c0bb. `src/styles/tokens.css`, `components.css`, `src/components/ui/*` (Button, IconButton, Field, Toggle, Segmented, Sheet, ConfirmDialog, Menu, Badge, Chip, Card, Celebration). Two independent reviews, findings fixed. Pages are being moved onto it group by group. |
-| 2.2 | Buttons | component done; pages in progress | One Button (primary, secondary, text, danger) and one labelled IconButton. Each page group swaps its one-off buttons. |
+| 2.1 | One design system: tokens and shared components | done | Live in e03c966. Tokens in `src/styles/tokens.css`, shared pieces in `src/components/ui/*`, page styles in `src/styles/pages/*.css`. Left for later: one shared inline notice, shared content widths (see "Choices"). |
+| 2.2 | Buttons | done | One Button (primary, secondary, text, danger) and one IconButton on every page group. One solid primary per screen; the two landing pages were corrected in the audit. |
 | 2.3 | Navigation: tab bar, sidebar, Rent / Buy, unread counts | done | Live in 218c0bb. Phone: bottom tab bar (renter: Ask Cuna, Browse, Saved, Messages, Profile; poster: Dashboard, Listings, Messages, Post, Profile). Desktop: collapsible left sidebar with the same places plus Alerts, Leads, Team, Demand, Bulk upload, Help and the chat list. New /alerts page. Unread count on Messages. Checked on the local preview at 375px and desktop as renter, poster, admin and signed out (47 routes, 0 with sideways scroll, no app console errors) and live on hellocuna.com as the renter test account (6 screens, 0 sideways scroll, 0 console errors). |
-| 2.4 | Listings: feed card, list + map, filters, listing page | todo | |
-| 2.5 | Chat: one line of small print, starter cards | todo | |
-| 2.6 | Fun, lightly: copy, small animations, firsts | todo | |
-| 2.7 | Every screen, all four roles | todo | Screens are listed below as they are finished |
+| 2.4 | Listings: feed card, list + map, filters, listing page | done | Live in e03c966. One shared card (`src/components/listing/*`), list beside the map on a wide screen, filter sheet with a live count, active filter chips, sort menu, listing page with gallery and a sticky contact bar. 24 tests. Seen with sample homes on the local mock only: production has no active listing today. |
+| 2.5 | Chat: one line of small print, starter cards | done | Live. One line ("Cuna is an AI and can be wrong. It recommends homes from Cuna and the web.") with a "More" sheet; grouped example prompts in the empty chat. The landing page composer keeps two lines (no "More" sheet there). |
+| 2.6 | Fun, lightly: copy, small animations, firsts | done | Live. First save, first search saved, first tour request and first listing posted get a small one-time celebration (`src/lib/firsts.js`); all motion stops under reduced-motion. |
+| 2.7 | Every screen, all four roles | done, with limits | Table below. Checked on the local mock at 375px and 1280px, and as the renter on hellocuna.com. Poster and admin screens were not seen against the real database. |
 | 3.1 | Welcome tours (renter/buyer, poster) | done | PR #65, live in 94c364e. 4 screens for renters, 3 to 4 for posters, skippable, shown once. Remembered per browser (no database change). Walked through on the local preview as a renter: shows once, finishes at Ask Cuna, not shown again. |
 | 3.2 | "What can Cuna do?" page | done | Live at /what-cuna-does (200). Linked from the sidebar and the landing footer. Hides anything whose flag is off. |
 | 3.3 | Grouped example prompts in the chat's empty state | component live, mounted with the chat design pass | |
 | 3.4 | One-time tips, "Show tips again" | engine live; tips appear once the page design pass adds their anchors | 10 tips written. |
 | 3.5 | Landing page: same message, looped demo | done | Live: title "Cuna | Your AI home-finder for New York City". The example chat loops, pauses off screen, has a Pause button and a still frame under reduced motion; its homes are labelled as made up. |
-| 4.1 | "Message agent" on web link cards | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
-| 4.2 | Finding the contact | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
-| 4.3 | Confirmation card before sending | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
-| 4.4 | No email found: say so, link, alert offer | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
-| 4.5 | The email and replies through the relay | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
-| 4.6 | Limits, do-not-contact, bounces, auto-pause | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
-| 4.7 | Admin panel | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
-| 4.8 | Privacy and Terms for this feature | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.1 | "Message agent" on web link cards | built, merged, switched off | On main since 630607c behind `OUTSIDE_MESSAGING_ENABLED`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.2 | Finding the contact | built, merged, switched off | On main since 630607c behind `OUTSIDE_MESSAGING_ENABLED`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.3 | Confirmation card before sending | built, merged, switched off | On main since 630607c behind `OUTSIDE_MESSAGING_ENABLED`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.4 | No email found: say so, link, alert offer | built, merged, switched off | On main since 630607c behind `OUTSIDE_MESSAGING_ENABLED`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.5 | The email and replies through the relay | built, merged, switched off | On main since 630607c behind `OUTSIDE_MESSAGING_ENABLED`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.6 | Limits, do-not-contact, bounces, auto-pause | built, merged, switched off | On main since 630607c behind `OUTSIDE_MESSAGING_ENABLED`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.7 | Admin panel | built, merged, switched off | On main since 630607c behind `OUTSIDE_MESSAGING_ENABLED`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.8 | Privacy and Terms for this feature | built, merged, switched off | On main since 630607c behind `OUTSIDE_MESSAGING_ENABLED`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
 | 5.1 | Installable: manifest, icons, install prompt, service worker, offline page | done | PR #66, live in f51cc3e. Tested on a local production build in a real browser: worker active, 0 `/api/` responses saved, 0 other-site responses saved, `/api/` answers always fresh, and with the server stopped the saved shell still opened the site. Live: /sw.js, manifest, offline page and icons all 200 with the right types. |
-| 5.2 | In-app account deletion | built; database step waits for Joseph's click | Function, card, tests (35) and policy text are written and reviewed. Supabase showed its "Potential issue detected" box on the role test, which is a confirmation prompt, so I cancelled and did not run it. See Joseph's sitting, item 4. |
+| 5.2 | In-app account deletion | built; database step waits for Joseph's click | Function, card, tests (35) and policy text are written and reviewed. Supabase showed its "Potential issue detected" box on the role test, which is a confirmation prompt, so I cancelled and did not run it. See Joseph's sitting, item 4. Code is on main since 630607c behind `VITE_ACCOUNT_DELETE_ENABLED` (not set), so nobody sees it and the policy text is unchanged until 58 is applied and the flag is added. |
 | 5.3 | iOS wrapper project and `docs/app-store.md` | done, not compiled | `ios/` and `docs/app-store.md` are on main (f51cc3e). This Mac has no Xcode, so the project was type-checked (passes) and its 77 link tests pass, but it was never built or run. |
 
 ## Screens finished in the design pass (2.7)
 
-_(none yet)_
+"done" in the four state columns means the state exists in the code and was
+read by an independent audit. "seen on mock" means the route was opened on
+the local mock (stand-in sign-in and data) at that width with no sideways
+scroll, no blank page and no console error; it does not mean every state was
+seen. "code only" means it was never opened in a browser. On hellocuna.com
+only the renter screens were opened (test account).
+
+| Role | Screen | Loading | Empty | Error | Success | 375px | Desktop |
+|---|---|---|---|---|---|---|---|
+| Signed out | Landing `/` | n/a | n/a | n/a | done | seen on mock | seen on mock |
+| Signed out | For brokers | done | done | done | done | seen on mock | seen on mock |
+| Signed out | Sign in, sign up (renter, pro), reset, check email, confirm | done | n/a | done | done | seen on mock | seen on mock |
+| Signed out | Listing `/listing/:id` | done | done (not found) | done | done | seen on mock | seen on mock |
+| Signed out | Ask Cuna `/ask` | done | done (starters) | done | done | seen on mock | seen on mock |
+| Signed out | Neighborhoods, Neighborhood, Building, Agent page, Market | done | done | done | done | seen on mock | seen on mock |
+| Signed out | New to NY quiz and results | done | done | done | done | code only | code only |
+| Signed out | Help, What can Cuna do, Terms, Privacy | n/a | n/a | n/a | done | seen on mock | seen on mock |
+| Renter | Browse `/feed` (list, map, filters) | done | done | done | done | seen on mock | seen on mock |
+| Renter | Saved and Hidden `/history` | done | done | gap: a failed listings read shows "no longer available" (same as main) | done | seen on mock | seen on mock |
+| Renter | Listing page with tour, question, message, report | done | done | done | done | seen on mock | seen on mock |
+| Renter | Messages `/inbox`, `/inbox/:id` | done | done | done | done | seen on mock | seen on mock |
+| Renter | Outside-agent thread and "Message agent" (flag off) | done | done | done (this commit) | done | code only | code only |
+| Renter | Alerts `/alerts` and the bell | done | done | done (bell: this commit) | done | seen on mock | seen on mock |
+| Renter | Profile (prefs, sharing, phone, emails, saved searches, chats, activity, install, delete) | done | done | done (activity: this commit) | done | seen on mock | seen on mock |
+| Renter | Delete my account dialog (flag off) | done | n/a | done | done | code only | code only |
+| Renter | Application | done | done | done | done | seen on mock | seen on mock |
+| Renter | Ask Cuna chat and cards | done | done | done | done | seen on mock | seen on mock |
+| Renter | Onboarding tour and tips | n/a | n/a | n/a | done | code only | code only |
+| Poster | Dashboard (Overview, Listings, Leads) | done | done | done | done | seen on mock | seen on mock |
+| Poster | Post listing, Edit listing | done | n/a | done | done | seen on mock | seen on mock |
+| Poster | Bulk upload | done | done | done | done | seen on mock | seen on mock |
+| Poster | Leads inbox | done | done | done | done | seen on mock | seen on mock |
+| Poster | Messages | done | done | done | done | seen on mock | seen on mock |
+| Poster | Team, Demand | done | done | done | done | seen on mock | seen on mock |
+| Poster | Profile (license, agent page, phone) | done | n/a | done | done | seen on mock | seen on mock |
+| Poster | Fill from notes, Listing checkup, Posting help | done | done | done | done | code only | code only |
+| Admin | Pending and Verified posters | done | done | done | done | seen on mock | code only |
+| Admin | Reports, Flags, Messages | done | done | done | done | seen on mock | seen on mock |
+| Admin | Phone, AI | done | done | done | done | seen on mock | code only |
+| Admin | Outside agents (flag off) | done (this commit) | done | done with retry (this commit) | done | code only | code only |
+| All | Install banner, iPhone guide, update notice | n/a | n/a | n/a | done | code only | code only |
+| All, chat flag off | SmartSearch, AssistantPanel, AskAboutListing, NeighborhoodGuide, PostingHelp | done | done | done | done | gap: not restyled, the guide draws a second logo | gap: same |
+| Step | Done | Unexpected |
+|---|---|---|
+| Find the mounts worktree, verify each finding in code | done | The 4% / 0.08% numbers are a recorded decision, not a defect |
+| Fix the blocking Feed cache defect | done | none |
+| Fix the five flag-blocking design defects (D1 to D5) | done | none |
+| Quick polish fixes | done | "Cuna inbox" was in three more places than the audit listed; fixed too |
+| Larger items left with reasons | done | see the tables |
+| Build and 12 suites | done | all pass, counts unchanged |
+| Commit | done | `378161b` |
+| Push, PR, database, Vercel, browser | not done, as instructed | none |
 
 ## Flags
 
@@ -205,6 +263,9 @@ _(none yet)_
 | `LISTING_FRESHNESS_ENABLED` | `true` since 2026-12-13 (live from deploy 78aaebe) | The 14-day "Is this still available?" check |
 | `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | not set | Replies by email |
 | `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | not set (code is live since df05c46) | Phone verification (needs the Twilio keys) |
+| `OUTSIDE_MESSAGING_ENABLED`, `VITE_OUTSIDE_MESSAGING_ENABLED` | not set (code is live since 630607c) | Messaging agents of listings found on the web. Needs 57 applied and replies by email working first. Settings with defaults: see `api/_outside.js` |
+| `VITE_ACCOUNT_DELETE_ENABLED` | not set (code is live since 630607c) | Profile → "Delete my account" and the matching policy wording. Needs 58 applied first |
+| `VITE_AI_WEB_SEARCH_ENABLED` | not set | Shows the "look beyond Cuna" card on /what-cuna-does. Optional |
 
 ## Database changes
 
@@ -218,6 +279,11 @@ under RLS and grants, not what the live app does through PostgREST.
 |---|---|---|
 | 53, 54, 55 | applied before this round | Do not re-run |
 | `56-signup-no-phone.sql` | APPLIED 2026-12-13. Do not re-run | Approved non-additive change 1. `profiles.phone` may be empty, and the sign-up trigger `handle_new_user()` no longer declines a sign-up without a phone (one condition changed; the rest is the live function, copied). Backup `cuna-security/backups/2026-12-13/` (41 groups, 5 users). Role test 27 of 27, rolled back, no dialog. Verify after apply: phone nullable, guard has no phone, trigger attached, not callable by anon or signed-in users, 5 profiles, 0 empty phones, 1 admin. No existing row touched. Rollback script kept (`56-signup-no-phone-rollback.sql`, not run). |
+| `57-outside-messaging.sql` | WRITTEN, NOT APPLIED | Additive: 6 tables, 17 functions, 2 policies. Test script has 187 role checks. Supabase showed its "Potential issue detected" box on the test, so the click is Joseph's (sitting, step 4) |
+| `58-delete-account.sql` | WRITTEN, NOT APPLIED | Approved non-additive change 2: `delete_my_account()`. Seven columns may be empty, five links change from "delete with the user" to "keep and blank", five messaging functions replaced, one storage policy. 151 role checks. Same box, same step |
+
+Backup taken 2026-12-14 before either: `cuna-security/backups/2026-12-14/`
+(41 groups; 5 users, 5 profiles, 1 listing, 0 conversations).
 
 ## Email volume (1.8)
 
@@ -275,6 +341,25 @@ edit. Target: January 2027, as its own small task.
 - Phase 4 auto-pause will use Resend's own stricter lines (4% bounces, 0.08%
   complaints) rather than 5% and 0.3%, so Cuna pauses before Resend does.
 
+- Design pass: the Browse tab always opens the list and the Map entry the
+  map, whichever was used last (#68).
+- Design pass: the install banner hides while any dialog is open (#68).
+- Design pass: section 5B of Privacy and Terms (messages to outside agents)
+  appears only when that feature is switched on. No attorney has read it.
+- Design pass: em dashes were removed from Privacy, Terms and the tour and
+  question emails. Punctuation only, but it touches the all-caps liability
+  sentence in Terms; worth a glance.
+- Design pass, left on purpose: en dashes in number ranges; the "Verified"
+  explainer sheet is on the listing page only, not on the feed card; outside
+  conversations have Block but no Report (needs a new database function);
+  the five older AI boxes are untouched because the chat hides them; one
+  shared inline notice and shared content widths were not unified.
+- Browse keeps your place for up to 30 minutes, so a brand-new listing can
+  take that long to appear when switching tabs. Un-hiding a home refreshes
+  at once.
+- Account deletion ships behind its own flag so the policy never promises a
+  button that is not there.
+
 ## Could not verify
 
 - Phase 1: a real sign-up with the new email and confirm page; any real
@@ -282,6 +367,57 @@ edit. Target: January 2027, as its own small task.
   reply, block, report); the Verified badge on a live listing; whether
   Supabase accepts `{{ if .Data.signup_next }}` in the template (the reset
   email, which has no such line, arrived fine); Twilio; replies by email.
+- Phase 2: the listing card, gallery, filters with results and the map pins
+  against real data (production has one listing and it is off-market, so the
+  live feed is correctly empty). Poster and admin screens against the real
+  database. Real phones: everything was checked at 375px in a desktop browser.
+- Phase 3: tips appearing on their targets on production (the renter test
+  account still has the welcome tour waiting; it was left that way).
+- Phase 4: nothing beyond tests. It cannot be switched on until Resend has
+  room, 57 is applied and the webhook secret is pasted.
+- Phase 5: installing on a real iPhone or Android phone; the iOS project has
+  never been compiled (no Xcode on this Mac); account deletion against the
+  database (58 not run).
+
+## Smoke checklists (one run each, counts and yes/no only)
+
+### Phase 2, design (hellocuna.com; steps 1 to 5 need Joseph signed in as a renter, 6 to 8 as a poster)
+1. Phone width, Browse: is there a bottom bar with 5 tabs? yes/no
+2. Browse after step 2 of the Phase 1 list (a listing is Active): cards shown? count
+3. Tap the heart, open Saved: count of saved homes (expect 1)
+4. Open the listing: one "Request a tour" button visible without scrolling? yes/no
+5. Any page scroll sideways on your phone? yes/no (expect no)
+6. Poster, Dashboard: four number tiles shown? yes/no
+7. Poster, Post a listing: step pills 1 to 5 scroll sideways inside their strip, page does not? yes/no
+8. Admin: tabs shown? count (expect 7 with outside messaging off)
+
+### Phase 3, teaching (steps 1 to 4 signed out, 5 to 8 need Joseph signed in as a renter)
+1. hellocuna.com: does the chat demo play and loop? yes/no
+2. /what-cuna-does opens from the landing footer? yes/no
+3. /for-brokers: one solid "Post free" style button in view? yes/no
+4. Page title starts "Cuna | Your AI home-finder"? yes/no
+5. First visit signed in: welcome tour appears? yes/no. Screens: count (expect 4)
+6. After finishing, reload: tour appears again? yes/no (expect no)
+7. Ask Cuna, empty chat: prompt groups shown? count (expect 4)
+8. Profile → "Show tips again", then Browse: a tip appears? yes/no
+
+### Phase 4, messaging outside agents (NOT live; run only after it is switched on)
+1. Ask Cuna for homes beyond Cuna: web cards shown? count
+2. A web card shows "Message agent"? yes/no
+3. Tap it: a confirmation with the agent's address and your message before anything is sent? yes/no
+4. Send to a listing whose contact is your own test address: emails received? count (expect 1)
+5. Reply from that mailbox: does the reply appear in Messages? yes/no
+6. Admin → Outside agents: sent today? count (expect 1)
+7. Reply "stop" from that mailbox, try again: is sending refused? yes/no (expect yes)
+
+### Phase 5, phones (steps 1 to 4 need a phone; 5 to 7 need Joseph signed in and 58 applied)
+1. Android Chrome or desktop Chrome: "Install Cuna" offered? yes/no
+2. iPhone Safari: "Add to Home Screen" guide offered? yes/no
+3. Installed app opens full screen with the Cuna icon? yes/no
+4. Airplane mode, open the app: offline page or last screen shown, not a browser error? yes/no
+5. Profile: "Delete my account" shown? yes/no (expect no until the flag is added)
+6. After the flag: on a throwaway test account, type the word and delete: signed out? yes/no
+7. Sign in again with that account: refused? yes/no (expect yes)
 
 ## Session notes
 
@@ -293,6 +429,12 @@ edit. Target: January 2027, as its own small task.
 - 2026-12-13: on hellocuna.com as the renter test account: switched "Email me
   new messages" off and back on (a write to that account's setting, left as
   it was). Sent one password-reset email to the renter test account.
+- 2026-12-14: SQL editor tabs opened by Claude, all new: backup dump (ran,
+  read-only), 58 test and 57 test (pasted, NOT run, left open and unsaved;
+  Supabase's warning box was cancelled both times). On hellocuna.com as the
+  renter test account: pages opened only, nothing saved or sent. The welcome
+  tour is still waiting on that account.
+- Local only: `cuna-security/mock/supabase.js` gained sample homes.
 - Local only: `cuna-security/mock/vite.config.mjs` can now point at a
   worktree (MOCK_ROOT), and `.claude/launch.json` has two extra preview
   entries. Neither is committed.
