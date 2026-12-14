@@ -1,0 +1,71 @@
+/* Onboarding: the welcome tour, the one-time tips and the "Show tips again"
+   row. Every colour, size, radius, shadow and duration comes from
+   src/styles/tokens.css. Imported by the components in
+   src/components/onboarding. */
+
+/* ---------- Welcome tour (inside ui/Sheet) ---------- */
+.ob-tour { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-4); }
+.ob-tour-art {
+  width: 100%; max-width: 280px; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-lg); background: var(--color-bg);
+}
+.ob-tour-art svg { width: 100%; height: 100%; display: block; }
+.ob-tour-words { min-height: 132px; max-width: 380px; }
+.ob-tour-title { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); margin: 0 0 var(--space-2); }
+.ob-tour-text { font-size: var(--text-base); line-height: var(--leading-normal); color: var(--color-text-soft); margin: 0; }
+.ob-tour-step { animation: ob-fade var(--duration) var(--ease); }
+.ob-dots { display: flex; gap: var(--space-2); justify-content: center; list-style: none; margin: 0; padding: 0; }
+.ob-dot { width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full); background: var(--color-border-strong); transition: background var(--duration) var(--ease), width var(--duration) var(--ease); }
+.ob-dot.is-on { width: var(--space-5); background: var(--color-primary); }
+@keyframes ob-fade { from { opacity: 0; transform: translateY(var(--space-1)); } to { opacity: 1; transform: none; } }
+
+/* The drawings: flat shapes in the brand colours. */
+.ob-art-bg { fill: var(--color-bg); }
+.ob-art-card { fill: var(--color-surface); stroke: var(--color-border-strong); stroke-width: 1.5; }
+.ob-art-soft { fill: var(--color-surface-sunken); }
+.ob-art-tint { fill: var(--color-tint-strong); }
+.ob-art-main { fill: var(--color-primary); }
+.ob-art-light { fill: var(--terracotta-light); }
+.ob-art-green { fill: var(--like-green); }
+.ob-art-ink { fill: var(--color-text-soft); }
+.ob-art-white { fill: var(--color-on-primary); }
+.ob-art-line { fill: none; stroke: var(--color-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ob-art-line-white { fill: none; stroke: var(--color-on-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ob-art-line-soft { fill: none; stroke: var(--color-border-strong); stroke-width: 3; stroke-linecap: round; }
+
+/* ---------- One-time tip (a small popover that points at one thing) ---------- */
+.ob-tip {
+  position: fixed; z-index: calc(var(--z-fab) + 10); width: min(300px, calc(100vw - var(--space-6)));
+  background: var(--color-text); color: var(--color-surface); border-radius: var(--radius-md); box-shadow: var(--shadow-md);
+  padding: var(--space-3) var(--space-4) var(--space-2); font-family: var(--font-body);
+  animation: ob-fade var(--duration) var(--ease);
+}
+.ob-tip[hidden] { display: none; }
+.ob-tip-text { font-size: var(--text-sm-plus); line-height: var(--leading-normal); margin: 0; color: var(--color-surface); }
+.ob-tip-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-1); }
+.ob-tip-btn {
+  min-height: var(--control-h); min-width: var(--control-h); padding: 0 var(--space-2); border: none; background: transparent; cursor: pointer;
+  font-family: var(--font-body); font-size: var(--text-sm-plus); border-radius: var(--radius-xs);
+}
+.ob-tip-ok { font-weight: 600; color: var(--color-surface); text-decoration: underline; text-underline-offset: 3px; margin-right: calc(var(--space-2) * -1); }
+.ob-tip-off { font-weight: 500; color: var(--warm-gray-light); margin-left: calc(var(--space-2) * -1); }
+.ob-tip-btn:hover { background: var(--color-text-soft); }
+.ob-tip .ob-tip-btn:focus-visible { outline: 2px solid var(--color-surface); outline-offset: 1px; box-shadow: none; }
+.ob-tip-arrow {
+  position: absolute; width: var(--space-3); height: var(--space-3); background: var(--color-text);
+  transform: translateX(-50%) rotate(45deg); border-radius: 2px;
+}
+.ob-tip.is-below .ob-tip-arrow { top: calc(var(--space-3) / -2); }
+.ob-tip.is-above .ob-tip-arrow { bottom: calc(var(--space-3) / -2); }
+
+/* ---------- "Show tips again" (a card for Profile) ---------- */
+.ob-again { display: flex; flex-direction: column; gap: var(--space-2); }
+.ob-again-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.ob-again-words { flex: 1 1 220px; min-width: 0; }
+.ob-again-text { font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); margin: var(--space-1) 0 0; }
+.ob-again-done { font-size: var(--text-sm); color: var(--color-success); margin: 0; min-height: var(--space-5); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-tour-step, .ob-tip { animation: none; }
+  .ob-dot { transition: none; }
+}
