@@ -1,73 +1,104 @@
 import { useState } from 'react'
-import { X, Flag } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { REPORT_REASONS, fileReport } from '../lib/reports'
+import { Button, Field, IconBadge, Sheet } from './ui'
+import '../styles/pages/contact.css'
 
-// "Report this listing" modal. Signed-in users only (the caller checks).
+// "Report this listing" sheet. Signed-in users only (the caller checks).
 // One insert into listing_reports; the database limits it to five a day and
 // one per listing per week and answers with a plain-English message.
+// Two steps, like a confirm dialog: pick a reason and send (or cancel), then
+// a thank-you that only shows once the report is really saved.
 export default function ReportListing({ listing, userId, onClose, onDone }) {
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+  const [reasonError, setReasonError] = useState(false)
+  const [error, setError] = useState(null)
 
   async function submit() {
-    if (!reason) { toast.error('Pick a reason'); return }
+    setError(null)
+    if (!reason) { setReasonError(true); return }
     setBusy(true)
     const { error } = await fileReport(userId, listing.id, reason, note.trim())
     setBusy(false)
     if (error) {
       console.error('Report failed:', error)
-      toast.error(error.message || 'Could not send the report')
+      const why = String(error.message || 'The report could not be sent').replace(/[.\s]+$/, '')
+      setError(why + '. Nothing was sent.')
       return
     }
-    toast.success('Thanks. We will take a look.')
+    setDone(true)
     onDone?.()
-    onClose()
+  }
+
+  if (done) {
+    return (
+      <Sheet
+        open onClose={onClose} title="Report sent" hideTitle size="sm"
+        footer={<Button data-autofocus onClick={onClose}>Done</Button>}
+      >
+        <div className="ct-done" role="status">
+          <IconBadge icon={CheckCircle2} tone="good" />
+          <p className="ct-done-title">Thanks for telling us</p>
+          <p className="ct-done-text">
+            We will take a look at {listing.address}. Your report went to Cuna, not to the poster.
+          </p>
+        </div>
+      </Sheet>
+    )
   }
 
   return (
-    <>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(44,36,32,0.45)', zIndex: 200 }} />
-      <div role="dialog" aria-modal="true" aria-label="Report this listing" style={{
-        position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 201, maxWidth: '600px', margin: '0 auto',
-        background: 'var(--white)', borderRadius: '20px 20px 0 0', boxShadow: 'var(--shadow-lg)',
-        padding: '16px 20px max(20px, env(safe-area-inset-bottom))', maxHeight: '88dvh', overflowY: 'auto',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Flag size={18} color="var(--terracotta)" /> Report this listing
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex' }}>
-            <X size={22} />
-          </button>
+    <Sheet
+      open onClose={onClose} title="Report this listing" dismissable={!busy}
+      footer={(
+        <div className="ct-foot">
+          {error && (
+            <p className="ct-alert" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{error}</span>
+            </p>
+          )}
+          <div className="ct-foot-row">
+            <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+            <Button loading={busy} onClick={submit}>{busy ? 'Sending…' : error ? 'Try again' : 'Send report'}</Button>
+          </div>
         </div>
-        <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: '0 0 14px', lineHeight: 1.5 }}>
-          {listing.address}. Reports go to Cuna, not to the poster.
+      )}
+    >
+      <div className="ct-stack">
+        <p className="ct-listing">
+          <strong>{listing.address}</strong>. Reports go to Cuna, not to the poster.
         </p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '14px' }}>
-          {REPORT_REASONS.map(r => (
-            <label key={r.value} style={{
-              display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px', borderRadius: '10px', cursor: 'pointer',
-              border: `1.5px solid ${reason === r.value ? 'var(--terracotta)' : 'var(--sand-dark)'}`,
-              background: reason === r.value ? 'rgba(196,113,74,0.08)' : 'var(--white)', fontSize: '14px',
-            }}>
-              <input type="radio" name="reason" value={r.value} checked={reason === r.value} onChange={() => setReason(r.value)}
-                style={{ width: '16px', height: '16px', accentColor: 'var(--terracotta)' }} />
-              {r.label}
-            </label>
-          ))}
-        </div>
-        <label className="label" htmlFor="report-note">Anything else? (optional)</label>
-        <textarea id="report-note" rows={3} maxLength={1000} value={note} onChange={e => setNote(e.target.value)}
-          placeholder="What should we know?" style={{ marginTop: '6px', resize: 'vertical' }} />
-        <div style={{ display: 'flex', gap: '10px', marginTop: '14px' }}>
-          <button type="button" className="btn-secondary" onClick={onClose} style={{ flex: 1, padding: '12px' }}>Cancel</button>
-          <button type="button" className="btn-primary" onClick={submit} disabled={busy} style={{ flex: 2, padding: '12px', opacity: busy ? 0.7 : 1 }}>
-            {busy ? 'Sending…' : 'Send report'}
-          </button>
-        </div>
+
+        <fieldset className="ct-group" aria-describedby={reasonError ? 'ct-report-reason-error' : undefined}>
+          <legend className="ct-group-label">What is wrong with it?</legend>
+          <div className="ct-choices">
+            {REPORT_REASONS.map(r => (
+              <label key={r.value} className={'ct-choice' + (reason === r.value ? ' is-chosen' : '')}>
+                <input
+                  type="radio" name="report-reason" value={r.value} checked={reason === r.value}
+                  onChange={() => { setReason(r.value); setReasonError(false) }}
+                />
+                {r.label}
+              </label>
+            ))}
+          </div>
+          {reasonError && (
+            <div className="field-error" id="ct-report-reason-error" role="alert">
+              <AlertCircle size={14} aria-hidden="true" /><span>Pick a reason first.</span>
+            </div>
+          )}
+        </fieldset>
+
+        <Field
+          as="textarea" label="Anything else?" optional rows={3} maxLength={1000} inputClassName="ct-textarea"
+          placeholder="What should we know?"
+          value={note} onChange={e => setNote(e.target.value)}
+        />
       </div>
-    </>
+    </Sheet>
   )
 }
