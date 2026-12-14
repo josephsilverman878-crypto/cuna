@@ -50,6 +50,7 @@ import AppShell from './components/shell/AppShell'
 import OnboardingHost from './components/onboarding/OnboardingHost'
 import WhatCunaDoes from './pages/WhatCunaDoes'
 import { needsCompleteProfile } from './lib/nav'
+import InstallPrompt from './components/InstallPrompt'
 
 // True when this browser holds a Supabase sign-in (the auth token key).
 function hasStoredSession() {
@@ -190,6 +191,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <AppRoutes />
             <AskCunaLauncher />
             <OnboardingHost />
+            <InstallPrompt />
           </AppShell>
         </ChatProvider>
       </AuthProvider>

@@ -15,6 +15,8 @@
     "test:landing": "node --test tests/landing.test.mjs",
     "test:capabilities": "node --test tests/what-cuna-does.test.mjs",
     "test:onboarding": "node --test tests/onboarding.test.mjs",
+    "test:pwa": "node --test tests/pwa-*.test.mjs",
+    "pwa:assets": "node scripts/pwa-assets.mjs",
     "emails": "node emails/build.mjs",
     "test:tz": "TZ=Asia/Tokyo node --test tests/nyTime.test.mjs && TZ=America/Los_Angeles node --test tests/nyTime.test.mjs && TZ=UTC node --test tests/nyTime.test.mjs"
   },
