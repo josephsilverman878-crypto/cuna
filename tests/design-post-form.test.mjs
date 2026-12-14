@@ -83,6 +83,17 @@ test('the page-level gates have a line next to a field too', () => {
   assert.equal(sectionState({ form: { ...sale, property_type: 'condo' }, photoCount: 3 }).costs, true)
 })
 
+test('a sale with no property type marks the part that holds the choice', () => {
+  const sale = { ...good, listing_type: 'sale', price: '850000', property_type: '' }
+  // Post listing asks for the type in Details; Edit listing asks in the costs part.
+  const post = sectionState({ form: sale, photoCount: 3 })
+  assert.equal(post.details, false)
+  assert.equal(post.costs, true)
+  const edit = sectionState({ form: sale, photoCount: 3, typeIn: 'costs' })
+  assert.equal(edit.details, true)
+  assert.equal(edit.costs, false)
+})
+
 test('the section list is a hint: unfinished parts are marked', () => {
   const s = sectionState({ form: { ...good, pets_policy: '', address: '' }, photoCount: 1, videoOk: false, fhAck: false, fhBlocked: 0 })
   assert.deepEqual(s, { details: false, costs: true, amenities: false, photos: false, review: false })

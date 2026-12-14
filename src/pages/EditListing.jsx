@@ -87,9 +87,11 @@ export default function EditListing() {
     setLoading(true); setLoadError(false)
     const { data, error } = await supabase
       .from('listings').select('*').eq('id', id).single()
-    // PGRST116 is "no such row" (or not one this person may see). Anything
-    // else is a failed request: stay here and offer to try again.
-    if (error && error.code !== 'PGRST116') { console.error('Listing fetch failed:', error); setLoadError(true); setLoading(false); return }
+    // PGRST116 is "no such row" (or not one this person may see) and 22P02
+    // is a link whose id is not a listing id at all: both are "not found",
+    // and trying again cannot help. Anything else is a failed request: stay
+    // here and offer to try again.
+    if (error && error.code !== 'PGRST116' && error.code !== '22P02') { console.error('Listing fetch failed:', error); setLoadError(true); setLoading(false); return }
     if (error || !data) { toast.error('Listing not found'); navigate('/dashboard'); return }
     // The poster, or the owner of the poster's brokerage team (the update
     // policy "Brokerage owners update team listings" lets the save through;
@@ -430,7 +432,7 @@ export default function EditListing() {
   }
 
   const errors = tried ? fieldErrors({ form, photoCount: totalPhotos }) : {}
-  const ready = sectionState({ form, photoCount: totalPhotos, videoOk, tourOk, fhAck, fhBlocked: fhScan.blocked.length })
+  const ready = sectionState({ form, photoCount: totalPhotos, videoOk, tourOk, fhAck, fhBlocked: fhScan.blocked.length, typeIn: 'costs' })
   const sections = [
     { id: 'status', label: 'Status and open houses', done: true },
     ...sectionList(isSaleForm).map(s => ({ ...s, done: ready[s.id] })),
@@ -507,8 +509,8 @@ export default function EditListing() {
                     <span>{formatOpenHouse(oh.starts_at, oh.ends_at)}{oh.cancelled_at ? ' (cancelled)' : ''}</span>
                     {!oh.cancelled_at && (
                       <span className="pl-oh-actions">
-                        <Button variant="text" size="sm" onClick={() => editOpenHouse(oh)}>Edit</Button>
-                        <Button variant="text" size="sm" onClick={() => setOhAsking(oh)}>Cancel</Button>
+                        <Button variant="text" size="sm" aria-label={`Edit the open house on ${formatOpenHouse(oh.starts_at, oh.ends_at)}`} onClick={() => editOpenHouse(oh)}>Edit</Button>
+                        <Button variant="text" size="sm" aria-label={`Cancel the open house on ${formatOpenHouse(oh.starts_at, oh.ends_at)}`} onClick={() => setOhAsking(oh)}>Cancel</Button>
                       </span>
                     )}
                   </div>

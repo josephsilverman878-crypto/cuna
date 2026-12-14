@@ -74,7 +74,9 @@ export default function PostListing() {
   const [savedId, setSavedId] = useState(null)
   // The last try failed before anything was saved: say so on the page, with a way to try again.
   const [saveError, setSaveError] = useState('')
-  // The first listing this person has posted: a small celebration and a next step.
+  // The first listing this person has posted from this browser (src/lib/firsts.js):
+  // a small celebration and a next step. The words do not say "first", because
+  // someone on a new device may have posted before.
   const [posted, setPosted] = useState(null)
   const [party, setParty] = useState(false)
 
@@ -368,14 +370,14 @@ export default function PostListing() {
         <PageHeader title="Post a listing" fallback="/dashboard" />
         <div className="pl-center">
           <EmptyState icon={Clock} tone="warm" title="You can post as soon as you are verified"
-            text="Cuna checks every poster's license before a listing goes live, and yours is being reviewed now. Until then the form is closed, so you do not fill it in for nothing.">
+            text="Cuna checks every poster before a listing goes live, and your details are being reviewed now. Until then the form is closed, so you do not fill it in for nothing.">
             <Button onClick={() => navigate('/profile')}>See my verification status</Button>
             <Button variant="secondary" onClick={() => navigate('/dashboard')}>Back to the dashboard</Button>
           </EmptyState>
           <ol className="pl-steps">
-            <li>We check your license details against the public record.</li>
+            <li>We check the details you gave us against public records.</li>
             <li>Your profile shows Verified when that is done.</li>
-            <li>Come back here and post your first listing.</li>
+            <li>Come back here and post your listing.</li>
           </ol>
         </div>
       </div>
@@ -478,7 +480,7 @@ export default function PostListing() {
       </FormShell>
 
       <Celebration active={party} onDone={() => setParty(false)} />
-      <Sheet open={Boolean(posted)} onClose={() => navigate('/dashboard')} title="Your first listing is live"
+      <Sheet open={Boolean(posted)} onClose={() => navigate('/dashboard')} title="Your listing is live"
         footer={posted && (
           <>
             <Button variant="secondary" icon={Share2} onClick={shareListing}>Share it</Button>

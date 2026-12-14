@@ -101,16 +101,18 @@ export function fieldErrors({ form, photoCount = 0 }) {
 }
 
 const SECTION_FIELDS = {
-  details: ['address', 'city', 'state', 'price', 'bedrooms', 'bathrooms', 'property_type'],
+  details: ['address', 'city', 'state', 'price', 'bedrooms', 'bathrooms'],
   costs: ['security_deposit', 'application_fee', 'move_in_fee', 'lease_term_months', 'months_free'],
   amenities: ['pets_policy'],
   photos: ['photos'],
 }
 
 // Which parts are ready, for the section list. A hint only.
-export function sectionState({ form, photoCount = 0, videoOk = true, tourOk = true, fhAck = false, fhBlocked = 0 }) {
+// typeIn: the part that holds the property type of a sale ('details' on
+// Post listing, 'costs' on Edit listing).
+export function sectionState({ form, photoCount = 0, videoOk = true, tourOk = true, fhAck = false, fhBlocked = 0, typeIn = 'details' }) {
   const errors = fieldErrors({ form, photoCount })
-  const clean = (id) => !SECTION_FIELDS[id].some(k => errors[k])
+  const clean = (id) => !SECTION_FIELDS[id].some(k => errors[k]) && !(id === typeIn && errors.property_type)
   return {
     details: clean('details') && fhBlocked === 0,
     costs: clean('costs'),

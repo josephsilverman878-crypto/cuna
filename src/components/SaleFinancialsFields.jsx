@@ -27,21 +27,21 @@ export default function SaleFinancialsFields({ form, update, filled, errors = {}
           </Field>
         )}
         {isCoop ? (
-          <Field label="Maintenance ($ per month)" optional type="number" min="0" inputMode="numeric" placeholder="1200" value={form.maintenance}
+          <Field label="Maintenance ($ per month)" optional type="number" min="0" inputMode="decimal" placeholder="1200" value={form.maintenance}
             hint="Co-op maintenance usually includes the building's taxes."
             onChange={e => update('maintenance', e.target.value)} inputClassName={ring('maintenance')} />
         ) : (
           <div className="pl-row">
-            <Field label="Common charges ($ per month)" optional type="number" min="0" inputMode="numeric" placeholder="900" value={form.common_charges}
+            <Field label="Common charges ($ per month)" optional type="number" min="0" inputMode="decimal" placeholder="900" value={form.common_charges}
               onChange={e => update('common_charges', e.target.value)} inputClassName={ring('common_charges')} />
-            <Field label="Taxes ($ per month)" optional type="number" min="0" inputMode="numeric" placeholder="600" value={form.monthly_taxes}
+            <Field label="Taxes ($ per month)" optional type="number" min="0" inputMode="decimal" placeholder="600" value={form.monthly_taxes}
               onChange={e => update('monthly_taxes', e.target.value)} inputClassName={ring('monthly_taxes')} />
           </div>
         )}
         <div className="pl-row">
-          <Field label="Tax deductible (%)" optional type="number" min="0" max="100" inputMode="numeric" placeholder="40" value={form.tax_deductible_pct}
+          <Field label="Tax deductible (%)" optional type="number" min="0" max="100" inputMode="decimal" placeholder="40" value={form.tax_deductible_pct}
             onChange={e => update('tax_deductible_pct', e.target.value)} inputClassName={ring('tax_deductible_pct')} />
-          <Field label="Financing allowed (%)" optional type="number" min="0" max="100" inputMode="numeric" placeholder="80" value={form.financing_allowed_pct}
+          <Field label="Financing allowed (%)" optional type="number" min="0" max="100" inputMode="decimal" placeholder="80" value={form.financing_allowed_pct}
             onChange={e => update('financing_allowed_pct', e.target.value)} inputClassName={ring('financing_allowed_pct')} />
         </div>
         <p className="pl-small">No broker fee or application fee is collected through Cuna.</p>
