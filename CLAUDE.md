@@ -351,12 +351,17 @@ next visit.
   build that is the pre-rendered landing page), then public/offline.html. The
   shell is re-fetched after every navigation that reached the network.
 - Caches are named cuna-<kind>-<VERSION>. Bump VERSION in sw.js when the
-  caching rules change; activate deletes every other cuna- cache.
+  caching rules change; activate deletes every other cuna- cache. When the
+  shell names new files (a deploy), the older deploy's saved files are dropped.
 - src/lib/pwa.js is the only place that registers the worker (production
   builds only) or listens for beforeinstallprompt. The UI is
   src/components/InstallPrompt.jsx (banner, iPhone guide, "New version
   available. Refresh"; it also exports InstallButton) with the pw- classes in
-  src/styles/pwa.css. Cuna never reloads the page by itself.
+  src/styles/pwa.css. Cuna never reloads the page by itself. On phones the
+  card sits above the Ask Cuna button (and higher on the HIGH paths, the same
+  list as in AskCunaLauncher.jsx); keep the two lists in step.
+- index.html uses viewport-fit=cover. Until the app shell has its own
+  safe-area padding, pwa.css pads <body> left and right for a sideways iPhone.
 - Icons and iPhone/iPad splash screens are committed files made by
   `npm run pwa:assets` (scripts/pwa-assets.mjs, uses macOS `sips`; no new
   dependency). The splash <link> tags in index.html come from

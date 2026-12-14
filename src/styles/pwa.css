@@ -6,8 +6,10 @@
   position: fixed;
   left: 12px;
   right: 12px;
-  /* Clears the bottom bar (68px) and the Ask Cuna button. */
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  /* Phones: above the bottom bar (68px) AND above the Ask Cuna button, which
+     sits at 84px to about 130px from the bottom in the same corner and is
+     higher in the stack (.ck-fab in src/index.css). */
+  bottom: calc(144px + env(safe-area-inset-bottom, 0px));
   z-index: 140;
   max-width: 400px;
   margin: 0 auto;
@@ -30,9 +32,23 @@
   .pw-card { animation: none; }
 }
 
+/* On a listing and on the posting forms the Ask Cuna button moves up to
+   148px (.ck-fab-high) to clear the page's own bottom bar. The card follows
+   it. InstallPrompt.jsx adds this class on the same paths. */
+.pw-card.pw-card-high { bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
+
 /* Wider screens: bottom left, away from the Ask Cuna button on the right. */
 @media (min-width: 720px) {
-  .pw-card { left: 24px; right: auto; bottom: 24px; width: 360px; margin: 0; }
+  .pw-card, .pw-card.pw-card-high { left: 24px; right: auto; bottom: 24px; width: 360px; margin: 0; }
+}
+
+/* index.html sets viewport-fit=cover so the installed app fills the screen.
+   On an iPhone held sideways that lets the page run under the notch, so
+   give the sides back here. Zero on every other screen. When the app shell
+   gets its own safe-area padding, delete this rule. */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 .pw-head { display: flex; align-items: flex-start; gap: 12px; padding-right: 28px; }

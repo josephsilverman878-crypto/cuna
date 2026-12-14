@@ -26,12 +26,15 @@ import '../styles/pwa.css'
 // the Profile page.
 
 const IOS_DELAY = 4000 // let the page settle before the guide slides in
+// Pages where the Ask Cuna button sits higher (the same list as HIGH in
+// src/components/chat/AskCunaLauncher.jsx). The card moves up with it.
+const HIGH = ['/listing/', '/post-listing', '/edit-listing/']
 
 function usePwa() { return useSyncExternalStore(subscribe, getState, getState) }
 
-function IosGuide({ safari, onClose }) {
+function IosGuide({ safari, onClose, high = false }) {
   return (
-    <div className="pw-card pw-ios" role="dialog" aria-label="Add Cuna to your Home Screen">
+    <div className={'pw-card pw-ios' + (high ? ' pw-card-high' : '')} role="dialog" aria-label="Add Cuna to your Home Screen">
       <button type="button" className="pw-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
       <div className="pw-head">
         <span className="pw-mark" aria-hidden="true">c</span>
@@ -64,7 +67,7 @@ export default function InstallPrompt() {
   // iPhone and iPad Safari: the guide, once ever on this device.
   useEffect(() => {
     if (installedHere || quiet || !device.iosSafari || readFlag(IOS_GUIDE_KEY)) return
-    const t = setTimeout(() => { writeFlag(IOS_GUIDE_KEY, Date.now()); setIosOpen(true) }, IOS_DELAY)
+    const t = setTimeout(() => setIosOpen(true), IOS_DELAY)
     return () => clearTimeout(t)
   }, [installedHere, quiet, device.iosSafari])
 
@@ -74,13 +77,18 @@ export default function InstallPrompt() {
     if (outcome !== 'accepted') notNow() // said no in the browser's dialog: same 30 days
   }
 
-  const showUpdate = pwa.updateReady && !updateClosed
+  const showUpdate = pwa.updateReady && !updateClosed && !quiet
   const showInstall = !showUpdate && pwa.canInstall && !dismissed && !installedHere && !quiet
   const showIos = !showUpdate && iosOpen && !installedHere && !quiet
+  const card = 'pw-card' + (HIGH.some(p => pathname.startsWith(p)) ? ' pw-card-high' : '')
+
+  // "Once" is counted from the moment the guide is really on screen, not
+  // from the timer: the update notice or a sign-in page may be in its way.
+  useEffect(() => { if (showIos) writeFlag(IOS_GUIDE_KEY, Date.now()) }, [showIos])
 
   if (showUpdate) {
     return (
-      <div className="pw-card pw-update" role="status">
+      <div className={card + ' pw-update'} role="status">
         <div className="pw-title">New version available.</div>
         <button type="button" className="pw-btn" onClick={reloadForUpdate}>Refresh</button>
         <button type="button" className="pw-close pw-close-inline" onClick={() => setUpdateClosed(true)} aria-label="Close"><X size={18} /></button>
@@ -89,7 +97,7 @@ export default function InstallPrompt() {
   }
   if (showInstall) {
     return (
-      <div className="pw-card" role="region" aria-label="Install Cuna">
+      <div className={card} role="region" aria-label="Install Cuna">
         <button type="button" className="pw-close" onClick={notNow} aria-label="Close"><X size={18} /></button>
         <div className="pw-head">
           <span className="pw-mark" aria-hidden="true">c</span>
@@ -105,7 +113,7 @@ export default function InstallPrompt() {
       </div>
     )
   }
-  if (showIos) return <IosGuide safari={device.iosSafari} onClose={() => setIosOpen(false)} />
+  if (showIos) return <IosGuide safari={device.iosSafari} high={card !== 'pw-card'} onClose={() => setIosOpen(false)} />
   return null
 }
 

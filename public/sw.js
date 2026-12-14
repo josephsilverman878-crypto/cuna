@@ -48,8 +48,9 @@ const SHELL_URL = '/app.html'
 const OFFLINE_URL = '/offline.html'
 // Precached at install: the offline page and the brand marks. Nothing else.
 const PRECACHE = [OFFLINE_URL, '/favicon.svg', '/icons/icon-192.png']
-// Hashed files pile up across deploys; keep the newest ones only.
-const ASSET_LIMIT = 80
+// Hashed files pile up across deploys. refreshShell() drops the previous
+// deploy's files when the shell changes; this count is only a backstop.
+const ASSET_LIMIT = 40
 
 const noop = () => {}
 
@@ -77,6 +78,10 @@ function route(request) {
   return null
 }
 
+function shellAssets(html) {
+  return [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(m => m[1]))]
+}
+
 async function trimAssets(cache) {
   const keys = await cache.keys()
   for (let i = 0; i < keys.length - ASSET_LIMIT; i++) await cache.delete(keys[i])
@@ -99,9 +104,21 @@ async function refreshShell() {
   const html = await response.clone().text()
   if (!html.includes('id="root"')) return false
   const shellCache = await caches.open(SHELL_CACHE)
+  const before = await shellCache.match(SHELL_URL, { ignoreVary: true })
+  const beforePaths = before ? shellAssets(await before.text()) : null
   await shellCache.put(SHELL_URL, response)
   const assetCache = await caches.open(ASSET_CACHE)
-  const paths = [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(m => m[1]))]
+  const paths = shellAssets(html)
+  // A new deploy: the shell names different files. Everything saved that the
+  // new shell does not name belongs to an older deploy and can never be
+  // asked for again, so it goes. (Parts of the new app that load later are
+  // saved again the first time they are used.)
+  if (beforePaths && paths.length && beforePaths.join('|') !== paths.join('|')) {
+    for (const key of await assetCache.keys()) {
+      const path = typeof key === 'string' ? key : new URL(key.url).pathname
+      if (!paths.includes(path)) await assetCache.delete(key)
+    }
+  }
   await Promise.all(paths.map(async (path) => {
     if (await assetCache.match(path, { ignoreVary: true })) return
     try { await saveAsset(path, await fetch(path)) } catch (e) { /* offline or missing: try again next time */ }

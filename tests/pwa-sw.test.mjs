@@ -39,7 +39,7 @@ function makeWorker({ routes = site(), existing = {} } = {}) {
     async match(k) { const hit = stores.get(name)?.get(keyOf(k)); return hit ? hit.clone() : undefined },
     async put(k, response) { w.puts.push({ cache: name, key: keyOf(k) }); stores.get(name).set(keyOf(k), response) },
     async delete(k) { return stores.get(name).delete(keyOf(k)) },
-    async keys() { return [...stores.get(name).keys()] },
+    async keys() { return [...stores.get(name).keys()].map(k => ({ url: ORIGIN + k })) },
   })
   const caches = {
     async open(name) { if (!stores.has(name)) stores.set(name, new Map()); return cacheFor(name) },
@@ -213,6 +213,25 @@ test('the saved shell follows a deploy: a later navigation replaces it', async (
   assert.ok(w.cached('cuna-assets-v1').includes('/assets/index-NEW999.js'), 'the new shell\'s script is saved with it')
 })
 
+test('a deploy drops the previous deploy\'s files; the same deploy drops nothing', async () => {
+  const routes = site({ '/assets/Map-old111.js': () => js('old map') })
+  const w = await installed({ routes })
+  await w.request('/assets/Map-old111.js')
+  // Same deploy, another navigation: the later-loaded part stays.
+  await w.request('/feed', { mode: 'navigate' })
+  assert.deepEqual(w.cached('cuna-assets-v1').sort(), ['/assets/Map-old111.js', '/assets/index-abc123.js', '/assets/index-def456.css'])
+  // New deploy: a new entry script, the same stylesheet.
+  w.routes['/app.html'] = () => html(SHELL.replace('index-abc123.js', 'index-NEW999.js'))
+  w.routes['/assets/index-NEW999.js'] = () => js('console.log("new app")')
+  await w.request('/feed', { mode: 'navigate' })
+  assert.deepEqual(w.cached('cuna-assets-v1').sort(), ['/assets/index-NEW999.js', '/assets/index-def456.css'])
+  // A shell that is not the shell (captive portal, error page) drops nothing.
+  w.routes['/app.html'] = () => html('<html>Sign in to this network</html>')
+  await w.request('/feed', { mode: 'navigate' })
+  assert.deepEqual(w.cached('cuna-assets-v1').sort(), ['/assets/index-NEW999.js', '/assets/index-def456.css'])
+  assert.deepEqual(w.cached('cuna-brand-v1').sort(), ['/favicon.svg', '/icons/icon-192.png', '/offline.html'])
+})
+
 test('offline navigation falls back to the saved shell, never to a landing page', async () => {
   const w = await installed({ routes: site({ '/': () => html('<html>LANDING</html>') }) })
   await w.request('/', { mode: 'navigate' }) // online once
@@ -279,7 +298,7 @@ test('the asset cache is capped', async () => {
   for (let i = 0; i < 100; i++) routes[`/assets/chunk-${i}.js`] = () => js('chunk ' + i)
   const w = await installed({ routes })
   for (let i = 0; i < 100; i++) await w.request(`/assets/chunk-${i}.js`)
-  assert.equal(w.cached('cuna-assets-v1').length, 80)
+  assert.equal(w.cached('cuna-assets-v1').length, 40)
   assert.ok(w.cached('cuna-assets-v1').includes('/assets/chunk-99.js'))
 })
 

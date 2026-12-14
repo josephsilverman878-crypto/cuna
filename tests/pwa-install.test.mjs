@@ -89,6 +89,24 @@ test('main.jsx mounts the banner once', () => {
   assert.equal((main.match(/import InstallPrompt from '\.\/components\/InstallPrompt'/g) || []).length, 1)
 })
 
+test('the card stays clear of the Ask Cuna button, and the update notice keeps off the quiet pages', () => {
+  const css = read('src/styles/pwa.css')
+  const ui = read('src/components/InstallPrompt.jsx')
+  const launcher = read('src/components/chat/AskCunaLauncher.jsx')
+  // Phones: the button is at 84px, about 46px tall. The card starts above it.
+  const base = css.match(/\.pw-card \{[^}]*bottom: calc\((\d+)px/)
+  assert.ok(base && Number(base[1]) >= 140, 'the card sits above the Ask Cuna button on phones')
+  const high = css.match(/\.pw-card\.pw-card-high \{ bottom: calc\((\d+)px/)
+  assert.ok(high && Number(high[1]) >= 204, 'and above the raised button (148px) on listing and posting pages')
+  // The same pages as the launcher's raised button.
+  const list = (src) => src.match(/const HIGH = (\[[^\]]*\])/)[1]
+  assert.equal(list(ui), list(launcher))
+  assert.match(ui, /const showUpdate = pwa\.updateReady && !updateClosed && !quiet/)
+  // The iPhone guide is marked as seen only once it is really on screen.
+  assert.equal((ui.match(/writeFlag\(IOS_GUIDE_KEY/g) || []).length, 1)
+  assert.match(ui, /if \(showIos\) writeFlag\(IOS_GUIDE_KEY/)
+})
+
 test('the words people read follow the house rules', () => {
   const ui = read('src/components/InstallPrompt.jsx')
   assert.match(ui, /Install Cuna/)
