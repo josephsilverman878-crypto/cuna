@@ -67,6 +67,8 @@ async function tellServer(payload) {
   }
 }
 const notify = (messageId) => { if (messageId) tellServer({ action: 'notify', messageId }) }
+// For a message saved by another database function (share_contact()).
+export const notifyMessage = notify
 
 // Returns { conversationId, error }.
 export async function startConversation(listingId, body) {

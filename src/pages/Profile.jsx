@@ -6,6 +6,8 @@ import SavedSearchesCard from '../components/SavedSearchesCard'
 import AssistantActivity from '../components/AssistantActivity'
 import ChatHistoryCard from '../components/chat/ChatHistoryCard'
 import MessageEmailsCard from '../components/MessageEmailsCard'
+import PhoneCard from '../components/PhoneCard'
+import { PHONE_ON } from '../lib/phone'
 import toast from 'react-hot-toast'
 import { LogOut, Save, ExternalLink, MapPin } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -328,7 +330,8 @@ export default function Profile() {
                 <span style={{ fontSize: '14px', color: 'var(--charcoal)' }}>{value}</span>
               </div>
             ))}
-            <PhoneField user={user} profile={profile} fetchProfile={fetchProfile} />
+            {/* With phone verification on, the Phone card below takes over. */}
+            {!PHONE_ON && <PhoneField user={user} profile={profile} fetchProfile={fetchProfile} />}
           </div>
         </div>
 
@@ -441,6 +444,7 @@ export default function Profile() {
           </div>
         )}
 
+        <PhoneCard userId={user?.id} profilePhone={profile?.phone} />
         <MessageEmailsCard userId={user?.id} />
 
         <ChatHistoryCard />

@@ -44,7 +44,14 @@ test('signUp sends no phone in the account metadata', () => {
   assert.equal(/async function signUp\(\{[^}]*phone/.test(code), false)
 })
 
-test('a tour request still shares a phone only when the switch is on and a phone exists', () => {
-  assert.ok(src('src/components/RequestTour.jsx').includes(
-    'if (rp.show_phone === true && profile?.phone) shared.renterPhone = profile.phone'))
+test('a tour request still shares a phone only when the switch is on and a phone exists', async () => {
+  // Since phone verification the rule lives in tourPhone() (src/lib/phoneShare.js)
+  // and RequestTour.jsx takes its answer.
+  const code = src('src/components/RequestTour.jsx')
+  assert.ok(code.includes('tourPhone({ verifyOn: PHONE_ON, showPhone: rp.show_phone, profilePhone: profile?.phone, phoneRow })'))
+  assert.ok(code.includes('if (tp.phone) shared.renterPhone = tp.phone'))
+  const { tourPhone } = await import('../src/lib/phoneShare.js')
+  assert.equal(tourPhone({ verifyOn: false, showPhone: false, profilePhone: '212-555-0100', phoneRow: null }).phone, null)
+  assert.equal(tourPhone({ verifyOn: false, showPhone: true, profilePhone: null, phoneRow: null }).phone, null)
+  assert.equal(tourPhone({ verifyOn: false, showPhone: true, profilePhone: '212-555-0100', phoneRow: null }).phone, '212-555-0100')
 })

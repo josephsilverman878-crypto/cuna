@@ -5,6 +5,8 @@ import toast from 'react-hot-toast'
 import { X, CalendarCheck } from 'lucide-react'
 import { APPLICATIONS_ENABLED, getMyApplication, snapshotOf } from '../lib/applications'
 import { IconBadge } from './EmptyState'
+import { PHONE_ON, myPhone } from '../lib/phone'
+import { tourPhone } from '../lib/phoneShare'
 import { CheckCircle2 as CheckCircle2BadgeIcon } from 'lucide-react'
 
 // onSent (optional) is called once, as soon as the request row is saved.
@@ -21,6 +23,19 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   const [message, setMessage] = useState(() => String(initialMessage || '').slice(0, 500))
   const [renterProfile, setRenterProfile] = useState(null)
   const [loadingProfile, setLoadingProfile] = useState(true)
+  // With phone verification on, a tour request carries the renter's phone
+  // only when that number is verified (phone_numbers, the renter's own row).
+  // undefined while loading: nothing is shared until it is known.
+  const [phoneRow, setPhoneRow] = useState(PHONE_ON ? undefined : null)
+  useEffect(() => {
+    if (!PHONE_ON) return
+    let cancelled = false
+    myPhone(user.id).then(({ phone, error }) => {
+      if (error) console.error('Phone number fetch failed:', error)
+      if (!cancelled) setPhoneRow(phone || null)
+    })
+    return () => { cancelled = true }
+  }, [user.id])
   // The renter's saved rental application (wave 5). Shared only when the
   // box below is ticked, as a snapshot on this one inquiry.
   const [application, setApplication] = useState(null)
@@ -61,7 +76,10 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     const rp = renterProfile
     const shared = {}
     if (!rp) return shared
-    if (rp.show_phone === true && profile?.phone) shared.renterPhone = profile.phone
+    // Phone: the switch must be on and, with phone verification on, the
+    // number must be verified. Otherwise it is left out (tourPhone()).
+    const tp = tourPhone({ verifyOn: PHONE_ON, showPhone: rp.show_phone, profilePhone: profile?.phone, phoneRow })
+    if (tp.phone) shared.renterPhone = tp.phone
     if (rp.show_move_in === true && rp.move_in_date) shared.moveInDate = rp.move_in_date
     if (rp.show_pets === true) {
       shared.hasPets = !!rp.has_pets
@@ -72,6 +90,10 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   }
 
   const shared = buildSharedDetails()
+  // Why the phone was left out, shown on the form (null when it was not).
+  const phoneNote = renterProfile && phoneRow !== undefined
+    ? tourPhone({ verifyOn: PHONE_ON, showPhone: renterProfile.show_phone, profilePhone: profile?.phone, phoneRow }).note
+    : null
 
   function formatCredit(range) {
     return range ? range.replace('_', '-') : ''
@@ -262,7 +284,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
                 The agent will reply to your email.
               </p>
 
-              {loadingProfile ? (
+              {loadingProfile || phoneRow === undefined ? (
                 <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '10px 0 0' }}>
                   Checking what you're sharing…
                 </p>
@@ -285,6 +307,11 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
                   ) : (
                     <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: 0, lineHeight: 1.5 }}>
                       Nothing else — only your name and email.
+                    </p>
+                  )}
+                  {phoneNote && (
+                    <p style={{ fontSize: '12px', color: 'var(--charcoal-soft)', margin: '8px 0 0', lineHeight: 1.5 }}>
+                      {phoneNote}
                     </p>
                   )}
                   <p style={{ fontSize: '11px', color: 'var(--warm-gray)', margin: '8px 0 0', lineHeight: 1.5 }}>
