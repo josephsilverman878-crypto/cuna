@@ -193,6 +193,18 @@ test('search_cuna_listings returns only real active rows that match, as cards bu
   assert.equal((await runTool(ctx, 'fill_from_notes', {})).error, true, 'poster tools are not open to renters')
 })
 
+test('a Cuna listing card carries at most 8 photos, https only, no repeats, and the day it was listed', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => `https://img.example/${i}.jpg`)
+  const photos = ['http://img.example/plain.jpg', 'javascript:alert(1)', null, 7, 'https://img.example/0.jpg', ...many, 'https://img.example/has space.jpg']
+  const ctx = { ...ctxOf(null, { db: fakeDb([L(1, { photos, listed_at: '2026-12-01T10:00:00Z' }), L(2, { photos: null })]) }), webSearch: false }
+  const r = await runTool(ctx, 'search_cuna_listings', {})
+  const [first, second] = r.cards[0].items
+  assert.deepEqual(first.photos, many.slice(0, 8))
+  assert.equal(first.listed_at, '2026-12-01T10:00:00Z')
+  assert.deepEqual(second.photos, [])
+  assert.equal(second.photo, null)
+})
+
 test('propose_action only draws a card, and only for an active Cuna listing', async () => {
   const ctx = { ...ctxOf(null), webSearch: true, webResults: new Map() }
   const ok = await runTool(ctx, 'propose_action', { action: 'tour_request', listing_id: id(1), message: 'Evenings work best.' })

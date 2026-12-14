@@ -17,6 +17,13 @@ import { useSignIn } from './ChatCards'
 
 const TRY_AGAIN = 'That did not work. Please try again.'
 
+// The list scrolls, and a menu opened on one of the last rows would hang
+// below the edge of it. Once it has opened, bring the whole menu into view.
+function revealMenu(e) {
+  const row = e.currentTarget
+  requestAnimationFrame(() => row.querySelector('[role="menu"]')?.scrollIntoView({ block: 'nearest' }))
+}
+
 // One small sheet for every name: a new folder, a folder's name, a chat's name.
 function NameSheet({ open, title, label, hint, initial = '', max = 80, saveLabel = 'Save', onSave, onClose }) {
   if (!open) return null
@@ -82,7 +89,7 @@ function ChatRow({ c, active, onOpen }) {
   ]
 
   return (
-    <div className={'ck-chat-row' + (active ? ' ck-active' : '')}>
+    <div className={'ck-chat-row' + (active ? ' ck-active' : '')} onClick={revealMenu}>
       <button type="button" className="ck-chat-title" onClick={() => onOpen(c.id)} aria-current={active ? 'true' : undefined}>
         <span className="ck-clip">{c.title}</span>
       </button>
@@ -126,7 +133,7 @@ function FolderSection({ f, items, activeId, onOpen }) {
   const Arrow = open ? ChevronDown : ChevronRight
   return (
     <div className="ck-folder">
-      <div className="ck-chat-row ck-folder-row">
+      <div className="ck-chat-row ck-folder-row" onClick={revealMenu}>
         <button type="button" className="ck-chat-title" onClick={() => setOpen(o => !o)} aria-expanded={open ? 'true' : 'false'}>
           <Icon size={16} aria-hidden="true" />
           <span className="ck-clip">{f.name}</span>

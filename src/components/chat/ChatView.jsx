@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_SMALL_PRINT, CHAT_FULL_PRINT, CHAT_WAITING, CHAT_RESTING, MAX_INPUT, STARTERS, POSTER_NOTES_STARTER } from '../../lib/chat'
+import { ROUTES } from '../../lib/nav'
 import { Button, Card, IconButton, Sheet } from '../ui'
 import UsageRing, { useUsage } from './UsageRing'
 import ChatCard, { CopyButton, Sources, useSignIn } from './ChatCards'
@@ -86,13 +87,17 @@ function Dots() {
 }
 
 // What to do when today's allowance is used up or Ask Cuna is paused.
+// /feed is for signed-in renters only, so a visitor is pointed at the
+// public neighborhood pages instead of a link that lands on the sign-in page.
 function NextSteps({ onSignIn }) {
   const { signedIn, role, closePanel } = useChat()
   if (signedIn && role === 'poster') return null
   return (
     <div className="ck-actions">
       {!signedIn && <Button variant="secondary" size="sm" icon={LogIn} onClick={onSignIn}>Sign in for more</Button>}
-      {role !== 'poster' && <Link className="btn-text btn-sm" to="/feed" onClick={closePanel}>Browse homes</Link>}
+      {signedIn
+        ? <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse homes</Link>
+        : <Link className="btn-text btn-sm" to={ROUTES.neighborhoods} onClick={closePanel}>Explore neighborhoods</Link>}
     </div>
   )
 }
@@ -224,7 +229,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
     <form className="ck-composer" onSubmit={submit}>
       {usedUp && (
         <div className="ck-notice ck-notice-limit ck-rest" role="status">
-          <p>{CHAT_RESTING} {role === 'poster' ? 'Everything else on Cuna still works.' : 'You can still browse, save homes and request tours.'}</p>
+          <p>{CHAT_RESTING} {role === 'poster' ? 'Everything else on Cuna still works.' : signedIn ? 'You can still browse, save homes and request tours.' : 'You can still explore neighborhoods and open any home on Cuna.'}</p>
           <NextSteps onSignIn={signIn} />
         </div>
       )}
