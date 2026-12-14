@@ -9,6 +9,15 @@
 // "Ask Cuna". Anything that is only true while a switch is on comes from a
 // function that takes the switch (chatOn, messagingOn), so the page stays
 // honest with it off. tests/landing.test.mjs checks these rules.
+//
+// One switch this file cannot see: web search. Every line that says Cuna
+// searches the web (the title's description, the hero, step two, the first
+// "Why Cuna" point, the honest line, and the example chat in
+// landingDemo.js) is true only while AI_WEB_SEARCH_ENABLED is on. That
+// switch is server-only (api/_ai-config.js) and has no browser copy, the
+// same assumption AI_LABEL in src/lib/ai.js makes. It is on in Production.
+// If it is ever turned off while Ask Cuna stays on, these lines must change
+// with it.
 import { ROUTES, DEST, WHAT_CUNA_DOES_READY } from './nav.js'
 
 export const CONTACT_EMAIL = 'hello@hellocuna.com'
@@ -47,6 +56,16 @@ const HERO_NO_CHAT = {
   primaryCta: 'Find your neighborhood',
   secondaryCta: 'Create a free account',
 }
+// The page title and description (the browser tab, search engines, link
+// previews). With Ask Cuna off they claim no AI and no web search either.
+const LANDING_META_NO_CHAT = {
+  title: 'Cuna | Find your home in New York City',
+  description: 'Browse New York City rentals and homes for sale from screened agents and owners, read up on any neighborhood, and get an alert when a new match is posted.',
+}
+export function landingMeta(chatOn = true) {
+  return chatOn ? { title: LANDING.title, description: LANDING.description } : LANDING_META_NO_CHAT
+}
+
 export function heroCopy(chatOn = true) {
   return chatOn ? { eyebrow: LANDING.eyebrow, headline: LANDING.headline, sub: LANDING.sub } : HERO_NO_CHAT
 }
@@ -125,7 +144,7 @@ export const BROKERS = {
   sub: 'Cuna is an AI home-finder for New York City. Renters and buyers tell Cuna what they want. When your listing fits, Cuna shows it to them and sends you the lead.',
   cta: 'Create a free poster account',
   ctaPoster: 'Post a listing',
-  ctaHelp: 'How posting works',
+  ctaHelp: 'Posting help',
   pointsTitle: 'What you get',
   points: [
     { title: 'Free to post', text: 'Rentals and sales, one at a time or from a spreadsheet. Cuna charges posters nothing.' },
@@ -146,6 +165,12 @@ export const BROKERS = {
   closingText: 'Signing up is free and takes a few minutes. A person approves your account before your first listing goes live.',
 }
 // With Ask Cuna switched off there is no AI to point at.
+export function brokersMeta(chatOn = true) {
+  return {
+    title: BROKERS.title,
+    description: chatOn ? BROKERS.description : 'List New York City rentals and sales on Cuna at no cost. Leads reach you by email, and you can see what people are searching for.',
+  }
+}
 export function brokersSub(chatOn = true) {
   return chatOn ? BROKERS.sub : 'Cuna is a home search for New York City. Renters and buyers look for what they want. When your listing fits, they find it and you get the lead.'
 }

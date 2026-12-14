@@ -164,7 +164,7 @@
   background: var(--color-surface); border-bottom: 1px solid var(--color-border); font-size: var(--text-sm-plus); font-weight: 600;
 }
 .lp-demo-mark {
-  width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--color-primary); color: var(--color-on-primary);
+  width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--color-primary-solid); color: var(--color-on-primary);
   font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 21px; text-align: center;
 }
 .lp-demo-thread { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; padding: var(--space-3); transition: opacity 300ms ease; }

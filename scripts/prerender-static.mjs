@@ -6,6 +6,8 @@
 // 1. Copies the untouched app shell to dist/app.html. vercel.json sends
 //    every address with no file of its own there, so /feed, /listing/:id
 //    and the rest start from an empty shell, never from landing-page HTML.
+//    (One change to the copy: with Ask Cuna off in this build, the shell's
+//    title loses its "AI home-finder" words. See shellFor().)
 // 2. Rewrites dist/index.html as the landing page: real text, title,
 //    description and canonical link for search engines, with the app's own
 //    script tags, so React takes over on load.
@@ -19,11 +21,11 @@
 // broken build. Words come from src/lib/landingContent.js, the same file
 // the React pages read.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { LANDING, BROKERS, heroCopy, howSteps, whyPoints, honestLine, brokersSub, pickGrid, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
+import { LANDING, BROKERS, landingMeta, brokersMeta, heroCopy, howSteps, whyPoints, honestLine, brokersSub, pickGrid, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
 import { DEMO } from '../src/lib/landingDemo.js'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -125,6 +127,13 @@ export function brokersBody(sections, chatOn = true) {
 // the static landing for them avoids a flash of the wrong page.
 const HIDE_FOR_SIGNED_IN = `<script>try{for(var i=0;i<localStorage.length;i++){if(/^sb-.*-auth-token/.test(localStorage.key(i)||'')){document.documentElement.className+=' cuna-in';break}}}catch(e){}</script><style>.cuna-in #root>div{display:none}</style>`
 
+// The app shell for this build. index.html carries the Ask Cuna title; a
+// build with Ask Cuna off must not claim an AI in the tab of every page
+// that starts from the shell.
+export function shellFor(template, chatOn = true) {
+  return chatOn ? template : template.replace(/<title>[^<]*<\/title>/, `<title>${esc(landingMeta(false).title)}</title>`)
+}
+
 export function page(template, headHtml, bodyHtml, extraHead = '') {
   if (!/<title>[^<]*<\/title>/.test(template) || !template.includes('<div id="root"></div>')) throw new Error('dist/index.html is not the shape this script expects')
   return template
@@ -137,11 +146,13 @@ async function main() {
   const shellPath = resolve(DIST, 'app.html')
   if (!existsSync(templatePath)) throw new Error('dist/index.html is missing; run vite build first')
   // Running twice must not copy an already-rewritten index.html over the shell.
-  const template = existsSync(shellPath) ? readFileSync(shellPath, 'utf8') : readFileSync(templatePath, 'utf8')
-  if (!existsSync(shellPath)) copyFileSync(templatePath, shellPath)
+  loadEnv()
+  // The same rule as CHAT_ENABLED in src/lib/ai.js.
+  const chatOn = String(process.env.VITE_AI_ENABLED || '') === 'true' && String(process.env.VITE_CHAT_ENABLED || '') === 'true'
+  const template = shellFor(existsSync(shellPath) ? readFileSync(shellPath, 'utf8') : readFileSync(templatePath, 'utf8'), chatOn)
+  writeFileSync(shellPath, template)
   if (process.env.PRERENDER === '0') { console.log('[prerender-static] shell copied; pages skipped (PRERENDER=0)'); return }
 
-  loadEnv()
   let hoods = [], demand = null
   const url = process.env.VITE_SUPABASE_URL, key = process.env.VITE_SUPABASE_ANON_KEY
   if (url && key) {
@@ -157,12 +168,10 @@ async function main() {
   } else console.warn('[prerender-static] no Supabase env: pages written without the neighborhood grid or demand counts')
 
   const messagingOn = String(process.env.VITE_MESSAGING_ENABLED || '') === 'true'
-  // The same rule as CHAT_ENABLED in src/lib/ai.js.
-  const chatOn = String(process.env.VITE_AI_ENABLED || '') === 'true' && String(process.env.VITE_CHAT_ENABLED || '') === 'true'
   try {
-    writeFileSync(templatePath, page(template, head(LANDING, '/'), landingBody(hoods, messagingOn, chatOn), HIDE_FOR_SIGNED_IN))
+    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(hoods, messagingOn, chatOn), HIDE_FOR_SIGNED_IN))
     mkdirSync(resolve(DIST, 'for-brokers'), { recursive: true })
-    writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(BROKERS, '/for-brokers'), brokersBody(demandSections(demand), chatOn)))
+    writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(brokersMeta(chatOn), '/for-brokers'), brokersBody(demandSections(demand), chatOn)))
     const sitemap = resolve(DIST, 'sitemap.xml')
     if (existsSync(sitemap)) {
       const xml = readFileSync(sitemap, 'utf8')

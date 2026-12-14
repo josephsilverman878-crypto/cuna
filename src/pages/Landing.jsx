@@ -4,7 +4,7 @@ import { ArrowUp, ArrowRight, MessageSquareText, Search, BellRing, Layers, FileT
 import { useChat } from '../context/ChatContext'
 import { CHAT_DISCLAIMER, CHAT_LABEL, MAX_INPUT } from '../lib/chat'
 import { listNeighborhoods } from '../lib/areas'
-import { LANDING, heroCopy, howSteps, whyPoints, honestLine, pickGrid } from '../lib/landingContent'
+import { LANDING, landingMeta, heroCopy, howSteps, whyPoints, honestLine, pickGrid } from '../lib/landingContent'
 import { MESSAGING_ON } from '../lib/growthFlags'
 import { ROUTES, DEST, WHAT_CUNA_DOES_READY } from '../lib/nav'
 import { PublicHeader } from '../components/shell'
@@ -22,9 +22,6 @@ import SiteFooter from '../components/landing/SiteFooter'
 const STEP_ICONS = { chat: [MessageSquareText, Search, BellRing], plain: [SlidersHorizontal, Heart, BellRing] }
 const WHY_ICONS = [Layers, FileText, ShieldCheck, Receipt]
 
-// ForBrokers.jsx imports the footer from here.
-export { SiteFooter }
-
 export default function Landing() {
   const navigate = useNavigate()
   const chat = useChat()
@@ -40,8 +37,9 @@ export default function Landing() {
     showInline(); return hideInline
   }, [chatOn]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { document.title = landingMeta(chatOn).title }, [chatOn])
+
   useEffect(() => {
-    document.title = LANDING.title
     listNeighborhoods().then(all => setHoods(pickGrid(all))).catch(err => console.error('Neighborhoods could not load:', err))
   }, [])
 

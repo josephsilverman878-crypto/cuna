@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { LANDING, BROKERS, heroCopy, howSteps, whyPoints, honestLine, brokersSub, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT } from '../src/lib/landingContent.js'
-import { DEMO, demoSteps, finalFrame } from '../src/lib/landingDemo.js'
+import { LANDING, BROKERS, landingMeta, brokersMeta, heroCopy, howSteps, whyPoints, honestLine, brokersSub, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT } from '../src/lib/landingContent.js'
+import { DEMO, demoSteps, finalFrame, nextStep, restIndex } from '../src/lib/landingDemo.js'
 import { WHAT_CUNA_DOES_READY, ROUTES } from '../src/lib/nav.js'
-import { landingBody, brokersBody } from '../scripts/prerender-static.mjs'
+import { landingBody, brokersBody, shellFor } from '../scripts/prerender-static.mjs'
 import { scanDescription } from '../src/lib/fairHousing.js'
 
 // The landing page and /for-brokers: the words, the page title, and the
@@ -26,6 +26,7 @@ const COPY = strings([
   LANDING, BROKERS, DEMO, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_LINKS.map(l => l[1]),
   heroCopy(true), heroCopy(false), howSteps(true, true), howSteps(false, true), howSteps(true, false), howSteps(false, false),
   whyPoints(true), whyPoints(false), honestLine(true), honestLine(false), brokersSub(true), brokersSub(false),
+  landingMeta(true), landingMeta(false), brokersMeta(true), brokersMeta(false),
 ])
 
 test('there is copy to check', () => {
@@ -70,7 +71,9 @@ test('the message: "your AI home-finder" for New York City', () => {
 })
 
 test('titles and descriptions are a sensible length', () => {
-  for (const page of [LANDING, BROKERS]) {
+  assert.deepEqual(landingMeta(true), { title: LANDING.title, description: LANDING.description })
+  assert.deepEqual(brokersMeta(true), { title: BROKERS.title, description: BROKERS.description })
+  for (const page of [landingMeta(true), landingMeta(false), brokersMeta(true), brokersMeta(false)]) {
     assert.ok(page.title.length >= 20 && page.title.length <= 60, `title is ${page.title.length} characters: ${page.title}`)
     assert.ok(page.description.length >= 70 && page.description.length < 160, `description is ${page.description.length} characters`)
   }
@@ -86,9 +89,33 @@ test('the page shell (index.html) carries the same title, and keeps the shape th
 })
 
 test('with Ask Cuna off, nothing claims a chat, an AI or a web search', () => {
-  const off = strings([heroCopy(false), howSteps(true, false), howSteps(false, false), whyPoints(false), honestLine(false), brokersSub(false)])
+  const off = strings([heroCopy(false), howSteps(true, false), howSteps(false, false), whyPoints(false), honestLine(false), brokersSub(false), landingMeta(false), brokersMeta(false)])
   for (const s of off) assert.ok(!/\bAI\b|Ask Cuna|Tell Cuna|the web\b|web result/i.test(s), `chat-only claim with the chat off: ${s}`)
   assert.ok(heroCopy(false).primaryCta && heroCopy(false).secondaryCta)
+})
+
+test('with Ask Cuna off, the tab title and the description change too, everywhere they are set', () => {
+  assert.notEqual(landingMeta(false).title, LANDING.title)
+  assert.match(landingMeta(false).title, /^Cuna \| /)
+  assert.notEqual(brokersMeta(false).description, BROKERS.description)
+  // The pages set the tab title from the switch, not from the fixed words.
+  assert.ok(read('src/pages/Landing.jsx').includes('document.title = landingMeta(chatOn).title'))
+  assert.ok(read('src/pages/ForBrokers.jsx').includes('document.title = brokersMeta(CHAT_ENABLED).title'))
+  // So does the static HTML, and the app shell every other page starts from.
+  const script = read('scripts/prerender-static.mjs')
+  assert.ok(script.includes("head(landingMeta(chatOn), '/')"))
+  assert.ok(script.includes("head(brokersMeta(chatOn), '/for-brokers')"))
+  const shell = read('index.html')
+  assert.equal(shellFor(shell, true), shell)
+  const off = shellFor(shell, false)
+  assert.ok(off.includes(`<title>${landingMeta(false).title}</title>`))
+  assert.ok(!/\bAI\b/.test(off.match(/<title>[^<]*<\/title>/)[0]))
+  assert.equal(shellFor(off, false), off, 'running the script twice changes nothing more')
+  assert.ok(off.includes('<div id="root"></div>'))
+})
+
+test('on /for-brokers the button and the section below it do not share a name', () => {
+  assert.notEqual(BROKERS.ctaHelp, BROKERS.stepsTitle)
 })
 
 test('messaging is only mentioned when it is on', () => {
@@ -194,6 +221,38 @@ test('one loop is under 16 seconds, and the finished frame is held long enough t
   assert.ok(total < 16000, `the loop is ${total} ms`)
   assert.ok(total > 8000, `the loop is only ${total} ms`)
   assert.ok(steps[holdIndex + 1].at - steps[holdIndex].at >= 2000)
+})
+
+test('the timer walks every step once, in order, and one lap takes exactly the loop length', () => {
+  const { steps, total } = demoSteps()
+  let index = 0, elapsed = 0
+  const seen = []
+  do {
+    seen.push(index)
+    const { next, wait } = nextStep(steps, total, index)
+    assert.ok(Number.isInteger(wait) && wait > 0, `a wait of ${wait} ms after step ${index}`)
+    elapsed += wait
+    index = next
+  } while (index !== 0)
+  assert.deepEqual(seen, steps.map((_, i) => i))
+  assert.equal(elapsed, total)
+  // After the last step it starts again from the first.
+  assert.equal(nextStep(steps, total, steps.length - 1).next, 0)
+})
+
+test('stopped, the example chat never rests on a blank frame', () => {
+  const { steps, holdIndex } = demoSteps()
+  steps.forEach((s, i) => {
+    const rest = restIndex(steps, i, holdIndex)
+    const blank = s.frame.fading || s.name === 'empty'
+    assert.equal(rest, blank ? holdIndex : i, `step ${i} "${s.name}"`)
+    assert.ok(!steps[rest].frame.fading && steps[rest].name !== 'empty')
+  })
+  assert.equal(restIndex(steps, 0, holdIndex), holdIndex)
+  assert.equal(restIndex(steps, steps.length - 1, holdIndex), holdIndex)
+  // The component uses both.
+  const jsx = read('src/components/landing/ChatDemo.jsx')
+  assert.ok(jsx.includes('restIndex(steps, index, holdIndex)') && jsx.includes('nextStep(steps, total, index)'))
 })
 
 test('the example chat is decoration: hidden from screen readers, described in one sentence, and it can be paused', () => {

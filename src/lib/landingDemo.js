@@ -86,3 +86,20 @@ export function demoSteps(demo = DEMO) {
   const total = holdAt + 2900 + 500
   return { steps, total, holdIndex: steps.length - 2 }
 }
+
+// What the timer does after showing step `index`: which step comes next and
+// how long to wait for it. After the last step the loop starts again.
+export function nextStep(steps, total, index) {
+  const next = index + 1 < steps.length ? index + 1 : 0
+  const wait = next === 0 ? total - steps[index].at : steps[next].at - steps[index].at
+  return { next, wait }
+}
+
+// Where the loop should sit while it is stopped (Pause, off screen, tab in
+// the background). Stopping on the fade-out or on the empty frame would
+// leave a blank box, so those two rest on the finished frame instead; any
+// other step stays where it is.
+export function restIndex(steps, index, holdIndex) {
+  const s = steps[index]
+  return s.frame.fading || s.name === 'empty' ? holdIndex : index
+}

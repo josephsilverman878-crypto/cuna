@@ -4,7 +4,7 @@ import { BadgeDollarSign, Receipt, Inbox, UserCheck, ImagePlus, Mail } from 'luc
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { CHAT_ENABLED } from '../lib/ai'
-import { BROKERS, brokersSub, demandSections } from '../lib/landingContent'
+import { BROKERS, brokersMeta, brokersSub, demandSections } from '../lib/landingContent'
 import { DEST, ROUTES } from '../lib/nav'
 import { PublicHeader } from '../components/shell'
 import SiteFooter from '../components/landing/SiteFooter'
@@ -25,7 +25,7 @@ export default function ForBrokers() {
   const [sections, setSections] = useState(null)
 
   useEffect(() => {
-    document.title = BROKERS.title
+    document.title = brokersMeta(CHAT_ENABLED).title
     let live = true
     supabase.rpc('demand_buckets_public').then(({ data, error }) => {
       if (error) console.error('demand_buckets_public failed:', error.code || error.message)

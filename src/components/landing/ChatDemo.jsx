@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, BadgeCheck, CalendarCheck, Check, ExternalLink, Heart, Home, Pause, Play } from 'lucide-react'
 import { Badge, Button, prefersReducedMotion } from '../ui'
 import { WEB_LABEL } from '../../lib/chat'
-import { DEMO, demoSteps, finalFrame } from '../../lib/landingDemo'
+import { DEMO, demoSteps, finalFrame, nextStep, restIndex } from '../../lib/landingDemo'
 
 // The example chat on the landing page: a silent loop of someone asking
 // Cuna for a home, about 14 seconds long.
@@ -75,13 +75,18 @@ export default function ChatDemo() {
 
   // One timer at a time: wait for the next step, show it, repeat.
   useEffect(() => {
-    if (!running) return undefined
-    const next = index + 1 < steps.length ? index + 1 : 0
-    let wait = next === 0 ? total - steps[index].at : steps[next].at - steps[index].at
+    if (!running) {
+      // Never rest on a blank frame.
+      const rest = restIndex(steps, index, holdIndex)
+      if (rest !== index) setIndex(rest)
+      return undefined
+    }
+    const step = nextStep(steps, total, index)
+    let wait = step.wait
     if (firstRun.current) { wait = Math.min(wait, FIRST_HOLD_MS); firstRun.current = false }
-    const timer = setTimeout(() => setIndex(next), wait)
+    const timer = setTimeout(() => setIndex(step.next), wait)
     return () => clearTimeout(timer)
-  }, [running, index, steps, total])
+  }, [running, index, steps, total, holdIndex])
 
   const f = reduced ? still : steps[index].frame
   const typing = f.typed > 0
