@@ -70,7 +70,34 @@ switches receiving on and creates the webhook to
     `PHONE_VERIFY_ENABLED=true` and `VITE_PHONE_VERIFY_ENABLED=true` for
     Production and they go live with the next merge.
 
-### 4. Phase 1 smoke checklist (one run, hellocuna.com, 8 steps)
+### 4. Two database scripts: press Run for me (5 minutes)
+
+Supabase asks "Potential issue detected ... Run query?" before these two
+test scripts, and that is a confirmation I must not click through. Both tests
+run inside a transaction and end in ROLLBACK, so they change nothing. A fresh
+backup was taken first (2026-12-14, `cuna-security/backups/2026-12-14/backup-all.json`,
+375,235 bytes, 41 groups).
+
+1. Open a Claude session in the CUNA folder and say: **"run the 57 and 58
+   tests, I will click Run query"**. Claude opens a new SQL tab for each and
+   pastes the script.
+2. When the box "Potential issue detected" appears, press **Run query**.
+   (What it warns about: 58 contains the delete-my-account function, which
+   deletes the caller's own rows; 57 updates a one-row settings table.)
+3. Claude reads the result. If every check passes, the same box appears once
+   more for each apply script; press **Run query** again. If any check
+   fails, Claude stops and reports.
+
+What 58 changes that is not additive (approved as change 2, listed here so
+nothing is a surprise): seven columns stop being required (the two people on
+a conversation, a message's sender, the reporter on two report tables, a
+listing's poster, a tour request's poster), five links change from "delete
+with the person" to "keep and blank the person", five messaging functions are
+replaced, and the applications upload rule gains "the profile still exists".
+That is what lets a deleted person's messages stay visible as "Deleted user".
+No existing row is changed by applying it.
+
+### 5. Phase 1 smoke checklist (one run, hellocuna.com, 8 steps)
 
 Needs you signed in as each test account (two browsers, or one normal window
 and one private window). Answer with a count or yes/no.
@@ -98,8 +125,14 @@ and one private window). Answer with a count or yes/no.
 
 ### Later in the round
 
-- Apple Developer account and App Store steps: see `docs/app-store.md` once
-  Phase 5 is written.
+- Apple Developer account ($99 a year) and every App Store step, in order:
+  `docs/app-store.md` (on main). Xcode must be installed first; the iOS
+  project has never been compiled.
+- Optional, in Vercel → Environment Variables → Production: add
+  `VITE_AI_WEB_SEARCH_ENABLED` = `true` if `AI_WEB_SEARCH_ENABLED` is true
+  there. Until then the "look beyond Cuna" card on /what-cuna-does stays
+  hidden. (Claude can add it; it only needs to know the server value, which
+  it cannot read.)
 
 ## Where things stand
 
@@ -114,6 +147,9 @@ and one private window). Answer with a count or yes/no.
   foundation and the new navigation). Deployment "success"; home, /feed and
   /alerts 200; `/api/phone` still 404 (off); the dev-only preview roles are
   not in the live bundle (0 matches).
+- 2026-12-14: production is **f51cc3e**. Merged: #65 Phase 3 (94c364e), #66
+  installable app and iOS project (f51cc3e). After each: deployment
+  "success", home / feed / what-cuna-does 200, still 12 server functions.
 - In progress, not merged: the page-by-page design pass (ten groups on the
   shared listing card), and four independent builds (outside-agent messaging,
   installable app, account deletion, iOS wrapper with docs/app-store.md).
@@ -140,22 +176,22 @@ States: todo · doing · done · blocked (see Joseph's sitting).
 | 2.5 | Chat: one line of small print, starter cards | todo | |
 | 2.6 | Fun, lightly: copy, small animations, firsts | todo | |
 | 2.7 | Every screen, all four roles | todo | Screens are listed below as they are finished |
-| 3.1 | Welcome tours (renter/buyer, poster) | todo | |
-| 3.2 | "What can Cuna do?" page | todo | |
-| 3.3 | Grouped example prompts in the chat's empty state | todo | |
-| 3.4 | One-time tips, "Show tips again" | todo | |
-| 3.5 | Landing page: same message, looped demo | todo | |
-| 4.1 | "Message agent" on web link cards | todo | |
-| 4.2 | Finding the contact | todo | |
-| 4.3 | Confirmation card before sending | todo | |
-| 4.4 | No email found: say so, link, alert offer | todo | |
-| 4.5 | The email and replies through the relay | todo | |
-| 4.6 | Limits, do-not-contact, bounces, auto-pause | todo | |
-| 4.7 | Admin panel | todo | |
-| 4.8 | Privacy and Terms for this feature | todo | |
-| 5.1 | Installable: manifest, icons, install prompt, service worker, offline page | todo | |
-| 5.2 | In-app account deletion | todo | |
-| 5.3 | iOS wrapper project and `docs/app-store.md` | todo | |
+| 3.1 | Welcome tours (renter/buyer, poster) | done | PR #65, live in 94c364e. 4 screens for renters, 3 to 4 for posters, skippable, shown once. Remembered per browser (no database change). Walked through on the local preview as a renter: shows once, finishes at Ask Cuna, not shown again. |
+| 3.2 | "What can Cuna do?" page | done | Live at /what-cuna-does (200). Linked from the sidebar and the landing footer. Hides anything whose flag is off. |
+| 3.3 | Grouped example prompts in the chat's empty state | component live, mounted with the chat design pass | |
+| 3.4 | One-time tips, "Show tips again" | engine live; tips appear once the page design pass adds their anchors | 10 tips written. |
+| 3.5 | Landing page: same message, looped demo | done | Live: title "Cuna | Your AI home-finder for New York City". The example chat loops, pauses off screen, has a Pause button and a still frame under reduced motion; its homes are labelled as made up. |
+| 4.1 | "Message agent" on web link cards | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.2 | Finding the contact | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.3 | Confirmation card before sending | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.4 | No email found: say so, link, alert offer | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.5 | The email and replies through the relay | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.6 | Limits, do-not-contact, bounces, auto-pause | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.7 | Admin panel | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 4.8 | Privacy and Terms for this feature | built, not merged, off | On branch `feature/outside-messaging`: 71 tests, independent review, 9 findings fixed. Needs the 57 database script (Joseph's sitting, item 4) and replies by email (items 1 and 2) before it can be switched on. |
+| 5.1 | Installable: manifest, icons, install prompt, service worker, offline page | done | PR #66, live in f51cc3e. Tested on a local production build in a real browser: worker active, 0 `/api/` responses saved, 0 other-site responses saved, `/api/` answers always fresh, and with the server stopped the saved shell still opened the site. Live: /sw.js, manifest, offline page and icons all 200 with the right types. |
+| 5.2 | In-app account deletion | built; database step waits for Joseph's click | Function, card, tests (35) and policy text are written and reviewed. Supabase showed its "Potential issue detected" box on the role test, which is a confirmation prompt, so I cancelled and did not run it. See Joseph's sitting, item 4. |
+| 5.3 | iOS wrapper project and `docs/app-store.md` | done, not compiled | `ios/` and `docs/app-store.md` are on main (f51cc3e). This Mac has no Xcode, so the project was type-checked (passes) and its 77 link tests pass, but it was never built or run. |
 
 ## Screens finished in the design pass (2.7)
 
