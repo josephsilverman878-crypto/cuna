@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Sparkles } from 'lucide-react'
 import { aiFeature, aiRequest } from '../lib/ai'
 import AiLabel from './AiLabel'
+import { Button } from './ui'
+import '../styles/pages/post.css'
 
 // "Draft description" on Post listing and Edit listing (AI phase 3). Sends
 // only fields the poster already entered (never the street address) and
@@ -41,28 +43,29 @@ export default function DraftDescription({ form, onUse }) {
   }
 
   return (
-    <div style={{ marginTop: '12px' }}>
-      <button type="button" onClick={run} disabled={busy} className="btn btn-secondary"
-        style={{ padding: '9px 14px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-        <Sparkles size={14} aria-hidden="true" /> {busy ? 'Drafting…' : draft ? 'Draft again' : 'Draft description'}
-      </button>
-      {message && <p role="status" style={{ fontSize: '13px', lineHeight: 1.5, margin: '10px 0 0' }}>{message}</p>}
+    <div className="pl-stack">
+      <div className="pl-actions">
+        <Button variant="secondary" size="sm" icon={Sparkles} loading={busy} onClick={run}>
+          {busy ? 'Drafting...' : draft ? 'Draft again' : 'Draft description'}
+        </Button>
+      </div>
+      {message && <p role="status" className="pl-text">{message}</p>}
       {draft && (
-        <div style={{ marginTop: '12px', background: 'var(--white)', border: '1px solid var(--sand-dark)', borderRadius: 'var(--radius-sm)', padding: '14px' }}>
-          <p style={{ fontSize: '14px', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap' }}>{draft}</p>
-          <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '10px 0 0' }}>
+        <div className="pl-panel pl-panel-outline" role="status">
+          <p className="pl-pre">{draft}</p>
+          <p className="pl-small">
             Drafted from the details you entered. Read it and fix anything that is not right before you post; you are responsible for the description. It is checked for fair-housing language again when you save.
           </p>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
-            <button type="button" className="btn btn-primary" style={{ padding: '9px 14px', fontSize: '13px' }}
-              onClick={() => { onUse(draft); setDraft(null) }}>
+          <div className="pl-actions">
+            <Button variant="secondary" size="sm" onClick={() => { onUse(draft); setDraft(null) }}>
               {form.description?.trim() ? 'Replace my description with this' : 'Use this draft'}
-            </button>
-            <button type="button" className="btn btn-secondary" style={{ padding: '9px 14px', fontSize: '13px' }} onClick={() => setDraft(null)}>Dismiss</button>
+            </Button>
+            <Button variant="text" size="sm" onClick={() => setDraft(null)}>Dismiss</Button>
           </div>
         </div>
       )}
-      <AiLabel style={{ marginTop: '10px' }} />
+      {/* One usage bar per page: the listing checkup shows it when the poster assistant is on. */}
+      <AiLabel usage={!aiFeature('poster')} />
     </div>
   )
 }
