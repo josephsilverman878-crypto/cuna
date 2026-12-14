@@ -118,8 +118,8 @@ function ListingCard({
         />
         {(sale || notActive) && (
           <div className="ls-flags">
-            {sale && <Badge className="ls-flag">For sale</Badge>}
-            {notActive && <Badge className="ls-flag ls-flag-dark">{statusLabel(listing.status)}</Badge>}
+            {sale && <Badge onPhoto>For sale</Badge>}
+            {notActive && <Badge onPhoto tone="dark">{statusLabel(listing.status)}</Badge>}
           </div>
         )}
         {(canSave || menu.length > 0) && (

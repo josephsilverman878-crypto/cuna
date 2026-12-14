@@ -85,7 +85,7 @@ export default function Building() {
         <Card><InlineError text="The city's building record did not load. NYC Open Data may be busy." onRetry={retry} /></Card>
       ) : !known ? (
         <Card>
-          <EmptyState icon={Building2} tone="quiet" padding="8px 0" title="No building record" text={`The city has no record for this tax lot (BBL ${bbl}). Anything listed here on Cuna still shows below.`} />
+          <EmptyState icon={Building2} tone="quiet" compact title="No building record" text={`The city has no record for this tax lot (BBL ${bbl}). Anything listed here on Cuna still shows below.`} />
         </Card>
       ) : (
         <Card className="pp-card">
@@ -115,7 +115,7 @@ export default function Building() {
           <Card><InlineError text="Cuna's listings in this building did not load." onRetry={retry} /></Card>
         ) : listings.length === 0 ? (
           <Card>
-            <EmptyState icon={Home} tone="quiet" padding="8px 0" title="Nothing listed here right now" text="No home in this building is on Cuna at the moment. There are others to see.">
+            <EmptyState icon={Home} tone="quiet" compact title="Nothing listed here right now" text="No home in this building is on Cuna at the moment. There are others to see.">
               <Link className="btn-secondary" to={next.browse.to}>{next.browse.label}</Link>
             </EmptyState>
           </Card>

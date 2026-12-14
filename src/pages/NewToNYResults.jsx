@@ -511,7 +511,7 @@ export default function NewToNYResults() {
         </>
       ) : (
         <Card>
-          <EmptyState icon={SearchX} tone="quiet" padding="8px 0" title="Nothing in our current data fits that budget" text="Try adjusting it. We would rather show you nothing than a place you cannot afford.">
+          <EmptyState icon={SearchX} tone="quiet" compact title="Nothing in our current data fits that budget" text="Try adjusting it. We would rather show you nothing than a place you cannot afford.">
             <Link className="btn-primary" to={QUIZ_PATH}>Adjust your answers</Link>
           </EmptyState>
         </Card>

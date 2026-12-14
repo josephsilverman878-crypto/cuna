@@ -14,9 +14,11 @@ export function IconBadge({ icon: Icon, tone = 'warm', size = 64, style }) {
   )
 }
 
-export default function EmptyState({ icon, tone, title, text, children, padding = '56px 0' }) {
+// `compact` is for an empty list inside a card, where the card already
+// gives the room. `padding` is still there for the odd in-between size.
+export default function EmptyState({ icon, tone, title, text, children, compact = false, className = '', padding = '56px 0' }) {
   return (
-    <div className="empty" style={padding === '56px 0' ? undefined : { padding }}>
+    <div className={['empty', compact && 'empty-compact', className].filter(Boolean).join(' ')} style={padding === '56px 0' ? undefined : { padding }}>
       <IconBadge icon={icon} tone={tone} />
       {title && <h2 className="empty-title">{title}</h2>}
       {text && <p className="empty-text">{text}</p>}

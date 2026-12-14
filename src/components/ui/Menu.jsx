@@ -1,11 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { MoreHorizontal } from 'lucide-react'
+import { Check, MoreHorizontal } from 'lucide-react'
 
 // A button that opens a short list of actions.
 //   <Menu label="Options for this chat" items={[
 //     { label: 'Rename', icon: Pencil, onSelect: rename },
 //     { label: 'Delete', icon: Trash2, danger: true, onSelect: askDelete },
 //   ]} />
+// A list to choose one from (sort order, a status): give every item
+// `checked` (true or false). The chosen one shows a tick and is announced
+// as chosen; the others keep their words lined up with it.
+//     { label: 'Newest', checked: true, onSelect: ... }
+// `{ separator: true }` draws a thin line between two groups of items.
 // By default the button is a "..." icon and `label` is its accessible name.
 // Pass `text` for a button with words on it. Escape closes and returns
 // focus; the arrow keys, Home and End move; a press outside closes.
@@ -20,7 +25,7 @@ export default function Menu({ label, items = [], icon: Icon = MoreHorizontal, t
   const shown = items.filter(Boolean)
 
   const close = (refocus) => { setOpen(false); if (refocus) button.current?.focus() }
-  const enabled = () => [...(list.current?.querySelectorAll('[role="menuitem"]:not(:disabled)') || [])]
+  const enabled = () => [...(list.current?.querySelectorAll('[role^="menuitem"]:not(:disabled)') || [])]
 
   useEffect(() => {
     if (!open) return
@@ -59,13 +64,20 @@ export default function Menu({ label, items = [], icon: Icon = MoreHorizontal, t
       </button>
       {open && (
         <div ref={list} id={menuId} role="menu" aria-label={label} className={['menu', align === 'start' ? 'menu-start' : 'menu-end', up && 'menu-up'].filter(Boolean).join(' ')}>
-          {shown.map((it, i) => (
+          {shown.map((it, i) => it.separator ? (
+            <div key={it.key || 'sep-' + i} role="separator" className="menu-sep" />
+          ) : (
             <button
-              key={it.key || it.label || i} type="button" role="menuitem" tabIndex={-1}
+              key={it.key || it.label || i} type="button" tabIndex={-1}
+              role={typeof it.checked === 'boolean' ? 'menuitemradio' : 'menuitem'}
+              aria-checked={typeof it.checked === 'boolean' ? (it.checked ? 'true' : 'false') : undefined}
               className={'menu-item' + (it.danger ? ' is-danger' : '')} disabled={it.disabled}
               onClick={() => { close(true); it.onSelect?.() }}
             >
-              {it.icon && <it.icon size={16} aria-hidden="true" />}{it.label}
+              {typeof it.checked === 'boolean'
+                ? (it.checked ? <Check size={16} aria-hidden="true" /> : <span className="menu-tick-gap" aria-hidden="true" />)
+                : it.icon && <it.icon size={16} aria-hidden="true" />}
+              {it.label}
             </button>
           ))}
         </div>

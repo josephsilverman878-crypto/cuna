@@ -134,7 +134,7 @@ export default function Neighborhood() {
           <Card><InlineError text="Cuna's listings here did not load." onRetry={retry} /></Card>
         ) : rows.length === 0 ? (
           <Card>
-            <EmptyState icon={Home} tone="quiet" padding="8px 0" title={`Nothing in ${hood.name} right now`}
+            <EmptyState icon={Home} tone="quiet" compact title={`Nothing in ${hood.name} right now`}
               text={next.renter ? 'Save a search in Browse and you will hear first when a home is listed here.' : 'No home here is on Cuna at the moment. Other neighborhoods have some.'}>
               {next.renter
                 ? <Link to={ROUTES.browse} className="btn-secondary">Go to Browse</Link>

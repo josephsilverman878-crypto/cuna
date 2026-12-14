@@ -229,6 +229,7 @@ export default function PosterDashboard() {
       { label: 'Edit listing', icon: Pencil, onSelect: () => navigate(`/edit-listing/${listing.id}`) },
       { label: 'See the public page', icon: ExternalLink, onSelect: () => navigate('/listing/' + listing.id) },
       { label: open ? 'Hide stats' : 'Show stats', icon: BarChart3, onSelect: () => setOpenStats(open ? null : listing.id) },
+      { separator: true },
       ...statusesFor(listing.listing_type).filter(st => st.id !== listing.status).map(st => ({
         key: 'status-' + st.id,
         label: `Mark ${st.label.toLowerCase()}`,

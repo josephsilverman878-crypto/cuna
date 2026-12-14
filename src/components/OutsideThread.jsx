@@ -224,7 +224,7 @@ export default function OutsideThread({ conv, onChanged }) {
               onChange={e => setText(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit() } }}
             />
-            <IconButton type="submit" className="ms-send" label="Send message" icon={Send} iconSize={18} disabled={sending || !text.trim()} />
+            <IconButton type="submit" primary label="Send message" icon={Send} iconSize={18} disabled={sending || !text.trim()} />
           </div>
         </form>
       )}

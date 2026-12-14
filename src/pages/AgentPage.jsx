@@ -119,7 +119,7 @@ export default function AgentPage() {
         </div>
         {active.length === 0 ? (
           <Card>
-            <EmptyState icon={Home} tone="quiet" padding="8px 0" title="No listings right now" text="Nothing from this person is live on Cuna at the moment. There are other homes to see.">
+            <EmptyState icon={Home} tone="quiet" compact title="No listings right now" text="Nothing from this person is live on Cuna at the moment. There are other homes to see.">
               <Link className="btn-secondary" to={next.browse.to}>{next.browse.label}</Link>
             </EmptyState>
           </Card>

@@ -30,8 +30,6 @@
 
 .ls-media { position: relative; }
 .ls-flags { position: absolute; top: var(--space-3); left: var(--space-3); display: flex; flex-wrap: wrap; gap: 6px; max-width: 55%; pointer-events: none; }
-.ls-flags .ls-flag { background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); }
-.ls-flags .ls-flag-dark { background: var(--charcoal); color: var(--white); }
 .ls-media-actions { position: absolute; top: var(--space-3); right: var(--space-3); z-index: 2; display: flex; gap: var(--space-2); }
 .ls-round, .btn-icon.ls-round { border-radius: var(--radius-full); color: var(--color-text); }
 .ls-heart.is-saved svg { fill: var(--color-primary); color: var(--color-primary); }
@@ -148,7 +146,6 @@
 .ls-filterchips-list li { display: inline-flex; max-width: 100%; }
 .ls-filterchips .chip { max-width: 100%; }
 .ls-filterchips .chip > span:first-child { overflow: hidden; text-overflow: ellipsis; }
-.ls-sort-gap { display: inline-block; width: 16px; flex-shrink: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .ls-card, .ls-photos-arrow { transition: none; }

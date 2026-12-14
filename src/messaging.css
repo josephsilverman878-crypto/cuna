@@ -149,8 +149,6 @@
   padding: 10px var(--space-4); border-radius: var(--radius-xl); border-color: var(--color-control);
   font-size: var(--text-md); line-height: 1.35;
 }
-.btn-icon.ms-send { border-radius: var(--radius-full); background: var(--color-primary-solid); color: var(--color-on-primary); }
-.btn-icon.ms-send:hover:not(:disabled) { background: var(--color-primary-hover); color: var(--color-on-primary); }
 .ms-compose-hint {
   width: 100%; max-width: 760px; margin: 0 auto; padding: 0 var(--space-2);
   font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted);
