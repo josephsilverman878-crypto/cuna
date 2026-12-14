@@ -23,7 +23,8 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, copyFileSync } from
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { LANDING, BROKERS, howSteps, pickGrid, FOOTER_LINKS, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
+import { LANDING, BROKERS, heroCopy, howSteps, whyPoints, honestLine, brokersSub, pickGrid, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
+import { DEMO } from '../src/lib/landingDemo.js'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = resolve(ROOT, 'dist')
@@ -44,7 +45,9 @@ const WRAP = "font-family:'DM Sans',system-ui,sans-serif;color:#2C2420;backgroun
 const H1 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(38px,6.4vw,68px);line-height:1.05;margin:0 0 16px"
 const H2 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:32px;margin:40px 0 12px"
 const P = 'font-size:16px;line-height:1.6;color:#4A3F3A'
-const A = 'color:#A85A35'
+const A = 'color:#8F4726'
+// The solid button: white on the darker terracotta (4.6:1), 12px corners, as in the app.
+const CTA = 'display:inline-block;background:#B0603A;color:#FFFFFF;padding:13px 26px;border-radius:12px;font-weight:600;text-decoration:none'
 
 function head(page, path) {
   const url = SITE + path
@@ -63,45 +66,55 @@ function topBar() {
 }
 
 function footer() {
-  return `<footer style="max-width:1040px;margin:0 auto;padding:22px 20px 28px;font-size:13px;color:#9B8E88;border-top:1px solid #EDE6D6">
-      © 2026 Cuna LLC · ${FOOTER_LINKS.map(([to, label]) => `<a href="${to}" style="color:#9B8E88">${esc(label)}</a>`).join(' · ')} · <a href="mailto:${CONTACT_EMAIL}" style="color:#9B8E88">Contact</a>
+  return `<footer style="max-width:1040px;margin:0 auto;padding:22px 20px 28px;font-size:13px;color:#6F625C;border-top:1px solid #EDE6D6">
+      ${esc(FOOTER_COPYRIGHT)} · ${FOOTER_LINKS.map(([to, label]) => `<a href="${to}" style="color:#6F625C">${esc(label)}</a>`).join(' · ')} · <a href="mailto:${CONTACT_EMAIL}" style="color:#6F625C">${esc(FOOTER_CONTACT)}</a>
     </footer>`
 }
 
-export function landingBody(hoods, messagingOn) {
+// chatOn: is Ask Cuna switched on for this build? With it off the page has
+// no chat link, no starters and no example chat, and the words that are
+// only true with the chat are swapped (landingContent.js).
+export function landingBody(hoods, messagingOn, chatOn = true) {
+  const hero = heroCopy(chatOn)
   return `<div style="${WRAP}">${topBar()}
     <main style="max-width:760px;margin:0 auto;padding:48px 20px 20px">
       <div style="text-align:center">
-        <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#C4714A;margin:0 0 14px">${esc(LANDING.eyebrow)}</p>
-        <h1 style="${H1}">${esc(LANDING.headline)}</h1>
-        <p style="${P};max-width:560px;margin:0 auto 20px">${esc(LANDING.sub)}</p>
-        <p><a href="/ask" style="display:inline-block;background:#C4714A;color:#FDFBF8;padding:14px 28px;border-radius:50px;text-decoration:none">Ask Cuna</a></p>
+        <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8F4726;margin:0 0 14px">${esc(hero.eyebrow)}</p>
+        <h1 style="${H1}">${esc(hero.headline)}</h1>
+        <p style="${P};max-width:560px;margin:0 auto 20px">${esc(hero.sub)}</p>
+        ${chatOn
+          ? `<p><a href="/ask" style="${CTA}">Ask Cuna</a></p>
         <ul style="list-style:none;padding:0;${P}">${LANDING.starters.map(s => `<li>“${esc(s)}”</li>`).join('')}</ul>
+        <p style="${P};color:#6F625C;font-size:14px">${esc(DEMO.summary)}</p>`
+          : `<p><a href="/new-to-ny" style="${CTA}">${esc(hero.primaryCta)}</a></p>`}
       </div>
       <h2 style="${H2}">${esc(LANDING.howTitle)}</h2>
-      <ol style="${P}">${howSteps(messagingOn).map(s => `<li><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>
+      <ol style="${P}">${howSteps(messagingOn, chatOn).map(s => `<li><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>
       <h2 style="${H2}">${esc(LANDING.whyTitle)}</h2>
-      ${LANDING.why.map(w => `<h3 style="font-size:18px;margin:16px 0 4px">${esc(w.title)}</h3><p style="${P};margin:0">${esc(w.text)}</p>`).join('')}
-      <p style="${P};color:#9B8E88">${esc(LANDING.honest)}</p>
+      ${whyPoints(chatOn).map(w => `<h3 style="font-size:18px;margin:16px 0 4px">${esc(w.title)}</h3><p style="${P};margin:0">${esc(w.text)}</p>`).join('')}
+      <p style="${P};color:#6F625C">${esc(honestLine(chatOn))}</p>
       <h2 style="${H2}">${esc(LANDING.brokersHeadline)}</h2>
-      <p style="${P}">${esc(LANDING.brokersText)} <a href="/for-brokers" style="${A}">${esc(LANDING.brokersCta)}</a></p>
+      <p style="${P}">${esc(LANDING.brokersEyebrow)}. ${esc(LANDING.brokersText)} <a href="/for-brokers" style="${A}">${esc(LANDING.brokersCta)}</a></p>
       <h2 style="${H2}">${esc(LANDING.hoodsTitle)}</h2>
       <p style="${P}">${esc(LANDING.hoodsText)}</p>
-      <ul style="${P}">${hoods.map(n => `<li><a href="/neighborhoods/${esc(n.slug)}" style="${A}">${esc(n.name)}</a>, ${esc(n.borough)}</li>`).join('')}<li><a href="/neighborhoods" style="${A}">All neighborhoods</a></li></ul>
+      <ul style="${P}">${hoods.map(n => `<li><a href="/neighborhoods/${esc(n.slug)}" style="${A}">${esc(n.name)}</a>, ${esc(n.borough)}</li>`).join('')}<li><a href="/neighborhoods" style="${A}">${esc(LANDING.hoodsAll)}</a></li></ul>
     </main>${footer()}</div>`
 }
 
-export function brokersBody(sections) {
+export function brokersBody(sections, chatOn = true) {
   const filled = sections.filter(s => s.rows.length > 0)
   return `<div style="${WRAP}">${topBar()}
     <main style="max-width:760px;margin:0 auto;padding:48px 20px 20px">
-      <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#C4714A;margin:0 0 14px">${esc(BROKERS.eyebrow)}</p>
+      <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8F4726;margin:0 0 14px">${esc(BROKERS.eyebrow)}</p>
       <h1 style="${H1}">${esc(BROKERS.headline)}</h1>
-      <p style="${P}">${esc(BROKERS.sub)}</p>
-      <p><a href="/register/pro" style="display:inline-block;background:#C4714A;color:#FDFBF8;padding:14px 28px;border-radius:50px;text-decoration:none">${esc(BROKERS.cta)}</a></p>
+      <p style="${P}">${esc(brokersSub(chatOn))}</p>
+      <p><a href="/register/pro" style="${CTA}">${esc(BROKERS.cta)}</a></p>
+      <h2 style="${H2}">${esc(BROKERS.pointsTitle)}</h2>
       ${BROKERS.points.map(p => `<h3 style="font-size:18px;margin:16px 0 4px">${esc(p.title)}</h3><p style="${P};margin:0">${esc(p.text)}</p>`).join('')}
+      <h2 style="${H2}">${esc(BROKERS.stepsTitle)}</h2>
+      <ol style="${P}">${BROKERS.steps.map(s => `<li><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>
       <h2 style="${H2}">${esc(BROKERS.demandTitle)}</h2>
-      <p style="${P};color:#9B8E88">${esc(BROKERS.demandNote)}</p>
+      <p style="${P};color:#6F625C">${esc(BROKERS.demandNote)}</p>
       ${filled.length === 0
         ? `<p style="${P}">${esc(BROKERS.demandEmpty)}</p>`
         : filled.map(s => `<h3 style="font-size:18px;margin:16px 0 4px">${esc(s.title)}</h3><ul style="${P};margin:0">${s.rows.slice(0, 8).map(r => `<li>${esc(r.label)}${r.sub ? ' (' + esc(r.sub) + ')' : ''}: ${r.count} saved searches</li>`).join('')}</ul>`).join('')}
@@ -144,10 +157,12 @@ async function main() {
   } else console.warn('[prerender-static] no Supabase env: pages written without the neighborhood grid or demand counts')
 
   const messagingOn = String(process.env.VITE_MESSAGING_ENABLED || '') === 'true'
+  // The same rule as CHAT_ENABLED in src/lib/ai.js.
+  const chatOn = String(process.env.VITE_AI_ENABLED || '') === 'true' && String(process.env.VITE_CHAT_ENABLED || '') === 'true'
   try {
-    writeFileSync(templatePath, page(template, head(LANDING, '/'), landingBody(hoods, messagingOn), HIDE_FOR_SIGNED_IN))
+    writeFileSync(templatePath, page(template, head(LANDING, '/'), landingBody(hoods, messagingOn, chatOn), HIDE_FOR_SIGNED_IN))
     mkdirSync(resolve(DIST, 'for-brokers'), { recursive: true })
-    writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(BROKERS, '/for-brokers'), brokersBody(demandSections(demand))))
+    writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(BROKERS, '/for-brokers'), brokersBody(demandSections(demand), chatOn)))
     const sitemap = resolve(DIST, 'sitemap.xml')
     if (existsSync(sitemap)) {
       const xml = readFileSync(sitemap, 'utf8')
