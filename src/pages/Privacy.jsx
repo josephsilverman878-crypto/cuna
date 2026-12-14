@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import LegalPage, { H, P, UL } from '../components/public/LegalPage'
 import { ACCOUNT_DELETE_ON as DEL } from '../lib/deleteAccount'
+import { OUTSIDE_ON } from '../lib/outside'
 
 // /privacy. The layout (reading width, heading sizes, the list of sections,
 // the "Last updated" line) is src/components/public/LegalPage.jsx. This
@@ -58,34 +59,34 @@ export default function Privacy() {
           <H>2. What we collect, and why</H>
           <P><strong>Information you give us</strong></P>
           <UL>
-            <li><strong>Account details</strong> — your email address, a password, your name, whether you signed up as a Renter or a Poster, and the time you accepted our Terms and this policy. A phone number is optional: sign-up does not ask for one, and you can add, change or remove one in Profile. Your password is stored only in scrambled (hashed) form by our sign-in provider; we never see it. We use these to run your account, sign you in, and reach you about things you have asked us to do.</li>
-            <li><strong>Poster licence details</strong> — if you sign up as a Poster: your name as it appears on your New York Department of State real estate licence, your licence number, your licence type (salesperson, broker, or owner without a licence), and your brokerage name if you give one. We use these to check that you may publish listings. Section 6 says who sees them.</li>
-            <li><strong>Poster page details</strong> — if you are a Poster, an optional short bio for your public agent page, and, if you listed yourself as an owner, the address of the property you own, which we turn into its tax lot number so an administrator can compare it with public ownership records. Section 8D covers agent pages.</li>
-            <li><strong>Renter preferences</strong> — if you are a Renter, you can optionally tell us your budget range, bedrooms, minimum square footage, preferred neighborhoods, target move-in date, whether you have pets and what kind, and your credit score range. We use budget, bedrooms, square footage and neighborhoods to filter your feed when you turn filters on. Move-in date, pets and credit range are used for one thing only: they can be included in a tour request if the matching sharing switch is on (Section 5).</li>
-            <li><strong>Sharing switches</strong> — four settings on your Renter profile that control what a tour request includes: phone number, move-in date, pets, and credit score range. Two start on (move-in date and pets) and two start off (phone number and credit score range). You can change any of them at any time.</li>
-            <li><strong>Saved and hidden listings</strong> — the listings you save with the heart and the ones you hide from your feed. Saving is a private bookmark: the Poster is not told who saved a listing, only how many people did. We do use your saves to tell you when those listings change (see "Alerts about listings you save" below).</li>
-            <li><strong>Search settings and saved searches</strong> — the filters you set in the feed (rent or buy, price, bedrooms, bathrooms, size, pets, amenities, neighborhoods, an area you draw on the map and your sort), which we keep on your account so your feed is the same on every device, and any search you save with a name. Section 8A explains saved searches and the counts we show Posters.</li>
-            <li><strong>Rental application</strong> — if you are a Renter and choose to fill one in: employer, job title, annual income as an amount, target move-in date, current address, up to three references, notes, and up to five documents you upload. Section 8B explains who can see it and how to delete it.</li>
-            <li><strong>Tour requests</strong> — when you ask to tour a listing: whether you want an in-person or video tour, up to three preferred times, any message you write, and a record of exactly which optional details were included. Section 5 covers this in full.</li>
-            <li><strong>Questions to Posters</strong> — if you use "Ask a question" on a listing, the question you write. Only your name and email travel with it. Section 5.</li>
-            <li><strong>Messages</strong> — where messaging is switched on: the messages you send and receive in a conversation about a listing, when each was sent, whether it came from the app or from an email reply, and when you last read the conversation. For each email we send you about messages we also keep when it was sent or is due, how many messages it covered and our email provider's reference for it, but not the text and not your address. Section 5A.</li>
-            <li><strong>Blocks and conversation reports</strong> — whether you blocked a conversation, and, if you report one: the reason you pick, any note you write, and which account reported it. Section 5A.</li>
-            <li><strong>Email choices</strong> — whether you have switched off "Email me new messages". Section 11.</li>
-            <li><strong>Listing reports</strong> — if you report a listing: the reason you pick, any note you write, and which account reported it. Section 8C.</li>
-            <li><strong>Team accounts</strong> — if you are a Poster who creates a brokerage team or is added to one: the team's name and who belongs to it. Section 8D.</li>
-            <li><strong>"New to NY" quiz answers</strong> — if you take the optional neighborhood quiz, your answers about what you want from a place to live. Section 9 covers where they are kept.</li>
-            <li><strong>Listings</strong> — if you are a Poster: the address, neighborhood, rent or asking price, fees, lease terms and any free months, for a sale the common charges, maintenance, taxes and financing terms, bedrooms, bathrooms, size, description, amenities, availability date, photos, floor plans and links to a video or 3D tour of each listing you post; its status (Active, In contract, Rented, Sold, Off-market or De-listed) and a history of its status and price changes; and any open house times you schedule. When you type an address we look it up with the New York City GeoSearch service and store the map coordinates, the neighborhood the point falls in, and the building's tax lot and building numbers, so the listing can be placed on a map and matched with public building records. Listings, their status, their open houses and their photos are public. Do not put anything in a listing that you would not want anyone on the internet to see. Section 7 explains statuses, history and open houses.</li>
-            <li><strong>Availability answers</strong> — if you are a Poster and the availability check is switched on: for each listing, when we last asked whether it is still available, when you last said yes, and when the listing was set to Off-market because nobody answered. Section 7.</li>
-            <li><strong>Lead status</strong> — if you are a Poster, the status you set on each tour request or question in your inbox (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
-            <li><strong>Notifications</strong> — the alerts we create for you about listings you saved: which listing, what changed, when, whether you have read it, and whether it has been emailed to you. See "Alerts about listings you save" below.</li>
-            <li><strong>Emails you send us</strong> — anything you send to hello@hellocuna.com, including from the "Tell us what you're looking for" button on the quiz results page. That button opens your own email app with a draft addressed to us that includes the neighborhood and your budget, size, commute and pace answers. Nothing leaves your device until you press send in your email app, and you can edit the draft first.</li>
+            <li><strong>Account details</strong>: your email address, a password, your name, whether you signed up as a Renter or a Poster, and the time you accepted our Terms and this policy. A phone number is optional: sign-up does not ask for one, and you can add, change or remove one in Profile. Your password is stored only in scrambled (hashed) form by our sign-in provider; we never see it. We use these to run your account, sign you in, and reach you about things you have asked us to do.</li>
+            <li><strong>Poster licence details</strong>: if you sign up as a Poster: your name as it appears on your New York Department of State real estate licence, your licence number, your licence type (salesperson, broker, or owner without a licence), and your brokerage name if you give one. We use these to check that you may publish listings. Section 6 says who sees them.</li>
+            <li><strong>Poster page details</strong>: if you are a Poster, an optional short bio for your public agent page, and, if you listed yourself as an owner, the address of the property you own, which we turn into its tax lot number so an administrator can compare it with public ownership records. Section 8D covers agent pages.</li>
+            <li><strong>Renter preferences</strong>: if you are a Renter, you can optionally tell us your budget range, bedrooms, minimum square footage, preferred neighborhoods, target move-in date, whether you have pets and what kind, and your credit score range. We use budget, bedrooms, square footage and neighborhoods to filter your feed when you turn filters on. Move-in date, pets and credit range are used for one thing only: they can be included in a tour request if the matching sharing switch is on (Section 5).</li>
+            <li><strong>Sharing switches</strong>: four settings on your Renter profile that control what a tour request includes: phone number, move-in date, pets, and credit score range. Two start on (move-in date and pets) and two start off (phone number and credit score range). You can change any of them at any time.</li>
+            <li><strong>Saved and hidden listings</strong>: the listings you save with the heart and the ones you hide from your feed. Saving is a private bookmark: the Poster is not told who saved a listing, only how many people did. We do use your saves to tell you when those listings change (see "Alerts about listings you save" below).</li>
+            <li><strong>Search settings and saved searches</strong>: the filters you set in the feed (rent or buy, price, bedrooms, bathrooms, size, pets, amenities, neighborhoods, an area you draw on the map and your sort), which we keep on your account so your feed is the same on every device, and any search you save with a name. Section 8A explains saved searches and the counts we show Posters.</li>
+            <li><strong>Rental application</strong>: if you are a Renter and choose to fill one in: employer, job title, annual income as an amount, target move-in date, current address, up to three references, notes, and up to five documents you upload. Section 8B explains who can see it and how to delete it.</li>
+            <li><strong>Tour requests</strong>: when you ask to tour a listing: whether you want an in-person or video tour, up to three preferred times, any message you write, and a record of exactly which optional details were included. Section 5 covers this in full.</li>
+            <li><strong>Questions to Posters</strong>: if you use "Ask a question" on a listing, the question you write. Only your name and email travel with it. Section 5.</li>
+            <li><strong>Messages</strong>: where messaging is switched on: the messages you send and receive in a conversation about a listing, when each was sent, whether it came from the app or from an email reply, and when you last read the conversation. For each email we send you about messages we also keep when it was sent or is due, how many messages it covered and our email provider's reference for it, but not the text and not your address. Section 5A.</li>
+            <li><strong>Blocks and conversation reports</strong>: whether you blocked a conversation, and, if you report one: the reason you pick, any note you write, and which account reported it. Section 5A.</li>
+            <li><strong>Email choices</strong>: whether you have switched off "Email me new messages". Section 11.</li>
+            <li><strong>Listing reports</strong>: if you report a listing: the reason you pick, any note you write, and which account reported it. Section 8C.</li>
+            <li><strong>Team accounts</strong>: if you are a Poster who creates a brokerage team or is added to one: the team's name and who belongs to it. Section 8D.</li>
+            <li><strong>"New to NY" quiz answers</strong>: if you take the optional neighborhood quiz, your answers about what you want from a place to live. Section 9 covers where they are kept.</li>
+            <li><strong>Listings</strong>: if you are a Poster: the address, neighborhood, rent or asking price, fees, lease terms and any free months, for a sale the common charges, maintenance, taxes and financing terms, bedrooms, bathrooms, size, description, amenities, availability date, photos, floor plans and links to a video or 3D tour of each listing you post; its status (Active, In contract, Rented, Sold, Off-market or De-listed) and a history of its status and price changes; and any open house times you schedule. When you type an address we look it up with the New York City GeoSearch service and store the map coordinates, the neighborhood the point falls in, and the building's tax lot and building numbers, so the listing can be placed on a map and matched with public building records. Listings, their status, their open houses and their photos are public. Do not put anything in a listing that you would not want anyone on the internet to see. Section 7 explains statuses, history and open houses.</li>
+            <li><strong>Availability answers</strong>: if you are a Poster and the availability check is switched on: for each listing, when we last asked whether it is still available, when you last said yes, and when the listing was set to Off-market because nobody answered. Section 7.</li>
+            <li><strong>Lead status</strong>: if you are a Poster, the status you set on each tour request or question in your inbox (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
+            <li><strong>Notifications</strong>: the alerts we create for you about listings you saved: which listing, what changed, when, whether you have read it, and whether it has been emailed to you. See "Alerts about listings you save" below.</li>
+            <li><strong>Emails you send us</strong>: anything you send to hello@hellocuna.com, including from the "Tell us what you're looking for" button on the quiz results page. That button opens your own email app with a draft addressed to us that includes the neighborhood and your budget, size, commute and pace answers. Nothing leaves your device until you press send in your email app, and you can edit the draft first.</li>
           </UL>
           <P><strong>Information collected automatically</strong></P>
           <UL>
-            <li><strong>Listing view counts</strong> — when a listing page is opened, we count one view per visitor per day so the Poster can see how much interest it is getting. To avoid counting the same visitor twice we keep a random string in your browser's storage and store it with the listing and the New York date; it is not tied to your account and we never record who viewed what. Posters see totals and a count per day, never visitors.</li>
-            <li><strong>Map and address lookups</strong> — when a page shows a map, your browser loads it from Mapbox, which receives your IP address and the map area. When you type an address, or use the commute calculator or walking times, your browser sends that address or those coordinates to the New York City GeoSearch service or to Mapbox to get the answer. The destination you type into the commute calculator is kept only in your own browser.</li>
-            <li><strong>Technical logs</strong> — the companies that host the Service keep ordinary server logs: the pages and functions requested, the time, the result, your IP address and your browser type. We use them only to keep the Service running and to investigate problems. The "Automatic information and browser storage" section says who keeps them and for how long.</li>
-            <li><strong>Browser storage</strong> — a small amount of information kept in your own browser so the Service works: your signed-in session, and your quiz answers while you are taking the quiz. The "Automatic information and browser storage" section explains it.</li>
+            <li><strong>Listing view counts</strong>: when a listing page is opened, we count one view per visitor per day so the Poster can see how much interest it is getting. To avoid counting the same visitor twice we keep a random string in your browser's storage and store it with the listing and the New York date; it is not tied to your account and we never record who viewed what. Posters see totals and a count per day, never visitors.</li>
+            <li><strong>Map and address lookups</strong>: when a page shows a map, your browser loads it from Mapbox, which receives your IP address and the map area. When you type an address, or use the commute calculator or walking times, your browser sends that address or those coordinates to the New York City GeoSearch service or to Mapbox to get the answer. The destination you type into the commute calculator is kept only in your own browser.</li>
+            <li><strong>Technical logs</strong>: the companies that host the Service keep ordinary server logs: the pages and functions requested, the time, the result, your IP address and your browser type. We use them only to keep the Service running and to investigate problems. The "Automatic information and browser storage" section says who keeps them and for how long.</li>
+            <li><strong>Browser storage</strong>: a small amount of information kept in your own browser so the Service works: your signed-in session, and your quiz answers while you are taking the quiz. The "Automatic information and browser storage" section explains it.</li>
           </UL>
           <P>
             We do not collect precise location (we never read your device's location; map lookups
@@ -102,7 +103,7 @@ export default function Privacy() {
             <li>To send a tour request or a question to the Poster of a listing when you ask us to, and a confirmation copy to you;</li>
             <li>To limit how many tour requests and questions one account can send in a short period, so Posters are not flooded;</li>
             <li>To show Posters the tour requests, questions, save counts and view counts for their own listings;</li>
-            <li>To tell you, under the bell in the app, whenever a listing you saved changes — status, price, fees, available date, open houses, description, photos or other details — and, if your email switch is on, to send you a summary by email (see "Alerts about listings you save" below);</li>
+            <li>To tell you, under the bell in the app, whenever a listing you saved changes (status, price, fees, available date, open houses, description, photos or other details) and, if your email switch is on, to send you a summary by email (see "Alerts about listings you save" below);</li>
             <li>To check that Posters hold a valid licence before they can publish, by comparing the licence details you gave with the New York Department of State's public list of active licensees, and, for owners, by comparing the property address you gave with the city's public ownership record (PLUTO). An administrator looks at the comparison and decides; nothing is approved automatically;</li>
             <li>To email you when a saved search has new matches, and to show verified Posters how many saved searches name a neighborhood, bedroom count or price band (counts only, and only when at least three searches fall in a bucket);</li>
             <li>To refuse a second live listing at the same address and unit, and to flag for human review a listing priced far below comparable ones nearby or using photos from another Poster's listing;</li>
@@ -122,20 +123,20 @@ export default function Privacy() {
             <li><strong>With the Poster of a listing, when you send a tour request or ask a question.</strong> For a tour request the Poster receives your name, the email address on your account, your tour type, times and message, and only those optional details whose sharing switch was on when you sent it. For a question the Poster receives your name, your email address and the question, and nothing else. Section 5 lists exactly what is and is not included.</li>
             <li><strong>With the other person in a conversation, when you send a message.</strong> They see your name and what you wrote, in their Cuna inbox and in the email we send them about it. Until replies by email are routed through Cuna, that email is addressed so that a reply goes to your own email address, so the other person can see your email address. Section 5A.</li>
             <li><strong>With Renters, if you are a Poster.</strong> Your listings, their status, their open houses and their photos are public, and so is whether a listing currently carries the "Verified" badge (Section 7). A Renter who sends you a tour request or a question learns your name and your email address, because our email to them names you and is addressed so that a reply goes to you. Your licence details and brokerage are never included. Section 6 says what the listing page itself loads.</li>
-            <li><strong>With Renters who saved your listing, if you are a Poster.</strong> They are told what changed — a new status, a price change, a fee or available-date change, an open house added, changed or cancelled, or that you updated the details (description, photos, amenities and so on) — in a plain sentence naming the listing. Nothing about you travels with it, and you are never told who was notified.</li>
+            <li><strong>With Renters who saved your listing, if you are a Poster.</strong> They are told what changed (a new status, a price change, a fee or available-date change, an open house added, changed or cancelled, or that you updated the details (description, photos, amenities and so on)) in a plain sentence naming the listing. Nothing about you travels with it, and you are never told who was notified.</li>
             <li><strong>With the public.</strong> Listings, their status, open houses and photos can be seen by anyone, with or without an account, including on the quiz results page, on building and neighborhood pages, and in search engines. A verified Poster's agent page is public too: name, photo if any, bio, brokerage, licence type and licence number, and current and past listings on Cuna (Section 8D).</li>
             <li><strong>With your team owner, if you are a Poster on a brokerage team.</strong> The owner of your team can see and update your listings and sees your name and email on the team page. Your leads still go to you. Section 8D.</li>
             <li><strong>With the companies that run the Service for us.</strong> Each sees only what it needs to do its job:
               <ul>
-                <li><strong>Supabase</strong> — our database, sign-in system and photo storage. It holds all account, listing and activity data and sends password-reset emails.</li>
-                <li><strong>Vercel</strong> — hosts the website, runs the small functions that send tour-request, question and message emails and that receive replies by email, and runs a scheduled job (once a day now, at most twice a day) that prepares and sends saved-listing summary emails and, where switched on, the availability check. It keeps short-lived request logs.</li>
-                <li><strong>Resend</strong> — delivers tour-request, question, message, availability-check, saved-listing and saved-search emails from hello@hellocuna.com or, for messages, from an address at leads.hellocuna.com. Where replies by email are routed through Cuna, Resend also receives the reply you send and passes it to us. It handles the contents of each email in order to deliver it.</li>
-                <li><strong>Mapbox</strong> — draws the maps and answers walking-time and commute requests. It receives your IP address, the map area you look at, and the addresses or coordinates your browser sends for those requests.</li>
-                <li><strong>NYC GeoSearch (NYC Planning Labs), NYC Open Data, New York State Open Data and the New York State Department of Health</strong> — public services your browser queries directly: an address to place it on the map, a licence number or a tax lot number for the verification checks an administrator runs, and the public school, hospital, subway, building and sales records behind the building, neighborhood and market pages. They receive the query and your IP address and nothing from your account.</li>
-                <li><strong>Anthropic</strong> — only if Ask Cuna or another AI feature is switched on and you use it: it runs the AI model that answers and, for some answers, a web search. It receives the words you type or paste, the earlier messages and answers in the same chat, and the listing and neighborhood facts the answer is built from. We do not add your name, email address, account or IP address to what we send (section 8F).</li>
-                <li><strong>Google and Apple</strong> — only if sign-in with Google or Apple is switched on and you choose it: they confirm who you are and give us your name and email address. We do not receive your Google or Apple password. These options are off until this policy says otherwise.</li>
-                <li><strong>Google Fonts</strong> — the typefaces on the site load from Google's servers, so Google receives your IP address and browser details when a page loads.</li>
-                <li><strong>Unsplash</strong> — when a listing has no photo, a placeholder image is loaded from Unsplash, which receives the same technical details.</li>
+                <li><strong>Supabase</strong>: our database, sign-in system and photo storage. It holds all account, listing and activity data and sends password-reset emails.</li>
+                <li><strong>Vercel</strong>: hosts the website, runs the small functions that send tour-request, question and message emails and that receive replies by email, and runs a scheduled job (once a day now, at most twice a day) that prepares and sends saved-listing summary emails and, where switched on, the availability check. It keeps short-lived request logs.</li>
+                <li><strong>Resend</strong>: delivers tour-request, question, message, availability-check, saved-listing and saved-search emails from hello@hellocuna.com or, for messages, from an address at leads.hellocuna.com. Where replies by email are routed through Cuna, Resend also receives the reply you send and passes it to us. It handles the contents of each email in order to deliver it.</li>
+                <li><strong>Mapbox</strong>: draws the maps and answers walking-time and commute requests. It receives your IP address, the map area you look at, and the addresses or coordinates your browser sends for those requests.</li>
+                <li><strong>NYC GeoSearch (NYC Planning Labs), NYC Open Data, New York State Open Data and the New York State Department of Health</strong>: public services your browser queries directly: an address to place it on the map, a licence number or a tax lot number for the verification checks an administrator runs, and the public school, hospital, subway, building and sales records behind the building, neighborhood and market pages. They receive the query and your IP address and nothing from your account.</li>
+                <li><strong>Anthropic</strong>: only if Ask Cuna or another AI feature is switched on and you use it: it runs the AI model that answers and, for some answers, a web search. It receives the words you type or paste, the earlier messages and answers in the same chat, and the listing and neighborhood facts the answer is built from. We do not add your name, email address, account or IP address to what we send (section 8F).</li>
+                <li><strong>Google and Apple</strong>: only if sign-in with Google or Apple is switched on and you choose it: they confirm who you are and give us your name and email address. We do not receive your Google or Apple password. These options are off until this policy says otherwise.</li>
+                <li><strong>Google Fonts</strong>: the typefaces on the site load from Google's servers, so Google receives your IP address and browser details when a page loads.</li>
+                <li><strong>Unsplash</strong>: when a listing has no photo, a placeholder image is loaded from Unsplash, which receives the same technical details.</li>
               </ul>
             </li>
             <li><strong>With our own team.</strong> Cuna administrators can see Poster licence details in order to verify them, and the people who operate the Service have access to the database to run and fix it. Access is limited to what the job needs. No administrator screen shows the text of a message or of an Ask Cuna chat (Sections 5A and 8F).</li>
@@ -234,52 +235,56 @@ export default function Privacy() {
             Email is not an encrypted medium. Do not put financial or identity details in a message.
           </P>
 
-          <H>5B. Messages to agents who are not on Cuna</H>
-          <P>This section applies when this feature is available.</P>
-          <P>
-            When Cuna finds a home on another website for you, you can ask Cuna to pass a message
-            on to the agent who advertises it. Cuna looks for that agent's published work email
-            address using web search, on the agent's own page or their brokerage's website. Cuna
-            does not take contact details from listing sites, and it never guesses an address.
-            Before anything is sent, Cuna shows you the agent's name, the address, the page it found
-            the address on, and the exact message. Nothing is sent until you tap Send.
-          </P>
-          <P>
-            <strong>What the agent receives.</strong> Your name, your message, and a link to the
-            listing you asked about. The agent does not receive your email address or your phone
-            number. Replies come back through Cuna to your inbox. If you put contact details in the
-            message yourself, the agent will see them.
-          </P>
-          <P>
-            <strong>What Cuna keeps about you.</strong> Your messages and the agent's replies, in
-            your Cuna inbox, for as long as your account exists or until you ask us to delete them.
-            Cuna also keeps a record of when each email was sent and whether it was delivered.
-            Nobody at Cuna reads your messages as part of running this feature.
-          </P>
-          <P>
-            <strong>What Cuna keeps about the agent.</strong> The agent's name, brokerage and work
-            email address, the web page the address was found on, when it was found, and whether
-            the agent has replied, the address has stopped working, or the agent has asked not to be
-            contacted. Cuna does not keep the text or the photos of listings from other websites. It
-            keeps the link to the listing and a short label, such as "2 bed, Astoria".
-          </P>
-          <P>
-            <strong>If you are an agent and Cuna emailed you.</strong> A renter asked Cuna to pass on
-            a question about a home you advertise. Every email has a "Don't email me again" link.
-            One click is enough, you do not need an account, and it is permanent. You can also write
-            to hello@hellocuna.com and ask us to stop for one address or for your whole firm. When
-            you do, Cuna deletes your email address from its records and keeps a coded form of it
-            (or of your firm's domain) that cannot be read back, so that it can keep honoring your
-            request. Your name, your brokerage, your email domain and the link to the public page
-            where the address was found stay with the conversation a renter started, so that the
-            renter's inbox still makes sense. To have those removed as well, write to
-            hello@hellocuna.com.
-          </P>
-          <P>
-            <strong>Email providers.</strong> These emails are sent through Resend, the same
-            provider Cuna uses for its other email. Finding an agent's address uses Anthropic's web
-            search, as Ask Cuna does. Your message is not sent to Anthropic for this.
-          </P>
+          {/* Shown only once messages to outside agents are switched on (OUTSIDE_ON). */}
+          {OUTSIDE_ON && (
+            <>
+            <H>5B. Messages to agents who are not on Cuna</H>
+            <P>
+              When Cuna finds a home on another website for you, you can ask Cuna to pass a message
+              on to the agent who advertises it. Cuna looks for that agent's published work email
+              address using web search, on the agent's own page or their brokerage's website. Cuna
+              does not take contact details from listing sites, and it never guesses an address.
+              Before anything is sent, Cuna shows you the agent's name, the address, the page it found
+              the address on, and the exact message. Nothing is sent until you tap Send.
+            </P>
+            <P>
+              <strong>What the agent receives.</strong> Your name, your message, and a link to the
+              listing you asked about. The agent does not receive your email address or your phone
+              number. Replies come back through Cuna to your inbox. If you put contact details in the
+              message yourself, the agent will see them.
+            </P>
+            <P>
+              <strong>What Cuna keeps about you.</strong> Your messages and the agent's replies, in
+              your Cuna inbox, for as long as your account exists or until you ask us to delete them.
+              Cuna also keeps a record of when each email was sent and whether it was delivered.
+              Nobody at Cuna reads your messages as part of running this feature.
+            </P>
+            <P>
+              <strong>What Cuna keeps about the agent.</strong> The agent's name, brokerage and work
+              email address, the web page the address was found on, when it was found, and whether
+              the agent has replied, the address has stopped working, or the agent has asked not to be
+              contacted. Cuna does not keep the text or the photos of listings from other websites. It
+              keeps the link to the listing and a short label, such as "2 bed, Astoria".
+            </P>
+            <P>
+              <strong>If you are an agent and Cuna emailed you.</strong> A renter asked Cuna to pass on
+              a question about a home you advertise. Every email has a "Don't email me again" link.
+              One click is enough, you do not need an account, and it is permanent. You can also write
+              to hello@hellocuna.com and ask us to stop for one address or for your whole firm. When
+              you do, Cuna deletes your email address from its records and keeps a coded form of it
+              (or of your firm's domain) that cannot be read back, so that it can keep honoring your
+              request. Your name, your brokerage, your email domain and the link to the public page
+              where the address was found stay with the conversation a renter started, so that the
+              renter's inbox still makes sense. To have those removed as well, write to
+              hello@hellocuna.com.
+            </P>
+            <P>
+              <strong>Email providers.</strong> These emails are sent through Resend, the same
+              provider Cuna uses for its other email. Finding an agent's address uses Anthropic's web
+              search, as Ask Cuna does. Your message is not sent to Anthropic for this.
+            </P>
+            </>
+          )}
 
           <H>6. Poster licence information and your contact details</H>
           <P>
@@ -370,14 +375,14 @@ export default function Privacy() {
             When you save a listing, we use that save to tell you when something about it changes.
             Any change the Poster makes to the listing counts: its status (In contract, Rented,
             Off-market, De-listed, or Active again), its price, its fees, its available date, an
-            open house added, changed or cancelled, and edits to the details — the description,
+            open house added, changed or cancelled, and edits to the details: the description,
             photos, amenities, pet policy, size or address. We do not alert you about things you
             cannot see, such as a listing's view count or our own bookkeeping, and a save that
             changes nothing creates nothing.
           </P>
           <P>
-            <strong>The bell.</strong> Each change becomes a short sentence naming the listing —
-            "123 Main St was marked Rented", "Price dropped $200 on 123 Main St (now $2,800)" — and
+            <strong>The bell.</strong> Each change becomes a short sentence naming the listing, such as
+            "123 Main St was marked Rented", "Price dropped $200 on 123 Main St (now $2,800)", and
             appears right away under the bell in the app, with an unread count. Small edits to the
             details are grouped: however many times a Poster edits the description or photos in a
             day, you get one line, "The poster updated the listing details (description, photos)".
@@ -404,7 +409,7 @@ export default function Privacy() {
             <strong>Stopping the emails.</strong> The updates follow your saves: to stop hearing
             about a listing, unsave it (the heart on the listing, or "Remove" in your Saved
             listings), and both the emails and the bell notifications about it stop. The link at
-            the bottom of every summary email takes you to your Saved listings — if you are signed
+            the bottom of every summary email takes you to your Saved listings. If you are signed
             out, to the sign-in page first and then straight to Saved listings. There is no separate
             email switch for these updates. Tour-request, question and password-reset emails are
             not affected either way, because they are the direct result of something you asked us
@@ -609,9 +614,9 @@ export default function Privacy() {
           </P>
           <P>Where your answers live depends on what you do with them:</P>
           <UL>
-            <li><strong>While you take the quiz</strong> — your answers are kept in your own browser's storage so you can close the tab and pick up where you left off. They are not sent to us at this stage.</li>
-            <li><strong>If you are signed in as a Renter and press "Save my results"</strong> — your answers are stored on your Cuna account with the date you saved them, so you can return to them on another device. Only you can read them. Posters cannot see them, and we do not use them for anything except showing you your results.</li>
-            <li><strong>When you sign out</strong> — the copy in that browser is cleared. A saved set of answers is tied to the account that saved it, so someone else signing in on the same browser is not shown yours.</li>
+            <li><strong>While you take the quiz</strong>: your answers are kept in your own browser's storage so you can close the tab and pick up where you left off. They are not sent to us at this stage.</li>
+            <li><strong>If you are signed in as a Renter and press "Save my results"</strong>: your answers are stored on your Cuna account with the date you saved them, so you can return to them on another device. Only you can read them. Posters cannot see them, and we do not use them for anything except showing you your results.</li>
+            <li><strong>When you sign out</strong>: the copy in that browser is cleared. A saved set of answers is tied to the account that saved it, so someone else signing in on the same browser is not shown yours.</li>
           </UL>
           <P>
             <strong>Results are suggestions, not decisions.</strong> The quiz ranks neighborhoods
@@ -621,7 +626,7 @@ export default function Privacy() {
           </P>
           <P>
             The school, school-district, hospital and price information on the results cards comes
-            from public datasets (the NYC Department of Education's school list as of the 2024–25
+            from public datasets (the NYC Department of Education's school list as of the 2024 to 2025
             school year, NYC Department of City Planning district boundaries, the New York State
             Department of Health facility list, and recorded sales and asking rents). It describes
             places, not people, and it is not personal information about you.
@@ -703,29 +708,29 @@ export default function Privacy() {
           <UL>
             {DEL
               ? <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, phone number, team membership, and (for Posters) your licence details, bio and owner address</strong>: for as long as your account exists. Deleting your account removes them at once. If you own a team, deleting your account closes the team for its members.</li>
-              : <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, reports you sent, team membership, and (for Posters) your bio and owner address</strong> — for as long as your account exists. Deleting your account removes them.</li>}
+              : <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, reports you sent, team membership, and (for Posters) your bio and owner address</strong>: for as long as your account exists. Deleting your account removes them.</li>}
             {DEL && <li><strong>Reports you sent</strong>: for as long as we need them to act on the report. If you delete your account, a report you sent stays as a count with its reason, without your name, your email address or your note.</li>}
-            <li><strong>Your rental application and its documents</strong> — until you delete them on the application page, or until your account is deleted. Copies shared on a tour request stay with that request as described below.</li>
-            <li><strong>Listing view records</strong> — one row per listing, per anonymous browser string, per day, with no account identifier; kept with the listing.</li>
+            <li><strong>Your rental application and its documents</strong>: until you delete them on the application page, or until your account is deleted. Copies shared on a tour request stay with that request as described below.</li>
+            <li><strong>Listing view records</strong>: one row per listing, per anonymous browser string, per day, with no account identifier; kept with the listing.</li>
             {DEL
               ? <li><strong>Tour requests and questions</strong>, including the shared details and any shared application copy: for as long as both accounts exist, because the Poster needs the record of who asked about their listing. When a Renter deletes their account, the requests and questions they sent are deleted. When a Poster deletes their account, the requests and questions Renters sent them are no longer linked to the Poster and are no longer shown to anyone; they stay stored as part of each Renter's own record until that Renter deletes their account. The copy already in the Poster's email inbox is theirs and outside our control.</li>
-              : <li><strong>Tour requests and questions</strong>, including the shared details and any shared application copy — for as long as your account exists, because the Poster needs the record of who asked about their listing. When your account is deleted the records go with it. The copy already in the Poster's email inbox is theirs and outside our control.</li>}
+              : <li><strong>Tour requests and questions</strong>, including the shared details and any shared application copy: for as long as your account exists, because the Poster needs the record of who asked about their listing. When your account is deleted the records go with it. The copy already in the Poster's email inbox is theirs and outside our control.</li>}
             {DEL
               ? <li><strong>Conversations and messages</strong>: a message you send is delivered to the other person and stays in the conversation for them. If you delete your account, the messages you sent stay visible to the other person, shown as from "Deleted user", with no name and no link to you. The conversation is closed, so nobody can add to it. Your read markers go, and contact details you shared in a conversation are removed from it. A conversation is deleted completely once both people have deleted their accounts, or when we remove the single listing it is about at a Poster's request. Blocking a conversation closes it but does not delete it. When you delete your account we cancel the notification emails that are still waiting to be sent about your messages; an email about a message you sent in the last few minutes may still be delivered. Copies in either person's email inbox are theirs and outside our control.</li>
-              : <li><strong>Conversations and messages</strong> — until either person's account is deleted or the listing is removed; any of those removes the whole conversation for both people, together with its read markers and any reports on it. Blocking a conversation closes it but does not delete it. Copies in either person's email inbox are theirs and outside our control.</li>}
-            <li><strong>Your choice about message emails</strong> — for as long as your account exists.</li>
-            <li><strong>The record of emails sent about messages</strong> (times, counts and the provider's reference; no text) — with the conversation.</li>
-            <li><strong>Availability-check dates</strong> — with the listing.</li>
+              : <li><strong>Conversations and messages</strong>: until either person's account is deleted or the listing is removed; any of those removes the whole conversation for both people, together with its read markers and any reports on it. Blocking a conversation closes it but does not delete it. Copies in either person's email inbox are theirs and outside our control.</li>}
+            <li><strong>Your choice about message emails</strong>: for as long as your account exists.</li>
+            <li><strong>The record of emails sent about messages</strong> (times, counts and the provider's reference; no text): with the conversation.</li>
+            <li><strong>Availability-check dates</strong>: with the listing.</li>
             {DEL
               ? <li><strong>Listings, their status and price history, and their open houses (including cancelled ones)</strong>: for the life of the listing. Posters cannot delete a single listing; a De-listed listing stays stored and viewable at its own link. When a Poster deletes their account, every listing of theirs comes off Cuna. A listing that nobody else saved, asked about, wrote about or reported, and that we have not flagged for review, is deleted, with its history, open houses, view counts and any notifications about it. Any other listing is kept so that other people's saves, requests, conversations and reports are not lost: it is taken off the market (marked De-listed if it was still listed), its upcoming open houses are cancelled, and the Poster's name, contact details, description, photos, floor plans and video links are removed from it. What stays is the address, the facts of the home, the price and the status and price history, viewable at the listing's own link. If we remove a listing at a Poster's request, its history, open houses, tour requests, questions, saves and the notifications about it go with it.</li>
-              : <li><strong>Listings, their status and price history, and their open houses (including cancelled ones)</strong> — for the life of the listing. Posters cannot delete a listing; a De-listed listing stays stored and viewable at its own link. If we remove a listing at a Poster's request, its history, open houses, tour requests, questions, saves and the notifications about it go with it.</li>}
+              : <li><strong>Listings, their status and price history, and their open houses (including cancelled ones)</strong>: for the life of the listing. Posters cannot delete a listing; a De-listed listing stays stored and viewable at its own link. If we remove a listing at a Poster's request, its history, open houses, tour requests, questions, saves and the notifications about it go with it.</li>}
             {DEL
               ? <li><strong>Photos and documents</strong>: when you delete your account, your listing photos, floor plans and rental application documents are removed from our storage before the account is deleted. A photo that was already opened in someone's browser, or held for a short time by the network that delivers our images, can remain there for about an hour. If we remove a single listing at a Poster's request while the account stays, its photo files may remain in our storage until we clear them; email us and we will remove them straight away.</li>
-              : <li><strong>Photos</strong> — when a listing is removed, its photo files may remain in our storage until we clear them. Email us and we will remove them straight away.</li>}
+              : <li><strong>Photos</strong>: when a listing is removed, its photo files may remain in our storage until we clear them. Email us and we will remove them straight away.</li>}
             {DEL && <li><strong>Phone verification history</strong>: counts, country, result and estimated cost are kept to enforce our limits. When you delete your account these records no longer point to you, and the scrambled fingerprint of your number is removed from them.</li>}
             {DEL && <li><strong>Ask Cuna usage counts</strong>: counts, model and estimated cost, never what you typed or what Cuna answered. When you delete your account these records no longer point to you.</li>}
-            <li><strong>Technical logs</strong> — hours to days, at our providers.</li>
-            <li><strong>Backups</strong> — our database provider keeps no automatic backups on our current plan. If we take a copy of the database for safekeeping, information deleted afterwards can remain in that copy until the copy is replaced or discarded.</li>
+            <li><strong>Technical logs</strong>: hours to days, at our providers.</li>
+            <li><strong>Backups</strong>: our database provider keeps no automatic backups on our current plan. If we take a copy of the database for safekeeping, information deleted afterwards can remain in that copy until the copy is replaced or discarded.</li>
           </UL>
           <P>
             We may keep limited information longer where the law requires it, to resolve a dispute,

@@ -71,7 +71,7 @@ async function unsubscribe(req, res) {
   }
   if (req.method === 'GET') {
     return page(res, 200, 'Stop message emails?', `
-<p style="line-height:1.6;color:#6B5E57">You will stop getting an email when someone writes to you on Cuna. Messages still reach your Cuna inbox.</p>
+<p style="line-height:1.6;color:#6B5E57">You will stop getting an email when someone writes to you on Cuna. Messages still reach you on Cuna, under Messages.</p>
 <form method="POST" action="/api/messages?u=${esc(u)}&amp;t=${esc(t)}"><button type="submit" style="margin-top:12px;background:#C4714A;color:#fff;border:0;border-radius:10px;padding:12px 24px;font-size:15px;font-weight:bold;cursor:pointer">Unsubscribe</button></form>`)
   }
   const store = makeStore()

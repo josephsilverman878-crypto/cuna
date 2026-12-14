@@ -66,7 +66,9 @@ export default function Landing() {
       <PublicHeader>
         <Link className="btn-text ck-only-wide" to="/for-brokers">For brokers</Link>
         <Link className="btn-text" to={ROUTES.login}>Sign in</Link>
-        <Link className="btn-primary ck-top-cta" to={ROUTES.register}>Get started</Link>
+        {/* One solid button on the first screen: with the chat off the hero
+            has its own, so this one is outlined. */}
+        <Link className={(chatOn ? 'btn-primary' : 'btn-secondary') + ' ck-top-cta'} to={ROUTES.register}>Get started</Link>
       </PublicHeader>
 
       <main>

@@ -524,4 +524,15 @@ test('a bounce or spam complaint switches message emails off for that address', 
   const p = world()
   const preview = await handleInbound({ type: 'email.complained', data: { to: [POSTER_EMAIL] } }, { store: p.store, mail: p.mail, fetchEmail: emailBody, env: { ...ENV, VERCEL_ENV: 'preview' } })
   assert.equal(preview.ignored, 'not_production')
+  // With outside messaging in the code: when ITS record of the bounce cannot
+  // be written, this address still stops getting message emails first, as it
+  // always did, and only then is the failure thrown (so the provider retries).
+  const q = world()
+  await q.say(RENTER, 'Is it still available?')
+  const broken = { recordOutcome: async () => { throw new Error('database unreachable') } }
+  await assert.rejects(
+    () => handleInbound({ type: 'email.bounced', data: { email_id: 'em_1', to: [POSTER_EMAIL] } }, { store: q.store, mail: q.mail, fetchEmail: emailBody, env: ENV, now: q.now, outside: broken }),
+    /database unreachable/,
+  )
+  assert.ok(q.optedOut.has(POSTER))
 })

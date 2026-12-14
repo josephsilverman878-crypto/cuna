@@ -87,7 +87,16 @@ export function listingChips(listing, extras = {}, { max = MAX_CHIPS.full, now =
 
   if (days !== null && !found.new) found.days = { label: `${days} days on Cuna`, tone: 'neutral' }
 
-  return CHIP_ORDER.filter(key => found[key]).slice(0, Math.max(0, max)).map(key => ({ key, ...found[key] }))
+  // Verified is never the chip that gets cut: on a small card it takes one
+  // of the places and the others fill the rest, in the usual order.
+  const limit = Math.max(0, max)
+  const all = CHIP_ORDER.filter(key => found[key])
+  let keep = all.slice(0, limit)
+  if (limit > 0 && found.verified && !keep.includes('verified')) {
+    const rest = all.filter(key => key !== 'verified').slice(0, limit - 1)
+    keep = all.filter(key => key === 'verified' || rest.includes(key))
+  }
+  return keep.map(key => ({ key, ...found[key] }))
 }
 
 // "Studio · 1 bath · 480 sqft", "2 bed · 1.5 bath", "Condo · 3 bed · 2 bath"
@@ -116,12 +125,15 @@ export function locationLine(listing) {
 }
 
 // The photos a card can show: the photos array when there is one, else the
-// single photo older chat cards carry. https only, no blanks, no repeats.
+// single photo older chat cards carry. Web links only, no blanks, no repeats.
 export function cardPhotos(listing, max = 30) {
   const list = Array.isArray(listing?.photos) && listing.photos.length ? listing.photos : [listing?.photo]
   const out = []
   for (const raw of list) {
-    const url = typeof raw === 'string' ? raw.trim() : ''
+    let url = typeof raw === 'string' ? raw.trim() : ''
+    // Bulk upload accepts http links. They are asked for over https (a
+    // secure page would not show them otherwise) instead of being dropped.
+    if (/^http:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)[:\/]/i.test(url)) url = 'https://' + url.slice(7)
     if (!/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)[:\/])/i.test(url)) continue
     if (!out.includes(url)) out.push(url)
     if (out.length >= max) break

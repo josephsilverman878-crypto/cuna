@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Ban, ChevronLeft, ExternalLink, Globe, Mail, MoreVertical, Send } from 'lucide-react'
+import { AlertCircle, Ban, ChevronLeft, ExternalLink, Globe, Mail, MoreVertical, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
   NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
 } from '../lib/outside'
-import { IconButton, Menu } from './ui'
+import { Button, ConfirmDialog, EmptyState, IconButton, Menu } from './ui'
 import '../messaging.css'
 
 // One conversation with an agent who is not on Cuna (a home the renter
@@ -38,6 +38,9 @@ export function mergeConversations(cuna, outside) {
 export default function OutsideThread({ conv, onChanged }) {
   const navigate = useNavigate()
   const [messages, setMessages] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [askBlock, setAskBlock] = useState(false)
+  const [blocking, setBlocking] = useState(false)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [showing, setShowing] = useState(false)
@@ -49,7 +52,8 @@ export default function OutsideThread({ conv, onChanged }) {
 
   const load = useCallback(async () => {
     const { data, error } = await fetchOutsideMessages(conv.id)
-    if (error) { console.error('Outside thread failed:', error); setMessages(prev => prev || []); return }
+    if (error) { console.error('Outside thread failed:', error); setFailed(true); setMessages(prev => prev || []); return }
+    setFailed(false)
     setMessages(data || [])
   }, [conv.id])
 
@@ -89,9 +93,13 @@ export default function OutsideThread({ conv, onChanged }) {
     onChanged?.()
   }
 
-  async function toggleBlock() {
-    const next = !conv.blocked_by_me
+  // Blocking asks first (the dialog below), as it does in a Cuna conversation.
+  async function changeBlock(next) {
+    if (blocking) return
+    setBlocking(true)
     const { error } = await setOutsideBlocked(conv.id, next)
+    setBlocking(false)
+    setAskBlock(false)
     if (error) { toast.error(outsideError(error)); return }
     toast.success(next ? 'Blocked. No more messages will be passed on here.' : 'Unblocked')
     onChanged?.()
@@ -128,7 +136,7 @@ export default function OutsideThread({ conv, onChanged }) {
           <h2 className="ms-who">{name}{conv.brokerage ? ', ' + conv.brokerage : ''}</h2>
           <Menu
             label="Conversation options" icon={MoreVertical}
-            items={[{ label: conv.blocked_by_me ? 'Unblock' : 'Block', icon: Ban, onSelect: toggleBlock }]}
+            items={[{ label: conv.blocked_by_me ? 'Unblock' : 'Block', icon: Ban, onSelect: () => (conv.blocked_by_me ? changeBlock(false) : setAskBlock(true)) }]}
           />
         </div>
         <a href={conv.listing_url} target="_blank" rel="noopener noreferrer nofollow" className="ms-listing">
@@ -148,8 +156,18 @@ export default function OutsideThread({ conv, onChanged }) {
         </div>
         {messages === null ? (
           <div className="ms-loading" role="status" aria-label="Loading"><div className="spinner" /></div>
+        ) : failed && messages.length === 0 ? (
+          <EmptyState icon={AlertCircle} tone="alert" title="These messages did not load" text="This is usually a connection hiccup. Nothing was lost.">
+            <Button variant="secondary" onClick={load}>Try again</Button>
+          </EmptyState>
         ) : (
           <>
+            {failed && (
+              <div className="ms-stale" role="status">
+                <span>Could not check for new messages.</span>
+                <Button variant="text" size="sm" onClick={load}>Try again</Button>
+              </div>
+            )}
             {messages.map((m, i) => {
               const mine = m.sender === 'renter'
               const prev = messages[i - 1]
@@ -174,17 +192,13 @@ export default function OutsideThread({ conv, onChanged }) {
             {Number(conv.held_count) > 0 && !conv.closed && (
               <div className="ms-note" role="status">
                 A reply came from a different address than the one Cuna wrote to. It may be a colleague or a shared inbox. Show it?{' '}
-                <button type="button" className="btn-secondary btn-sm" onClick={showHeld} disabled={showing}>
-                  {showing ? 'One moment…' : 'Show'}
-                </button>
+                <Button variant="secondary" size="sm" onClick={showHeld} loading={showing}>Show</Button>
               </div>
             )}
             {unsent && (
               <div className="ms-note" role="alert">
                 {NOT_EMAILED}{' '}
-                <button type="button" className="btn-secondary btn-sm" onClick={retryEmail} disabled={retrying}>
-                  {retrying ? 'One moment…' : 'Try again'}
-                </button>
+                <Button variant="secondary" size="sm" onClick={retryEmail} loading={retrying}>Try again</Button>
               </div>
             )}
             <div ref={endRef} />
@@ -195,9 +209,12 @@ export default function OutsideThread({ conv, onChanged }) {
 
       {conv.closed ? (
         <div className="ms-closed">
-          {conv.blocked_by_me
-            ? <>You blocked this conversation. <button type="button" onClick={toggleBlock}>Unblock</button></>
-            : 'This conversation is closed.'}
+          {conv.blocked_by_me ? (
+            <>
+              <span>You blocked this conversation.</span>
+              <Button variant="text" size="sm" onClick={() => changeBlock(false)} loading={blocking}>Unblock</Button>
+            </>
+          ) : <span>This conversation is closed.</span>}
         </div>
       ) : conv.delivery_failed ? (
         <div className="ms-closed">That address did not work, so the agent did not get your message. You can still reach them on {site}.</div>
@@ -228,6 +245,16 @@ export default function OutsideThread({ conv, onChanged }) {
           </div>
         </form>
       )}
+
+      <ConfirmDialog
+        open={askBlock}
+        title="Block this conversation?"
+        message={`Cuna will stop passing messages between you and ${name}. You can unblock it any time from the same menu.`}
+        confirmLabel="Block"
+        loading={blocking}
+        onConfirm={() => changeBlock(true)}
+        onCancel={() => setAskBlock(false)}
+      />
     </>
   )
 }

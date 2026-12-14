@@ -81,20 +81,34 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
     // and the provider delivers the event again (recording it twice changes
     // nothing). Answering 200 would lose the bounce for good: the address
     // would stay in use and the auto-pause would never count it.
+    //
+    // It must not hold up the older job below, though: an address of a
+    // person ON Cuna that bounces still stops getting message emails first,
+    // as it did before outside messaging existed, and then the failure is
+    // thrown.
+    let outsideError = null
     if (outside) {
-      const out = await recordOutsideOutcome(event, { outside, mail, env })
-      if (out.matched) return { outside: true, outcome: out.outcome, paused: out.paused }
+      try {
+        const out = await recordOutsideOutcome(event, { outside, mail, env })
+        if (out.matched) return { outside: true, outcome: out.outcome, paused: out.paused }
+      } catch (err) {
+        outsideError = err
+      }
     }
-    // Replies by email are off (see the handler): only the part above runs.
-    if (!inboundOn(env)) return { ignored: 'off' }
-    // Stop writing to an address that bounces or marks Cuna as spam.
-    if (env.VERCEL_ENV !== 'production') return { ignored: 'not_production' }
-    const address = bareEmail((data.to || [])[0])
-    const userId = address ? await store.profileIdByEmail(address) : null
-    if (!userId) return { ignored: 'unknown_address' }
-    await store.optOut(userId)
-    await cancelPending({ userId, reason: 'opted_out' }, { store, mail, now }).catch(() => {})
-    return { optedOut: true }
+    const result = await (async () => {
+      // Replies by email are off (see the handler): only the part above runs.
+      if (!inboundOn(env)) return { ignored: 'off' }
+      // Stop writing to an address that bounces or marks Cuna as spam.
+      if (env.VERCEL_ENV !== 'production') return { ignored: 'not_production' }
+      const address = bareEmail((data.to || [])[0])
+      const userId = address ? await store.profileIdByEmail(address) : null
+      if (!userId) return { ignored: 'unknown_address' }
+      await store.optOut(userId)
+      await cancelPending({ userId, reason: 'opted_out' }, { store, mail, now }).catch(() => {})
+      return { optedOut: true }
+    })()
+    if (outsideError) throw outsideError
+    return result
   }
   if (type !== 'email.received') return { ignored: 'event' }
   if (!inboundOn(env)) return { ignored: 'off' }

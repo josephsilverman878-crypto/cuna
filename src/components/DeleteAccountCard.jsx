@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { MESSAGING_ON } from '../lib/messaging'
+import { Button, Card, Field, Sheet } from './ui'
 import { CONFIRM_WORD, DELETE_MESSAGES, cancelMessageEmails, confirmWordOk, deleteAccount } from '../lib/deleteAccount'
 
 // Profile → Delete my account. The card opens a dialog that says plainly what
@@ -15,10 +16,6 @@ import { CONFIRM_WORD, DELETE_MESSAGES, cancelMessageEmails, confirmWordOk, dele
 // local sign-out and the landing page. An admin account sees why it cannot
 // be deleted here; `isAdmin` below only decides what the card shows, the
 // database decides what happens.
-
-const small = { fontSize: '13px', color: 'var(--charcoal-soft)', lineHeight: 1.55 }
-const listStyle = { ...small, margin: '6px 0 0', paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }
-const dangerButton = { background: 'var(--pass-red)', boxShadow: 'none' }
 
 function removedLines(role) {
   const lines = ['Your profile, your sign-in and your phone number']
@@ -57,14 +54,6 @@ export default function DeleteAccountCard() {
   const [problem, setProblem] = useState('')
   const inputRef = useRef(null)
 
-  useEffect(() => {
-    if (!open) return
-    inputRef.current?.focus()
-    const onKey = e => { if (e.key === 'Escape' && !busy) close() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, busy])
-
   if (!user) return null
   const isAdmin = !!profile?.is_admin
   const ready = confirmWordOk(typed)
@@ -91,94 +80,63 @@ export default function DeleteAccountCard() {
   }
 
   return (
-    <div className="card" id="delete-account">
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', marginBottom: '4px' }}>Delete my account</h2>
-      {isAdmin ? (
-        <p style={{ ...small, margin: 0 }}>
-          This is an admin account, so it cannot be deleted in the app. Write to <strong>hello@hellocuna.com</strong> and we will help.
-        </p>
-      ) : (
-        <>
-          <p style={{ fontSize: '12px', color: 'var(--warm-gray)', marginBottom: '14px', lineHeight: 1.5 }}>
+    <Card className="ac-card ac-delete" id="delete-account">
+      <div>
+        <h2 className="ac-h">Delete my account</h2>
+        {isAdmin ? (
+          <p className="ac-sub">
+            This is an admin account, so it cannot be deleted in the app. Write to <strong>hello@hellocuna.com</strong> and we will help.
+          </p>
+        ) : (
+          <p className="ac-sub">
             This removes your account and your personal information from Cuna for good. You will see exactly what goes and what stays before anything happens.
           </p>
-          <button
-            type="button" className="btn-primary" onClick={() => setOpen(true)}
-            style={{ ...dangerButton, display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 22px', fontSize: '14px' }}
-          >
-            <Trash2 size={16} aria-hidden="true" /> Delete my account
-          </button>
-        </>
-      )}
-
-      {open && (
-        <div
-          onClick={close}
-          style={{
-            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex',
-            alignItems: 'center', justifyContent: 'center', zIndex: 300, padding: '24px',
-          }}
-        >
-          <div
-            role="dialog" aria-modal="true" aria-labelledby="delete-account-title" aria-describedby="delete-account-warning"
-            onClick={e => e.stopPropagation()}
-            style={{
-              background: 'var(--white)', borderRadius: '24px', width: '100%', maxWidth: '460px',
-              maxHeight: '85dvh', overflowY: 'auto', padding: '24px',
-            }}
-          >
-            <h2 id="delete-account-title" style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, margin: '0 0 8px' }}>
-              Delete your Cuna account?
-            </h2>
-            <p id="delete-account-warning" style={{ ...small, margin: '0 0 14px', color: 'var(--pass-red)', fontWeight: 600 }}>
-              This cannot be undone. We cannot bring an account back once it is deleted.
-            </p>
-
-            <div className="label" style={{ marginBottom: 0 }}>What is removed</div>
-            <ul style={listStyle}>
-              {removedLines(profile?.role).map(line => <li key={line}>{line}</li>)}
-            </ul>
-
-            <div className="label" style={{ margin: '16px 0 0' }}>What stays</div>
-            <ul style={listStyle}>
-              {staysLines(profile?.role).map(line => <li key={line}>{line}</li>)}
-            </ul>
-
-            <label htmlFor="delete-account-word" className="label" style={{ margin: '18px 0 6px' }}>
-              Type {CONFIRM_WORD} to confirm
-            </label>
-            <input
-              id="delete-account-word" ref={inputRef} type="text" value={typed} disabled={busy}
-              onChange={e => { setTyped(e.target.value); setProblem('') }}
-              onKeyDown={e => { if (e.key === 'Enter') confirm() }}
-              autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false}
-              placeholder={CONFIRM_WORD}
-            />
-
-            {problem && (
-              <p role="alert" style={{ ...small, color: 'var(--pass-red)', margin: '10px 0 0' }}>{problem}</p>
-            )}
-            {busy && (
-              <p role="status" style={{ ...small, margin: '10px 0 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="spinner" style={{ width: '16px', height: '16px', flexShrink: 0 }} aria-hidden="true" />
-                Deleting your account. Please keep this page open.
-              </p>
-            )}
-
-            <div style={{ display: 'flex', gap: '10px', marginTop: '18px', flexWrap: 'wrap' }}>
-              <button type="button" className="btn-secondary" onClick={close} disabled={busy} style={{ flex: '1 1 160px', padding: '12px 18px', fontSize: '14px' }}>
-                Keep my account
-              </button>
-              <button
-                type="button" className="btn-primary" onClick={confirm} disabled={!ready || busy}
-                style={{ ...dangerButton, flex: '1 1 160px', padding: '12px 18px', fontSize: '14px' }}
-              >
-                {busy ? 'Deleting...' : 'Delete my account'}
-              </button>
-            </div>
-          </div>
+        )}
+      </div>
+      {!isAdmin && (
+        <div className="ac-foot">
+          <Button variant="danger" quiet icon={Trash2} onClick={() => setOpen(true)}>Delete my account</Button>
         </div>
       )}
-    </div>
+
+      {/* ui/Sheet keeps the keyboard inside, closes on Escape (not while the
+          deletion is running) and hands focus back to the button above. */}
+      <Sheet
+        open={open} onClose={close} title="Delete your Cuna account?" role="alertdialog"
+        dismissable={!busy} initialFocusRef={inputRef} describedById="delete-account-warning"
+        footer={(
+          <>
+            <Button variant="secondary" onClick={close} disabled={busy}>Keep my account</Button>
+            <Button variant="danger" onClick={confirm} disabled={!ready && !busy} loading={busy}>
+              {busy ? 'Deleting...' : 'Delete my account'}
+            </Button>
+          </>
+        )}
+      >
+        <p id="delete-account-warning" className="ac-delete-warning">
+          This cannot be undone. We cannot bring an account back once it is deleted.
+        </p>
+
+        <h3 className="ac-delete-h">What is removed</h3>
+        <ul className="ac-delete-list">
+          {removedLines(profile?.role).map(line => <li key={line}>{line}</li>)}
+        </ul>
+
+        <h3 className="ac-delete-h">What stays</h3>
+        <ul className="ac-delete-list">
+          {staysLines(profile?.role).map(line => <li key={line}>{line}</li>)}
+        </ul>
+
+        <Field
+          ref={inputRef} id="delete-account-word" className="ac-delete-word"
+          label={`Type ${CONFIRM_WORD} to confirm`} type="text" value={typed} disabled={busy}
+          onChange={e => { setTyped(e.target.value); setProblem('') }}
+          onKeyDown={e => { if (e.key === 'Enter') confirm() }}
+          autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false}
+          placeholder={CONFIRM_WORD} error={problem || undefined}
+        />
+        {busy && <p role="status" className="ac-sub">Deleting your account. Please keep this page open.</p>}
+      </Sheet>
+    </Card>
   )
 }

@@ -527,7 +527,7 @@ export function renderOutsideReplyEmail({ agentName, messages, listing, threadUr
       <p style="margin:10px 0 0;color:#9B8E88;font-size:13px">${esc(safety)}</p>
       <div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:14px;color:#9B8E88;font-size:12px;line-height:1.6">
         <p style="margin:0">${esc(COMPANY_FOOTER)}</p>
-        <p style="margin:4px 0 0">You get this email because someone answered a message you sent through Cuna. <a href="${esc(unsubscribe)}" style="color:#9B8E88">Unsubscribe from message emails</a>. Messages still reach your Cuna inbox.</p>
+        <p style="margin:4px 0 0">You get this email because someone answered a message you sent through Cuna. <a href="${esc(unsubscribe)}" style="color:#9B8E88">Unsubscribe from message emails</a>. Messages still reach you on Cuna, under Messages.</p>
       </div>
     </div>`
   const text = [

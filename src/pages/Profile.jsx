@@ -628,7 +628,7 @@ export default function Profile() {
               must be applied first). */}
           <ShowTipsAgain />
           <Link className="btn-text" to={ROUTES.whatCunaDoes}>What can Cuna do?</Link>
-          <InstallButton className="btn-secondary" />
+          <InstallButton />
           {ACCOUNT_DELETE_ON && <DeleteAccountCard />}
         </div>
       </div>

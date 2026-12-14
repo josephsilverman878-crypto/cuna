@@ -69,8 +69,16 @@ export default function Inbox() {
       OUTSIDE_ON ? myOutsideConversations() : null,
     ])
     if (error) { console.error('Inbox failed:', error); setFailed(true); setRows(prev => prev || []); return }
-    setFailed(false)
     const mine = Array.isArray(data) ? data : []
+    // The web conversations did not load: keep the ones already on screen
+    // and say so, instead of letting them drop out of the list unnoticed.
+    if (outside?.error) {
+      console.error('Outside conversations failed:', outside.error)
+      setFailed(true)
+      setRows(prev => mergeConversations(mine, (prev || []).filter(r => r.outside)))
+      return
+    }
+    setFailed(false)
     setRows(outside ? mergeConversations(mine, outside.data) : mine)
   }, [])
 

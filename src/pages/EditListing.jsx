@@ -491,7 +491,7 @@ export default function EditListing() {
           <FormCard title="Status" aside={<Badge tone="success">Saves right away</Badge>}>
             <Field label="Where this listing stands" as="select" value={status} disabled={statusSaving}
               onChange={e => changeStatus(e.target.value)}
-              hint="Only Active and In contract appear in the feed and search. The listing stays viewable at its own link in every status, and renters can still request a tour. You can switch back to Active at any time.">
+              hint="Only Active and In contract appear in Browse and search. The listing stays viewable at its own link in every status, and renters can still request a tour. You can switch back to Active at any time.">
               {statusesFor(form.listing_type).map(st => (
                 <option key={st.id} value={st.id}>{st.label}</option>
               ))}
@@ -500,7 +500,7 @@ export default function EditListing() {
           </FormCard>
 
           <FormCard title="Open houses" aside={<Badge tone="success">Saves right away</Badge>}
-            hint="Shown on the listing page and as a tag in the feed. Renters who saved this listing are told when you add, change or cancel one.">
+            hint="Shown on the listing page and as a tag in Browse. Renters who saved this listing are told when you add, change or cancel one.">
             {openHouses.filter(isUpcoming).length === 0 && <p className="pl-sub">No upcoming open houses. Add one below.</p>}
             {comingOpenHouses.length > 0 && (
               <div className="pl-stack">

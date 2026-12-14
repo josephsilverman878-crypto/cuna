@@ -240,3 +240,18 @@ button.au-link { background: none; padding: 0; font: inherit; cursor: pointer; }
 .au-center .au-text + .au-small { margin-top: var(--space-3); }
 .au-center .au-sk { align-items: center; }
 .au-alt .au-door { align-self: stretch; }
+
+/* Delete my account (components/DeleteAccountCard.jsx): the last card on
+   Profile, and what its dialog lists. */
+.ac-delete-warning { margin: 0; font-size: var(--text-base); line-height: 1.5; font-weight: 600; color: var(--color-danger); }
+.ac-delete-h { margin: var(--space-4) 0 0; font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.ac-delete-list { margin: var(--space-2) 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); line-height: 1.55; color: var(--color-text-soft); overflow-wrap: anywhere; }
+.ac-delete-word { margin-top: var(--space-4); }
+
+/* "What Cuna did for you" (components/AssistantActivity.jsx). */
+.ac-activity { list-style: none; margin: 0; padding: 0; }
+.ac-activity li { padding: var(--space-3) 0; border-top: 1px solid var(--color-border); font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
+.ac-activity-kind { font-weight: 600; color: var(--color-text); }
+.ac-activity-what { color: var(--color-text-soft); }
+.ac-activity-when { font-size: var(--text-xs); color: var(--text-muted); }
+.ac-activity-when a { color: var(--color-primary-text); }

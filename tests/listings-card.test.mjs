@@ -79,7 +79,10 @@ test('chips come in the fixed order: New, Open house, Price drop, No broker fee,
 test('chips are cut to the max, most useful first', () => {
   const listing = rental({ listed_at: ago(1), pets_policy: 'cats_only' })
   const extras = { nextOpenHouse: { starts_at: ahead(1), ends_at: ahead(1.1) }, priceChange: { amount: -100, date: ago(1) }, verified: true }
-  assert.deepEqual(keys(listingChips(listing, extras, { max: MAX_CHIPS.compact, now: NOW })), ['new', 'open_house', 'price_drop'])
+  // Verified is never the one that is cut: it takes a place on a small card.
+  assert.deepEqual(keys(listingChips(listing, extras, { max: MAX_CHIPS.compact, now: NOW })), ['new', 'open_house', 'verified'])
+  assert.deepEqual(keys(listingChips(listing, { ...extras, verified: false }, { max: MAX_CHIPS.compact, now: NOW })), ['new', 'open_house', 'price_drop'])
+  assert.deepEqual(keys(listingChips(listing, extras, { max: 1, now: NOW })), ['verified'])
   assert.equal(listingChips(listing, extras, { now: NOW }).length, MAX_CHIPS.full)
   assert.deepEqual(listingChips(listing, extras, { max: 0, now: NOW }), [])
 })
@@ -145,11 +148,14 @@ test('locationLine: neighborhood first, then the city', () => {
   assert.equal(locationLine({}), '')
 })
 
-test('cardPhotos: the photos array, or the single photo of an older chat card; https only', () => {
+test('cardPhotos: the photos array, or the single photo of an older chat card; web links only', () => {
   assert.deepEqual(cardPhotos({ photos: ['https://a/1.jpg', 'https://a/2.jpg'] }), ['https://a/1.jpg', 'https://a/2.jpg'])
   assert.deepEqual(cardPhotos({ photo: 'https://a/1.jpg' }), ['https://a/1.jpg'])
   assert.deepEqual(cardPhotos({ photos: [], photo: 'https://a/1.jpg' }), ['https://a/1.jpg'])
-  assert.deepEqual(cardPhotos({ photos: ['http://evil/x.jpg', 'javascript:alert(1)', '', null, 'https://a/1.jpg', 'https://a/1.jpg'] }), ['https://a/1.jpg'])
+  assert.deepEqual(cardPhotos({ photos: ['javascript:alert(1)', 'data:text/html,x', '//a/2.jpg', '', null, 'https://a/1.jpg', 'https://a/1.jpg'] }), ['https://a/1.jpg'])
+  // A plain http link (bulk upload accepts them) is asked for over https, not dropped.
+  assert.deepEqual(cardPhotos({ photos: ['http://photos.example/x.jpg', 'HTTP://photos.example/y.jpg'] }), ['https://photos.example/x.jpg', 'https://photos.example/y.jpg'])
+  assert.deepEqual(cardPhotos({ photos: ['http://localhost:5173/x.jpg'] }), ['http://localhost:5173/x.jpg'])
   assert.deepEqual(cardPhotos({}), [])
   assert.deepEqual(cardPhotos(null), [])
   assert.equal(cardPhotos({ photos: Array.from({ length: 50 }, (_, i) => `https://a/${i}.jpg`) }).length, 30)

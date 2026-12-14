@@ -318,6 +318,20 @@ export default function Feed() {
   async function refreshSwipes() {
     const { data, error } = await getMySwipes(user.id, 'listing_id, liked, hidden')
     if (error || !data) return
+    // A home un-hidden or removed in Saved meanwhile has to come back. The
+    // frozen list cannot be edited in place (paging depends on it), so the
+    // restored feed is dropped and loaded again from the top, with a newly
+    // read list. That is what every visit to Browse did before the cache.
+    const stillHidden = new Set(data.filter(s => s.hidden).map(s => s.listing_id))
+    const cameBack = [...hiddenRef.current, ...sessionHiddenRef.current].some(id => !stillHidden.has(id))
+    if (cameBack) {
+      feedCache = null
+      sessionHiddenRef.current = new Set()
+      setSessionHidden(new Set())
+      window.scrollTo(0, 0)
+      await init()
+      return
+    }
     setLikedIds(new Set(data.filter(s => s.liked).map(s => s.listing_id)))
     const frozen = new Set(hiddenRef.current)
     const fresh = data.filter(s => s.hidden && !frozen.has(s.listing_id) && !sessionHiddenRef.current.has(s.listing_id)).map(s => s.listing_id)

@@ -131,7 +131,7 @@ function FirstMessage({ listing, name, email, onClose, onSent }) {
           <p className="ct-privacy-note">
             Sent as <strong>{name || 'you'}</strong>.{' '}
             {REPLY_BY_EMAIL_ON
-              ? 'The agent gets your message on Cuna and by email. Their answer shows up in your Cuna inbox, and you get an email too.'
+              ? 'The agent gets your message on Cuna and by email. Their answer shows up in Messages, and you get an email too.'
               : <>The agent gets your message on Cuna and by email. If they reply to that email, the reply goes to your own address{email ? <> ({email})</> : null}, so the agent will see it.</>}
           </p>
         </section>

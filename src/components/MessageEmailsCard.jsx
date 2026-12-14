@@ -42,7 +42,7 @@ export default function MessageEmailsCard({ userId }) {
       <div>
         <h2 className="ac-h">Message emails</h2>
         <p className="ac-sub">
-          When someone writes to you on Cuna you also get an email, one for each burst of messages. Switch it off and messages still reach your Cuna inbox.
+          When someone writes to you on Cuna you also get an email, one for each burst of messages. Switch it off and messages still reach you on Cuna, under Messages.
         </p>
       </div>
       {off === null ? (

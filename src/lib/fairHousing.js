@@ -23,7 +23,7 @@ function phraseToRegex(phrase) {
 const CATEGORIES = [
   {
     label: 'Source of income',
-    explain: 'NYC and NY State law protect lawful source of income — including Section 8, ' +
+    explain: 'NYC and NY State law protect lawful source of income, including Section 8, ' +
       'CityFHEPS, and other rental assistance vouchers. You cannot refuse or discourage ' +
       'applicants who plan to pay with a voucher or subsidy, and you cannot require cash-only ' +
       'or income-only payment.',
@@ -73,7 +73,7 @@ const CATEGORIES = [
   {
     label: 'Disability',
     explain: 'Service animals and emotional support animals are not "pets" under fair housing ' +
-      'law — a no-pets policy cannot be used to exclude them, and you cannot state a preference ' +
+      'law. A no-pets policy cannot be used to exclude them, and you cannot state a preference ' +
       'against disabled, wheelchair-using, or otherwise impaired applicants.',
     severity: 'block',
     phrases: [
@@ -149,7 +149,7 @@ const CATEGORIES = [
   {
     label: 'Age framing',
     explain: 'Age-coded phrasing like this isn\'t always a violation on its own, but it can read ' +
-      'as steering by age and is worth rewording — describe the unit or building, not the kind ' +
+      'as steering by age and is worth rewording. Describe the unit or building, not the kind ' +
       'of person who should live there.',
     severity: 'flag',
     phrases: [

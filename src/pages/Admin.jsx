@@ -9,7 +9,7 @@ import AdminFlags from '../components/AdminFlags'
 import AdminAi from '../components/AdminAi'
 import AdminPhone from '../components/AdminPhone'
 import { PHONE_ON } from '../lib/phone'
-import AdminOutside from '../components/AdminOutside'
+import AdminOutside, { OutsidePausedNotice } from '../components/AdminOutside'
 import { OUTSIDE_ON } from '../lib/outside'
 import { aiFeature } from '../lib/ai'
 import VerificationChecks from '../components/VerificationChecks'
@@ -158,6 +158,10 @@ export default function Admin() {
 
       <div className="ad-body">
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
+        {/* The automatic pause of messages to web agents is flagged on every
+            other tab too, so it is seen without opening that one. Only with
+            outside messaging on; with it off nothing is asked for. */}
+        {OUTSIDE_ON && tab !== 'outside' && <OutsidePausedNotice />}
 
         <div role="tabpanel" id="ad-panel" aria-labelledby={`ad-tab-${tab}`}>
           {tab === 'reports' ? <AdminReports />
