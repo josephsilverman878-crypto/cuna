@@ -335,6 +335,41 @@ A phone number is optional and private. Email and password stay the login.
   "Phone" field (PhoneField in Profile.jsx, src/lib/optionalPhone.js) that
   writes profiles.phone; with them on, the Phone card replaces it.
 
+## Installable app (PWA)
+Cuna can be installed from the browser. No flag: it is on in every
+production build. Kill switch: build with VITE_PWA_ENABLED=false and each
+visitor's service worker is unregistered and its caches deleted on their
+next visit.
+
+- public/sw.js is written by hand (no Workbox, no build step) and its header
+  comment is the rule list. It NEVER touches: anything that is not a GET,
+  another origin (Supabase, Mapbox, fonts), /api/*, or a request with an
+  Authorization header. Page navigations are network-first and the page is
+  never saved. Only hashed /assets/* files are cache-first. Don't add a rule
+  that saves a page, a listing or an API answer.
+- The offline fallback is the app shell /app.html, NOT /index.html (after the
+  build that is the pre-rendered landing page), then public/offline.html. The
+  shell is re-fetched after every navigation that reached the network.
+- Caches are named cuna-<kind>-<VERSION>. Bump VERSION in sw.js when the
+  caching rules change; activate deletes every other cuna- cache. When the
+  shell names new files (a deploy), the older deploy's saved files are dropped.
+- src/lib/pwa.js is the only place that registers the worker (production
+  builds only) or listens for beforeinstallprompt. The UI is
+  src/components/InstallPrompt.jsx (banner, iPhone guide, "New version
+  available. Refresh"; it also exports InstallButton) with the pw- classes in
+  src/styles/pwa.css. Cuna never reloads the page by itself. On phones the
+  card sits above the Ask Cuna button (and higher on the HIGH paths, the same
+  list as in AskCunaLauncher.jsx); keep the two lists in step.
+- index.html uses viewport-fit=cover. Until the app shell has its own
+  safe-area padding, pwa.css pads <body> left and right for a sideways iPhone.
+- Icons and iPhone/iPad splash screens are committed files made by
+  `npm run pwa:assets` (scripts/pwa-assets.mjs, uses macOS `sips`; no new
+  dependency). The splash <link> tags in index.html come from
+  `node scripts/pwa-assets.mjs --tags`; keep the two in step.
+- vercel.json serves /sw.js with Cache-Control: no-cache. Never give sw.js a
+  long cache life, and never add a new file under api/ for this (12 routes).
+- Tests: `npm run test:pwa` (runs the real sw.js in a fake worker).
+
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero
 rows, a field quietly dropped from an insert, a stale deploy. When something shows

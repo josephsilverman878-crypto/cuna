@@ -4,3 +4,9 @@ dist
 .env
 .DS_Store
 .claude/
+
+# Xcode (the iOS app in ios/): per-person settings and build output
+xcuserdata/
+DerivedData/
+ios/build/
+*.xcuserstate
