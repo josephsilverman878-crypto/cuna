@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
+import { Trash2 } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
+import { Button, Card, ConfirmDialog } from '../ui'
 
 // Profile: "Delete all chats". Removes every saved Ask Cuna chat and its
 // messages from the account (folders stay; they hold nothing afterwards).
@@ -14,28 +16,25 @@ export default function ChatHistoryCard() {
   async function removeAll() {
     setWorking(true)
     const { error } = await chat.removeAllChats()
-    setWorking(false); setConfirming(false)
-    if (error) { console.error('Delete all chats failed:', error); toast.error('Could not delete your chats. Try again.'); return }
+    setWorking(false)
+    if (error) { console.error('Delete all chats failed:', error); toast.error('Could not delete your chats. Please try again.'); return }
+    setConfirming(false)
     toast.success('All chats deleted')
   }
 
   return (
-    <div className="card">
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 4px' }}>Ask Cuna chats</h2>
-      <p style={{ fontSize: '13px', color: 'var(--warm-gray)', lineHeight: 1.55, margin: '0 0 12px' }}>
-        {count === 0 ? 'You have no saved chats.' : `You have ${count} saved chat${count === 1 ? '' : 's'}.`} Chats are saved to your account so you can come back to them. Only you can see them. You can delete one from its menu in the chat list, or all of them here.
+    <Card className="ck-history">
+      <h2 className="card-title">Ask Cuna chats</h2>
+      <p className="ck-history-text">
+        {count === 0 ? 'You have no saved chats yet.' : `You have ${count} saved chat${count === 1 ? '' : 's'}.`} Chats are saved to your account so you can come back to them. Only you can see them. You can delete one from its menu in the chat list, or all of them here.
       </p>
-      {confirming ? (
-        <div role="alertdialog" aria-label="Delete all chats" style={{ background: 'var(--sand)', borderRadius: 'var(--radius-sm)', padding: '12px' }}>
-          <p style={{ fontSize: '14px', lineHeight: 1.5, margin: '0 0 10px' }}>Delete all {count} chats and their messages? This cannot be undone.</p>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button type="button" className="ck-chip ck-chip-danger" disabled={working} onClick={removeAll}>{working ? 'Deleting…' : 'Delete all chats'}</button>
-            <button type="button" className="ck-chip" onClick={() => setConfirming(false)}>Cancel</button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="btn-secondary" style={{ padding: '10px 18px', fontSize: '14px' }} disabled={count === 0} onClick={() => setConfirming(true)}>Delete all chats</button>
-      )}
-    </div>
+      <Button variant="danger" quiet size="sm" icon={Trash2} disabled={count === 0} onClick={() => setConfirming(true)}>Delete all chats</Button>
+      <ConfirmDialog
+        open={confirming} title="Delete all chats?"
+        message={`All ${count} of your chats and their messages will be gone for good. This cannot be undone.`}
+        confirmLabel="Delete all chats" loading={working}
+        onConfirm={removeAll} onCancel={() => setConfirming(false)}
+      />
+    </Card>
   )
 }

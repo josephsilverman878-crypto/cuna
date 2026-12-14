@@ -182,6 +182,8 @@ test('search_cuna_listings returns only real active rows that match, as cards bu
   assert.equal(r.cards[0].type, 'listings')
   assert.deepEqual(r.cards[0].items.map(i => i.id), [id(1), id(2)])
   assert.equal(r.cards[0].items[0].photo, 'https://img.example/a.jpg')
+  assert.deepEqual(r.cards[0].items[0].photos, ['https://img.example/a.jpg'], 'the photos are the row\'s own')
+  assert.equal(r.cards[0].items[0].listed_at, '2026-11-11', 'falls back to created_at when the row has no listed_at')
   assert.match(r.text, /2 active listings match/)
   const lines = await runTool(ctx, 'search_cuna_listings', { subway_lines: ['L train'] })
   assert.equal(lines.cards.length, 0)
@@ -189,6 +191,18 @@ test('search_cuna_listings returns only real active rows that match, as cards bu
   assert.match(lines.text, /Want an alert when a match is posted on Cuna\?/)
   assert.equal((await runTool(ctx, 'web_search', {})).error, true)
   assert.equal((await runTool(ctx, 'fill_from_notes', {})).error, true, 'poster tools are not open to renters')
+})
+
+test('a Cuna listing card carries at most 8 photos, https only, no repeats, and the day it was listed', async () => {
+  const many = Array.from({ length: 12 }, (_, i) => `https://img.example/${i}.jpg`)
+  const photos = ['http://img.example/plain.jpg', 'javascript:alert(1)', null, 7, 'https://img.example/0.jpg', ...many, 'https://img.example/has space.jpg']
+  const ctx = { ...ctxOf(null, { db: fakeDb([L(1, { photos, listed_at: '2026-12-01T10:00:00Z' }), L(2, { photos: null })]) }), webSearch: false }
+  const r = await runTool(ctx, 'search_cuna_listings', {})
+  const [first, second] = r.cards[0].items
+  assert.deepEqual(first.photos, many.slice(0, 8))
+  assert.equal(first.listed_at, '2026-12-01T10:00:00Z')
+  assert.deepEqual(second.photos, [])
+  assert.equal(second.photo, null)
 })
 
 test('propose_action only draws a card, and only for an active Cuna listing', async () => {

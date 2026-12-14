@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Heart, CalendarCheck, ExternalLink, Home, Search, BellPlus, Copy, Check, ClipboardPaste, ListChecks, LogIn } from 'lucide-react'
+import { Heart, CalendarCheck, ExternalLink, Search, BellPlus, Copy, Check, ClipboardPaste, ListChecks, LogIn, Globe, FileText } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
@@ -10,10 +10,13 @@ import { setLiked } from '../../lib/swipes'
 import { createSavedSearch } from '../../lib/savedSearches'
 import { EMPTY_FILTERS, normalizeFilters, describeFilters } from '../../lib/search'
 import { logAiAction } from '../../lib/aiActions'
-import VerifiedBadge from '../VerifiedBadge'
+import { markFirst } from '../../lib/firsts'
+import { useListingExtras } from '../../lib/listingExtras'
 import { WEB_LABEL, WEB_WARNING, stashSearch } from '../../lib/chat'
+import { Badge, Button, Celebration, IconButton } from '../ui'
+import ListingCard from '../listing/ListingCard'
+import { SubwayRoutes } from '../listing/ListingChips'
 import RequestTour from '../RequestTour'
-import MessageButton from '../MessageButton'
 
 // The cards Ask Cuna shows inside a chat. Every card is built by the server
 // from Cuna's own rows (or, for web finds, from a link that came back in
@@ -24,15 +27,15 @@ import MessageButton from '../MessageButton'
 // card, and a tour request then goes through the one Request a tour form.
 
 const money = (n) => '$' + Math.round(Number(n)).toLocaleString('en-US')
-const beds = (n) => (Number(n) === 0 ? 'Studio' : `${n} bed`)
 
-function useSignIn() {
+// Sign in and come back to this chat. The chat is kept in this tab and
+// carried into the account on sign-in.
+export function useSignIn() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { panelOpen } = useChat()
+  const chat = useChat()
   return () => {
-    // The chat is kept in this tab and carried into the account on sign-in.
-    try { if (panelOpen) sessionStorage.setItem('cuna_chat_panel', '1') } catch { /* private mode */ }
+    try { if (chat?.panelOpen) sessionStorage.setItem('cuna_chat_panel', '1') } catch { /* private mode */ }
     navigate('/login?next=' + encodeURIComponent(location.pathname + location.search))
   }
 }
@@ -43,40 +46,53 @@ function searchSummary(filters, neighborhoods = [], lines = []) {
   return lines.length ? `${text} · near the ${lines.join(', ')}` : text
 }
 
+// A small titled panel: confirmations, the search card and the poster cards.
+function Panel({ icon: Icon, title, right, label, children }) {
+  return (
+    <div className="ck-confirm" role="group" aria-label={label || title}>
+      <div className="ck-confirm-title">
+        {Icon && <Icon size={17} aria-hidden="true" />}
+        <span className="ck-confirm-name">{title}</span>
+        {right}
+      </div>
+      {children}
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- listings
+// Cuna's own homes, drawn with the ONE listing card (compact). The row
+// scrolls sideways, so the photos move with arrows and dots only: a swipe
+// carousel inside it would fight the row. A chat saved before the card
+// carried `photos` has a single `photo`; the card takes either.
+//
+// Only "Verified" is asked for here, the same listings_verified() question
+// the old chat card asked. Save and Request a tour do not act: each adds
+// the confirmation card below, exactly as before.
+const VERIFIED_ONLY = { openHouses: false, subway: false, verified: true }
+const LOOK_ONLY = { save: false, hide: false, tour: false }
+
 function ListingCards({ card }) {
   const { role, addLocalCard } = useChat()
   const canAct = role !== 'poster'
+  const extras = useListingExtras(card.items, VERIFIED_ONLY)
+  const save = useCallback((l) => addLocalCard({ type: 'action', action: 'save_listing', listing: l }), [addLocalCard])
+  const tour = useCallback((l) => addLocalCard({ type: 'action', action: 'tour_request', listing: l, message: '' }), [addLocalCard])
   return (
     <div>
-      <div className="ck-row" role="list" aria-label="Listings on Cuna">
+      <div className="ls-row ck-row" role="group" aria-label="Homes on Cuna">
         {card.items.map(l => (
-          <article key={l.id} className="ck-listing" role="listitem">
-            <Link to={`/listing/${l.id}`} className="ck-listing-photo" aria-label={`Open ${l.address}`}>
-              {l.photo ? <img src={l.photo} alt="" loading="lazy" /> : <Home size={28} aria-hidden="true" />}
-              <span className="ck-badge">On Cuna</span>
-            </Link>
-            <div className="ck-listing-body">
-              <div className="ck-price">{money(l.price)}{l.listing_type === 'sale' ? '' : <span>/mo</span>}</div>
-              <div className="ck-meta">{beds(l.bedrooms)} · {l.bathrooms} bath{l.sqft ? ` · ${Number(l.sqft).toLocaleString()} sq ft` : ''}</div>
-              <div className="ck-meta ck-clip">{l.neighborhood || l.address}</div>
-              <VerifiedBadge listingId={l.id} size="sm" style={{ marginTop: '4px', alignSelf: 'flex-start' }} />
-              {l.net_effective_price && <div className="ck-fine">{money(l.net_effective_price)}/mo net effective</div>}
-              <div className="ck-actions">
-                {canAct && (
-                  <>
-                    <button type="button" className="ck-chip" onClick={() => addLocalCard({ type: 'action', action: 'save_listing', listing: l })}><Heart size={14} aria-hidden="true" /> Save</button>
-                    <button type="button" className="ck-chip ck-chip-strong" onClick={() => addLocalCard({ type: 'action', action: 'tour_request', listing: l, message: '' })}><CalendarCheck size={14} aria-hidden="true" /> Request a tour</button>
-                    <MessageButton listing={l} className="ck-chip" iconSize={14} />
-                  </>
-                )}
-                <Link to={`/listing/${l.id}`} className="ck-chip">Open listing</Link>
-              </div>
-            </div>
-          </article>
+          <ListingCard
+            key={l.id} listing={l} size="compact" photoMode="static" headingLevel={3}
+            extras={extras[l.id]}
+            onToggleSave={canAct ? save : undefined}
+            onRequestTour={canAct ? tour : undefined}
+            showActions={canAct ? undefined : LOOK_ONLY}
+            footer={l.net_effective_price ? <span className="ls-net">{money(l.net_effective_price)}/mo net effective</span> : undefined}
+          />
         ))}
       </div>
-      {card.total > card.items.length && <p className="ck-fine" style={{ marginTop: '8px' }}>{card.total} listings on Cuna match. Showing the newest {card.items.length}.</p>}
+      {card.total > card.items.length && <p className="ck-fine ck-after">{card.total} homes on Cuna match. Showing the newest {card.items.length}.</p>}
     </div>
   )
 }
@@ -100,11 +116,7 @@ function NeighborhoodCards({ card }) {
                 <h3>{n.name}</h3>
                 <div className="ck-fine">{n.borough}{n.miles != null && n.dest ? ` · ${n.miles} mi in a straight line to ${n.dest}` : ''}</div>
               </div>
-              {n.lines.length > 0 && (
-                <div className="ck-lines" aria-label={`Subway lines: ${n.lines.join(', ')}`}>
-                  {n.lines.map(l => <span key={l} className="ck-line" aria-hidden="true">{l}</span>)}
-                </div>
-              )}
+              {n.lines.length > 0 && <div className="ck-lines"><SubwayRoutes routes={n.lines} max={10} /></div>}
             </div>
             {n.figures.length > 0 ? (
               <dl className="ck-figures">
@@ -115,41 +127,54 @@ function NeighborhoodCards({ card }) {
                   </div>
                 ))}
               </dl>
-            ) : <p className="ck-fine" style={{ margin: '8px 0 0' }}>Cuna does not hold a price figure for this neighborhood.</p>}
+            ) : <p className="ck-fine ck-after">Cuna does not hold a price figure for this neighborhood.</p>}
             {(n.district || n.hospitals) && (
-              <p className="ck-fine" style={{ margin: '8px 0 0' }}>
+              <p className="ck-fine ck-after">
                 {n.district ? `School District ${n.district}, ${n.schools} public schools inside the boundary (NYC Department of Education). ` : ''}
                 {n.hospitals ? (n.hospitals.length ? `Hospitals: ${n.hospitals.join('; ')} (NYS Department of Health).` : 'No hospital inside the boundary.') : ''}
               </p>
             )}
             <div className="ck-actions">
-              {role !== 'poster' && <button type="button" className="ck-chip ck-chip-strong" onClick={() => seeListings(n)}><Search size={14} aria-hidden="true" /> See listings{n.listed ? ` (${n.listed})` : ''}</button>}
-              <Link to={`/neighborhoods/${n.slug}`} className="ck-chip" onClick={closePanel}>About {n.name}</Link>
+              {role !== 'poster' && <Button variant="secondary" size="sm" icon={Search} onClick={() => seeListings(n)}>See homes{n.listed ? ` (${n.listed})` : ''}</Button>}
+              <Link to={`/neighborhoods/${n.slug}`} className="btn-text btn-sm" onClick={closePanel}>About {n.name}</Link>
             </div>
           </article>
         ))}
       </div>
-      {card.note && <p className="ck-fine" style={{ marginTop: '8px' }}>{card.note}</p>}
+      {card.note && <p className="ck-fine ck-after">{card.note}</p>}
     </div>
   )
 }
 
 // ---------------------------------------------------------------- web finds
+// A link to another site, and nothing more. It looks different from a Cuna
+// home on purpose (dashed edge, no photo, "From the web"), and it NEVER
+// gets the Verified badge, Message or Request a tour: Cuna has not checked
+// it and has no agent to pass a request to.
 function WebCards({ card }) {
   return (
     <div>
-      <div className="ck-row" role="list" aria-label="Homes found on the web">
+      <div className="ls-row ck-row" role="group" aria-label="Homes found on the web">
         {card.items.map(w => (
-          <article key={w.url} className="ck-web" role="listitem">
-            <div className="ck-web-tag">{WEB_LABEL}</div>
-            <div className="ck-price">{w.price}</div>
+          <article key={w.url} className="ck-web">
+            <Badge icon={Globe} className="ck-web-badge">From the web</Badge>
+            <h3 className="ck-web-site">{w.source}</h3>
+            {w.price && <div className="ck-web-price">{w.price}</div>}
             <div className="ck-meta">{[w.beds, w.area].filter(Boolean).join(' · ') || (w.kind === 'sale' ? 'For sale' : 'For rent')}</div>
-            <div className="ck-fine">Listed on {w.source}</div>
-            <a className="ck-chip ck-chip-strong" href={w.url} target="_blank" rel="noopener noreferrer nofollow">View on {w.source} <ExternalLink size={13} aria-hidden="true" /></a>
+            <a className="btn-secondary btn-sm ck-web-link" href={w.url} target="_blank" rel="noopener noreferrer nofollow">
+              View on {w.source} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            <div className="ck-web-foot">{
+              /* SLOT: "Message agent" for a home found on the web (Phase 4).
+                 Mount it here and nowhere else in this card:
+                   <AgentContact card={w} />
+                 Nothing is rendered until then, and the empty footer takes
+                 no room (.ck-web-foot:empty in src/styles/chat.css). */
+            }</div>
           </article>
         ))}
       </div>
-      <p className="ck-warning">{WEB_WARNING}</p>
+      <p className="ck-warning">{WEB_LABEL} {WEB_WARNING}</p>
     </div>
   )
 }
@@ -164,11 +189,10 @@ function SearchCard({ card }) {
     navigate('/feed?view=browse&apply=' + Date.now())
   }
   return (
-    <div className="ck-confirm">
-      <div className="ck-confirm-title"><Search size={16} aria-hidden="true" /> Search for the feed</div>
+    <Panel icon={Search} title="Your search, ready to browse">
       <p>{searchSummary(card.filters, card.neighborhoods, card.lines)}</p>
-      <div className="ck-actions"><button type="button" className="ck-chip ck-chip-strong" onClick={apply}>Show these listings</button></div>
-    </div>
+      <div className="ck-actions"><Button size="sm" onClick={apply}>Show these homes</Button></div>
+    </Panel>
   )
 }
 
@@ -179,12 +203,19 @@ function ActionCard({ card, onChange }) {
   const signIn = useSignIn()
   const [working, setWorking] = useState(false)
   const [tour, setTour] = useState(null)
+  const [fresh, setFresh] = useState(false)   // confirmed just now: the tick pops once
+  const [party, setParty] = useState(false)
   const l = card.listing
   const summary = card.search ? searchSummary(card.search.filters, card.search.neighborhoods) : ''
   if (role === 'poster') return null
 
   if (card.done) {
-    return <div className="ck-confirm ck-done"><Check size={16} aria-hidden="true" /> {card.done}</div>
+    return (
+      <div className="ck-confirm ck-done" role="status">
+        <span className={'ck-done-tick' + (fresh ? ' pop' : '')}><Check size={15} aria-hidden="true" /></span> {card.done}
+        <Celebration active={party} onDone={() => setParty(false)} />
+      </div>
+    )
   }
   if (card.dismissed) return null
 
@@ -195,56 +226,58 @@ function ActionCard({ card, onChange }) {
       // Only `liked` is written; a hide on the same listing is left alone.
       const { error } = await setLiked(user.id, l.id, true)
       setWorking(false)
-      if (error) { console.error('Chat save failed:', error); toast.error('Could not save that listing'); return }
+      if (error) { console.error('Chat save failed:', error); toast.error('Could not save that home. Please try again.'); return }
       await logAiAction({ kind: 'save_listing', listingId: l.id, summary: `Saved ${l.address} to your saved listings.` })
-      onChange({ done: `Saved ${l.address} to your listings.` })
+      setFresh(true)
+      if (markFirst(user.id, 'first_save')) setParty(true)
+      onChange({ done: `Saved ${l.address}. Find it under Saved.` })
     } else if (card.action === 'save_search') {
       const name = (summary || 'Ask Cuna search').slice(0, 80)
       const { data, error } = await createSavedSearch(user.id, {
         name, filters: normalizeFilters({ ...EMPTY_FILTERS, ...card.search.filters }), neighborhoodIds: card.search.neighborhoods.map(n => n.id),
       })
       setWorking(false)
-      if (error) { console.error('Chat save search failed:', error); toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one in Profile first.' : 'Could not save the search'); return }
+      if (error) { console.error('Chat save search failed:', error); toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one in Profile first.' : 'Could not save the search. Please try again.'); return }
       await logAiAction({ kind: 'save_search', savedSearchId: data?.id || null, summary: `Saved the search "${name}".` })
-      onChange({ done: 'Search saved. Cuna will notify you when a matching home is posted.' })
+      setFresh(true)
+      onChange({ done: 'Search saved. Cuna will tell you when a matching home is posted.' })
     } else {
       // The tour form needs the full row and the agent's contact, read with
       // this person's own session.
       const { data, error } = await supabase.from('listings').select('*').eq('id', l.id).eq('status', 'active').maybeSingle()
       setWorking(false)
-      if (error || !data) { toast.error('That listing is no longer available.'); return }
+      if (error || !data) { toast.error('That home is no longer available.'); return }
       const [row] = await attachPosterContacts([data])
       setTour(row)
     }
   }
 
-  const title = card.action === 'save_listing' ? 'Save this listing?' : card.action === 'save_search' ? 'Get an alert for this search?' : 'Request a tour?'
+  const title = card.action === 'save_listing' ? 'Save this home?' : card.action === 'save_search' ? 'Get an alert for this search?' : 'Request a tour?'
   const Icon = card.action === 'save_listing' ? Heart : card.action === 'save_search' ? BellPlus : CalendarCheck
   return (
-    <div className="ck-confirm" role="group" aria-label={title}>
-      <div className="ck-confirm-title"><Icon size={16} aria-hidden="true" /> {title}</div>
+    <Panel icon={Icon} title={title}>
       {card.action === 'save_listing' && (
-        <p><strong>What will happen:</strong> {l.address} is added to your saved listings.<br /><strong>What is shared:</strong> nothing. Saves are private; the agent is not told.</p>
+        <p><strong>What will happen:</strong> {l.address} is added to your saved homes.<br /><strong>What is shared:</strong> nothing. Saves are private; the agent is not told.</p>
       )}
       {card.action === 'save_search' && (
-        <p><strong>What will happen:</strong> a saved search is added to your profile: {summary}. Cuna notifies you when a matching home is posted.<br /><strong>What is shared:</strong> nothing. Agents do not see saved searches.</p>
+        <p><strong>What will happen:</strong> a saved search is added to your profile: {summary}. Cuna tells you when a matching home is posted.<br /><strong>What is shared:</strong> nothing. Agents do not see saved searches.</p>
       )}
       {card.action === 'tour_request' && (
         <p><strong>What will happen:</strong> the Request a tour form opens for {l.address} ({money(l.price)}{l.listing_type === 'sale' ? '' : '/mo'}). You pick times and see exactly what the agent will receive.<br /><strong>Nothing is sent</strong> until you tap Send on that form.{card.message ? <><br /><strong>Your note:</strong> {card.message}</> : null}</p>
       )}
       <div className="ck-actions">
         {!user ? (
-          <button type="button" className="ck-chip ck-chip-strong" onClick={signIn}><LogIn size={14} aria-hidden="true" /> Sign in to continue</button>
+          <Button size="sm" icon={LogIn} onClick={signIn}>Sign in to continue</Button>
         ) : profile?.role !== 'renter' ? (
           <span className="ck-fine">Only renter accounts can do this.</span>
         ) : (
-          <button type="button" className="ck-chip ck-chip-strong" disabled={working} onClick={confirm}>
-            {working ? 'One moment…' : card.action === 'tour_request' ? 'Review and send' : 'Confirm'}
-          </button>
+          <Button size="sm" loading={working} onClick={confirm}>
+            {card.action === 'tour_request' ? 'Review and send' : 'Confirm'}
+          </Button>
         )}
-        <button type="button" className="ck-chip" onClick={() => onChange({ dismissed: true })}>Not now</button>
+        <Button variant="text" size="sm" onClick={() => onChange({ dismissed: true })}>Cancel</Button>
       </div>
-      {!user && <p className="ck-fine" style={{ marginTop: '8px' }}>This chat stays here while you sign in.</p>}
+      {!user && <p className="ck-fine ck-after">This chat stays here while you sign in.</p>}
       {tour && (
         <RequestTour
           listing={tour}
@@ -252,11 +285,12 @@ function ActionCard({ card, onChange }) {
           onClose={() => setTour(null)}
           onSent={(sent) => {
             logAiAction({ kind: 'tour_request', listingId: sent.id, summary: `Sent a tour request for ${sent.address}.` })
+            setFresh(true)
             onChange({ done: `Tour request sent for ${sent.address}.` })
           }}
         />
       )}
-    </div>
+    </Panel>
   )
 }
 
@@ -273,8 +307,7 @@ function FillCard({ card }) {
   const navigate = useNavigate()
   const { closePanel } = useChat()
   return (
-    <div className="ck-confirm">
-      <div className="ck-confirm-title"><ClipboardPaste size={16} aria-hidden="true" /> From your notes</div>
+    <Panel icon={ClipboardPaste} title="From your notes">
       <dl className="ck-fill">
         {card.fields.map(f => <div key={f.field}><dt>{FIELD_NAMES[f.field] || f.field}</dt><dd>{String(f.value).replace('_', ' ')}</dd></div>)}
         {card.amenities.length > 0 && <div><dt>Amenities</dt><dd>{card.amenities.map(a => a.key.replace(/_/g, ' ')).join(', ')}</dd></div>}
@@ -283,9 +316,9 @@ function FillCard({ card }) {
       {card.remarks.map(r => <p key={r} className="ck-fine">{r}</p>)}
       <p className="ck-fine">Nothing is posted or saved. The form opens with these filled in and outlined, so you can check each one. Your notes are not stored.</p>
       <div className="ck-actions">
-        <button type="button" className="ck-chip ck-chip-strong" onClick={() => { closePanel(); navigate('/post-listing', { state: { fill: { fields: card.fields, amenities: card.amenities, other_fees: card.other_fees } } }) }}>Open Post a listing with these</button>
+        <Button size="sm" onClick={() => { closePanel(); navigate('/post-listing', { state: { fill: { fields: card.fields, amenities: card.amenities, other_fees: card.other_fees } } }) }}>Open the form with these</Button>
       </div>
-    </div>
+    </Panel>
   )
 }
 
@@ -293,39 +326,36 @@ export function CopyButton({ text, label = 'Copy' }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1600) }
-    catch { toast.error('Could not copy') }
+    catch { toast.error('Could not copy. Select the text and copy it yourself.') }
   }
   return (
-    <button type="button" className="ck-icon-btn" onClick={copy} aria-label={copied ? 'Copied' : label} title={copied ? 'Copied' : label}>
-      {copied ? <Check size={15} /> : <Copy size={15} />}
-    </button>
+    <>
+      <IconButton size="sm" label={copied ? 'Copied' : label} icon={copied ? Check : Copy} className={copied ? 'ck-copied' : ''} onClick={copy} />
+      <span className="sr-only" role="status">{copied ? 'Copied' : ''}</span>
+    </>
   )
 }
 
 function DraftCard({ card }) {
   return (
-    <div className="ck-confirm">
-      <div className="ck-confirm-title" style={{ justifyContent: 'space-between' }}>
-        <span>Draft description</span><CopyButton text={card.text} label="Copy the draft" />
-      </div>
-      <p style={{ whiteSpace: 'pre-wrap' }}>{card.text}</p>
+    <Panel icon={FileText} title="Draft description" right={<CopyButton text={card.text} label="Copy the draft" />}>
+      <p className="ck-pre">{card.text}</p>
       <p className="ck-fine">Paste it into the Description box on the listing form. The fair housing check runs there before you can post.</p>
-    </div>
+    </Panel>
   )
 }
 
 function CheckupCard({ card }) {
   const { closePanel } = useChat()
   return (
-    <div className="ck-confirm">
-      <div className="ck-confirm-title"><ListChecks size={16} aria-hidden="true" /> Checkup: {card.listing.address}</div>
-      {card.items.length === 0 ? <p>Nothing missing or weak was found.</p> : (
+    <Panel icon={ListChecks} title={`Checkup: ${card.listing.address}`}>
+      {card.items.length === 0 ? <p>Nothing missing or weak was found. Nice work.</p> : (
         <ul className="ck-checkup">
-          {card.items.map(i => <li key={i.title}><span className={i.level === 'must' ? 'ck-must' : 'ck-should'}>{i.level === 'must' ? 'Needed' : 'Suggested'}</span> <strong>{i.title}.</strong> {i.detail}</li>)}
+          {card.items.map(i => <li key={i.title}><Badge tone={i.level === 'must' ? 'danger' : 'neutral'}>{i.level === 'must' ? 'Needed' : 'Suggested'}</Badge> <strong>{i.title}.</strong> {i.detail}</li>)}
         </ul>
       )}
-      <div className="ck-actions"><Link className="ck-chip ck-chip-strong" to={`/edit-listing/${card.listing.id}`} onClick={closePanel}>Open the listing</Link></div>
-    </div>
+      <div className="ck-actions"><Link className="btn-secondary btn-sm" to={`/edit-listing/${card.listing.id}`} onClick={closePanel}>Open the listing</Link></div>
+    </Panel>
   )
 }
 
@@ -335,7 +365,7 @@ export function Sources({ items }) {
     <div className="ck-sources">
       <span>From the web: </span>
       {items.map((s, i) => (
-        <span key={s.url}>{i > 0 && ' · '}<a href={s.url} target="_blank" rel="noopener noreferrer nofollow">{s.title}</a></span>
+        <span key={s.url}>{i > 0 && ' · '}<a href={s.url} target="_blank" rel="noopener noreferrer nofollow">{s.title}<span className="sr-only"> (opens in a new tab)</span></a></span>
       ))}
       <div>Check the source before relying on it.</div>
     </div>
