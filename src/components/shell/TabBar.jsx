@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { CHAT_ENABLED } from '../../lib/ai'
 import { MESSAGING_ON, useUnreadMessages } from '../../lib/messaging'
+import { useOutsideUnread } from '../../lib/outside'
 import { tabItems, isActive } from '../../lib/nav'
 import Badge from '../ui/Badge'
 import NavIcon from './NavIcon'
@@ -12,7 +13,8 @@ import NavIcon from './NavIcon'
 export default function TabBar() {
   const { user, profile } = useAuth()
   const { pathname, search } = useLocation()
-  const unread = useUnreadMessages(user?.id)
+  // Conversations with agents who are not on Cuna count too (0 unless outside messaging is on).
+  const unread = useUnreadMessages(user?.id) + useOutsideUnread(user?.id)
   const items = tabItems({ role: profile?.role, messaging: MESSAGING_ON, chat: CHAT_ENABLED })
 
   return (
