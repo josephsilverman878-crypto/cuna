@@ -4,10 +4,9 @@ import { ShieldCheck, Building2, CalendarDays, UserX, Home } from 'lucide-react'
 import { VerifiedPill } from '../components/VerifiedBadge'
 import { getAgentPublic, LICENSE_TYPE_LABELS } from '../lib/agents'
 import { useListingExtras } from '../lib/listingExtras'
-import { ROUTES } from '../lib/nav'
 import { useShell } from '../components/shell'
 import { Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
-import PublicPage, { PageError } from '../components/public/PublicPage'
+import PublicPage, { PageError, useNextStep } from '../components/public/PublicPage'
 import HomesGrid from '../components/public/HomesGrid'
 import { useSaves } from '../components/public/useSaves'
 
@@ -23,6 +22,7 @@ const NONE = []
 export default function AgentPage() {
   const { id } = useParams()
   const { chrome } = useShell()
+  const next = useNextStep()
   const saves = useSaves()
   const [agent, setAgent] = useState(undefined)   // undefined loading, null not found, FAILED, or the row
   const [attempt, setAttempt] = useState(0)
@@ -32,7 +32,12 @@ export default function AgentPage() {
     setAgent(undefined)
     getAgentPublic(id).then(({ data, error }) => {
       if (cancelled) return
-      if (error) { console.error('agent_public failed:', error); setAgent(FAILED); return }
+      if (error) {
+        console.error('agent_public failed:', error)
+        // A link that is not an id at all (Postgres 22P02) is a wrong link, not an outage.
+        setAgent(error.code === '22P02' ? null : FAILED)
+        return
+      }
       setAgent(data || null)
     }).catch(err => { console.error('agent_public failed:', err); if (!cancelled) setAgent(FAILED) })
     return () => { cancelled = true }
@@ -67,7 +72,7 @@ export default function AgentPage() {
     return (
       <PublicPage title="Agent" heading="hidden">
         <EmptyState icon={UserX} tone="quiet" title="This page is not available" text="The person may no longer be listing on Cuna, or the link may be wrong.">
-          <Link className="btn-primary" to={chrome ? ROUTES.browse : '/'}>{chrome ? 'Browse homes' : 'Go to the front page'}</Link>
+          <Link className="btn-primary" to={next.home.to}>{next.home.label}</Link>
         </EmptyState>
       </PublicPage>
     )
@@ -115,7 +120,7 @@ export default function AgentPage() {
         {active.length === 0 ? (
           <Card>
             <EmptyState icon={Home} tone="quiet" padding="8px 0" title="No listings right now" text="Nothing from this person is live on Cuna at the moment. There are other homes to see.">
-              <Link className="btn-secondary" to={ROUTES.browse}>Browse homes</Link>
+              <Link className="btn-secondary" to={next.browse.to}>{next.browse.label}</Link>
             </EmptyState>
           </Card>
         ) : (

@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Building2, Home, SearchX } from 'lucide-react'
 import { buildingFacts, buildingListings, isValidBbl } from '../lib/building'
-import { ROUTES } from '../lib/nav'
 import { useShell } from '../components/shell'
 import { Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
-import PublicPage, { PageError, InlineError } from '../components/public/PublicPage'
+import PublicPage, { PageError, InlineError, useNextStep } from '../components/public/PublicPage'
 import HomesGrid from '../components/public/HomesGrid'
 import { useSaves } from '../components/public/useSaves'
 import RecordedSales from '../components/RecordedSales'
@@ -23,6 +22,7 @@ function Fact({ label, value }) {
 export default function Building() {
   const { bbl } = useParams()
   const { chrome } = useShell()
+  const next = useNextStep()
   const saves = useSaves()
   const valid = isValidBbl(bbl)
   const [facts, setFacts] = useState(undefined)       // undefined loading, null no record, FAILED, or the facts
@@ -39,7 +39,7 @@ export default function Building() {
       if (cancelled) return
       if (error) { console.error('Building listings failed:', error); setListings(FAILED); return }
       setListings(data || [])
-    })
+    }).catch(err => { console.error('Building listings failed:', err); if (!cancelled) setListings(FAILED) })
     return () => { cancelled = true }
   }, [bbl, valid, attempt])
 
@@ -49,7 +49,7 @@ export default function Building() {
     return (
       <PublicPage title="Building" heading="hidden">
         <EmptyState icon={SearchX} tone="quiet" title="We could not find that building" text="The link may be wrong. Every listing on Cuna links to its building page.">
-          <Link className="btn-primary" to={chrome ? ROUTES.browse : '/'}>{chrome ? 'Browse homes' : 'Go to the front page'}</Link>
+          <Link className="btn-primary" to={next.home.to}>{next.home.label}</Link>
         </EmptyState>
       </PublicPage>
     )
@@ -115,8 +115,8 @@ export default function Building() {
           <Card><InlineError text="Cuna's listings in this building did not load." onRetry={retry} /></Card>
         ) : listings.length === 0 ? (
           <Card>
-            <EmptyState icon={Home} tone="quiet" padding="8px 0" title="Nothing listed here right now" text="No home in this building is on Cuna at the moment. There are others nearby.">
-              <Link className="btn-secondary" to={ROUTES.browse}>Browse homes</Link>
+            <EmptyState icon={Home} tone="quiet" padding="8px 0" title="Nothing listed here right now" text="No home in this building is on Cuna at the moment. There are others to see.">
+              <Link className="btn-secondary" to={next.browse.to}>{next.browse.label}</Link>
             </EmptyState>
           </Card>
         ) : (

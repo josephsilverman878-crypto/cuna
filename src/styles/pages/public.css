@@ -50,14 +50,13 @@
 .pp-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .pp-h2 { display: flex; align-items: center; gap: var(--space-2); font-family: var(--font-display); font-size: var(--text-xl); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
 .pp-h2 svg { flex-shrink: 0; color: var(--color-primary); }
-.pp-h3 { font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: 1.3; color: var(--color-text); }
 .pp-count { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
 .pp-card { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .pp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--space-5); align-items: start; }
 .pp-lines { display: flex; flex-direction: column; gap: var(--space-2); }
 
 /* Listing cards on these pages: compact, as many columns as fit. */
-.pp-homes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-4); }
+.ls-grid.pp-homes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-4); }
 
 /* The foot of every public page: the other public pages, so none is a dead end. */
 .pp-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-2); padding: var(--space-4) var(--space-4) var(--space-6); border-top: 1px solid var(--color-border); font-size: var(--text-sm); color: var(--text-muted); }
@@ -81,6 +80,7 @@
 .pp-hero-name { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; }
 .pp-hero-line { display: flex; align-items: center; gap: 6px; font-size: var(--text-sm-plus); line-height: 1.4; color: var(--color-text-soft); min-width: 0; }
 .pp-hero-line svg { flex-shrink: 0; color: var(--text-muted); }
+.pp-hero-line > span { min-width: 0; overflow-wrap: anywhere; }
 .pp-avatar {
   display: flex; align-items: center; justify-content: center; flex-shrink: 0; overflow: hidden;
   width: 72px; height: 72px; border-radius: var(--radius-full);
@@ -274,9 +274,6 @@
 .pp-checks-quiet li { font-size: var(--text-sm-plus); color: var(--text-muted); }
 .pp-hood-two { display: grid; grid-template-columns: 1fr; }
 @media (min-width: 720px) { .pp-hood-two { grid-template-columns: 1fr 1fr; } }
-.pp-fold { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-h); padding: 0; background: none; color: var(--color-text-soft); font-size: var(--text-sm-plus); text-align: left; border-radius: var(--radius-xs); }
-.pp-fold:hover { color: var(--color-text); }
-.pp-fold svg { flex-shrink: 0; color: var(--text-muted); }
 .pp-none { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-4); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-bg); }
 .pp-hood-foot { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-5); padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border); font-size: var(--text-sm-plus); color: var(--color-text-soft); }
 .pp-hood-row { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }

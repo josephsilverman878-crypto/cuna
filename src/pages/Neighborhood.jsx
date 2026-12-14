@@ -10,7 +10,7 @@ import { ROUTES } from '../lib/nav'
 import { useShell } from '../components/shell'
 import { Badge, Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
 import { SubwayRoutes } from '../components/listing/ListingChips'
-import PublicPage, { PageError, InlineError, LinesSkeleton } from '../components/public/PublicPage'
+import PublicPage, { PageError, InlineError, LinesSkeleton, useNextStep } from '../components/public/PublicPage'
 import HomesGrid from '../components/public/HomesGrid'
 import { useSaves } from '../components/public/useSaves'
 import NeighborhoodWriteup from '../components/NeighborhoodWriteup'
@@ -19,6 +19,9 @@ import NeighborhoodWriteup from '../components/NeighborhoodWriteup'
 // page. Same data module as the build script (src/lib/neighborhoodPage.js).
 const FAILED = 'failed'
 const SHOWN = 12
+// Browse is a renter's page. A visitor signs in first and lands there, the
+// same round trip the old "see all" link made through the route guard.
+const BROWSE_AFTER_SIGN_IN = `${ROUTES.login}?next=${encodeURIComponent(ROUTES.browse)}`
 
 // One part of the page: a card with a heading, its content and its source.
 // Declared here, outside the page, so it is the same component on every
@@ -39,6 +42,7 @@ function Part({ icon: Icon, title, count, source, children }) {
 export default function Neighborhood() {
   const { slug } = useParams()
   const { chrome } = useShell()
+  const next = useNextStep()
   const saves = useSaves()
   const [hood, setHood] = useState(undefined)   // undefined loading, null not found, FAILED, or the row
   const [stations, setStations] = useState(null)
@@ -107,7 +111,10 @@ export default function Neighborhood() {
   return (
     <PublicPage title={hood.name} subtitle={hood.borough} heading={false} width="wide" fallback={ROUTES.neighborhoods}>
       <div className="pp-head">
-        <div className="pp-eyebrow">{hood.borough}{hood.area_km2 ? ` · ${Number(hood.area_km2).toFixed(1)} km²` : ''}</div>
+        <div className="pp-eyebrow">
+          {!chrome && <><Link to={ROUTES.neighborhoods} className="pp-link">All neighborhoods</Link><span aria-hidden="true">·</span></>}
+          <span>{hood.borough}{hood.area_km2 ? ` · ${Number(hood.area_km2).toFixed(1)} km²` : ''}</span>
+        </div>
         <Name className="pp-title">{hood.name}</Name>
         <p className="pp-lede">
           Homes on Cuna, how to get around, nearby public schools and hospitals, and what has sold, all from public records and Cuna’s own listings.
@@ -127,8 +134,11 @@ export default function Neighborhood() {
           <Card><InlineError text="Cuna's listings here did not load." onRetry={retry} /></Card>
         ) : rows.length === 0 ? (
           <Card>
-            <EmptyState icon={Home} tone="quiet" padding="8px 0" title={`Nothing in ${hood.name} right now`} text="Save a search in Browse and you will hear first when a home is listed here.">
-              <Link to={ROUTES.browse} className="btn-secondary">Go to Browse</Link>
+            <EmptyState icon={Home} tone="quiet" padding="8px 0" title={`Nothing in ${hood.name} right now`}
+              text={next.renter ? 'Save a search in Browse and you will hear first when a home is listed here.' : 'No home here is on Cuna at the moment. Other neighborhoods have some.'}>
+              {next.renter
+                ? <Link to={ROUTES.browse} className="btn-secondary">Go to Browse</Link>
+                : <Link to={ROUTES.neighborhoods} className="btn-secondary">All neighborhoods</Link>}
             </EmptyState>
           </Card>
         ) : (
@@ -140,7 +150,8 @@ export default function Neighborhood() {
               </dl>
             )}
             <HomesGrid listings={rows.slice(0, SHOWN)} saves={saves} />
-            {rows.length > SHOWN && <p><Link to={ROUTES.browse} className="btn-secondary">See all {rows.length} in Browse</Link></p>}
+            {rows.length > SHOWN && next.renter && <p><Link to={ROUTES.browse} className="btn-secondary">See all {rows.length} in Browse</Link></p>}
+            {rows.length > SHOWN && next.signedOut && <p><Link to={BROWSE_AFTER_SIGN_IN} className="btn-secondary">Sign in to see all {rows.length}</Link></p>}
           </>
         )}
         <p className="pp-source">Source: Cuna listings marked Active or In contract, read live.</p>

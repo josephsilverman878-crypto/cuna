@@ -22,6 +22,11 @@ import '../../styles/pages/public.css'
 //
 // width: 'prose' (one readable column), 'page' (cards, the default) or
 // 'wide' (grids). Styles: the pp- classes in src/styles/pages/public.css.
+//
+// A subtitle is a full sentence on most of these pages, and the PageHeader
+// cuts its subtitle to one line. So with heading (the default) the subtitle
+// is written out at the top of the page in both views; only a page with its
+// own header card (heading={false}) hands a short one to the PageHeader.
 const FOOT = [
   { label: 'Neighborhoods', to: ROUTES.neighborhoods },
   { label: 'Market', to: ROUTES.market },
@@ -37,10 +42,11 @@ export default function PublicPage({
   const { chrome } = useShell()
   const { loading } = useAuth()
   const { pathname } = useLocation()
+  const ownSub = heading === true && Boolean(subtitle)
   return (
     <div className={('pp ' + className).trim()}>
       {chrome
-        ? <PageHeader title={title} subtitle={subtitle} fallback={fallback} back={back} right={right} />
+        ? <PageHeader title={title} subtitle={ownSub ? undefined : subtitle} fallback={fallback} back={back} right={right} />
         : loading ? <div className="pp-top-wait" aria-hidden="true" /> : <PublicHeader next={pathname} />}
       <main className={['pp-main', `pp-w-${width}`, mainClassName].filter(Boolean).join(' ')}>
         {!chrome && heading === 'hidden' && title && <h1 className="sr-only">{title}</h1>}
@@ -50,6 +56,7 @@ export default function PublicPage({
             {subtitle && <p className="pp-sub">{subtitle}</p>}
           </div>
         )}
+        {chrome && ownSub && <p className="pp-sub">{subtitle}</p>}
         {children}
       </main>
       {foot && (
@@ -59,6 +66,23 @@ export default function PublicPage({
       )}
     </div>
   )
+}
+
+// Where an empty or not-found state sends the person next. Browse (/feed)
+// is a renter's page: a visitor would land on the sign-in page and a poster
+// would be bounced to the dashboard, so they get the neighborhoods instead.
+//   const next = useNextStep()
+//   <Link className="btn-secondary" to={next.browse.to}>{next.browse.label}</Link>
+// home: "/" sends a signed-in person to their own first page.
+export function useNextStep() {
+  const { user, profile } = useAuth()
+  const renter = Boolean(user) && profile?.role === 'renter'
+  return {
+    renter,
+    signedOut: !user,
+    browse: renter ? { to: ROUTES.browse, label: 'Browse homes' } : { to: ROUTES.neighborhoods, label: 'See neighborhoods' },
+    home: { to: '/', label: user ? 'Go home' : 'Go to the front page' },
+  }
 }
 
 // Something did not load: plain words and a way to try again.
