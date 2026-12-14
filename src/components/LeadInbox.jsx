@@ -201,7 +201,7 @@ export default function LeadInbox({ compact = false }) {
               <Card as="li" key={lead.inquiry_id} padding="sm" className="pd-lead">
                 <div className="pd-lead-head">
                   <div className="pd-lead-who">
-                    <h3 className="pd-lead-name">{who}</h3>
+                    <h2 className="pd-lead-name">{who}</h2>
                     <Link to={'/listing/' + lead.listing_id} className="pd-lead-listing">
                       <HomeIcon size={13} aria-hidden="true" /> {address || 'Listing'}
                     </Link>

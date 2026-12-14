@@ -46,6 +46,7 @@ export default function PosterDashboard() {
   const [inquiries, setInquiries] = useState([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [leadsFailed, setLeadsFailed] = useState(false)   // the lead count could not be read
   const [openStats, setOpenStats] = useState(null)
   const [changing, setChanging] = useState(null)   // id of the listing whose status is being saved
   const [asking, setAsking] = useState(null)       // { listing, status } waiting for "are you sure?"
@@ -108,6 +109,7 @@ export default function PosterDashboard() {
     // count for the tiles and the per-listing badge.
     const { data: inquiryData, error: inqError } = await supabase.rpc('poster_inquiry_contacts')
     if (inqError) console.error('Inquiries fetch error:', inqError)
+    setLeadsFailed(Boolean(inqError))
     setInquiries(inquiryData || [])
 
     setLoading(false)
@@ -198,7 +200,7 @@ export default function PosterDashboard() {
   const activeCount = listings.filter(l => l.status === 'active').length
   const offMarket = listings.filter(l => l.status === 'off_market')
   const unverified = Boolean(profile && !profile.verified)
-  const calm = !unverified && newLeads === 0 && offMarket.length === 0
+  const calm = !unverified && !leadsFailed && newLeads === 0 && offMarket.length === 0
 
   function inquiryCountFor(listingId) {
     return inquiries.filter(i => i.listing_id === listingId).length
@@ -208,7 +210,7 @@ export default function PosterDashboard() {
     { label: 'Active listings', value: activeCount, sub: listings.length > activeCount ? `${listings.length} in total` : null },
     { label: 'Views, 7 days', value: views7d, sub: `${totalViews} all time` },
     { label: 'Saves', value: totalSaves },
-    { label: 'Leads', value: inquiries.length, sub: newLeads ? `${newLeads} new` : null },
+    { label: 'Leads', value: inquiries.length, sub: leadsFailed ? 'Could not load' : newLeads ? `${newLeads} new` : null },
   ]
 
   // The sidebar already lists these on a desktop. A phone's tab bar has no
@@ -272,6 +274,16 @@ export default function PosterDashboard() {
                         <div className="pd-notice-sub">You can publish listings as soon as your account is verified.</div>
                       </div>
                       <Button variant="secondary" size="sm" onClick={() => navigate(DEST.profile.path)}>View status</Button>
+                    </li>
+                  )}
+                  {leadsFailed && (
+                    <li className="pd-notice">
+                      <span className="pd-notice-icon"><AlertTriangle size={20} aria-hidden="true" /></span>
+                      <div className="pd-notice-text">
+                        <div className="pd-notice-title">We could not load your leads</div>
+                        <div className="pd-notice-sub">This is a loading problem, not an empty inbox. Your leads are safe.</div>
+                      </div>
+                      <Button variant="secondary" size="sm" icon={RefreshCw} onClick={fetchData}>Try again</Button>
                     </li>
                   )}
                   {newLeads > 0 && (

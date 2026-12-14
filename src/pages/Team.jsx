@@ -23,6 +23,7 @@ export default function Team() {
   const [team, setTeam] = useState(null)
   const [failed, setFailed] = useState(false)
   const [listings, setListings] = useState([])
+  const [listingsFailed, setListingsFailed] = useState(false)
   const [name, setName] = useState('')
   const [nameError, setNameError] = useState('')
   const [email, setEmail] = useState('')
@@ -45,6 +46,7 @@ export default function Team() {
       const ids = (data || []).map(m => m.user_id).filter(id => id !== user.id)
       const { data: ls, error: lerr } = await teamListings(ids)
       if (lerr) console.error('Team listings failed:', lerr)
+      setListingsFailed(Boolean(lerr))
       setListings(ls || [])
     }
   }
@@ -184,8 +186,12 @@ export default function Team() {
 
             {isOwner && (
               <section className="pd-stack-sm" aria-labelledby="pd-team-listings">
-                <h2 className="pd-h2" id="pd-team-listings">Team listings ({listings.length})</h2>
-                {listings.length === 0 ? (
+                <h2 className="pd-h2" id="pd-team-listings">Team listings{listingsFailed ? '' : ` (${listings.length})`}</h2>
+                {listingsFailed ? (
+                  <EmptyState icon={AlertTriangle} tone="alert" title="We could not load the team's listings" text="This is a loading problem. The listings are safe." padding="32px 0">
+                    <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>
+                  </EmptyState>
+                ) : listings.length === 0 ? (
                   <EmptyState icon={HomeIcon} tone="quiet" title="No team listings yet" text="When one of your agents posts a listing it shows up here, and you can update it. Add an agent above to get started." padding="32px 0" />
                 ) : (
                   <div className="pd-table-wrap">
