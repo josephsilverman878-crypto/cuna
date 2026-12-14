@@ -13,6 +13,8 @@ import {
   notifyMessage, sendMessage, setBlocked, timeLabel,
 } from '../lib/messaging'
 import { PHONE_ON, contactShares, myPhone, shareContact } from '../lib/phone'
+import { OUTSIDE_ON, myOutsideConversations } from '../lib/outside'
+import OutsideThread, { OutsideRowTag, mergeConversations } from '../components/OutsideThread'
 import { prettyPhone, shareOptions, shareSelection } from '../lib/phoneShare'
 import { factsLine } from '../lib/listingChips'
 import { statusLabel } from '../lib/listingStatus'
@@ -43,7 +45,7 @@ function priceLabel(conv) {
   return '$' + n.toLocaleString('en-US') + (conv.listing_type === 'sale' ? '' : '/mo')
 }
 
-const nameOf = (c) => c.other_name || (c.other_is_poster ? 'Agent' : 'Renter')
+const nameOf = (c) => c.other_name || (c.outside || c.other_is_poster ? 'Agent' : 'Renter')
 
 // /inbox and /inbox/:id: the conversation list and one thread. On a phone
 // they are two screens (the shell hides the tab bar inside a conversation);
@@ -59,10 +61,17 @@ export default function Inbox() {
   const [retrying, setRetrying] = useState(false)
 
   const load = useCallback(async () => {
-    const { data, error } = await myConversations()
+    // Conversations with agents who are not on Cuna (homes found on the web)
+    // join the list only when outside messaging is on. With it off nothing
+    // extra is asked for and the list is exactly Cuna's own conversations.
+    const [{ data, error }, outside] = await Promise.all([
+      myConversations(),
+      OUTSIDE_ON ? myOutsideConversations() : null,
+    ])
     if (error) { console.error('Inbox failed:', error); setFailed(true); setRows(prev => prev || []); return }
     setFailed(false)
-    setRows(Array.isArray(data) ? data : [])
+    const mine = Array.isArray(data) ? data : []
+    setRows(outside ? mergeConversations(mine, outside.data) : mine)
   }, [])
 
   const retry = useCallback(async () => {
@@ -139,10 +148,6 @@ export default function Inbox() {
                 </div>
               )}
 
-              {/* SLOT: conversations with outside agents (agents of listings found
-                  on the web) will be mounted here later, above Cuna's own
-                  conversations, as <OutsideThread /> rows. Nothing renders now. */}
-
               <ul className="ms-rows">
                 {rows.map(c => (
                   <li key={c.id}>
@@ -156,6 +161,7 @@ export default function Inbox() {
                           <span className="ms-time">{timeLabel(c.last_message_at)}</span>
                         </span>
                         <span className="ms-addr">{c.address}</span>
+                        {c.outside && <OutsideRowTag />}
                         <span className="ms-row-bottom">
                           <span className={'ms-preview' + (c.unread ? ' ms-strong' : '')}>
                             {c.last_from_me ? 'You: ' : ''}{c.preview || ''}
@@ -192,7 +198,9 @@ export default function Inbox() {
               )}
             </div>
           ) : (
-            <Thread key={current.id} conv={current} userId={user.id} onChanged={load} />
+            current.outside
+              ? <OutsideThread key={current.id} conv={current} onChanged={load} />
+              : <Thread key={current.id} conv={current} userId={user.id} onChanged={load} />
           )}
         </section>
       </div>
@@ -340,7 +348,10 @@ function Thread({ conv, userId, onChanged }) {
               ? <Link to={'/agent/' + conv.other_id}>{otherLabel}</Link>
               : otherLabel}
           </h2>
-          <Menu label="Conversation options" icon={MoreVertical} items={menuItems} />
+          <Menu
+            label="Conversation options" icon={MoreVertical} items={menuItems}
+            tip={PHONE_ON && !conv.closed ? 'inbox-share-contact' : undefined}
+          />
         </div>
         <Link to={'/listing/' + conv.listing_id} className="ms-listing" aria-label={'See the listing: ' + conv.address}>
           <span className="ms-thumb ms-thumb-sm">

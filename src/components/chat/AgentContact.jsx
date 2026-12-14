@@ -97,9 +97,9 @@ export default function AgentContact({ web }) {
   return (
     <>
       {phase === 'sent' ? (
-        <Link className="ck-chip" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. See it in Messages' : 'Sent. See it in Messages'}</Link>
+        <Link className="btn-secondary btn-sm" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. See it in Messages' : 'Sent. See it in Messages'}</Link>
       ) : (
-        <button type="button" className="ck-chip" onClick={start}><Mail size={13} aria-hidden="true" /> Message agent</button>
+        <button type="button" className="btn-secondary btn-sm" onClick={start}><Mail size={13} aria-hidden="true" /> Message agent</button>
       )}
 
       {open && createPortal(
@@ -114,7 +114,7 @@ export default function AgentContact({ web }) {
 
             {phase === 'finding' && (
               <div aria-live="polite">
-                <div className="ms-loading"><div className="spinner" /></div>
+                <div className="ms-loading" role="status" aria-label="Loading"><div className="spinner" /></div>
                 <p className="ms-sub">Cuna is looking for this agent's contact details on their own page. This can take a few seconds. Nothing is sent.</p>
               </div>
             )}

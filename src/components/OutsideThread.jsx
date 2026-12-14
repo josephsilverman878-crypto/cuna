@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import {
   NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
 } from '../lib/outside'
+import { IconButton, Menu } from './ui'
 import '../messaging.css'
 
 // One conversation with an agent who is not on Cuna (a home the renter
@@ -25,9 +26,7 @@ import '../messaging.css'
 // The small tag for a conversation row in the inbox list.
 export function OutsideRowTag() {
   return (
-    <span className="ms-time" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-      <Globe size={11} aria-hidden="true" /> Found on the web
-    </span>
+    <span className="ms-web-tag"><Globe size={12} aria-hidden="true" /> Found on the web</span>
   )
 }
 
@@ -41,7 +40,6 @@ export default function OutsideThread({ conv, onChanged }) {
   const [messages, setMessages] = useState(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
-  const [menu, setMenu] = useState(false)
   const [showing, setShowing] = useState(false)
   // A follow-up that was saved but that no email carried to the agent.
   const [unsent, setUnsent] = useState(null)
@@ -92,7 +90,6 @@ export default function OutsideThread({ conv, onChanged }) {
   }
 
   async function toggleBlock() {
-    setMenu(false)
     const next = !conv.blocked_by_me
     const { error } = await setOutsideBlocked(conv.id, next)
     if (error) { toast.error(outsideError(error)); return }
@@ -125,39 +122,32 @@ export default function OutsideThread({ conv, onChanged }) {
 
   return (
     <>
-      <div className="ms-thread-head">
-        <button type="button" className="ms-back ms-only-phone" aria-label="All messages" onClick={() => navigate('/inbox')}>
-          <ChevronLeft size={22} />
-        </button>
-        <div className="ms-thread-who">
-          <div className="ms-name ms-strong">{name}{conv.brokerage ? ', ' + conv.brokerage : ''}</div>
-          <a href={conv.listing_url} target="_blank" rel="noopener noreferrer nofollow" className="ms-addr">
-            {conv.address} <ExternalLink size={11} aria-hidden="true" />
-          </a>
+      <header className="ms-thread-head">
+        <div className="ms-head-row">
+          <IconButton className="ms-only-phone" label="All messages" icon={ChevronLeft} iconSize={24} onClick={() => navigate('/inbox')} />
+          <h2 className="ms-who">{name}{conv.brokerage ? ', ' + conv.brokerage : ''}</h2>
+          <Menu
+            label="Conversation options" icon={MoreVertical}
+            items={[{ label: conv.blocked_by_me ? 'Unblock' : 'Block', icon: Ban, onSelect: toggleBlock }]}
+          />
         </div>
-        <div style={{ position: 'relative' }}>
-          <button type="button" className="ms-round" aria-label="More" aria-expanded={menu} onClick={() => setMenu(m => !m)}>
-            <MoreVertical size={18} />
-          </button>
-          {menu && (
-            <>
-              <div className="ms-scrim" onClick={() => setMenu(false)} />
-              <div className="ms-menu" role="menu">
-                <button type="button" role="menuitem" onClick={toggleBlock}>
-                  <Ban size={15} aria-hidden="true" /> {conv.blocked_by_me ? 'Unblock' : 'Block'}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+        <a href={conv.listing_url} target="_blank" rel="noopener noreferrer nofollow" className="ms-listing">
+          <span className="ms-thumb ms-thumb-sm"><Globe size={16} aria-hidden="true" /></span>
+          <span className="ms-listing-text">
+            <span className="ms-listing-addr">{conv.address}</span>
+            <span className="ms-listing-facts">On {site}<span className="sr-only"> (opens in a new tab)</span></span>
+          </span>
+          <ExternalLink size={16} aria-hidden="true" className="ms-listing-go" />
+        </a>
+      </header>
 
-      <div className="ms-scroll">
-        <div className="ms-note" style={{ margin: '12px' }}>
+      <div className="ms-scroll" role="log" aria-label={'Messages with ' + name} tabIndex={0}>
+        <div className="ms-scroll-inner">
+        <div className="ms-note">
           This agent is not on Cuna, and Cuna has not checked who they are. You found this home on {site}. Cuna passes your messages on by email and the answers come back here. Never send money or financial details before you have confirmed who you are dealing with.
         </div>
         {messages === null ? (
-          <div className="ms-loading"><div className="spinner" /></div>
+          <div className="ms-loading" role="status" aria-label="Loading"><div className="spinner" /></div>
         ) : (
           <>
             {messages.map((m, i) => {
@@ -182,17 +172,17 @@ export default function OutsideThread({ conv, onChanged }) {
               )
             })}
             {Number(conv.held_count) > 0 && !conv.closed && (
-              <div className="ms-note" style={{ margin: '12px' }} role="status">
+              <div className="ms-note" role="status">
                 A reply came from a different address than the one Cuna wrote to. It may be a colleague or a shared inbox. Show it?{' '}
-                <button type="button" className="btn-secondary" onClick={showHeld} disabled={showing} style={{ marginLeft: '6px' }}>
+                <button type="button" className="btn-secondary btn-sm" onClick={showHeld} disabled={showing}>
                   {showing ? 'One moment…' : 'Show'}
                 </button>
               </div>
             )}
             {unsent && (
-              <div className="ms-note" style={{ margin: '12px' }} role="alert">
+              <div className="ms-note" role="alert">
                 {NOT_EMAILED}{' '}
-                <button type="button" className="btn-secondary" onClick={retryEmail} disabled={retrying} style={{ marginLeft: '6px' }}>
+                <button type="button" className="btn-secondary btn-sm" onClick={retryEmail} disabled={retrying}>
                   {retrying ? 'One moment…' : 'Try again'}
                 </button>
               </div>
@@ -200,6 +190,7 @@ export default function OutsideThread({ conv, onChanged }) {
             <div ref={endRef} />
           </>
         )}
+        </div>
       </div>
 
       {conv.closed ? (
@@ -222,19 +213,19 @@ export default function OutsideThread({ conv, onChanged }) {
 
       {canWrite && (
         <form className="ms-compose" onSubmit={e => { e.preventDefault(); submit() }}>
-          <label htmlFor="ms-outside-text" className="ms-hidden">Write a message</label>
-          <textarea
-            id="ms-outside-text"
-            rows={1}
-            maxLength={4000}
-            placeholder={'Write to ' + name}
-            value={text}
-            onChange={e => setText(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit() } }}
-          />
-          <button type="submit" className="ms-send" disabled={sending || !text.trim()} aria-label="Send">
-            <Send size={18} />
-          </button>
+          <div className="ms-compose-row">
+            <label htmlFor="ms-outside-text" className="sr-only">Write a message to {name}</label>
+            <textarea
+              id="ms-outside-text"
+              rows={1}
+              maxLength={4000}
+              placeholder={'Write to ' + name}
+              value={text}
+              onChange={e => setText(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit() } }}
+            />
+            <IconButton type="submit" className="ms-send" label="Send message" icon={Send} iconSize={18} disabled={sending || !text.trim()} />
+          </div>
         </form>
       )}
     </>

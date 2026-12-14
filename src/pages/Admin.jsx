@@ -9,6 +9,8 @@ import AdminFlags from '../components/AdminFlags'
 import AdminAi from '../components/AdminAi'
 import AdminPhone from '../components/AdminPhone'
 import { PHONE_ON } from '../lib/phone'
+import AdminOutside from '../components/AdminOutside'
+import { OUTSIDE_ON } from '../lib/outside'
 import { aiFeature } from '../lib/ai'
 import VerificationChecks from '../components/VerificationChecks'
 import toast from 'react-hot-toast'
@@ -144,9 +146,9 @@ export default function Admin() {
     { id: 'flags', label: 'Flags' },
     ...(MESSAGING_ON ? [{ id: 'messages', label: 'Messages' }] : []),
     ...(PHONE_ON ? [{ id: 'phone', label: 'Phone' }] : []),
-    // SLOT: the "Outside agents" tab goes here, with its panel in the
-    // switch below (search for the second SLOT comment):
-    //   { id: 'outside', label: 'Outside agents' },
+    // Messages to agents who are not on Cuna; only with outside messaging on
+    // (its admin functions come with 57-outside-messaging.sql).
+    ...(OUTSIDE_ON ? [{ id: 'outside', label: 'Outside agents' }] : []),
     ...(aiFeature('admin') ? [{ id: 'ai', label: 'AI' }] : []),
   ]
 
@@ -163,8 +165,7 @@ export default function Admin() {
             : tab === 'flags' ? <AdminFlags />
             : tab === 'ai' ? <AdminAi />
             : tab === 'phone' ? <AdminPhone />
-            // SLOT: the "Outside agents" panel goes here:
-            //   : tab === 'outside' ? <AdminOutside />
+            : tab === 'outside' ? <AdminOutside />
             : (
               <div className="ad-panel">
                 <div className="ad-toolbar">

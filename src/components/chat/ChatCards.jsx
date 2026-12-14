@@ -17,6 +17,7 @@ import { Badge, Button, Celebration, IconButton } from '../ui'
 import ListingCard from '../listing/ListingCard'
 import { SubwayRoutes } from '../listing/ListingChips'
 import RequestTour from '../RequestTour'
+import AgentContact from './AgentContact'
 
 // The cards Ask Cuna shows inside a chat. Every card is built by the server
 // from Cuna's own rows (or, for web finds, from a link that came back in
@@ -164,13 +165,11 @@ function WebCards({ card }) {
             <a className="btn-secondary btn-sm ck-web-link" href={w.url} target="_blank" rel="noopener noreferrer nofollow">
               View on {w.source} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
             </a>
-            <div className="ck-web-foot">{
-              /* SLOT: "Message agent" for a home found on the web (Phase 4).
-                 Mount it here and nowhere else in this card:
-                   <AgentContact card={w} />
-                 Nothing is rendered until then, and the empty footer takes
-                 no room (.ck-web-foot:empty in src/styles/chat.css). */
-            }</div>
+            {/* "Message agent" for a home found on the web. It renders nothing
+                unless outside messaging is on, the card carries the server's
+                token and the person is not a poster; the empty footer then
+                takes no room (.ck-web-foot:empty in src/styles/chat.css). */}
+            <div className="ck-web-foot"><AgentContact web={w} /></div>
           </article>
         ))}
       </div>

@@ -226,3 +226,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ms-row, .ms-listing, .ms-option { transition: none; }
 }
+
+/* ---------- Conversations with agents who are not on Cuna ----------
+   (src/components/OutsideThread.jsx and chat/AgentContact.jsx, behind
+   VITE_OUTSIDE_MESSAGING_ENABLED). They use the thread's own classes; these
+   are the few extras. */
+.ms-web-tag { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); color: var(--text-muted); }
+.ms-loading { display: flex; justify-content: center; padding: var(--space-8) 0; }
+.ms-note .btn-sm { margin-left: var(--space-2); }

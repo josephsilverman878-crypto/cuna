@@ -38,7 +38,7 @@ export function OutsidePausedNotice() {
   return (
     <div role="alert" className="card" style={{ borderLeft: '4px solid var(--terracotta)', marginBottom: '16px' }}>
       <strong style={{ fontSize: '14px' }}>Messages to web agents are paused.</strong>
-      <span style={{ fontSize: '13px', color: 'var(--charcoal-soft)' }}> Open the Web agents tab to see why and to clear the pause.</span>
+      <span style={{ fontSize: '13px', color: 'var(--charcoal-soft)' }}> Open the Outside agents tab to see why and to clear the pause.</span>
     </div>
   )
 }
