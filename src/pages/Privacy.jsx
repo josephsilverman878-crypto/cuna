@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import LegalPage, { H, P, UL } from '../components/public/LegalPage'
+import { ACCOUNT_DELETE_ON as DEL } from '../lib/deleteAccount'
 
 // /privacy. The layout (reading width, heading sizes, the list of sections,
 // the "Last updated" line) is src/components/public/LegalPage.jsx. This
@@ -11,10 +12,17 @@ import LegalPage, { H, P, UL } from '../components/public/LegalPage'
 // which are described as "where switched on" because they ship behind flags.
 // Before changing a feature that touches personal data, update this page in
 // the same change.
+//
+// Deleting an account: each place that talks about it has two wordings.
+// DEL (VITE_ACCOUNT_DELETE_ENABLED) picks the "delete it yourself on Profile"
+// wording from docs/delete-account-policy.md; with it off the page keeps the
+// "by email" wording, which is what is true until 58-delete-account.sql is
+// applied and the card is switched on. When the flag is on for good, keep
+// the DEL side of each pair and remove the other.
 
 export default function Privacy() {
   return (
-          <LegalPage title="Privacy Policy" updated="December 13, 2026">
+          <LegalPage title="Privacy Policy" updated="December 14, 2026">
           <P>
             This Privacy Policy explains what information Cuna collects when you use the Cuna
             website and services (the "Service"), why we collect it, who sees it, how long we keep
@@ -217,13 +225,60 @@ export default function Privacy() {
             <li><strong>One email for several messages.</strong> We do not send an email for every message. We wait until the sender has been quiet for about two minutes, and never longer than about five minutes after their first message, and then send one email with everything they wrote, in order, each with its time. To do this we hand the email to Resend ahead of time with a send time, and withdraw it if another message arrives (a new one replaces it), if you read the messages on Cuna first, if you switch these emails off, or if the conversation is blocked. We send you at most six emails an hour about one conversation; messages over that still reach your Cuna inbox at once and are included in the next email. The bell in the app waits the same few minutes; the inbox itself shows a message as soon as it is sent.</li>
             <li><strong>Replies by email through Cuna.</strong> Where this is switched on, the email shows the sender as "[their name] via Cuna" at an address on leads.hellocuna.com, and its reply address is a private relay address on leads.hellocuna.com made for you in that one conversation. Each of the two people has their own relay address, and neither person's own email address appears anywhere in the email, so the Renter does not see the Poster's address and the Poster does not see the Renter's. When you reply, Resend receives the email and passes it to us. We check that the relay address has not been altered and that the reply came from the email address of the person it was made for, discard automatic replies, cut off the quoted earlier text and your signature as well as we can, and add what is left to the conversation; the other person is then told in the usual way. Attachments are not passed on: we keep the text, drop the attachment, and add a line to the conversation saying an attachment was not included. We keep the text we added and the email's identifier; we do not keep the rest of the email. Stripping is automatic and imperfect, so part of a signature can occasionally be kept.</li>
             <li><strong>Replies we do not accept.</strong> A reply sent from a different email address, to an altered relay address, in a blocked conversation, or about a listing that is no longer Active or In contract is not added. We record that a reply was refused and why, without its content, and send the sender a short note pointing them to Cuna. The note quotes nothing from the reply.</li>
-            <li><strong>Who can read a conversation.</strong> Our database lets only the two people in a conversation read it. Administrators have no screen that shows message text. The people who operate the database could technically reach stored messages; they do so only when it is necessary to fix a fault, to act on a legal demand, or to protect someone's safety, not to moderate conversations.</li>
+            <li><strong>Who can read a conversation.</strong> Our database lets only the two people in a conversation read it. Administrators have no screen that shows message text. The people who operate the database could technically reach stored messages; they do so only when it is necessary to fix a fault, to act on a legal demand, or to protect someone's safety, not to moderate conversations.{DEL && ' If the other person deletes their account, you still see the conversation, with their messages shown as from "Deleted user", and you can no longer write in it.'}</li>
             <li><strong>Blocking and reporting.</strong> Blocking a conversation stops both people sending in it; the other person is told only that the conversation is closed. If you report a conversation, administrators see your name and email address, the other person's name and email address, the listing, your reason and note, how many messages the conversation holds and how many open reports that person has. They do not see the messages. If you want us to consider what was written, send it to hello@hellocuna.com yourself.</li>
             <li><strong>Limits.</strong> To stop floods, the database counts the messages you send: until the other person has answered, at most 10 in an hour and 3 a day about one listing, with an overall hourly limit.</li>
             <li><strong>Bounces and complaints.</strong> Where replies by email are routed through Cuna, Resend also tells us when an email about a message bounces or is marked as spam, and we then stop sending those emails to that address.</li>
           </UL>
           <P>
             Email is not an encrypted medium. Do not put financial or identity details in a message.
+          </P>
+
+          <H>5B. Messages to agents who are not on Cuna</H>
+          <P>This section applies when this feature is available.</P>
+          <P>
+            When Cuna finds a home on another website for you, you can ask Cuna to pass a message
+            on to the agent who advertises it. Cuna looks for that agent's published work email
+            address using web search, on the agent's own page or their brokerage's website. Cuna
+            does not take contact details from listing sites, and it never guesses an address.
+            Before anything is sent, Cuna shows you the agent's name, the address, the page it found
+            the address on, and the exact message. Nothing is sent until you tap Send.
+          </P>
+          <P>
+            <strong>What the agent receives.</strong> Your name, your message, and a link to the
+            listing you asked about. The agent does not receive your email address or your phone
+            number. Replies come back through Cuna to your inbox. If you put contact details in the
+            message yourself, the agent will see them.
+          </P>
+          <P>
+            <strong>What Cuna keeps about you.</strong> Your messages and the agent's replies, in
+            your Cuna inbox, for as long as your account exists or until you ask us to delete them.
+            Cuna also keeps a record of when each email was sent and whether it was delivered.
+            Nobody at Cuna reads your messages as part of running this feature.
+          </P>
+          <P>
+            <strong>What Cuna keeps about the agent.</strong> The agent's name, brokerage and work
+            email address, the web page the address was found on, when it was found, and whether
+            the agent has replied, the address has stopped working, or the agent has asked not to be
+            contacted. Cuna does not keep the text or the photos of listings from other websites. It
+            keeps the link to the listing and a short label, such as "2 bed, Astoria".
+          </P>
+          <P>
+            <strong>If you are an agent and Cuna emailed you.</strong> A renter asked Cuna to pass on
+            a question about a home you advertise. Every email has a "Don't email me again" link.
+            One click is enough, you do not need an account, and it is permanent. You can also write
+            to hello@hellocuna.com and ask us to stop for one address or for your whole firm. When
+            you do, Cuna deletes your email address from its records and keeps a coded form of it
+            (or of your firm's domain) that cannot be read back, so that it can keep honoring your
+            request. Your name, your brokerage, your email domain and the link to the public page
+            where the address was found stay with the conversation a renter started, so that the
+            renter's inbox still makes sense. To have those removed as well, write to
+            hello@hellocuna.com.
+          </P>
+          <P>
+            <strong>Email providers.</strong> These emails are sent through Resend, the same
+            provider Cuna uses for its other email. Finding an agent's address uses Anthropic's web
+            search, as Ask Cuna does. Your message is not sent to Anthropic for this.
           </P>
 
           <H>6. Poster licence information and your contact details</H>
@@ -268,9 +323,9 @@ export default function Privacy() {
           <P>
             Every listing has one of five statuses: <strong>Active</strong>, <strong>In contract</strong>,{' '}
             <strong>Rented</strong>, <strong>Off-market</strong> or <strong>De-listed</strong>. The
-            Poster can move a listing between them at any time, including back to Active. Posters
-            cannot delete a listing: De-listed is the final state, and a listing remains viewable at
-            its own link in every status, marked with its status and the date it changed. Only
+            Poster can move a listing between them at any time, including back to Active. {DEL
+              ? 'Posters cannot delete a single listing: De-listed is the final state, and a listing remains viewable at its own link in every status, marked with its status and the date it changed. If the Poster deletes their account, a listing nobody else saved, asked about, wrote about, reported or flagged is deleted; any other listing stays viewable, off the market, without the Poster\'s name, contact details, description or photos.'
+              : 'Posters cannot delete a listing: De-listed is the final state, and a listing remains viewable at its own link in every status, marked with its status and the date it changed.'} Only
             Active and In-contract listings appear in the feed, in search and on quiz results.
           </P>
           <P>
@@ -581,7 +636,7 @@ export default function Privacy() {
           <UL>
             <li><strong>How verification works.</strong> When you press Verify on your profile, we send the number you entered to Twilio, the company that delivers our verification codes, so it can send you a 6-digit code by text message, by a phone call or on WhatsApp. Twilio uses the number to deliver the code and to detect fraud. When you type the code, we ask Twilio whether it is right and, if it is, we record that the number is verified and when. Your email address and password remain how you sign in. Changing your number makes it unverified until you verify the new one.</li>
             <li><strong>Who sees your number.</strong> Nobody, unless you share it. Your verified number is visible only to you. We do not show other people a badge, a mark or any other sign that your phone is or is not verified.</li>
-            <li><strong>Sharing your contact details in a conversation.</strong> Inside a conversation you can choose "Share my contact info". A card lists exactly what will be sent (your phone number, your email address, or both) and you tick each item yourself. A phone number can be shared only once it is verified. What you share appears in that one conversation, and in the email we send the other person about it, and nowhere else. <strong>It cannot be unsent</strong>: the other person keeps what you shared even if you later change or remove your number. Until you share, the other person sees only your name and your messages.</li>
+            <li><strong>Sharing your contact details in a conversation.</strong> Inside a conversation you can choose "Share my contact info". A card lists exactly what will be sent (your phone number, your email address, or both) and you tick each item yourself. A phone number can be shared only once it is verified. What you share appears in that one conversation, and in the email we send the other person about it, and nowhere else. <strong>It cannot be unsent</strong>: the other person keeps what you shared even if you later change or remove your number.{DEL && ' If you delete your account, the phone number and email address you shared are removed from the conversation on Cuna; the email we already sent the other person about it is outside our control.'} Until you share, the other person sees only your name and your messages.</li>
             <li><strong>Tour requests.</strong> A tour request includes your phone number only when your phone sharing switch is on and the number is verified. If it is not verified, the number is left out and the form tells you so.</li>
             <li><strong>What we record.</strong> For each code we record a count, the country of the number, how the code was sent (text, call or WhatsApp), the result (for example sent, verified, wrong code or expired) and an estimate of what it cost. To apply limits we keep a scrambled fingerprint of the number that cannot be turned back into the number. We never store the code, and we do not write your full number into our logs.</li>
             <li><strong>Limits.</strong> To prevent abuse we limit how many codes can be sent to one number and from one account, how many wrong tries a code allows, and how many accounts one number can be verified on (two). You need a confirmed email address before a code is sent.</li>
@@ -646,16 +701,29 @@ export default function Privacy() {
 
           <H>12. How long we keep information</H>
           <UL>
-            <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, reports you sent, team membership, and (for Posters) your bio and owner address</strong> — for as long as your account exists. Deleting your account removes them.</li>
+            {DEL
+              ? <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, phone number, team membership, and (for Posters) your licence details, bio and owner address</strong>: for as long as your account exists. Deleting your account removes them at once. If you own a team, deleting your account closes the team for its members.</li>
+              : <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, reports you sent, team membership, and (for Posters) your bio and owner address</strong> — for as long as your account exists. Deleting your account removes them.</li>}
+            {DEL && <li><strong>Reports you sent</strong>: for as long as we need them to act on the report. If you delete your account, a report you sent stays as a count with its reason, without your name, your email address or your note.</li>}
             <li><strong>Your rental application and its documents</strong> — until you delete them on the application page, or until your account is deleted. Copies shared on a tour request stay with that request as described below.</li>
             <li><strong>Listing view records</strong> — one row per listing, per anonymous browser string, per day, with no account identifier; kept with the listing.</li>
-            <li><strong>Tour requests and questions</strong>, including the shared details and any shared application copy — for as long as your account exists, because the Poster needs the record of who asked about their listing. When your account is deleted the records go with it. The copy already in the Poster's email inbox is theirs and outside our control.</li>
-            <li><strong>Conversations and messages</strong> — until either person's account is deleted or the listing is removed; any of those removes the whole conversation for both people, together with its read markers and any reports on it. Blocking a conversation closes it but does not delete it. Copies in either person's email inbox are theirs and outside our control.</li>
+            {DEL
+              ? <li><strong>Tour requests and questions</strong>, including the shared details and any shared application copy: for as long as both accounts exist, because the Poster needs the record of who asked about their listing. When a Renter deletes their account, the requests and questions they sent are deleted. When a Poster deletes their account, the requests and questions Renters sent them are no longer linked to the Poster and are no longer shown to anyone; they stay stored as part of each Renter's own record until that Renter deletes their account. The copy already in the Poster's email inbox is theirs and outside our control.</li>
+              : <li><strong>Tour requests and questions</strong>, including the shared details and any shared application copy — for as long as your account exists, because the Poster needs the record of who asked about their listing. When your account is deleted the records go with it. The copy already in the Poster's email inbox is theirs and outside our control.</li>}
+            {DEL
+              ? <li><strong>Conversations and messages</strong>: a message you send is delivered to the other person and stays in the conversation for them. If you delete your account, the messages you sent stay visible to the other person, shown as from "Deleted user", with no name and no link to you. The conversation is closed, so nobody can add to it. Your read markers go, and contact details you shared in a conversation are removed from it. A conversation is deleted completely once both people have deleted their accounts, or when we remove the single listing it is about at a Poster's request. Blocking a conversation closes it but does not delete it. When you delete your account we cancel the notification emails that are still waiting to be sent about your messages; an email about a message you sent in the last few minutes may still be delivered. Copies in either person's email inbox are theirs and outside our control.</li>
+              : <li><strong>Conversations and messages</strong> — until either person's account is deleted or the listing is removed; any of those removes the whole conversation for both people, together with its read markers and any reports on it. Blocking a conversation closes it but does not delete it. Copies in either person's email inbox are theirs and outside our control.</li>}
             <li><strong>Your choice about message emails</strong> — for as long as your account exists.</li>
             <li><strong>The record of emails sent about messages</strong> (times, counts and the provider's reference; no text) — with the conversation.</li>
             <li><strong>Availability-check dates</strong> — with the listing.</li>
-            <li><strong>Listings, their status and price history, and their open houses (including cancelled ones)</strong> — for the life of the listing. Posters cannot delete a listing; a De-listed listing stays stored and viewable at its own link. If we remove a listing at a Poster's request, its history, open houses, tour requests, questions, saves and the notifications about it go with it.</li>
-            <li><strong>Photos</strong> — when a listing is removed, its photo files may remain in our storage until we clear them. Email us and we will remove them straight away.</li>
+            {DEL
+              ? <li><strong>Listings, their status and price history, and their open houses (including cancelled ones)</strong>: for the life of the listing. Posters cannot delete a single listing; a De-listed listing stays stored and viewable at its own link. When a Poster deletes their account, every listing of theirs comes off Cuna. A listing that nobody else saved, asked about, wrote about or reported, and that we have not flagged for review, is deleted, with its history, open houses, view counts and any notifications about it. Any other listing is kept so that other people's saves, requests, conversations and reports are not lost: it is taken off the market (marked De-listed if it was still listed), its upcoming open houses are cancelled, and the Poster's name, contact details, description, photos, floor plans and video links are removed from it. What stays is the address, the facts of the home, the price and the status and price history, viewable at the listing's own link. If we remove a listing at a Poster's request, its history, open houses, tour requests, questions, saves and the notifications about it go with it.</li>
+              : <li><strong>Listings, their status and price history, and their open houses (including cancelled ones)</strong> — for the life of the listing. Posters cannot delete a listing; a De-listed listing stays stored and viewable at its own link. If we remove a listing at a Poster's request, its history, open houses, tour requests, questions, saves and the notifications about it go with it.</li>}
+            {DEL
+              ? <li><strong>Photos and documents</strong>: when you delete your account, your listing photos, floor plans and rental application documents are removed from our storage before the account is deleted. A photo that was already opened in someone's browser, or held for a short time by the network that delivers our images, can remain there for about an hour. If we remove a single listing at a Poster's request while the account stays, its photo files may remain in our storage until we clear them; email us and we will remove them straight away.</li>
+              : <li><strong>Photos</strong> — when a listing is removed, its photo files may remain in our storage until we clear them. Email us and we will remove them straight away.</li>}
+            {DEL && <li><strong>Phone verification history</strong>: counts, country, result and estimated cost are kept to enforce our limits. When you delete your account these records no longer point to you, and the scrambled fingerprint of your number is removed from them.</li>}
+            {DEL && <li><strong>Ask Cuna usage counts</strong>: counts, model and estimated cost, never what you typed or what Cuna answered. When you delete your account these records no longer point to you.</li>}
             <li><strong>Technical logs</strong> — hours to days, at our providers.</li>
             <li><strong>Backups</strong> — our database provider keeps no automatic backups on our current plan. If we take a copy of the database for safekeeping, information deleted afterwards can remain in that copy until the copy is replaced or discarded.</li>
           </UL>
@@ -670,7 +738,9 @@ export default function Privacy() {
             <li><strong>See your information.</strong> Ask us and we will send you a copy of the personal information we hold about you, in a common file format.</li>
             <li><strong>Correct it.</strong> You can edit your name, phone, preferences, sharing switches, saved searches, your rental application and (for Posters) licence details, bio and owner address on your profile. Email us for anything you cannot change yourself.</li>
             <li><strong>Delete parts yourself.</strong> Saved searches, saved listings, your rental application and its documents can be deleted by you on the spot, without asking us.</li>
-            <li><strong>Delete it.</strong> Email us from the address on your account and ask. We will delete your account and the personal information tied to it, as described in Section 12, except where we must keep something for a legal reason, and we will tell you if so.</li>
+            {DEL
+              ? <li><strong>Delete your account.</strong> Open Profile and choose "Delete my account". You will see what is removed and what stays, and you confirm by typing DELETE. Your account and the personal information tied to it are deleted at once, as described in Section 12, and this cannot be undone. Messages you already sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, or you run an admin account, email us from the address on the account and we will delete it for you. Information that already left Cuna, such as an email delivered to someone's inbox, and any safekeeping copy of our database described in Section 12, are not changed by deleting your account.</li>
+              : <li><strong>Delete it.</strong> Email us from the address on your account and ask. We will delete your account and the personal information tied to it, as described in Section 12, except where we must keep something for a legal reason, and we will tell you if so.</li>}
           </UL>
           <P>
             To make any request, email <strong>hello@hellocuna.com</strong> or write to Cuna LLC,
