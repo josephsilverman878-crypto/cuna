@@ -18,7 +18,7 @@ import { readOptionalPhone, PHONE_MAX_LENGTH } from '../lib/optionalPhone'
 // "Phone (optional)" on the Account card. Sign-up does not ask for a phone, so
 // this is the one place a person adds, changes or removes it. It writes only
 // profiles.phone, for the signed-in person's own row (the owner's UPDATE grant
-// covers that column). Empty saves NULL, which needs 56-signup-no-phone.sql.
+// covers that column). Empty saves NULL (allowed since 56-signup-no-phone.sql).
 //
 // Self-contained on purpose: phone verification replaces this with a verified
 // phone card. To remove it, delete this component, its one use below and
@@ -71,7 +71,8 @@ function PhoneField({ user, profile, fetchProfile }) {
       <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '6px 0 0', lineHeight: 1.5 }}>
         Optional. {profile?.role === 'renter'
           ? 'An agent sees it only if you turn on "Share my phone number" below.'
-          : 'Clear the box and save to remove it.'}
+          : 'Cuna does not show it on your listings or your agent page. Clear the box and save to remove it.'}
+        {changed && !busy && <span role="status" style={{ color: 'var(--terracotta-dark)', fontWeight: 500 }}> Not saved yet: press Save.</span>}
       </p>
     </div>
   )

@@ -38,8 +38,8 @@ export default function CompleteProfile() {
       //
       // No `phone` key. Sign-up asks only for name, email and password; a
       // phone is optional and is added later in Profile. The key is left out
-      // (not sent as an empty string) so the column stays NULL. This needs
-      // 56-signup-no-phone.sql, which lets profiles.phone be NULL.
+      // (not sent as an empty string) so the column stays NULL, which
+      // 56-signup-no-phone.sql (applied 2026-12-13) allows.
       const { error } = await supabase.from('profiles').insert({
         id: user.id,
         name: form.name.trim(),

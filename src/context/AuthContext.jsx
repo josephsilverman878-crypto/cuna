@@ -57,10 +57,8 @@ export function AuthProvider({ children }) {
         //
         // No `phone` here. Sign-up asks only for name, email and password; a
         // phone is optional and is added later in Profile. The trigger used
-        // to require a phone as well; 56-signup-no-phone.sql (a separate SQL
-        // script) changes it so that it no longer does, and lets
-        // profiles.phone be NULL. Until that script is applied, a sign-up
-        // from this code gets no profiles row and lands on CompleteProfile.
+        // to require a phone as well; 56-signup-no-phone.sql (applied
+        // 2026-12-13) removed that condition and lets profiles.phone be NULL.
         //
         // Attacker-controlled by definition -- anyone can call signUp with any
         // options.data. is_admin and verified are deliberately absent, and the
