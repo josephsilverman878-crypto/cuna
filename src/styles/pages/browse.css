@@ -1,0 +1,193 @@
+/* ------------------------------------------------------------------
+   Browse and Saved (group A of the design pass).
+     br-  the Browse page (src/pages/Feed.jsx) and Saved (src/pages/SwipeHistory.jsx)
+     fs-  the filter sheet (src/components/FilterSheet.jsx)
+     fm-  the feed's map (src/components/FeedMap.jsx)
+     mv-  the bare map box (src/components/MapView.jsx)
+     ss-  the saved searches card (src/components/SavedSearchesCard.jsx)
+   Every colour, size, space, radius, shadow and motion value comes from
+   src/styles/tokens.css. The listing card itself is the ls- family in
+   src/listings.css and is not restyled here, except where a card sits on
+   the map (br-peek).
+   ------------------------------------------------------------------ */
+
+/* A page that fills the screen above the phone tab bar. */
+.br-screen { min-height: calc(100dvh - var(--shell-bottom-h, 0px)); background: var(--color-bg); }
+
+/* ---------- Browse ---------- */
+.br-page {
+  /* Feed.jsx measures these two; the values here are only the first guess. */
+  --br-bar-h: 60px;
+  --br-head-h: 130px;
+  min-height: calc(100dvh - var(--shell-bottom-h, 0px)); background: var(--color-bg);
+}
+
+/* Filters, sort, save search: stays at the top while the list scrolls. */
+.br-bar {
+  position: sticky; top: 0; z-index: var(--z-sticky);
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface); border-bottom: 1px solid var(--color-border);
+}
+.br-bar > * { flex-shrink: 0; }
+.br-bar .br-bar-end { margin-left: auto; }
+.br-bar .br-bar-count { padding: 1px 7px; }
+/* The sort button gives way first on a narrow phone: its words are cut
+   with an ellipsis instead of pushing the row sideways. */
+.br-bar .br-sort { flex: 0 1 auto; min-width: 0; }
+.br-bar .br-sort > button { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br-bar .br-sort > button > svg { display: inline-block; vertical-align: -3px; margin-right: var(--space-2); }
+
+.br-chips { padding: var(--space-3) var(--space-4) 0; }
+
+/* One column of content on a phone; the cards fall into as many columns as fit. */
+.br-split { display: block; }
+.br-list {
+  display: flex; flex-direction: column; gap: var(--space-5); min-width: 0;
+  width: 100%; max-width: 1100px; margin: 0 auto;
+  padding: var(--space-4) var(--space-4) calc(var(--space-8) + var(--space-7));
+}
+.br-sentinel { height: 1px; }
+.br-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--text-sm-plus); color: var(--color-text-soft); }
+.br-end { text-align: center; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+.br-save-text { margin-bottom: var(--space-4); }
+
+/* The map pane. On a phone it takes the place of the list (both stay
+   mounted; data-view on the page says which one shows). */
+.br-map { position: relative; isolation: isolate; min-width: 0; --fm-hint-bottom: calc(var(--control-h) + var(--space-7)); }
+.br-map .fm-map { height: 100%; border-radius: 0; }
+.br-page:not(.br-wide) .br-map { height: max(320px, calc(100dvh - var(--br-head-h) - var(--shell-bottom-h, 0px))); }
+.br-page:not(.br-wide)[data-view="map"] .br-list { display: none; }
+.br-page:not(.br-wide)[data-view="list"] .br-map { display: none; }
+
+/* Wide screens: the list on the left, the map on the right, stuck in place
+   and as tall as the window. The window itself still scrolls the list. */
+.br-wide .br-split { display: grid; grid-template-columns: clamp(360px, 44%, 760px) minmax(0, 1fr); align-items: start; }
+.br-wide .br-list { max-width: none; margin: 0; padding-bottom: var(--space-7); }
+.br-wide .br-map {
+  position: sticky; top: var(--br-bar-h); height: calc(100dvh - var(--br-bar-h));
+  border-left: 1px solid var(--color-border); --fm-hint-bottom: var(--space-3);
+}
+/* The floating Ask Cuna button sits in the map's corner: lift the map's
+   credit line clear of it. */
+.br-wide.br-has-fab .br-map .mapboxgl-ctrl-bottom-right { bottom: calc(var(--control-h) + var(--space-6)); }
+
+/* A pressed pin's home, as a small card on the map. */
+.br-peek {
+  position: absolute; z-index: 2; left: var(--space-3); right: var(--space-3); bottom: var(--fm-hint-bottom, var(--space-3));
+  max-width: 340px; margin: 0 auto;
+}
+.br-wide .br-peek { left: var(--space-4); right: auto; bottom: calc(var(--space-7) + var(--space-3)); width: 320px; margin: 0; }
+.br-peek .ls-card { box-shadow: var(--shadow-lg); }
+.br-peek .ls-photos { aspect-ratio: 16 / 7; }
+.br-peek .br-peek-close { position: absolute; z-index: 3; top: var(--space-2); left: var(--space-2); border-radius: var(--radius-full); color: var(--color-text); }
+.br-peek .ls-flags { left: calc(var(--control-h) + var(--space-4)); }
+/* A pin whose home is not loaded in the list yet: no photo to show. */
+.br-peek-bare .ls-media { display: none; }
+.br-peek-bare .ls-body { padding-right: calc(var(--control-h) + var(--space-4)); }
+.br-peek-bare .br-peek-close { left: auto; right: var(--space-2); box-shadow: none; }
+
+/* Phone: the List / Map switch floats above the tab bar. */
+.br-viewpill {
+  position: fixed; z-index: var(--z-sticky); left: var(--shell-side-w, 0px); right: 0;
+  bottom: calc(var(--shell-bottom-h, 0px) + var(--space-4));
+  display: flex; justify-content: center; pointer-events: none;
+}
+.br-viewpill .br-viewpill-btn {
+  pointer-events: auto; padding-left: var(--space-6); padding-right: var(--space-6); border-radius: var(--radius-full);
+  background: var(--charcoal); border-color: var(--charcoal); color: var(--white); box-shadow: var(--shadow-md);
+}
+.br-viewpill .br-viewpill-btn:hover { background: var(--charcoal-soft); border-color: var(--charcoal-soft); }
+
+/* The little drawings in the empty screens. */
+.br-art .br-art-fill { fill: currentColor; fill-opacity: 0.18; }
+.br-art .br-art-door { fill: var(--color-surface); }
+
+/* ---------- Saved ---------- */
+.br-saved {
+  display: flex; flex-direction: column; gap: var(--space-4);
+  width: 100%; max-width: 1100px; margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-7);
+}
+.br-saved .br-saved-tabs { align-self: flex-start; max-width: 100%; }
+.br-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; }
+.br-gone { display: flex; flex-direction: column; }
+.br-gone-text { margin: var(--space-2) 0 var(--space-3); font-size: var(--text-sm-plus); line-height: var(--leading-normal); color: var(--text-muted); }
+
+/* ---------- Filter sheet ---------- */
+.fs-section { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
+.fs-section:last-of-type { border-bottom: none; padding-bottom: 0; }
+.fs-title { margin-bottom: var(--space-3); font-family: var(--font-body); font-size: var(--text-sm-plus); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
+.fs-hint { margin-top: var(--space-2); font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); }
+.fs-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.fs-chips li { display: inline-flex; max-width: 100%; }
+.fs-gap { margin-top: var(--space-3); }
+.fs-chosen { margin-bottom: var(--space-3); }
+.fs-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.fs-search { margin-bottom: var(--space-3); }
+.fs-search-box { position: relative; }
+.fs-search-box svg { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.fs-search-box input { padding-left: calc(var(--space-7) + var(--space-1)); }
+.fs-hoods { max-height: 260px; overflow-y: auto; padding: var(--space-1) 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.fs-borough { padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--text-2xs); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-muted); }
+.fs-hood { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h); padding: 0 var(--space-3); font-size: var(--text-sm-plus); color: var(--color-text); cursor: pointer; }
+.fs-hood:hover { background: var(--color-bg); }
+.fs-hood.is-on { color: var(--color-primary-text); font-weight: 600; }
+.fs-hood input { flex-shrink: 0; width: 18px; height: 18px; padding: 0; accent-color: var(--color-primary-solid); }
+.fs-none { padding: var(--space-3); font-size: var(--text-sm); color: var(--text-muted); }
+/* The main button gets the room: "Show 42 homes". */
+.fs-sheet .sheet-foot .fs-apply { flex: 2 1 auto; }
+
+/* ---------- The feed's map ---------- */
+.fm-map { height: 62vh; border-radius: var(--radius-lg); overflow: hidden; }
+.fm-tools {
+  position: absolute; z-index: 1; top: var(--space-3); left: var(--space-3); right: var(--space-3);
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); pointer-events: none;
+}
+.fm-tools > * { pointer-events: auto; }
+.fm-tools .btn-primary, .fm-tools .fm-btn { box-shadow: var(--shadow-sm); }
+.fm-tools .fm-btn { background: var(--color-surface); border-color: var(--color-border-strong); color: var(--color-text); }
+.fm-tools .fm-btn:hover { background: var(--color-bg); }
+.fm-note, .fm-hint {
+  padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+  background: var(--color-surface); color: var(--color-text-soft); box-shadow: var(--shadow-sm);
+  font-size: var(--text-xs); font-weight: 500; line-height: var(--leading-normal);
+}
+.fm-tools .fm-note { margin-left: auto; pointer-events: none; }
+.fm-hint {
+  position: absolute; z-index: 1; left: 50%; bottom: var(--fm-hint-bottom, var(--space-3)); transform: translateX(-50%);
+  max-width: calc(100% - var(--space-6)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+}
+.fm-hint-dark { background: var(--charcoal); color: var(--white); }
+.fm-hint-error {
+  left: var(--space-3); right: var(--space-3); transform: none; max-width: none;
+  border-radius: var(--radius-sm); background: var(--color-danger-bg); color: var(--color-danger);
+  text-align: center; white-space: normal;
+}
+
+/* ---------- The bare map box ---------- */
+.mv-root { position: relative; background: var(--color-surface-sunken); }
+.mv-canvas { position: absolute; inset: 0; }
+.mv-failed {
+  display: flex; align-items: center; justify-content: center; padding: var(--space-4);
+  font-size: var(--text-sm); line-height: var(--leading-normal); text-align: center; color: var(--text-muted);
+}
+
+/* ---------- Saved searches card ---------- */
+.ss-intro { margin: var(--space-1) 0 var(--space-4); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+.ss-loading { display: flex; flex-direction: column; gap: var(--space-2); }
+.ss-state { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); font-size: var(--text-sm-plus); line-height: var(--leading-normal); color: var(--color-text-soft); }
+.ss-list { margin: 0; padding: 0; list-style: none; }
+.ss-row { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--color-border); }
+.ss-row:last-child { padding-bottom: 0; }
+.ss-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); width: 100%; }
+.ss-row-text { flex: 1; min-width: 0; }
+.ss-name { font-family: var(--font-body); font-size: var(--text-base); font-weight: 600; line-height: 1.35; color: var(--color-text); overflow-wrap: anywhere; }
+.ss-summary { margin-top: 2px; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+.ss-row-actions { display: flex; flex-shrink: 0; }
+.ss-card .ss-delete { color: var(--color-danger); }
+.ss-edit { display: flex; flex-direction: column; gap: var(--space-3); width: 100%; }
+.ss-edit-actions { display: flex; gap: var(--space-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .br-viewpill .br-viewpill-btn { transition: none; }
+}
