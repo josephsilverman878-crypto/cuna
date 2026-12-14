@@ -6,10 +6,11 @@
   position: fixed;
   left: 12px;
   right: 12px;
-  /* Phones: above the bottom bar (68px) AND above the Ask Cuna button, which
-     sits at 84px to about 130px from the bottom in the same corner and is
-     higher in the stack (.ck-fab in src/index.css). */
-  bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+  /* Phones: above the tab bar, a page's own bottom bar and the Ask Cuna
+     button. The shell sets these variables (src/styles/shell.css); the
+     button (.ck-fab in src/styles/chat.css) sits 18px above them and is
+     about 46px tall, so 78px clears it. */
+  bottom: calc(var(--shell-bottom-h, 0px) + var(--page-bar-h, 0px) + var(--shell-safe-b, 0px) + 78px);
   z-index: 140;
   max-width: 400px;
   margin: 0 auto;
@@ -32,10 +33,6 @@
   .pw-card { animation: none; }
 }
 
-/* On a listing and on the posting forms the Ask Cuna button moves up to
-   148px (.ck-fab-high) to clear the page's own bottom bar. The card follows
-   it. InstallPrompt.jsx adds this class on the same paths. */
-.pw-card.pw-card-high { bottom: calc(210px + env(safe-area-inset-bottom, 0px)); }
 
 /* Wider screens: bottom left, away from the Ask Cuna button on the right. */
 @media (min-width: 720px) {

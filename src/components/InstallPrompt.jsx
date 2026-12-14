@@ -26,15 +26,12 @@ import '../styles/pwa.css'
 // the Profile page.
 
 const IOS_DELAY = 4000 // let the page settle before the guide slides in
-// Pages where the Ask Cuna button sits higher (the same list as HIGH in
-// src/components/chat/AskCunaLauncher.jsx). The card moves up with it.
-const HIGH = ['/listing/', '/post-listing', '/edit-listing/']
 
 function usePwa() { return useSyncExternalStore(subscribe, getState, getState) }
 
-function IosGuide({ safari, onClose, high = false }) {
+function IosGuide({ safari, onClose }) {
   return (
-    <div className={'pw-card pw-ios' + (high ? ' pw-card-high' : '')} role="dialog" aria-label="Add Cuna to your Home Screen">
+    <div className={'pw-card pw-ios'} role="dialog" aria-label="Add Cuna to your Home Screen">
       <button type="button" className="pw-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
       <div className="pw-head">
         <span className="pw-mark" aria-hidden="true">c</span>
@@ -80,7 +77,7 @@ export default function InstallPrompt() {
   const showUpdate = pwa.updateReady && !updateClosed && !quiet
   const showInstall = !showUpdate && pwa.canInstall && !dismissed && !installedHere && !quiet
   const showIos = !showUpdate && iosOpen && !installedHere && !quiet
-  const card = 'pw-card' + (HIGH.some(p => pathname.startsWith(p)) ? ' pw-card-high' : '')
+  const card = 'pw-card'
 
   // "Once" is counted from the moment the guide is really on screen, not
   // from the timer: the update notice or a sign-in page may be in its way.
@@ -113,7 +110,7 @@ export default function InstallPrompt() {
       </div>
     )
   }
-  if (showIos) return <IosGuide safari={device.iosSafari} high={card !== 'pw-card'} onClose={() => setIosOpen(false)} />
+  if (showIos) return <IosGuide safari={device.iosSafari} onClose={() => setIosOpen(false)} />
   return null
 }
 

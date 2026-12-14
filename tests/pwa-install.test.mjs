@@ -92,15 +92,13 @@ test('main.jsx mounts the banner once', () => {
 test('the card stays clear of the Ask Cuna button, and the update notice keeps off the quiet pages', () => {
   const css = read('src/styles/pwa.css')
   const ui = read('src/components/InstallPrompt.jsx')
-  const launcher = read('src/components/chat/AskCunaLauncher.jsx')
-  // Phones: the button is at 84px, about 46px tall. The card starts above it.
-  const base = css.match(/\.pw-card \{[^}]*bottom: calc\((\d+)px/)
-  assert.ok(base && Number(base[1]) >= 140, 'the card sits above the Ask Cuna button on phones')
-  const high = css.match(/\.pw-card\.pw-card-high \{ bottom: calc\((\d+)px/)
-  assert.ok(high && Number(high[1]) >= 204, 'and above the raised button (148px) on listing and posting pages')
-  // The same pages as the launcher's raised button.
-  const list = (src) => src.match(/const HIGH = (\[[^\]]*\])/)[1]
-  assert.equal(list(ui), list(launcher))
+  const chat = read('src/styles/chat.css')
+  // Phones: the card rides on the same shell variables as the Ask Cuna
+  // button (tab bar, a page's own bottom bar, safe area) and starts above it.
+  const vars = 'var(--shell-bottom-h, 0px) + var(--page-bar-h, 0px) + var(--shell-safe-b, 0px)'
+  const base = css.match(/\.pw-card \{[^}]*bottom: calc\(([^;]*) \+ (\d+)px\);/)
+  assert.ok(base && base[1] === vars && Number(base[2]) >= 72, 'the card sits above the Ask Cuna button on phones')
+  assert.ok(chat.includes('.ck-fab { position: fixed; right: 18px; bottom: calc(' + vars + ' + 18px)'), 'the button still uses those variables')
   assert.match(ui, /const showUpdate = pwa\.updateReady && !updateClosed && !quiet/)
   // The iPhone guide is marked as seen only once it is really on screen.
   assert.equal((ui.match(/writeFlag\(IOS_GUIDE_KEY/g) || []).length, 1)
