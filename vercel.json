@@ -22,6 +22,7 @@
   ],
   "functions": {
     "api/ai.js": { "maxDuration": 60 },
-    "api/chat.js": { "maxDuration": 60 }
+    "api/chat.js": { "maxDuration": 60 },
+    "api/messages.js": { "maxDuration": 30 }
   }
 }

@@ -13,11 +13,21 @@
 // daily usage allowance and global cap (ai_begin), the usage log without
 // content, the fair-housing scan. Production refuses to run without the
 // service-role key, so the limits can never be skipped.
+//
+// POST /api/chat  { action: 'agent_contact', card }
+//   The one other thing this route does (it lives here because Vercel Hobby
+//   allows 12 functions): the renter tapped "Message agent" on a web link
+//   card, and Cuna looks for that agent's published email address
+//   (api/_chat-contact.js). Answers with plain JSON, sends nothing, and is
+//   off unless OUTSIDE_MESSAGING_ENABLED and everything it needs are set.
 import Anthropic from '@anthropic-ai/sdk'
 import { chatEnabled, UNAVAILABLE_MESSAGE, allowance, capFor, usageView } from './_ai-config.js'
 import { getStore, identify, userClient, newRequestId } from './_ai-store.js'
 import { runChat, CHAT_ERROR } from './_chat.js'
 import { listingContext } from './_chat-tools.js'
+import { findAgentContact } from './_chat-contact.js'
+import { makeOutsideStore } from './_outside-store.js'
+import { outsideNo } from './_outside.js'
 
 let sharedClient = null
 function chatClient(env) {
@@ -48,6 +58,17 @@ export default async function handler(req, res) {
   if (!client || !store) {
     console.error('Chat not configured:', client ? '' : 'ANTHROPIC_API_KEY missing', store ? '' : 'service-role key missing')
     return res.status(200).json({ ok: false, reason: 'not_configured', message: UNAVAILABLE_MESSAGE })
+  }
+
+  if (req.body && typeof req.body === 'object' && req.body.action === 'agent_contact') {
+    try {
+      const actor = await identify(req, env)
+      const ctx = { env, client, store, outside: makeOutsideStore(env), actor, role: await roleOf(actor, env), requestId: newRequestId() }
+      return res.status(200).json(await findAgentContact(ctx, req.body.card))
+    } catch (err) {
+      console.error('Agent contact failed:', err?.code || err?.name || 'error', String(err?.message || '').slice(0, 160))
+      return res.status(200).json(outsideNo('error'))
+    }
   }
 
   const abort = new AbortController()
