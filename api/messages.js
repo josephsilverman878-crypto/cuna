@@ -209,7 +209,7 @@ export default async function handler(req, res) {
     if (action === 'read' || action === 'closed') {
       const conv = await store.conversation(conversationId)
       if (!conv || (userId !== conv.renter_id && userId !== conv.poster_id)) return res.status(404).json({ error: 'Not found' })
-      const people = action === 'closed' ? [conv.renter_id, conv.poster_id] : [userId]
+      const people = action === 'closed' ? [conv.renter_id, conv.poster_id].filter(Boolean) : [userId]
       let cancelled = 0
       for (const p of people) cancelled += (await cancelPending({ userId: p, conversationId, reason: action }, { store, mail })).cancelled
       return res.status(200).json({ ok: true, cancelled })
