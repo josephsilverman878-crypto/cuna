@@ -145,10 +145,15 @@ const SOFT_LIMIT = 280
 //     linked under the answer by the app, never typed out by the model.
 const HOME_WORDS = /\b(?:bed(?:room)?s?|\d\s?br|studio|apartment|apt|unit|listing|listed|for rent|for sale|rent-stabilized|condo|co-?op|townhouse|sublet)\b/i
 const WEB_ADDRESS = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]{2,}/i
+// With messaging to outside agents on (OUTSIDE_MESSAGING_ENABLED), a sentence
+// that holds an email address is left out too: an agent's address reaches the
+// person only through the checked lookup behind "Message agent", never from
+// the model's own words. Cuna's own addresses (hello@hellocuna.com) stay.
+const EMAIL_ADDRESS = /[a-z0-9._%+-]+@(?!(?:[a-z0-9-]+\.)*hellocuna\.com\b)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/i
 
 export class SentenceGate {
-  constructor({ emit, known, cited = new Set(), strip = false }) {
-    this.emit = emit; this.known = known; this.cited = cited; this.strip = strip
+  constructor({ emit, known, cited = new Set(), strip = false, noEmails = process.env.OUTSIDE_MESSAGING_ENABLED === 'true' }) {
+    this.emit = emit; this.known = known; this.cited = cited; this.strip = strip; this.noEmails = noEmails
     this.released = ''; this.pending = ''; this.hold = false; this.dropped = 0
   }
   push(delta) {
@@ -175,6 +180,7 @@ export class SentenceGate {
       const fh = scanAssistantOutput(this.released.slice(-OVERLAP) + chunk)
       if (!fh.ok) throw new GateStop('fair_housing', fh.hits.map(h => h.phrase).slice(0, 6))
       if (WEB_ADDRESS.test(chunk)) { this.dropped++; continue }
+      if (this.noEmails && EMAIL_ADDRESS.test(chunk)) { this.dropped++; continue }
       const amounts = dollarAmounts(chunk).filter(d => d.value >= 100)
       const bad = amounts.find(d => !this.known.has(d.value) && !this.cited.has(d.value))
       if (bad) {

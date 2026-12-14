@@ -20,6 +20,7 @@ import { HELP_TEXT } from './_ai-help.js'
 import { fillNotes } from './_ai-fill.js'
 import { draft } from './_ai-draft.js'
 import { webCards } from './_chat-check.js'
+import { cardToken, outsideOn } from './_outside.js'
 import { nearbyFor, SCHOOL_LIST_SCHOOL_YEAR } from '../src/lib/neighborhoodNearby.js'
 import { checkupItems } from '../src/lib/listingCheckup.js'
 import { CONTACT } from '../src/lib/helpContent.js'
@@ -360,6 +361,11 @@ async function proposeAction(ctx, input) {
 
 function showWebListings(ctx, input) {
   const { cards, dropped } = webCards(input.listings, ctx.webResults)
+  // With messaging to outside agents on, each card carries a signature over
+  // its own link. "Message agent" works only for a card that has it, so the
+  // lookup cannot be pointed at a link Cuna's search did not return.
+  const outside = ctx.role !== 'poster' && outsideOn(ctx.env)
+  if (outside) for (const c of cards) c.msg = cardToken(c.url, ctx.env)
   if (cards.length === 0) {
     return { text: `No card was shown: ${dropped} of ${dropped} had a link that is not in this message's search results, or no price. Do not describe those homes. Say plainly what you could and could not find.`, cards: [] }
   }
@@ -367,7 +373,9 @@ function showWebListings(ctx, input) {
     text: `${cards.length} link card${cards.length === 1 ? ' is' : 's are'} shown, marked "Found on the web, not verified by Cuna.": ` +
       cards.map(c => `${c.price}, ${[c.beds, c.area].filter(Boolean).join(', ')} on ${c.source}`).join(' | ') + '. ' +
       (dropped ? `${dropped} other${dropped === 1 ? ' was' : 's were'} not shown (link not in the search results, or no price). Write as if only the ${cards.length} shown exist${cards.length === 1 ? 's' : ''}: do not mention the others or their prices. ` : '') +
-      'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.',
+      (outside
+        ? 'Cuna cannot send a tour request for these. Each card has a "Message agent" button the person can tap themselves; you cannot send anything, and never state an agent\'s email address.'
+        : 'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.'),
     cards: [{ type: 'web', items: cards }],
     facts: cards.map(c => c.price).join(' '),
   }

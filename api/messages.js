@@ -22,9 +22,33 @@
 //
 // Off unless MESSAGING_ENABLED=true. Outside Production, mail goes only to
 // INQUIRY_TEST_RECIPIENT; with no test inbox set, nothing is sent.
+//
+// Messages to agents of homes found on the web (OUTSIDE_MESSAGING_ENABLED,
+// api/_outside.js) use this route too, because Vercel Hobby allows 12
+// functions:
+//
+//   GET or POST /api/messages?oa=<agent>&t=<signature>
+//     "Don't email me again", the link in every email to an outside agent.
+//     Checked BEFORE every flag, so it works with everything switched off
+//     and while the feature is paused. POST does it at once (mail apps send
+//     the one-click POST themselves); GET shows a one-button page, so a mail
+//     scanner that opens links cannot put anyone on the list by accident.
+//
+//   POST /api/messages  { action, ... }   (signed in)
+//     outside_send    { card, contact, proof, expiresAt, message }
+//                     the renter tapped Send on the confirmation card
+//     outside_notify  { messageId }       a follow-up was saved: queue the email
+//     outside_read    { conversationId }  cancel the email waiting for me
+//     outside_closed  { conversationId }  I blocked it: cancel both
+//     outside_admin_stop { email | domain }  an admin adds an address or a
+//                     whole domain to the do-not-contact list
 
 import { checkUnsubscribe, esc, isUuid, messagingOn } from './_messaging.js'
 import { cancelPending, makeMailer, makeStore, queueNotification } from './_messaging-store.js'
+import { checkOutsideStop, outsideNo, outsideOn } from './_outside.js'
+import {
+  cancelOutsidePending, makeOutsideStore, queueOutsideNotification, resolveMxDefault, sendFirstContact, stopAgent,
+} from './_outside-store.js'
 
 function page(res, status, title, body) {
   res.statusCode = status
@@ -64,7 +88,81 @@ async function unsubscribe(req, res) {
   return page(res, 200, 'You are unsubscribed', '<p style="line-height:1.6;color:#6B5E57">Cuna will no longer email you about new messages. You can switch them back on under Profile.</p>')
 }
 
+// "Don't email me again" for an agent who is not on Cuna. Permanent, no
+// account, no confirmation email. Everything it needs is passed in, so the
+// tests run it with fakes and with every flag off.
+export async function outsideStop(req, res, { outside = makeOutsideStore(), mail = makeMailer(), env = process.env } = {}) {
+  const agentId = String(req.query?.oa || '')
+  const t = String(req.query?.t || '')
+  const contact = '<p style="line-height:1.6;color:#6B5E57">Write to hello@hellocuna.com and Cuna will stop emailing you.</p>'
+  if (!checkOutsideStop(agentId, t, env)) return page(res, 400, 'This link did not work', contact)
+  if (req.method === 'GET') {
+    return page(res, 200, 'Stop emails from Cuna?', `
+<p style="line-height:1.6;color:#6B5E57">Cuna will never email this address again. This is permanent and takes effect at once.</p>
+<form method="POST" action="/api/messages?oa=${esc(agentId)}&amp;t=${esc(t)}"><button type="submit" style="margin-top:12px;background:#C4714A;color:#fff;border:0;border-radius:10px;padding:12px 24px;font-size:15px;font-weight:bold;cursor:pointer">Don&#39;t email me again</button></form>`)
+  }
+  if (!outside) return page(res, 503, 'Not available right now', contact)
+  try {
+    await stopAgent({ agentId, reason: 'asked' }, { outside, mail })
+  } catch (err) {
+    console.error('Outside stop failed:', err.message)
+    return page(res, 500, 'That did not work', contact)
+  }
+  return page(res, 200, 'Done', '<p style="line-height:1.6;color:#6B5E57">Cuna will not email this address again.</p>')
+}
+
+// The signed-in actions for conversations with outside agents.
+export async function outsideAction(action, body, userId, { outside, mail, env = process.env, now, resolveMx = resolveMxDefault }) {
+  if (action === 'outside_admin_stop') {
+    // Works with the feature off: the list is permanent.
+    if (!(await outside.isAdmin(userId))) return { status: 403, json: { error: 'Admins only' } }
+    const email = String(body.email || '').trim().toLowerCase()
+    const domain = String(body.domain || '').trim().toLowerCase().replace(/^@/, '')
+    if (!email === !domain) return { status: 400, json: { error: 'Give an address or a domain' } }
+    try {
+      const out = await stopAgent({ email: email || null, domain: domain || null, reason: 'admin' }, { outside, mail })
+      return { status: 200, json: { ok: true, listed: out.listed, agents: out.agents } }
+    } catch (err) {
+      if (err?.refusal) return { status: 400, json: { error: err.message } }
+      throw err
+    }
+  }
+  if (!outsideOn(env)) return { status: 404, json: { error: 'Not found' } }
+  if (action === 'outside_send') {
+    const out = await sendFirstContact({ userId, card: body.card, contact: body.contact, proof: body.proof, expiresAt: body.expiresAt, message: body.message }, { outside, mail, env, now, resolveMx })
+    return { status: 200, json: out }
+  }
+  if (action === 'outside_notify') {
+    // The message must be the caller's own, in their own conversation.
+    const message = await outside.message(body.messageId)
+    const conv = message ? await outside.conversation(message.conversation_id) : null
+    if (!conv || conv.renter_id !== userId || message.sender !== 'renter') return { status: 404, json: { error: 'Not found' } }
+    await cancelOutsidePending({ conversationId: conv.id, sides: ['renter'], reason: 'read' }, { outside, mail, now })
+    const out = await queueOutsideNotification({ conversationId: conv.id, toSide: 'agent' }, { outside, mail, env, now })
+    return { status: 200, json: { ok: true, queued: out.queued, reason: out.reason, held: !!out.held } }
+  }
+  // outside_read, outside_closed
+  const conv = await outside.conversation(body.conversationId)
+  if (!conv || conv.renter_id !== userId) return { status: 404, json: { error: 'Not found' } }
+  const sides = action === 'outside_closed' ? ['renter', 'agent'] : ['renter']
+  const out = await cancelOutsidePending({ conversationId: conv.id, sides, reason: action === 'outside_closed' ? 'closed' : 'read' }, { outside, mail, now })
+  return { status: 200, json: { ok: true, cancelled: out.cancelled } }
+}
+
+const OUTSIDE_ACTIONS = {
+  outside_send: (b) => !!b.card && !!b.contact && typeof b.message === 'string',
+  outside_notify: (b) => isUuid(b.messageId),
+  outside_read: (b) => isUuid(b.conversationId),
+  outside_closed: (b) => isUuid(b.conversationId),
+  outside_admin_stop: (b) => typeof (b.email || b.domain) === 'string',
+}
+
 export default async function handler(req, res) {
+  // First, and with every flag off: an agent's "Don't email me again".
+  if (req.query?.oa) {
+    if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).end()
+    return outsideStop(req, res)
+  }
   if (!messagingOn()) return res.status(404).json({ error: 'Not found' })
 
   if (req.query?.u || req.query?.t) {
@@ -75,7 +173,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
   const { action, messageId, conversationId } = req.body || {}
   const known = { notify: () => isUuid(messageId), read: () => isUuid(conversationId), closed: () => isUuid(conversationId), emails_off: () => true }
-  if (!known[action] || !known[action]()) return res.status(400).json({ error: 'Bad request' })
+  const isOutside = Object.hasOwn(OUTSIDE_ACTIONS, String(action))
+  if (isOutside ? !OUTSIDE_ACTIONS[action](req.body || {}) : (!known[action] || !known[action]())) return res.status(400).json({ error: 'Bad request' })
 
   const store = makeStore()
   const mail = makeMailer()
@@ -83,7 +182,17 @@ export default async function handler(req, res) {
 
   const auth = String(req.headers?.authorization || '')
   const userId = await store.userFromToken(auth.startsWith('Bearer ') ? auth.slice(7).trim() : null)
-  if (!userId) return res.status(401).json({ error: 'Sign in first' })
+  if (!userId) return res.status(401).json(isOutside ? outsideNo('sign_in') : { error: 'Sign in first' })
+
+  if (isOutside) {
+    try {
+      const out = await outsideAction(action, req.body || {}, userId, { outside: makeOutsideStore(), mail })
+      return res.status(out.status).json(out.json)
+    } catch (err) {
+      console.error('Outside message step failed:', action, err.message)
+      return res.status(500).json(outsideNo('error'))
+    }
+  }
 
   try {
     if (action === 'emails_off') {

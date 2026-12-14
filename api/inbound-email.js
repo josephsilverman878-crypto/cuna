@@ -29,6 +29,8 @@ import {
   recipientFor, renderRejectionNote, replyByEmailOn, stripQuotedReply, verifyWebhook,
 } from './_messaging.js'
 import { cancelPending, makeMailer, makeStore, queueNotification } from './_messaging-store.js'
+import { looksLikeOutsideReply, parseOutsideReplyAddress } from './_outside.js'
+import { handleOutsideInbound, makeOutsideStore, recordOutsideOutcome } from './_outside-store.js'
 
 // The signature covers the exact bytes, so the body must not be parsed first.
 export const config = { api: { bodyParser: false } }
@@ -62,12 +64,24 @@ const ROBOT = /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|bounces?|noti
 const OPEN_LISTING = ['active', 'in_contract']
 
 // The decision, with everything it touches passed in (tested with fakes).
-// `mail` is { send, cancel } as in _messaging-store.js.
-export async function handleInbound(event, { store, mail, fetchEmail, env = process.env, now = () => Date.now() }) {
+// `mail` is { send, cancel } as in _messaging-store.js. `outside` is the
+// store for conversations with agents who are not on Cuna
+// (api/_outside-store.js); without it this function is exactly stage 1.
+export async function handleInbound(event, { store, mail, fetchEmail, env = process.env, now = () => Date.now(), outside = null }) {
   const type = event?.type
   const data = event?.data || {}
 
   if (type === 'email.bounced' || type === 'email.complained') {
+    // An email to an outside agent bounced or was marked as spam: that
+    // address is never written to again, and the auto-pause counts it.
+    if (outside) {
+      try {
+        const out = await recordOutsideOutcome(event, { outside, mail, env })
+        if (out.matched) return { outside: true, outcome: out.outcome, paused: out.paused }
+      } catch (err) {
+        console.error('Outside bounce or complaint could not be recorded:', String(err?.message || '').slice(0, 120))
+      }
+    }
     // Stop writing to an address that bounces or marks Cuna as spam.
     if (env.VERCEL_ENV !== 'production') return { ignored: 'not_production' }
     const address = bareEmail((data.to || [])[0])
@@ -83,6 +97,29 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
   const candidates = [...(data.to || []), ...(data.received_for || [])].map(bareEmail)
   let target = null
   for (const a of candidates) { target = parseReplyAddress(a, env); if (target) break }
+  // A reply in a conversation with an agent who is not on Cuna.
+  if (!target && outside) {
+    let outsideTarget = null
+    for (const a of candidates) { outsideTarget = parseOutsideReplyAddress(a, env); if (outsideTarget) break }
+    if (outsideTarget) {
+      if (!data.email_id) return { ignored: 'no_email_id' }
+      const rejectRenter = async (reason) => {
+        const sender = bareEmail(data.from)
+        const to = sender && !ROBOT.test(sender) ? recipientFor(sender, env) : ''
+        if (!to) return { rejected: reason, noted: false }
+        const note = renderRejectionNote({ inboxUrl: baseUrl(env) + '/inbox' })
+        const sent = await mail.send({
+          from: replyByEmailOn(env) ? fromLine('', env) : DEFAULT_FROM,
+          to: [to], subject: note.subject, html: note.html, text: note.text,
+          headers: { 'Auto-Submitted': 'auto-replied', 'X-Auto-Response-Suppress': 'All' },
+        }).catch(() => ({ ok: false }))
+        return { rejected: reason, noted: !!sent?.ok }
+      }
+      return handleOutsideInbound(event, outsideTarget, { outside, mail, fetchEmail, env, now, isAutomatic, reject: rejectRenter })
+    }
+    // Shaped like one but altered or made up: dropped without a note.
+    if (candidates.some(a => looksLikeOutsideReply(a, env))) return { rejected: 'token', noted: false }
+  }
   // An address shaped like a reply address that does not check out was made
   // up or altered. Mail to any other address here is not a reply at all.
   const looksLikeReply = candidates.some(a => domain && a.startsWith('r.') && a.endsWith('@' + domain))
@@ -164,6 +201,7 @@ export default async function handler(req, res) {
   const store = makeStore()
   const mail = makeMailer()
   if (!store || !mail) return res.status(503).json({ error: 'Not set up' })
+  const outside = makeOutsideStore()
   const fetchEmail = async (id) => {
     const r = await fetch('https://api.resend.com/emails/receiving/' + encodeURIComponent(id), {
       headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY },
@@ -172,7 +210,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const out = await handleInbound(event, { store, mail, fetchEmail })
+    const out = await handleInbound(event, { store, mail, fetchEmail, outside })
     // Reasons only in the log: never an address, a message id or any text.
     console.log('Inbound email:', JSON.stringify({ type: event?.type, ...out, messageId: undefined }))
     return res.status(200).json({ ok: true })
