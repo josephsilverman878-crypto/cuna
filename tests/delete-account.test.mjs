@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   CHECK_WORD, CONFIRM_WORD, DELETE_MESSAGES, FILE_BUCKETS, cancelMessageEmails, checkMayDelete, clearLocalTraces,
-  confirmWordOk, deleteAccount, deleteErrorMessage, listOwnFiles, removeOwnFiles,
+  confirmWordOk, deleteAccount, deleteErrorMessage, listOwnFiles, removeOwnFiles, ACCOUNT_DELETE_ON,
 } from '../src/lib/deleteAccount.js'
 
 const ME = '11111111-1111-4111-8111-111111111111'
@@ -451,4 +451,31 @@ test('the lib and the database function agree on the name, the argument and the 
   const body = lib.slice(lib.indexOf('export async function deleteAccount('))
   assert.ok(body.indexOf('checkMayDelete(supabase)') > 0 && body.indexOf('checkMayDelete(supabase)') < body.indexOf('removeOwnFiles('))
   assert.deepEqual(FILE_BUCKETS, ['applications', 'listing-photos'])
+})
+
+// ------------------------------------------------------------- the switch
+test('the feature ships off: one browser flag gates the card and the policy wording', () => {
+  const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
+  assert.equal(ACCOUNT_DELETE_ON, false, 'off under plain Node, where no flag is set')
+  assert.match(src('src/lib/deleteAccount.js'), /ACCOUNT_DELETE_ON = String\(ENV\.VITE_ACCOUNT_DELETE_ENABLED \|\| ''\) === 'true'/)
+
+  // Profile: the card is the last thing on the page and only with the flag.
+  const profile = src('src/pages/Profile.jsx')
+  assert.equal(profile.match(/<DeleteAccountCard \/>/g).length, 1)
+  assert.match(profile, /\{ACCOUNT_DELETE_ON && <DeleteAccountCard \/>\}/)
+  const card = profile.indexOf('<DeleteAccountCard />')
+  for (const before of ['<ShowTipsAgain />', '<InstallButton', 'onClick={signOut}']) {
+    assert.ok(profile.indexOf(before) > 0 && profile.indexOf(before) < card, before + ' comes before the card')
+  }
+
+  // Privacy and Terms: both wordings are there, chosen by the same flag.
+  const privacy = src('src/pages/Privacy.jsx')
+  const terms = src('src/pages/Terms.jsx')
+  for (const page of [privacy, terms]) assert.match(page, /import \{ ACCOUNT_DELETE_ON as DEL \} from '\.\.\/lib\/deleteAccount'/)
+  assert.match(privacy, /<strong>Delete it\.<\/strong> Email us from the address on your account and ask\./)
+  assert.match(privacy, /<strong>Delete your account\.<\/strong> Open Profile and choose "Delete my account"\./)
+  assert.match(terms, /you may request deletion of your account and associated data by emailing/)
+  assert.match(terms, /under Profile, "Delete my account"/)
+  assert.equal((privacy.match(/\{DEL\b/g) || []).length, 12, 'Privacy: 12 places')
+  assert.equal((terms.match(/\{DEL\b/g) || []).length, 3, 'Terms: 3 places')
 })

@@ -178,6 +178,9 @@
 
 .ac-end { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); }
 @media (min-width: 560px) { .ac-end { align-items: flex-start; } .ac-end > .btn-secondary { min-width: 200px; } }
+/* The cards after Sign out (tips, delete my account) keep a reading width. */
+.ac-end > .card { align-self: stretch; width: 100%; max-width: 560px; }
+.ac-end > .btn-text { align-self: flex-start; }
 .ac-sk { display: flex; flex-direction: column; gap: var(--space-4); }
 
 /* ---------- The rental application ---------- */

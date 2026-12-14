@@ -25,6 +25,14 @@
 // imports the Supabase client: the caller hands it in, so tests can hand in
 // a fake (tests/delete-account.test.mjs).
 
+// The browser's switch for the whole feature: the card on Profile and the
+// "delete it yourself" wording in Privacy and Terms. Off until
+// 58-delete-account.sql is applied; with it off the pages say "by email", as
+// before. Vite fills import.meta.env; under plain Node (the tests) it is
+// undefined, so this reads as off.
+const ENV = import.meta.env || {}
+export const ACCOUNT_DELETE_ON = String(ENV.VITE_ACCOUNT_DELETE_ENABLED || '') === 'true'
+
 export const CONFIRM_WORD = 'DELETE'
 // Sent in step 2. Anything that is not the confirm word would do; the
 // database refuses it after its other checks have passed.

@@ -6,6 +6,10 @@ import AssistantActivity from '../components/AssistantActivity'
 import ChatHistoryCard from '../components/chat/ChatHistoryCard'
 import MessageEmailsCard from '../components/MessageEmailsCard'
 import PhoneCard from '../components/PhoneCard'
+import DeleteAccountCard from '../components/DeleteAccountCard'
+import ShowTipsAgain from '../components/onboarding/ShowTipsAgain'
+import { InstallButton } from '../components/InstallPrompt'
+import { ACCOUNT_DELETE_ON } from '../lib/deleteAccount'
 import { PHONE_ON } from '../lib/phone'
 import toast from 'react-hot-toast'
 import { AlertCircle, Check, ChevronRight, ExternalLink, FileText, HelpCircle, LogOut, Mail, Shield } from 'lucide-react'
@@ -416,7 +420,7 @@ export default function Profile() {
 
                 <Card className="ac-card">
                   <div>
-                    <h2 className="ac-h">Your details and what you share</h2>
+                    <h2 className="ac-h" data-tip="profile-privacy">Your details and what you share</h2>
                     <p className="ac-sub">
                       All optional. Your name and email always go with a tour request. The switches decide what else goes with it.
                       A request keeps what you shared when you sent it.
@@ -617,14 +621,15 @@ export default function Profile() {
         <div className="ac-end">
           <Button variant="secondary" icon={LogOut} onClick={signOut}>Sign out</Button>
 
-          {/* ------------------------------------------------------------------
-              SLOT, kept empty on purpose. Other work mounts here, in this order,
-              after Sign out and nowhere else on this page:
-                1. <DeleteAccountCard />
-                2. a "Show tips again" row
-                3. an "Install Cuna" button
-              Nothing renders here yet.
-              ------------------------------------------------------------------ */}
+          {/* After Sign out, in this order and nowhere else on this page. The
+              tips row and the install button render nothing when they have
+              nothing to offer. Delete my account is always last, and only
+              shows once VITE_ACCOUNT_DELETE_ENABLED is on (58-delete-account.sql
+              must be applied first). */}
+          <ShowTipsAgain />
+          <Link className="btn-text" to={ROUTES.whatCunaDoes}>What can Cuna do?</Link>
+          <InstallButton className="btn-secondary" />
+          {ACCOUNT_DELETE_ON && <DeleteAccountCard />}
         </div>
       </div>
     </div>
