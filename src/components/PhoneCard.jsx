@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { PHONE_ON, checkPhoneCode, myPhone, removePhone, savePhone, sendPhoneCode } from '../lib/phone'
 import { prettyPhone, resendLeft } from '../lib/phoneShare'
+import { Badge, Button, Card, ConfirmDialog, Field } from './ui'
+import '../styles/pages/account.css'
 
 // Profile → Phone number. Optional. The number is private: only its owner
 // sees it here, and whether it is verified is shown to its owner only.
@@ -47,6 +49,7 @@ export default function PhoneCard({ userId, profilePhone }) {
   const [sent, setSent] = useState(null)             // { channel, at, wait }
   const [code, setCode] = useState('')
   const [, tick] = useState(0)
+  const [asking, setAsking] = useState(false)       // the "remove it?" question is open
 
   useEffect(() => {
     if (!PHONE_ON || !userId) return
@@ -124,116 +127,120 @@ export default function PhoneCard({ userId, profilePhone }) {
 
   async function remove() {
     if (busy) return
-    if (!window.confirm('Remove your phone number from Cuna?')) return
     setBusy(true); setNote(null)
     const out = await removePhone()
     setBusy(false)
+    setAsking(false)
     if (!out.ok) { setNote({ tone: 'bad', text: out.message }); return }
     setRow(null); setSent(null); setCode(''); setEditing(false); setNumber('')
     toast.success('Phone number removed')
   }
 
-  const label = { fontSize: '12px', color: 'var(--warm-gray)', display: 'block', marginBottom: '4px' }
-  const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--terracotta)', fontSize: '13px', fontWeight: 500, cursor: 'pointer', textDecoration: 'underline' }
   const others = ['sms', 'call', 'whatsapp'].filter(c => c !== (sent?.channel || 'sms'))
 
   return (
-    <div className="card" id="phone">
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', marginBottom: '4px' }}>Phone number</h2>
-      <p style={{ fontSize: '12px', color: 'var(--warm-gray)', marginBottom: '12px', lineHeight: 1.5 }}>
-        Optional. Your number stays private. Nobody on Cuna sees it unless you share it in a conversation or include it with a tour request, and only a verified number can be shared.
-      </p>
+    <Card className="ac-card" id="phone">
+      <div>
+        <h2 className="ac-h">Phone number</h2>
+        <p className="ac-sub">
+          Optional. Your number stays private. Nobody on Cuna sees it unless you share it in a conversation or include it with a tour request, and only a verified number can be shared.
+        </p>
+      </div>
 
       {showForm ? (
-        <form onSubmit={save}>
+        <form onSubmit={save} className="ac-fields">
           {!row && profilePhone && (
-            <p style={{ fontSize: '12px', color: 'var(--warm-gray)', marginBottom: '10px', lineHeight: 1.5 }}>
+            <p className="ac-sub">
               The number on your profile ({profilePhone}) has not been verified. Enter it here to verify it.
             </p>
           )}
-          <label htmlFor="phone-country" style={label}>Country</label>
-          <select id="phone-country" value={country} onChange={e => setCountry(e.target.value)} disabled={!countries} style={{ marginBottom: '10px' }}>
+          <Field label="Country" as="select" id="phone-country" value={country} onChange={e => setCountry(e.target.value)} disabled={!countries}>
             {(countries || [{ iso: 'US', name: 'United States', code: '1' }]).map(c => (
               <option key={c.iso} value={c.iso}>{c.name} (+{c.code})</option>
             ))}
-          </select>
-          <label htmlFor="phone-number" style={label}>Phone number</label>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '12px' }}>
-            <span aria-hidden="true" style={{ fontSize: '14px', color: 'var(--charcoal-soft)', minWidth: '40px' }}>+{dial}</span>
-            <input
-              id="phone-number" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={32} required
-              value={number} onChange={e => setNumber(e.target.value)} placeholder="Your number"
-            />
-          </div>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-            <button type="submit" className="btn btn-primary" disabled={busy || !number.trim()}>{busy ? 'Saving…' : 'Save number'}</button>
-            {row && <button type="button" style={linkBtn} onClick={() => { setEditing(false); setNote(null) }}>Cancel</button>}
+          </Field>
+          <Field label="Phone number" id="phone-number">
+            {(control) => (
+              <div className="ac-dial">
+                <span aria-hidden="true" className="ac-dial-code">+{dial}</span>
+                <input
+                  className="field-input" type="tel" inputMode="tel" autoComplete="tel-national" maxLength={32} required
+                  value={number} onChange={e => setNumber(e.target.value)} placeholder="Your number" {...control}
+                />
+              </div>
+            )}
+          </Field>
+          <div className="ac-foot">
+            <Button type="submit" variant="secondary" loading={busy} disabled={!number.trim()}>{busy ? 'Saving' : 'Save number'}</Button>
+            {row && <Button variant="text" onClick={() => { setEditing(false); setNote(null) }}>Cancel</Button>}
           </div>
         </form>
       ) : (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', padding: '8px 0', borderBottom: '1px solid var(--sand-dark)' }}>
-            <span style={{ fontSize: '15px', color: 'var(--charcoal)' }}>{prettyPhone(row.e164)}</span>
-            <span style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>
-              {verified
-                ? 'Verified ' + new Date(row.verified_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                : 'Not verified'}
-            </span>
+          <div className="ac-between">
+            <span>{prettyPhone(row.e164)}</span>
+            {verified
+              ? <Badge tone="success">{'Verified ' + new Date(row.verified_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</Badge>
+              : <Badge tone="warning">Not verified</Badge>}
           </div>
 
           {!verified && !sent && (
-            <div style={{ marginTop: '12px' }}>
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => send('sms')}>{busy ? 'Sending…' : 'Verify'}</button>
-              <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '10px 0 0', lineHeight: 1.6 }}>
-                We text a 6-digit code to this number. No text?{' '}
-                <button type="button" style={linkBtn} disabled={busy} onClick={() => send('call')}>Get a call</button>{' or '}
-                <button type="button" style={linkBtn} disabled={busy} onClick={() => send('whatsapp')}>use WhatsApp</button>.
-              </p>
+            <div className="ac-fields">
+              <p className="ac-sub">We text a 6-digit code to this number.</p>
+              <div className="ac-foot">
+                <Button variant="secondary" loading={busy} onClick={() => send('sms')}>{busy ? 'Sending' : 'Verify'}</Button>
+              </div>
+              <div className="ac-links-row">
+                <span className="ac-sub">No text?</span>
+                <Button variant="text" size="sm" disabled={busy} onClick={() => send('call')}>Get a call</Button>
+                <Button variant="text" size="sm" disabled={busy} onClick={() => send('whatsapp')}>Use WhatsApp</Button>
+              </div>
             </div>
           )}
 
           {!verified && sent && (
-            <form onSubmit={check} style={{ marginTop: '12px' }}>
-              <p role="status" style={{ fontSize: '13px', color: 'var(--charcoal-soft)', margin: '0 0 10px', lineHeight: 1.5 }}>
+            <form onSubmit={check} className="ac-fields">
+              <p role="status" className="ac-sub">
                 {SENT_LINE[sent.channel]} {prettyPhone(row.e164)}. It works for 10 minutes.
               </p>
-              <label htmlFor="phone-code" style={label}>6-digit code</label>
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-                <input
-                  id="phone-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={10}
+              <div className="ac-code">
+                <Field
+                  label="6-digit code" id="phone-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={10}
                   value={code} onChange={e => setCode(e.target.value.replace(/[^\d ]/g, ''))} placeholder="123456"
-                  style={{ letterSpacing: '0.2em', maxWidth: '180px' }}
                 />
-                <button type="submit" className="btn btn-primary" disabled={busy || code.replace(/\s/g, '').length < 4}>{busy ? 'Checking…' : 'Confirm code'}</button>
+                <Button type="submit" variant="secondary" loading={busy} disabled={code.replace(/\s/g, '').length < 4}>{busy ? 'Checking' : 'Confirm code'}</Button>
               </div>
-              <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: 0, lineHeight: 1.6 }}>
-                {left > 0
-                  ? <>You can ask for another code in {left} seconds.</>
-                  : <>
-                      <button type="button" style={linkBtn} disabled={busy} onClick={() => send(sent.channel)}>Send again</button>
-                      {others.map(c => (
-                        <span key={c}>{' · '}<button type="button" style={linkBtn} disabled={busy} onClick={() => send(c)}>{CHANNEL_LABEL[c]}</button></span>
-                      ))}
-                    </>}
-              </p>
+              {left > 0
+                ? <p className="ac-sub">You can ask for another code in {left} seconds.</p>
+                : (
+                  <div className="ac-links-row">
+                    <Button variant="text" size="sm" disabled={busy} onClick={() => send(sent.channel)}>Send again</Button>
+                    {others.map(c => (
+                      <Button key={c} variant="text" size="sm" disabled={busy} onClick={() => send(c)}>{CHANNEL_LABEL[c]}</Button>
+                    ))}
+                  </div>
+                )}
             </form>
           )}
 
-          <div style={{ display: 'flex', gap: '16px', marginTop: '14px' }}>
-            <button type="button" style={linkBtn} onClick={startEdit}>Change number</button>
-            <button type="button" style={{ ...linkBtn, color: 'var(--warm-gray)' }} disabled={busy} onClick={remove}>Remove</button>
+          <div className="ac-links-row">
+            <Button variant="text" size="sm" onClick={startEdit}>Change number</Button>
+            <Button variant="text" size="sm" className="is-quiet" disabled={busy} onClick={() => setAsking(true)}>Remove</Button>
           </div>
-          {verified && (
-            <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '10px 0 0', lineHeight: 1.5 }}>
-              Changing the number means verifying the new one.
-            </p>
-          )}
+          {verified && <p className="ac-sub">Changing the number means verifying the new one.</p>}
         </>
       )}
 
       {note && (
-        <p role="alert" style={{ fontSize: '13px', margin: '12px 0 0', lineHeight: 1.5, color: note.tone === 'bad' ? '#A33A2A' : 'var(--charcoal-soft)' }}>{note.text}</p>
+        <p role="alert" className={note.tone === 'bad' ? 'field-error' : 'ac-sub'}>{note.text}</p>
       )}
-    </div>
+
+      <ConfirmDialog
+        open={asking} title="Remove your phone number?"
+        message="It is removed from Cuna and can no longer be shared. You can add a number again at any time."
+        confirmLabel="Remove number" loading={busy}
+        onConfirm={remove} onCancel={() => setAsking(false)}
+      />
+    </Card>
   )
 }

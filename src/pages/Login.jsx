@@ -39,6 +39,7 @@ export default function Login() {
     const found = readFormErrors(e.currentTarget)
     setErrors(found)
     setProblem('')
+    setUnconfirmed(false)
     if (Object.keys(found).length) { focusFirstError(e.currentTarget, found); return }
     setLoading(true)
     try {
@@ -47,7 +48,6 @@ export default function Login() {
     } catch (err) {
       if (err?.code === 'email_not_confirmed' || /not confirmed/i.test(err?.message || '')) {
         setUnconfirmed(true)
-        setProblem('Confirm your email first. Tap the link we sent you.')
       } else {
         setProblem(friendlyAuthError(err, 'We could not sign you in. Please try again.'))
       }
@@ -75,7 +75,12 @@ export default function Login() {
       )}
     >
       <form onSubmit={handleSubmit} className="au-form" noValidate>
-        <FormAlert>{problem}</FormAlert>
+        {unconfirmed ? (
+          <div className="au-note" role="alert">
+            Your email address is not confirmed yet. Tap the link in the email we sent to {form.email}.
+            <div><Button variant="text" size="sm" loading={resending} onClick={sendAgain}>Send the link again</Button></div>
+          </div>
+        ) : <FormAlert>{problem}</FormAlert>}
         <Field
           label="Email" name="email" type="email" required autoComplete="email" placeholder="you@example.com"
           data-missing="Enter your email address."
@@ -88,12 +93,6 @@ export default function Login() {
         <Button type="submit" block loading={loading}>{loading ? 'Signing in' : 'Sign in'}</Button>
         <Link to="/forgot-password" className="au-link au-link-row">Forgot your password?</Link>
       </form>
-      {unconfirmed && (
-        <div className="au-note" role="status">
-          Your email address is not confirmed yet. Tap the link in the email we sent to {form.email}.
-          <div><Button variant="text" size="sm" loading={resending} onClick={sendAgain}>Send the link again</Button></div>
-        </div>
-      )}
       <OAuthButtons next={next} />
     </AuthLayout>
   )
