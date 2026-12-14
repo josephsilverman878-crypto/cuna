@@ -5,6 +5,8 @@ import { useAuth } from '../../context/AuthContext'
 import { CHAT_ENABLED } from '../../lib/ai'
 import { homePath } from '../../lib/nav'
 import IconButton from '../ui/IconButton'
+import NotificationBell from '../NotificationBell'
+import { useShell } from './ShellContext'
 
 // ONE rule for the back arrow, on every page: go back to the page the
 // person came from when there is one in this tab's history; otherwise (a
@@ -24,12 +26,16 @@ export function useBack(fallback) {
 }
 
 // The header of an inner page: back arrow top left, the title, and room on
-// the right for one or two actions.
+// the right for one or two actions. On a phone a signed-in person also gets
+// the alerts bell with its unread count, far right (there is no Alerts tab);
+// pass bell={false} to leave it out, as the Alerts page itself does.
 //   <PageHeader title="Leads" subtitle="Tour requests and questions" />
 //   <PageHeader title="Alerts" right={<Button variant="text" size="sm">Mark all read</Button>} />
 //   <PageHeader title="Profile" back={false} large />     (a tab's own top page)
-export default function PageHeader({ title, subtitle, back = true, fallback, onBack, right, sticky = true, large = false, className = '' }) {
+export default function PageHeader({ title, subtitle, back = true, fallback, onBack, right, bell, sticky = true, large = false, className = '' }) {
   const goBack = useBack(fallback)
+  const { tabs } = useShell()
+  const showBell = bell ?? tabs
   const cls = ['page-header', sticky && 'page-header-sticky', large && 'page-header-large', !back && 'page-header-noback', className]
     .filter(Boolean).join(' ')
   return (
@@ -39,7 +45,7 @@ export default function PageHeader({ title, subtitle, back = true, fallback, onB
         <h1 className="page-header-title">{title}</h1>
         {subtitle && <div className="page-header-sub">{subtitle}</div>}
       </div>
-      {right && <div className="page-header-right">{right}</div>}
+      {(right || showBell) && <div className="page-header-right">{right}{showBell && <NotificationBell />}</div>}
     </header>
   )
 }

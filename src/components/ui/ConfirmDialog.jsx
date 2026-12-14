@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import Sheet from './Sheet'
 import Button from './Button'
 
@@ -12,10 +12,11 @@ export default function ConfirmDialog({
   danger = true, loading = false, onConfirm, onCancel,
 }) {
   const cancel = useRef(null)
+  const messageId = useId()
   return (
     <Sheet
       open={open} onClose={onCancel} title={title} role="alertdialog" size="sm"
-      dismissable={!loading} initialFocusRef={cancel}
+      dismissable={!loading} initialFocusRef={cancel} describedById={message ? messageId : undefined}
       footer={(
         <>
           <Button ref={cancel} variant="secondary" onClick={onCancel} disabled={loading}>{cancelLabel}</Button>
@@ -23,7 +24,7 @@ export default function ConfirmDialog({
         </>
       )}
     >
-      {message && <p>{message}</p>}
+      {message && <p id={messageId}>{message}</p>}
       {children}
     </Sheet>
   )

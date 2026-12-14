@@ -70,17 +70,17 @@ export function tabItems({ role, messaging = false, chat = false } = {}) {
 }
 
 // The desktop sidebar, top to bottom. The chat list follows these.
-export function sideItems({ role, messaging = false, chat = false, isAdmin = false } = {}) {
+// `maps` is false when the map cannot be shown (no map key): no Map item then.
+// A poster's "Ask Cuna" is a plain link to the chat; a renter's "New chat"
+// is the action that starts an empty one. Two things, two names.
+export function sideItems({ role, messaging = false, chat = false, isAdmin = false, maps = true } = {}) {
   if (role === 'poster') {
-    return [
-      ...pick('dashboard', 'listings', 'post', 'leads', messaging && 'messages', 'team', 'demand', 'bulk', 'profile'),
-      ...(chat ? [{ ...DEST.newChat, label: DEST.ask.label, icon: 'ask' }] : []),
-      ...pick(isAdmin && 'admin'),
-    ]
+    return pick('dashboard', 'listings', 'post', 'leads', messaging && 'messages', 'alerts', 'team', 'demand', 'bulk', 'profile',
+      chat && 'ask', isAdmin && 'admin')
   }
   return [
     ...(chat ? [{ ...DEST.newChat, primary: true }] : []),
-    ...pick('browse', 'map', 'saved', messaging && 'messages', 'alerts', 'profile', isAdmin && 'admin'),
+    ...pick('browse', maps && 'map', 'saved', messaging && 'messages', 'alerts', 'profile', isAdmin && 'admin'),
   ]
 }
 
@@ -149,12 +149,17 @@ export function needsCompleteProfile({ user, profile, pathname = '' } = {}) {
 }
 
 // Pages with their own action bar fixed along the bottom. The shell lifts
-// the floating Ask Cuna button above it (--page-bar-h). A page can also say
-// so itself with useBottomBar() from the shell.
-export const PAGE_BAR_PREFIXES = ['/listing/', '/post-listing', '/edit-listing/']
+// the floating Ask Cuna button above it (--page-bar-h). These heights are
+// the starting guess for pages that do not measure their bar; a page that
+// does (useBottomBarRef() from the shell, as the listing page does) wins.
+// The listing page's bar is two rows (Save and Request a tour, then Message
+// or Ask a question), so it is taller.
 export const PAGE_BAR_HEIGHT = 72
+export const PAGE_BARS = [['/listing/', 130], ['/post-listing', PAGE_BAR_HEIGHT], ['/edit-listing/', PAGE_BAR_HEIGHT]]
+export const PAGE_BAR_PREFIXES = PAGE_BARS.map(([p]) => p)
 export function pageBarHeight(pathname = '') {
-  return PAGE_BAR_PREFIXES.some(p => pathname.startsWith(p)) ? PAGE_BAR_HEIGHT : 0
+  const hit = PAGE_BARS.find(([p]) => pathname.startsWith(p))
+  return hit ? hit[1] : 0
 }
 
 // A phone hides the tab bar inside one conversation, so the keyboard and
@@ -163,10 +168,17 @@ export function hidesTabBar(pathname = '') {
   return pathname.startsWith('/inbox/')
 }
 
-// The floating Ask Cuna button stays away from the quiet pages, from /admin,
-// and from the inbox (its Send button lives in that corner).
-export function fabHiddenOn(pathname = '') {
-  return isQuietPath(pathname) || under(pathname, '/admin') || under(pathname, '/inbox')
+// Where the floating Ask Cuna button stays away:
+//   - the quiet pages;
+//   - inside one conversation (/inbox/<id>): the Send button lives in that
+//     corner and own messages line up on that side;
+//   - /admin and the inbox on a desktop, where the sidebar beside them
+//     already has Ask Cuna (`side`).
+// On a phone the inbox list and /admin keep the button unless the tab bar
+// has an Ask Cuna tab, so Ask Cuna stays one press away.
+export function fabHiddenOn(pathname = '', { side = false } = {}) {
+  if (isQuietPath(pathname) || pathname.startsWith('/inbox/')) return true
+  return side && (under(pathname, '/admin') || under(pathname, '/inbox'))
 }
 
 // What the shell shows. One pure decision so it can be tested.
@@ -181,6 +193,6 @@ export function shellMode({ user, profile, loading = false, pathname = '', deskt
   const tabs = chrome && !desktop && !hidesTabBar(pathname)
   const tabList = chrome ? tabItems({ role: profile?.role, messaging, chat }) : []
   const askInTabs = tabs && tabList.some(t => t.key === 'ask')
-  const fab = chat && !quiet && !loading && !inlineChat && !fabHiddenOn(pathname) && !askInTabs
+  const fab = chat && !quiet && !loading && !inlineChat && !fabHiddenOn(pathname, { side }) && !askInTabs
   return { quiet, chrome, side, tabs, fab, askInTabs }
 }

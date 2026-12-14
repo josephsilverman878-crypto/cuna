@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 //   const [party, setParty] = useState(false)
 //   if (markFirst(user.id, 'first_save')) setParty(true)
 //   <Celebration active={party} onDone={() => setParty(false)} />
-const COLORS = ['#C4714A', '#E8967A', '#4CAF7D', '#D98A1F', '#8B6355', '#EDE6D6']
+const COLORS = ['var(--terracotta)', 'var(--terracotta-light)', 'var(--like-green)', 'var(--color-warning-icon)', 'var(--clay)', 'var(--sand-dark)']
 const DOTS = 14
 const LIFE_MS = 1300
 

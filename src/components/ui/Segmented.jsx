@@ -5,6 +5,7 @@ import { useRef } from 'react'
 //   <Segmented label="Rent or buy" value={type} onChange={setType}
 //     options={[{ value: 'rent', label: 'Rent' }, { value: 'sale', label: 'Buy' }]} />
 export default function Segmented({ options = [], value, onChange, label, size = 'md', block = false, className = '' }) {
+  if (import.meta.env.DEV && !label) console.error('Segmented needs a label (it names the group for screen readers).')
   const refs = useRef([])
   const found = options.findIndex(o => o.value === value)
   const tabStop = found < 0 ? 0 : found

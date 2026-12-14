@@ -65,7 +65,7 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={toggle}
-        aria-label={total > 0 ? `Notifications, ${total} unread` : 'Notifications'}
+        aria-label={total > 0 ? `Alerts, ${total} unread` : 'Alerts'}
         aria-expanded={open}
         style={{
           background: 'none', border: 'none', cursor: 'pointer', padding: '6px',
@@ -97,7 +97,7 @@ export default function NotificationBell() {
               display: 'flex', justifyContent: 'space-between', alignItems: 'center',
               padding: '10px 14px', borderBottom: '1px solid var(--sand-dark)',
             }}>
-              <span style={{ fontWeight: 600, fontSize: '14px' }}>Notifications</span>
+              <span style={{ fontWeight: 600, fontSize: '14px' }}>Alerts</span>
               <button
                 type="button"
                 onClick={handleMarkAll}

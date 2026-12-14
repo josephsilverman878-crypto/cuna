@@ -5,11 +5,16 @@
    Rules of thumb:
    - Cormorant Garamond (--font-display) is for LARGE page headings only.
      Small labels, prices, buttons and body text use DM Sans (--font-body).
-   - White text on terracotta is about 3.6:1. Use it for bold button text
-     only, never for small body text.
+   - White text on --terracotta is about 3.6:1, which fails for button-size
+     text. A solid fill with white words on it uses --color-primary-solid
+     (4.6:1). --terracotta stays for the logo, icons, borders and dots.
    - Small text on sand or white uses --text-muted (5.2:1 on sand), not
      --warm-gray (3.0:1, decoration and large text only).
-   - Small terracotta-coloured text uses --color-primary-text (5.2:1 on sand).
+   - Small terracotta-coloured text uses --color-primary-text (6.0:1 on sand).
+   - The tinted backgrounds (--color-*-bg, --color-tint-strong) are solid
+     colours, so the text on them reads the same on sand and on white.
+   - Lines that carry meaning (a switch that is off, a field's edge, the
+     focus ring) are at least 3:1: --color-control and --color-focus.
    tests/design-nav.test.mjs checks these contrast figures.
    ------------------------------------------------------------------ */
 :root {
@@ -36,28 +41,33 @@
   --color-text-soft: var(--charcoal-soft);
   --text-muted: #6F625C;
   --color-primary: var(--terracotta);
+  --color-primary-solid: #B0603A;
   --color-primary-hover: var(--terracotta-dark);
-  --color-primary-text: #9C4F2C;
+  --color-primary-text: #8F4726;
   --color-on-primary: #FFFFFF;
-  --color-danger: #C0392B;
-  --color-danger-hover: #A23024;
-  --color-danger-bg: rgba(192, 57, 43, 0.1);
-  --color-success: #2A7550;
-  --color-success-bg: rgba(42, 117, 80, 0.12);
+  --color-danger: #B03426;
+  --color-danger-hover: #962C20;
+  --color-danger-bg: #F7E8E4;
+  --color-success: #256B49;
+  --color-success-bg: #E4EBE4;
   --color-warning: #8A5A00;
-  --color-warning-bg: rgba(217, 138, 31, 0.16);
+  --color-warning-bg: #F7E9D5;
   --color-warning-icon: #D98A1F;
   --color-border: var(--sand-dark);
   --color-border-strong: var(--warm-gray-light);
+  --color-control: #8A7D77;
+  --color-focus: var(--color-primary-text);
   --color-overlay: rgba(44, 36, 32, 0.45);
   --color-tint: rgba(196, 113, 74, 0.08);
-  --color-tint-strong: rgba(196, 113, 74, 0.14);
+  --color-tint-strong: #F5E8E0;
 
   /* Type */
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
+  --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
+  --text-sm-plus: 14px;
   --text-base: 15px;
   --text-md: 16px;
   --text-lg: 18px;
@@ -93,7 +103,8 @@
   --shadow-primary: 0 2px 8px rgba(196,113,74,0.28);
   --shadow-up: 0 -4px 20px rgba(44,36,32,0.08);
   --focus-ring: 0 0 0 3px rgba(196,113,74,0.35);
-  --focus-ring-danger: 0 0 0 3px rgba(192,57,43,0.3);
+  --focus-ring-danger: 0 0 0 3px rgba(176,52,38,0.3);
+  --shadow-knob: 0 1px 3px rgba(44,36,32,0.3);
 
   /* Layers. Older overlays in the pages sit between 200 and 600. */
   --z-sticky: 50;

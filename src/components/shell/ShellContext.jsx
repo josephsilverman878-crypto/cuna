@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
 
 // What the app shell is showing right now, for the few components that need
 // to know (the chat screen, the floating Ask Cuna button, page headers).
@@ -23,6 +23,26 @@ export function useBottomBar(height = 0) {
     setPageBar(height || 0)
     return () => setPageBar(null)
   }, [height, setPageBar])
+}
+
+// The same, measured: put the returned ref on the bar itself and the shell
+// follows its real height, also when it wraps to a second row.
+//   const barRef = useBottomBarRef()
+//   <div ref={barRef} className="bar-center" style={{ position: 'fixed', bottom: 0, ... }}>
+export function useBottomBarRef() {
+  const { setPageBar } = useShell()
+  const watcher = useRef(null)
+  return useCallback((node) => {
+    watcher.current?.disconnect()
+    watcher.current = null
+    if (!node) { setPageBar(null); return }
+    const measure = () => setPageBar(Math.ceil(node.getBoundingClientRect().height))
+    measure()
+    if (typeof ResizeObserver !== 'undefined') {
+      watcher.current = new ResizeObserver(measure)
+      watcher.current.observe(node)
+    }
+  }, [setPageBar])
 }
 
 export const DESKTOP_QUERY = '(min-width: 860px)'

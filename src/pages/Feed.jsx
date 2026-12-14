@@ -409,6 +409,9 @@ export default function Feed() {
       setSearchParams({}, { replace: true })
     }
 
+    // /feed?map=1 (the sidebar's "Map") opens on the map.
+    if (searchParams.get('map') === '1' && mapsEnabled() && !savedId && !hoodId) next = { ...next, view: 'map' }
+
     setCriteria(next)
     setReady(true)
     await runSearch(next, hidden)
@@ -534,6 +537,29 @@ export default function Feed() {
 
   function clearAreas() { applyCriteria({ neighborhoodIds: [], area: null }) }
   function setView(view) { applyCriteria({ view }, { refetch: false }) }
+  // The address and the view agree: /feed?map=1 is the map, /feed the list,
+  // so the sidebar's Browse and Map both work and the right one is lit.
+  // Pressing Map or Browse in the sidebar changes the address, and the view
+  // follows; the List / Map button on this page changes the view, and the
+  // address follows. Only the view changes: no new search, paging untouched.
+  const mapParam = searchParams.get('map') === '1'
+  const lastMapParam = useRef(mapParam)
+  const mapShowing = criteria.view === 'map' && mapsEnabled()
+  useEffect(() => {
+    if (!ready) { lastMapParam.current = mapParam; return }
+    if (lastMapParam.current === mapParam) return
+    lastMapParam.current = mapParam
+    if (!mapsEnabled()) return
+    const want = mapParam ? 'map' : 'list'
+    if (criteriaRef.current.view !== want) setView(want)
+  }, [mapParam, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!ready || mapShowing === mapParam) return
+    lastMapParam.current = mapShowing
+    // Every other parameter this page takes (saved, hood, apply) is used once
+    // and cleared, so the address is only ever /feed or /feed?map=1.
+    setSearchParams(mapShowing ? { map: '1' } : {}, { replace: true })
+  }, [mapShowing, ready]) // eslint-disable-line react-hooks/exhaustive-deps
   // Rent / Buy: part of the filters, so saved searches and the remembered
   // state carry it too.
   function setListingType(listing_type) {

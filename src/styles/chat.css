@@ -161,7 +161,7 @@
 .ck-chip-danger { background: var(--pass-red); border-color: var(--pass-red); color: var(--white); }
 .ck-hood { background: var(--white); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow-sm); }
 .ck-hood-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.ck-hood h3 { font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1.15; }
+.ck-hood h3 { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: 1.25; }
 .ck-lines { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 50%; }
 .ck-line { min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: var(--charcoal); color: var(--white); font-size: 11.5px; font-weight: 700; line-height: 22px; text-align: center; }
 .ck-figures { margin-top: 10px; display: grid; gap: 8px; }
@@ -189,8 +189,9 @@
 /* floating button and side panel */
 /* The button sits above whatever bar is along the bottom: the shell's tab
    bar (--shell-bottom-h) and a page's own action bar (--page-bar-h). Both
-   are set by src/components/shell/AppShell.jsx. */
-.ck-fab { position: fixed; right: 18px; bottom: calc(var(--shell-bottom-h, 0px) + var(--page-bar-h, 0px) + 18px); z-index: var(--z-fab); display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 9px 18px 9px 9px; border-radius: 30px; background: var(--white); color: var(--charcoal); font-size: 15px; font-weight: 600; box-shadow: var(--shadow-md); border: 1px solid var(--sand-dark); }
+   are set by src/components/shell/AppShell.jsx. With no tab bar, the
+   iPhone home-bar inset (--shell-safe-b) is added too. */
+.ck-fab { position: fixed; right: 18px; bottom: calc(var(--shell-bottom-h, 0px) + var(--page-bar-h, 0px) + var(--shell-safe-b, 0px) + 18px); z-index: var(--z-fab); display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 9px 18px 9px 9px; border-radius: 30px; background: var(--white); color: var(--charcoal); font-size: 15px; font-weight: 600; box-shadow: var(--shadow-md); border: 1px solid var(--sand-dark); }
 .ck-fab:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .ck-panel-wrap { position: fixed; top: 0; right: 0; bottom: 0; z-index: 400; width: min(440px, 100vw); display: flex; flex-direction: column; background: var(--sand); box-shadow: var(--shadow-lg); border-left: 1px solid var(--sand-dark); animation: ck-slide 0.22s ease; }
 @keyframes ck-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -201,7 +202,7 @@
 .ck-panel .ck-hello { font-size: 32px; }
 .ck-panel .ck-empty-inner { padding: 20px 14px 28px; }
 .ck-panel .ck-listing { width: 228px; }
-.ck-entry h2 { display: flex; align-items: center; gap: 10px; font-size: 20px; margin-bottom: 6px; }
+.ck-entry h2 { display: flex; align-items: center; gap: 10px; font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; margin-bottom: 6px; }
 .ck-entry p { font-size: 13px; line-height: 1.5; color: var(--warm-gray); margin-bottom: 10px; }
 .ck-entry .ck-input { box-shadow: none; }
 
@@ -231,3 +232,7 @@
 }
 .ck-row { scrollbar-width: none; }
 .ck-row::-webkit-scrollbar { display: none; }
+/* On a touch screen the icon buttons in the chat's top bars are a full 44px target. */
+@media (pointer: coarse) {
+  .ck-bar .ck-icon-btn, .ck-panel-head .ck-icon-btn { width: 44px; height: 44px; }
+}

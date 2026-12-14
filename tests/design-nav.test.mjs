@@ -49,15 +49,25 @@ test('renter sidebar, in order: New chat, Browse, Map, Saved, Messages, Alerts, 
   assert.equal(items[0].action, 'newChat')
   assert.equal(items[0].primary, true)
   assert.deepEqual(items.filter(i => i.count).map(i => i.count), ['messages', 'alerts'])
+  // No map key, no Map item.
+  assert.equal(sideItems({ role: 'renter', messaging: true, chat: true, maps: false }).some(i => i.key === 'map'), false)
 })
 
-test('poster sidebar, in order, with Ask Cuna opening a new chat', () => {
+test('poster sidebar, in order, with Alerts and a plain Ask Cuna link', () => {
   const items = sideItems({ role: 'poster', messaging: true, chat: true })
   assert.deepEqual(items.map(i => i.label),
-    ['Dashboard', 'Listings', 'Post a listing', 'Leads', 'Messages', 'Team', 'Demand', 'Bulk upload', 'Profile', 'Ask Cuna'])
+    ['Dashboard', 'Listings', 'Post a listing', 'Leads', 'Messages', 'Alerts', 'Team', 'Demand', 'Bulk upload', 'Profile', 'Ask Cuna'])
   assert.deepEqual(paths(items),
-    ['/dashboard', '/dashboard?tab=listings', '/post-listing', '/leads', '/inbox', '/team', '/demand', '/bulk', '/profile', '/ask'])
-  assert.equal(items.at(-1).action, 'newChat')
+    ['/dashboard', '/dashboard?tab=listings', '/post-listing', '/leads', '/inbox', '/alerts', '/team', '/demand', '/bulk', '/profile', '/ask'])
+  // "Ask Cuna" is the link to the chat. "New chat" is the only name for the action.
+  assert.equal(items.at(-1).action, undefined)
+  assert.equal(items.at(-1), DEST.ask)
+  assert.deepEqual(items.filter(i => i.count).map(i => i.count), ['messages', 'alerts'])
+  for (const role of ['renter', 'poster']) {
+    for (const i of sideItems({ role, messaging: true, chat: true })) {
+      if (i.action === 'newChat') assert.equal(i.label, 'New chat')
+    }
+  }
 })
 
 test('Admin shows only for an admin, last', () => {
@@ -211,13 +221,23 @@ test('the floating Ask Cuna button', () => {
   assert.equal(fab({ ...renter, pathname: '/feed', desktop: true }), true)
   assert.equal(fab({ user: null, profile: null, pathname: '/listing/1', desktop: false }), true)
   assert.equal(fab({ user: null, profile: null, pathname: '/', desktop: true }), true)
-  // Never on a full chat screen, with the chat off, on /admin, or in the inbox.
+  // Never on a full chat screen or with the chat off.
   assert.equal(fab({ ...renter, pathname: '/ask', desktop: true, inlineChat: true }), false)
   assert.equal(fab({ ...renter, pathname: '/feed', desktop: true, chat: false }), false)
+  // /admin and the inbox on a desktop: the sidebar has Ask Cuna, so no button.
   assert.equal(fab({ ...poster, pathname: '/admin', desktop: true }), false)
+  assert.equal(fab({ ...poster, pathname: '/inbox', desktop: true }), false)
+  assert.equal(fab({ ...renter, pathname: '/inbox/abc', desktop: true }), false)
+  // On a phone a poster has no Ask Cuna tab, so the button stays on the inbox list and /admin.
+  assert.equal(fab({ ...poster, pathname: '/inbox', desktop: false }), true)
+  assert.equal(fab({ ...poster, pathname: '/admin', desktop: false }), true)
+  // Inside one conversation the Send button has that corner, on any screen.
   assert.equal(fab({ ...poster, pathname: '/inbox/abc', desktop: false }), false)
-  assert.equal(fabHiddenOn('/inbox'), true)
-  assert.equal(fabHiddenOn('/administrator'), false)
+  assert.equal(fabHiddenOn('/inbox/abc'), true)
+  assert.equal(fabHiddenOn('/inbox'), false)
+  assert.equal(fabHiddenOn('/inbox', { side: true }), true)
+  assert.equal(fabHiddenOn('/admin', { side: true }), true)
+  assert.equal(fabHiddenOn('/administrator', { side: true }), false)
   // With messaging off and the chat on, a renter's four tabs still include Ask Cuna.
   assert.equal(fab({ ...renter, pathname: '/feed', desktop: false, messaging: false }), false)
 })
@@ -228,6 +248,21 @@ test('pages with their own bottom bar lift the floating button', () => {
   assert.ok(pageBarHeight('/edit-listing/4') > 0)
   assert.equal(pageBarHeight('/feed'), 0)
   assert.equal(pageBarHeight('/'), 0)
+  // The listing page's bar is two rows: Save and Request a tour, then Message.
+  assert.ok(pageBarHeight('/listing/1') >= 126)
+  assert.equal(pageBarHeight('/post-listing'), 72)
+})
+
+test('Ask Cuna is one press away for everyone signed in, except inside one conversation on a phone', () => {
+  for (const who of [renter, poster]) {
+    for (const desktop of [true, false]) {
+      for (const p of ['/feed', '/dashboard', '/listing/1', '/inbox', '/admin', '/alerts', '/profile', '/help']) {
+        const m = shellMode({ ...who, ...on, pathname: p, desktop })
+        const inSide = m.side && sideItems({ role: who.profile.role, ...on }).some(i => i.path === '/ask')
+        assert.ok(m.fab || m.askInTabs || inSide, `${who.profile.role} ${desktop ? 'desktop' : 'phone'} ${p}`)
+      }
+    }
+  }
 })
 
 // ---------- firsts ----------
@@ -301,15 +336,61 @@ test('small text colours pass 4.5:1 on sand and on white', () => {
   assert.ok(contrast(token('--warm-gray'), sand) < 4.5)
 })
 
-test('white on a button: fine on red, large or bold only on terracotta', () => {
+test('white words on a solid button pass 4.5:1: the main button, its hover, and the red one', () => {
   const on = token('--color-on-primary')
-  assert.ok(contrast(on, token('--color-danger')) >= 4.5)
-  const onTerracotta = contrast(on, token('--terracotta'))
-  assert.ok(onTerracotta >= 3 && onTerracotta < 4.5, `white on terracotta is ${onTerracotta.toFixed(2)}: bold button text only`)
+  for (const name of ['--color-primary-solid', '--terracotta-dark', '--color-danger', '--color-danger-hover']) {
+    assert.ok(contrast(on, token(name)) >= 4.5, `white on ${name} is ${contrast(on, token(name)).toFixed(2)}`)
+  }
+  // Why --color-primary-solid exists: white on the brand terracotta does not pass.
+  assert.ok(contrast(on, token('--terracotta')) < 4.5)
+  const css = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8')
+  assert.match(css, /\.btn-primary \{ background: var\(--color-primary-solid\)/)
+  assert.match(css, /\.btn-primary:hover \{ background: var\(--color-primary-hover\)/)
+})
+
+// rgba(r, g, b, a) laid over a solid colour.
+function over(rgba, bg) {
+  const [r, g, b, a] = rgba.match(/[\d.]+/g).map(Number)
+  const base = [1, 3, 5].map(i => parseInt(bg.slice(i, i + 2), 16))
+  return '#' + [r, g, b].map((c, i) => Math.round(c * a + base[i] * (1 - a)).toString(16).padStart(2, '0')).join('')
+}
+
+test('text on a tinted background passes 4.5:1 (badges, selected chips, hovers)', () => {
+  // The tints are solid colours, so the result is the same on any page colour.
+  const pairs = [
+    ['--color-primary-text', '--color-tint-strong'], ['--color-danger', '--color-danger-bg'],
+    ['--color-success', '--color-success-bg'], ['--color-warning', '--color-warning-bg'],
+  ]
+  for (const [text, bg] of pairs) {
+    assert.ok(contrast(token(text), token(bg)) >= 4.5, `${text} on ${bg} is ${contrast(token(text), token(bg)).toFixed(2)}`)
+  }
+  // The darker sand (a sunken card, a hovered text button).
+  const sunken = token('--sand-dark')
+  for (const name of ['--text-muted', '--color-primary-text', '--color-danger', '--color-success', '--color-warning']) {
+    assert.ok(contrast(token(name), sunken) >= 4.5, `${name} on sand-dark is ${contrast(token(name), sunken).toFixed(2)}`)
+  }
+  // --color-tint is see-through (a hover wash): check it over each page colour.
+  const wash = tokens.match(/--color-tint:\s*(rgba\([^)]+\))/)[1]
+  for (const bg of ['--sand', '--white', '--sand-dark']) {
+    const c = contrast(token('--color-primary-text'), over(wash, token(bg)))
+    assert.ok(c >= 4.5, `--color-primary-text on the tint over ${bg} is ${c.toFixed(2)}`)
+  }
+})
+
+test('lines that carry meaning pass 3:1: the off switch, a field edge, the focus ring', () => {
+  const focus = tokens.match(/--color-focus:\s*var\((--[a-z-]+)\)/)[1]
+  for (const name of ['--color-control', focus]) {
+    for (const bg of ['--sand', '--white', '--sand-dark']) {
+      assert.ok(contrast(token(name), token(bg)) >= 3, `${name} on ${bg} is ${contrast(token(name), token(bg)).toFixed(2)}`)
+    }
+  }
+  const base = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+  assert.equal(/outline: 2px solid var\(--terracotta\)/.test(base), false, 'the focus ring uses --color-focus')
 })
 
 test('the token names the rest of the build relies on exist', () => {
-  for (const name of ['--color-danger', '--color-success', '--color-warning', '--color-border', '--color-overlay', '--color-tint', '--color-on-primary', '--text-muted',
+  for (const name of ['--color-danger', '--color-success', '--color-warning', '--color-border', '--color-overlay', '--color-tint', '--color-tint-strong', '--color-on-primary', '--text-muted',
+    '--color-primary-solid', '--color-primary-text', '--color-control', '--color-focus', '--text-2xs', '--text-sm-plus',
     '--text-xs', '--text-sm', '--text-base', '--text-lg', '--text-xl', '--text-2xl', '--text-3xl',
     '--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7', '--space-8',
     '--radius-xs', '--radius-sm', '--radius-md', '--radius-lg', '--radius-xl', '--radius-full', '--radius',

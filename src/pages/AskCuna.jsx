@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import ChatShell from '../components/chat/ChatShell'
 import PublicHeader from '../components/shell/PublicHeader'
 import { useShell } from '../components/shell/ShellContext'
@@ -8,9 +9,11 @@ import { LEGAL_LINKS, ROUTES } from '../lib/nav'
 // Ask Cuna as a page: /ask, and /new-to-ny (which opens with the
 // neighborhood starters). A signed-in person sees it inside the app shell
 // (the tab bar or the sidebar, no second header). A visitor gets the public
-// header and the chat list column with the small links under it.
+// header and the chat list column with the small links under it. Someone
+// signed in whose profile is not finished yet gets one link to finish it.
 export default function AskCuna({ mode = 'home' }) {
   const { chrome } = useShell()
+  const { user, profile, loading } = useAuth()
   const location = useLocation()
   const guide = mode === 'neighborhoods'
   const footer = (
@@ -22,7 +25,11 @@ export default function AskCuna({ mode = 'home' }) {
   )
   return (
     <div className="ck-page">
-      {!chrome && <PublicHeader next={location.pathname} />}
+      {!chrome && (
+        <PublicHeader next={location.pathname}>
+          {user ? (loading || profile ? <span /> : <Link className="btn-text" to={ROUTES.profile}>Finish your profile</Link>) : null}
+        </PublicHeader>
+      )}
       <ChatShell
         starters={guide ? STARTERS.neighborhoods : undefined}
         greeting={guide ? 'New to New York?' : 'Find the space where you belong'}

@@ -5,9 +5,10 @@ import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import { MESSAGING_ON, useMessageBell } from '../lib/messaging'
 import { getMyNotifications, markAllRead, markRead, timeAgo } from '../lib/notifications'
-import { refreshAlertsCount, setAlertsCount } from '../lib/alertsCount'
+import { refreshAlertsCount, setAlertsCount, useAlertsCount } from '../lib/alertsCount'
 import { ROUTES } from '../lib/nav'
 import PageHeader from '../components/shell/PageHeader'
+import { useShell } from '../components/shell/ShellContext'
 import Button from '../components/ui/Button'
 import EmptyState from '../components/EmptyState'
 import { RowListSkeleton } from '../components/Skeleton'
@@ -21,12 +22,15 @@ import SavedSearchesCard from '../components/SavedSearchesCard'
 export default function Alerts() {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
+  const { desktop } = useShell()
   const renter = profile?.role === 'renter'
   const [items, setItems] = useState(null)   // null while loading
   const [failed, setFailed] = useState(false)
   const [marking, setMarking] = useState(false)
   const unreadMessages = useMessageBell(user?.id)
-  const unread = (items || []).filter(n => !n.read_at).length
+  // The real unread count (the same one the sidebar and the bell show), not
+  // a count of the 50 rows on this page: unread alerts can be older than those.
+  const unread = useAlertsCount(user?.id)
 
   async function load() {
     setFailed(false)
@@ -59,13 +63,15 @@ export default function Alerts() {
     <div style={{ minHeight: '100dvh' }}>
       <PageHeader
         title="Alerts"
+        back={!desktop}
+        bell={false}
         subtitle={renter ? 'Changes to homes you saved, and new matches' : 'News about your account'}
         right={unread > 0 && <Button variant="text" size="sm" loading={marking} onClick={handleMarkAll}>Mark all read</Button>}
       />
       <div className="page-body">
         {MESSAGING_ON && unreadMessages > 0 && (
           <button type="button" className="card card-pad-sm card-interactive alerts-head" onClick={() => navigate(ROUTES.messages)}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: '10px', fontWeight: 600 }}>
+            <span className="alerts-head-text">
               <MessageCircle size={18} aria-hidden="true" />
               {unreadMessages === 1 ? '1 conversation has a new message' : `${unreadMessages} conversations have new messages`}
             </span>

@@ -24,9 +24,13 @@ body {
 #root { min-height: 100dvh; display: flex; flex-direction: column; }
 
 /* The display font is for large page headings. A small heading (h3) and
-   everything under it is DM Sans. */
+   everything under it is DM Sans. An h2 still gets the display font by
+   default because the pages not yet redone rely on it; in new work say which
+   you mean: .display for a heading of 28px or more, .heading for a small one. */
 h1, h2 { font-family: var(--font-display); font-weight: 500; }
 h3 { font-family: var(--font-body); font-weight: 500; }
+.display { font-family: var(--font-display); font-weight: 600; line-height: var(--leading-tight); }
+.heading { font-family: var(--font-body); font-weight: 600; line-height: 1.3; }
 
 button {
   font-family: var(--font-body);
@@ -37,14 +41,15 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Keyboard focus: a terracotta ring, only when moving with the keyboard
+/* Keyboard focus: a dark terracotta ring (at least 3:1 on sand, white and
+   the darker sand), only when moving with the keyboard
    (a mouse click or a tap does not show it). */
 button:focus-visible, a:focus-visible, summary:focus-visible, [role="button"]:focus-visible, [tabindex]:focus-visible {
-  outline: 2px solid var(--terracotta);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
-  outline: 2px solid var(--terracotta);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 

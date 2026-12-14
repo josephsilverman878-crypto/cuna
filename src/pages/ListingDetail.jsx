@@ -14,6 +14,7 @@ import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { useChat } from '../context/ChatContext'
 import { CHAT_ENABLED } from '../lib/ai'
 import NotificationBell from '../components/NotificationBell'
+import { useBottomBarRef } from '../components/shell/ShellContext'
 import { formatOpenHouse } from '../lib/openHouses'
 import FairHousingNotice from '../components/FairHousingNotice'
 import ListingMap from '../components/ListingMap'
@@ -52,6 +53,8 @@ export default function ListingDetail() {
 
   // Ask Cuna opens on this page knowing which listing is on screen.
   const chat = useChat()
+  // The shell lifts the floating Ask Cuna button above this page's action bar.
+  const barRef = useBottomBarRef()
   useEffect(() => {
     if (!CHAT_ENABLED || !listing?.id) return
     chat.setListing({ id: listing.id, address: listing.address })
@@ -483,7 +486,7 @@ export default function ListingDetail() {
         )}
       </div>
 
-      <div className="bar-center" style={{
+      <div ref={barRef} className="bar-center" style={{
         position: 'fixed', bottom: 0, left: 0, right: 0,
         background: 'var(--white)', borderTop: '1px solid var(--sand-dark)',
         padding: '12px 24px', display: 'flex', flexWrap: 'wrap', gap: '12px', zIndex: 99,
