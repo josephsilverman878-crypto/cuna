@@ -47,6 +47,8 @@ import Inbox from './pages/Inbox'
 import Alerts from './pages/Alerts'
 import { MESSAGING_ON } from './lib/messaging'
 import AppShell from './components/shell/AppShell'
+import OnboardingHost from './components/onboarding/OnboardingHost'
+import WhatCunaDoes from './pages/WhatCunaDoes'
 import { needsCompleteProfile } from './lib/nav'
 
 // True when this browser holds a Supabase sign-in (the auth token key).
@@ -115,6 +117,7 @@ function AppRoutes() {
       <Route path="/agent/:id" element={<AgentPage />} />
       <Route path="/building/:bbl" element={<Building />} />
       <Route path="/help" element={<Help />} />
+      <Route path="/what-cuna-does" element={<WhatCunaDoes />} />
       <Route path="/market" element={<Market />} />
       <Route path="/neighborhoods" element={<Neighborhoods />} />
       <Route path="/neighborhoods/:slug" element={<Neighborhood />} />
@@ -186,6 +189,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <AppShell>
             <AppRoutes />
             <AskCunaLauncher />
+            <OnboardingHost />
           </AppShell>
         </ChatProvider>
       </AuthProvider>
