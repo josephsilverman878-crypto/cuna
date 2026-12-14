@@ -1,18 +1,50 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { attachPosterContacts, hasPosterContact } from '../lib/posterContacts'
 import { useAuth } from '../context/AuthContext'
-import BottomNav from '../components/BottomNav'
-import { PageSkeleton } from '../components/Skeleton'
 import RequestTour from '../components/RequestTour'
-import NotificationBell from '../components/NotificationBell'
-import MessageButton from '../components/MessageButton'
+import ListingCard from '../components/listing/ListingCard'
+import { PageHeader } from '../components/shell'
+import { Button, Card, ConfirmDialog, EmptyState, ListingListSkeleton, Segmented } from '../components/ui'
+import { useListingExtras } from '../lib/listingExtras'
 import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
-import { isPublicStatus, statusLabel } from '../lib/listingStatus'
+import { CHAT_ENABLED } from '../lib/ai'
+import { ROUTES } from '../lib/nav'
 import toast from 'react-hot-toast'
-import { MapPin, BedDouble, Bath, RotateCcw, EyeOff, CalendarCheck, Heart } from 'lucide-react'
-import EmptyState from '../components/EmptyState'
+import { Eye, EyeOff, Trash2 } from 'lucide-react'
+import '../styles/pages/browse.css'
+
+// Saved (/history): the homes a renter saved (the heart) and the ones they
+// hid from Browse, as two views of the same swipes rows. A home can be in
+// both. Every read and write of swipes goes through src/lib/swipes.js.
+
+// Small drawings for the empty screens (they sit in ui/EmptyState's badge).
+function HeartHomeArt({ size = 28 }) {
+  return (
+    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className="br-art-fill" d="M4 11 12 4l8 7v9H4z" />
+      <path className="br-art-door" d="M12 17.6s-3-1.8-3-3.9a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.1-3 3.9-3 3.9z" />
+    </svg>
+  )
+}
+function TuckedArt({ size = 28 }) {
+  return (
+    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className="br-art-fill" d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
+      <circle cx="12" cy="12" r="2.6" />
+      <path d="M4.5 19.5 19.5 4.5" />
+    </svg>
+  )
+}
+function CloudArt({ size = 28 }) {
+  return (
+    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className="br-art-fill" d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.5a4.25 4.25 0 0 1 .5 8.5z" />
+      <path d="M12 9.5v3.5" /><path d="M12 15.6v.1" />
+    </svg>
+  )
+}
 
 export default function SwipeHistory() {
   const { user } = useAuth()
@@ -20,15 +52,19 @@ export default function SwipeHistory() {
   const [tab, setTab] = useState('saved')
   const [swipes, setSwipes] = useState([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [tourListing, setTourListing] = useState(null)
+  const [removing, setRemoving] = useState(null)   // the swipe waiting for "Remove?"
+  const [busy, setBusy] = useState(false)
 
-  useEffect(() => { fetchSwipes() }, [])
+  useEffect(() => { fetchSwipes() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function fetchSwipes() {
     setLoading(true)
+    setFailed(false)
     const { data: swipeData, error } = await getMySwipes(user.id, '*', { orderBy: 'swiped_at', ascending: false })
 
-    if (error) { toast.error('Could not load history'); setLoading(false); return }
+    if (error) { console.error('Saved homes did not load:', error); setFailed(true); setLoading(false); return }
 
     let enriched = []
     if (swipeData?.length > 0) {
@@ -52,238 +88,172 @@ export default function SwipeHistory() {
     setLoading(false)
   }
 
-  // Only ever touches `hidden`. liked and hidden are independent now — a renter
+  // Only ever touches `hidden`. liked and hidden are independent: a renter
   // can save a listing and also keep it out of their feed, and hiding must not
   // quietly unsave it.
-  async function handleSetHidden(swipe, value) {
+  const handleSetHidden = useCallback(async (swipe, value) => {
     const { error } = await setHidden(user.id, swipe.listing_id, value)
     if (!error) {
       setSwipes(prev => prev.map(s => s.id === swipe.id ? { ...s, hidden: value } : s))
-      toast.success(value ? 'Hidden from your feed' : 'Unhidden')
+      toast.success(value ? 'Hidden from Browse. It stays here under Hidden.' : 'Back in Browse.')
     } else {
-      toast.error(value ? 'Could not hide listing' : 'Could not unhide listing')
+      toast.error('That did not work. Please try again.')
     }
-  }
+  }, [user.id])
 
-  async function handleRemoveSwipe(swipe) {
+  // Deletes the row, which clears both flags (saved and hidden).
+  async function handleRemoveSwipe() {
+    const swipe = removing
+    if (!swipe) return
+    setBusy(true)
     const { error } = await removeSwipe(user.id, swipe.listing_id)
+    setBusy(false)
     if (!error) {
       setSwipes(prev => prev.filter(s => s.id !== swipe.id))
-      toast.success('Removed — it will show up in Discover again')
+      setRemoving(null)
+      toast.success('Removed. You can find it again in Browse.')
     } else {
-      toast.error('Could not remove')
+      toast.error('That did not work. Please try again.')
     }
   }
 
-  const filtered = swipes.filter(s => tab === 'saved' ? s.liked : s.hidden)
+  const openTour = useCallback((listing) => setTourListing(listing), [])
+
+  const filtered = useMemo(() => swipes.filter(s => tab === 'saved' ? s.liked : s.hidden), [swipes, tab])
   const likedCount = swipes.filter(s => s.liked).length
   const passedCount = swipes.filter(s => s.hidden).length
+  const shownListings = useMemo(() => filtered.map(s => s.listing).filter(Boolean), [filtered])
+  // Open houses and Verified for the cards. Subway lines are left out: a
+  // saved list can be long, and they cost one small call per home.
+  const extras = useListingExtras(shownListings, { subway: false })
 
-  if (loading) return <PageSkeleton nav />
+  const removeText = removing?.liked && removing?.hidden
+    ? 'This home is saved and hidden. Removing it clears both, and it shows in Browse again.'
+    : removing?.hidden
+      ? 'It will show in Browse again.'
+      : 'It leaves your saved homes. You can save it again any time.'
 
   return (
-    <div className="gutter-page" style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '80px', '--gutter-max': '640px' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
-        padding: '20px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px',
-      }}>
-        <div>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, color: 'var(--terracotta)' }}>
-            Saved
-          </div>
-          <div style={{ fontSize: '13px', color: 'var(--warm-gray)', marginTop: '2px' }}>
-            Listings you've saved or passed on
-          </div>
-        </div>
-        <NotificationBell />
+    <div className="br-screen">
+      <PageHeader title="Saved" subtitle="Homes you saved, and homes you hid" back={false} large />
+
+      <div className="br-saved">
+        {loading ? (
+          <ListingListSkeleton layout="grid" size="compact" count={3} />
+        ) : failed ? (
+          <EmptyState icon={CloudArt} tone="alert" title="Your saved homes did not load" text="Check your connection and try again.">
+            <Button variant="secondary" onClick={fetchSwipes}>Try again</Button>
+          </EmptyState>
+        ) : (
+          <>
+            <Segmented
+              label="Saved or hidden" value={tab} onChange={setTab} className="br-saved-tabs"
+              options={[
+                { value: 'saved', label: `Saved (${likedCount})` },
+                { value: 'passed', label: `Hidden (${passedCount})` },
+              ]}
+            />
+
+            {filtered.length === 0 ? (
+              tab === 'saved' ? (
+                <EmptyState icon={HeartHomeArt} title="Nothing saved yet" text="Tap the heart on a home you like and it is kept here. Only you can see what you save.">
+                  {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
+                  <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+                </EmptyState>
+              ) : (
+                <EmptyState icon={TuckedArt} tone="quiet" title="Nothing hidden" text="A home you hide from Browse waits here, so you can bring it back any time.">
+                  <Button variant="secondary" onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+                </EmptyState>
+              )
+            ) : (
+              <div className="ls-grid">
+                {filtered.map(swipe => {
+                  const listing = swipe.listing
+
+                  // The listing row itself can be gone: delisted, or no longer readable
+                  // once the broad read policy is removed. Show the saved item rather
+                  // than dropping it, and offer only the action that still makes sense.
+                  if (!listing) {
+                    return (
+                      <Card key={swipe.id} padding="sm" className="br-gone">
+                        <h2 className="card-title">This home is no longer available</h2>
+                        <p className="br-gone-text">It was rented, taken off the market or removed. You can still try to open it, or remove it from this list.</p>
+                        <div className="br-card-foot">
+                          <Button variant="secondary" size="sm" onClick={() => navigate('/listing/' + swipe.listing_id)}>View listing</Button>
+                          <Button variant="text" size="sm" icon={Trash2} onClick={() => setRemoving(swipe)}>Remove</Button>
+                        </div>
+                      </Card>
+                    )
+                  }
+
+                  // Rented / off-market / de-listed rows are not readable from the table
+                  // (they arrive as null and take the branch above); a saved in-contract
+                  // listing is still open to tour requests. The card itself shows the
+                  // status when it is not active.
+                  const canContact = tab === 'saved' && hasPosterContact(listing)
+                  return (
+                    <SavedCard
+                      key={swipe.id}
+                      swipe={swipe}
+                      tab={tab}
+                      canContact={canContact}
+                      extras={extras[listing.id]}
+                      onRequestTour={openTour}
+                      onSetHidden={handleSetHidden}
+                      onRemove={setRemoving}
+                    />
+                  )
+                })}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      <div style={{ display: 'flex', padding: '20px 24px 0', gap: '8px' }}>
-        {[
-          { id: 'saved', icon: Heart, label: `Saved (${likedCount})` },
-          { id: 'passed', icon: EyeOff, label: `Hidden (${passedCount})` },
-        ].map(t => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            style={{
-              padding: '8px 16px', borderRadius: '20px', fontSize: '13px', fontWeight: 500,
-              background: tab === t.id ? 'var(--terracotta)' : 'var(--white)',
-              color: tab === t.id ? 'white' : 'var(--warm-gray)',
-              border: 'none', cursor: 'pointer', transition: 'all 0.2s',
-              boxShadow: 'var(--shadow-sm)',
-              display: 'inline-flex', alignItems: 'center', gap: '6px',
-            }}
-          >
-            <t.icon size={14} aria-hidden="true" /> {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ padding: '16px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {filtered.length === 0 ? (
-          tab === 'saved' ? (
-            <EmptyState icon={Heart} title="No saved listings yet" text="Tap the heart on a home you like and it is kept here, privately.">
-              <button className="btn-primary" onClick={() => navigate('/feed?view=browse')}>Browse listings</button>
-            </EmptyState>
-          ) : (
-            <EmptyState icon={EyeOff} tone="quiet" title="No hidden listings" text="A listing you hide from your feed shows up here, so you can bring it back." />
-          )
-        ) : filtered.map(swipe => {
-          const listing = swipe.listing
-
-          // The listing row itself can be gone: delisted, or no longer readable
-          // once the broad read policy is removed. Show the saved item rather
-          // than dropping it, and offer only the action that still makes sense.
-          if (!listing) {
-            return (
-              <div key={swipe.id} className="card" style={{ padding: '18px' }}>
-                <div style={{ fontWeight: 600, fontSize: '15px', color: 'var(--warm-gray)' }}>
-                  This listing is no longer available
-                </div>
-                <div style={{ fontSize: '13px', color: 'var(--warm-gray)', marginTop: '4px' }}>
-                  It is rented, off-market or de-listed. You can still open it, or remove it from your list.
-                </div>
-                <button
-                  onClick={() => navigate('/listing/' + swipe.listing_id)}
-                  style={{
-                    marginTop: '12px', marginRight: '8px', padding: '9px 14px', background: 'none',
-                    border: '1px solid var(--sand-dark)', borderRadius: '8px', cursor: 'pointer',
-                    fontSize: '12px', fontWeight: 600, color: 'var(--charcoal)',
-                  }}
-                >
-                  View listing
-                </button>
-                <button
-                  onClick={() => handleRemoveSwipe(swipe)}
-                  style={{
-                    marginTop: '12px', padding: '9px 14px', background: 'none',
-                    border: '1px solid var(--sand-dark)', borderRadius: '8px', cursor: 'pointer',
-                    fontSize: '12px', fontWeight: 600, color: 'var(--terracotta)',
-                    display: 'flex', alignItems: 'center', gap: '6px',
-                  }}
-                >
-                  <RotateCcw size={13} />
-                  Remove
-                </button>
-              </div>
-            )
-          }
-
-          // Rented / off-market / de-listed rows are not readable from the table
-          // (they arrive as null and take the branch above); a saved in-contract
-          // listing is still open to tour requests.
-          const unavailable = !isPublicStatus(listing.status)
-          const canRequestTour = hasPosterContact(listing)
-          const cover = listing.photos?.length > 0
-            ? listing.photos[0]
-            : 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&q=80'
-          return (
-            <div key={swipe.id} className="card" style={{ padding: 0, overflow: 'hidden' }}>
-              <div
-                style={{ display: 'flex', cursor: 'pointer' }}
-                onClick={() => navigate('/listing/' + listing.id)}
-              >
-                <img src={cover} alt="" style={{ width: '110px', height: '110px', objectFit: 'cover', flexShrink: 0 }} />
-                <div style={{ padding: '12px 16px', flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '15px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {listing.address}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px', color: 'var(--warm-gray)', fontSize: '12px' }}>
-                    <MapPin size={11} />
-                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {listing.neighborhood ? `${listing.neighborhood}, ` : ''}{listing.city}
-                    </span>
-                  </div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontSize: '16px', color: 'var(--terracotta)', fontWeight: 600, marginTop: '4px' }}>
-                    ${listing.price?.toLocaleString()}/mo
-                  </div>
-                  <div style={{ display: 'flex', gap: '10px', marginTop: '4px', fontSize: '12px', color: 'var(--charcoal-soft)' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}><BedDouble size={12} /> {listing.bedrooms}</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}><Bath size={12} /> {listing.bathrooms}</span>
-                  </div>
-                </div>
-              </div>
-              {tab === 'saved' && listing.status === 'in_contract' && (
-                <div style={{
-                  padding: '8px 10px', borderTop: '1px solid var(--sand-dark)',
-                  background: 'rgba(180,74,54,0.06)', fontSize: '12px', fontWeight: 600,
-                  color: 'var(--terracotta)', textAlign: 'center',
-                }}>
-                  {statusLabel(listing.status)}
-                </div>
-              )}
-              {tab === 'saved' && unavailable && (
-                <div style={{
-                  padding: '10px', borderTop: '1px solid var(--sand-dark)',
-                  background: 'rgba(155,142,136,0.08)', fontSize: '12px',
-                  color: 'var(--warm-gray)', textAlign: 'center',
-                }}>
-                  {statusLabel(listing.status)} — not currently available.
-                </div>
-              )}
-              {tab === 'saved' && canRequestTour && (
-                <button
-                  onClick={() => setTourListing(listing)}
-                  style={{
-                    width: '100%', padding: '11px', border: 'none', cursor: 'pointer',
-                    borderTop: '1px solid var(--sand-dark)',
-                    background: 'rgba(180,74,54,0.06)',
-                    fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                  }}
-                >
-                  <CalendarCheck size={14} />
-                  Request a tour
-                </button>
-              )}
-              {tab === 'saved' && canRequestTour && (
-                <MessageButton
-                  listing={listing}
-                  iconSize={14}
-                  style={{
-                    width: '100%', padding: '11px', border: 'none', cursor: 'pointer',
-                    borderTop: '1px solid var(--sand-dark)', background: 'var(--white)',
-                    fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                  }}
-                />
-              )}
-              <div style={{ display: 'flex', borderTop: '1px solid var(--sand-dark)' }}>
-                <button
-                  onClick={() => handleSetHidden(swipe, tab === 'saved')}
-                  style={{
-                    flex: 1, padding: '10px', background: 'none', border: 'none', cursor: 'pointer',
-                    fontSize: '12px', fontWeight: 600, color: 'var(--warm-gray)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                  }}
-                >
-                  <EyeOff size={13} />
-                  {tab === 'saved' ? 'Hide from feed' : 'Unhide'}
-                </button>
-                <div style={{ width: '1px', background: 'var(--sand-dark)' }} />
-                <button
-                  onClick={() => handleRemoveSwipe(swipe)}
-                  style={{
-                    flex: 1, padding: '10px', background: 'none', border: 'none', cursor: 'pointer',
-                    fontSize: '12px', fontWeight: 600, color: 'var(--terracotta)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                  }}
-                >
-                  <RotateCcw size={13} />
-                  Remove & re-discover
-                </button>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+      <ConfirmDialog
+        open={Boolean(removing)}
+        title={removing?.liked ? 'Remove this home from Saved?' : 'Remove this home?'}
+        message={removeText}
+        confirmLabel="Remove"
+        loading={busy}
+        onConfirm={handleRemoveSwipe}
+        onCancel={() => setRemoving(null)}
+      />
 
       {tourListing && (
         <RequestTour listing={tourListing} onClose={() => setTourListing(null)} />
       )}
-
-      <BottomNav />
     </div>
+  )
+}
+
+// One saved or hidden home: the shared ListingCard, compact, with this
+// page's own two actions underneath. Module scope so the card keeps its
+// photo position when the list changes.
+const NO_CONTACT = { save: false, hide: false, message: false, tour: false }
+const CONTACT = { save: false, hide: false }
+
+function SavedCard({ swipe, tab, canContact, extras, onRequestTour, onSetHidden, onRemove }) {
+  // A saved home can also be hidden, so the Saved view offers whichever applies.
+  const hideNow = tab === 'saved' && !swipe.hidden
+  const footer = useMemo(() => (
+    <div className="br-card-foot">
+      <Button variant="text" size="sm" icon={hideNow ? EyeOff : Eye} onClick={() => onSetHidden(swipe, hideNow)}>
+        {hideNow ? 'Hide from Browse' : 'Show in Browse again'}
+      </Button>
+      <Button variant="text" size="sm" icon={Trash2} onClick={() => onRemove(swipe)}>Remove</Button>
+    </div>
+  ), [swipe, hideNow, onSetHidden, onRemove])
+  return (
+    <ListingCard
+      listing={swipe.listing}
+      size="compact"
+      headingLevel={2}
+      saved={Boolean(swipe.liked)}
+      extras={extras}
+      showActions={canContact ? CONTACT : NO_CONTACT}
+      onRequestTour={canContact ? onRequestTour : undefined}
+      footer={footer}
+    />
   )
 }
