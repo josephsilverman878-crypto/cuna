@@ -10,6 +10,7 @@ import { CHAT_ENABLED } from '../lib/ai'
 import { takeSearch } from '../lib/chat'
 import ChatShell from '../components/chat/ChatShell'
 import RequestTour from '../components/RequestTour'
+import VerifiedBadge from '../components/VerifiedBadge'
 import FairHousingNotice from '../components/FairHousingNotice'
 import NotificationBell from '../components/NotificationBell'
 import MessageButton from '../components/MessageButton'
@@ -184,6 +185,7 @@ function FeedCard({ listing, liked, onToggleLike, onHide, onRequestTour, onOpen 
           <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, lineHeight: 1.2 }}>
             {listing.address}
           </h2>
+          <VerifiedBadge listingId={listing.id} size="sm" style={{ marginTop: '6px' }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', color: 'var(--warm-gray)' }}>
             <MapPin size={13} />
             <span style={{ fontSize: '13px' }}>

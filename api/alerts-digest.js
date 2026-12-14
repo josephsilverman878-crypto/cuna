@@ -28,13 +28,27 @@
 //   RESEND_API_KEY              already set for tour emails
 //   INQUIRY_TEST_RECIPIENT      on Preview: every email goes here instead
 //   PUBLIC_BASE_URL             e.g. https://hellocuna.com (links)
+//   LISTING_FRESHNESS_ENABLED   'true' to also run the "Is this still available?"
+//                               check (api/_freshness.js). DEFAULT OFF.
 import { createClient } from '@supabase/supabase-js'
 import { renderDigest } from './_alerts-email.js'
+import { runFromCron as runFreshness } from './_freshness.js'
 
 export default async function handler(req, res) {
   const auth = req.headers.authorization || ''
   if (!process.env.CRON_SECRET || auth !== 'Bearer ' + process.env.CRON_SECRET) {
     return res.status(401).json({ error: 'Unauthorized' })
+  }
+
+  // The listing freshness check rides on this cron (the plan allows one daily
+  // cron). It has its own flag (LISTING_FRESHNESS_ENABLED), never throws, and
+  // runs whether or not alert emails are on. Its counts are added to whatever
+  // this route answers.
+  const freshness = await runFreshness()
+  if (freshness) {
+    console.log('Listing freshness:', JSON.stringify(freshness))
+    const json = res.json.bind(res)
+    res.json = (body) => json({ ...body, freshness })
   }
   if (process.env.ALERT_EMAILS_ENABLED !== 'true') {
     return res.status(200).json({ ok: true, skipped: 'ALERT_EMAILS_ENABLED is not true' })

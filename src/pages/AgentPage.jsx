@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ShieldCheck, Building2, BadgeCheck, BedDouble, Bath } from 'lucide-react'
+import { ChevronLeft, ShieldCheck, Building2, BedDouble, Bath } from 'lucide-react'
+import VerifiedBadge, { VerifiedPill } from '../components/VerifiedBadge'
 import { getAgentPublic, LICENSE_TYPE_LABELS } from '../lib/agents'
 import { priceText } from '../lib/listingTypes'
 import { statusLabel } from '../lib/listingStatus'
@@ -53,6 +54,7 @@ export default function AgentPage() {
           <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}><BedDouble size={12} /> {l.bedrooms}</span>
           <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}><Bath size={12} /> {l.bathrooms}</span>
           {past && <span className="tag" style={{ fontSize: '10px' }}>{statusLabel(l.status)}</span>}
+          {!past && <VerifiedBadge listingId={l.id} size="sm" interactive={false} />}
         </div>
       </div>
     </button>
@@ -81,8 +83,8 @@ export default function AgentPage() {
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, margin: 0, lineHeight: 1.1 }}>{agent.name}</h1>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 600, color: 'var(--like-green)', marginTop: '6px' }}>
-              <BadgeCheck size={14} /> Verified by Cuna
+            <div style={{ marginTop: '6px' }}>
+              <VerifiedPill kind="agent" label="Verified by Cuna" />
             </div>
             {agent.brokerage_name && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--charcoal-soft)', marginTop: '8px' }}>

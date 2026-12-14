@@ -1,0 +1,12 @@
+Confirm your email
+
+Welcome to Cuna. One tap and you're in.
+
+Confirm my email:
+https://hellocuna.com/auth/confirm?token_hash={{ .TokenHash }}&type=email&email={{ .Email }}{{ if .Data.signup_next }}&next={{ .Data.signup_next }}{{ end }}
+
+If you didn't create a Cuna account, you can ignore this email.
+
+--
+Cuna LLC, 433 Broadway, New York, NY 10013
+hello@hellocuna.com

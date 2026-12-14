@@ -204,7 +204,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
             <Answer key={m.id} m={m} last={m.id === lastId} busy={busy} onRetry={() => retry({ listingId: context?.id })} onCard={markCard} />
           ))}
           {waiting && (
-            <div className="ck-status" role="status"><span className="ck-dots" aria-hidden="true"><i /><i /><i /></span>{statusLine || 'Cuna is thinking'}</div>
+            <div className="ck-status" role="status"><span className="ck-dots" aria-hidden="true"><i /><i /><i /></span>{statusLine || 'Cuna running command'}</div>
           )}
           {busy && !waiting && statusLine && <div className="ck-status" role="status"><span className="ck-dots" aria-hidden="true"><i /><i /><i /></span>{statusLine}</div>}
           {!signedIn && !busy && messages.length >= 2 && (
