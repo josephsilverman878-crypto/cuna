@@ -31,7 +31,7 @@ function renterScreens({ chat, messaging }) {
       ? { art: 'tour', title: 'Message the agent or request a tour',
           text: 'Have a question about a home on Cuna? Message its agent. Ready to see it? Request a tour and pick the times that work for you.' }
       : { art: 'tour', title: 'Request a tour',
-          text: 'Ready to see a home? Request a tour and pick the times that work for you. The agent gets back to you.' },
+          text: 'Ready to see a home? Request a tour and pick the times that work for you. Your request goes to the agent.' },
     { art: 'alerts', title: 'Get alerts for new matches',
       text: 'Save a search and Cuna lets you know when a new home that fits is posted.' },
   ]
@@ -45,9 +45,9 @@ function posterScreens({ chat, messaging }) {
       text: 'Cuna reviews each poster\'s details before any listing goes live. You can see your status on your dashboard.' },
     messaging
       ? { art: 'leads', title: 'Leads and messages in one place',
-          text: 'Tour requests and questions show up under Leads, and you get an email too. Renters can also message you, and you answer in Messages.' }
-      : { art: 'leads', title: 'Leads come straight to you',
-          text: 'Tour requests and questions show up under Leads, and you get an email too.' },
+          text: 'Tour requests and questions show up under Leads. Renters can also message you, and you answer in Messages.' }
+      : { art: 'leads', title: 'Your leads in one place',
+          text: 'Tour requests and questions from renters show up under Leads.' },
     chat && { art: 'ask', title: 'Ask Cuna for posting help',
       text: 'Not sure about a rule, a fee or a photo? Ask Cuna. It answers from Cuna\'s posting rules.' },
   ].filter(Boolean)

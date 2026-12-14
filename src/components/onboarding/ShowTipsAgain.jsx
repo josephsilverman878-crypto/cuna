@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { RotateCcw } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { Button, Card } from '../ui'
@@ -14,10 +14,11 @@ export default function ShowTipsAgain() {
   const { user } = useAuth()
   const [done, setDone] = useState(false)
   useSyncExternalStore(subscribe, onboardingVersion, onboardingVersion)
+  const signedIn = Boolean(user)
+  const remembers = useMemo(() => (signedIn ? canRemember() : false), [signedIn])
   if (!user) return null
 
   const owner = ownerKey(user.id)
-  const remembers = canRemember()
   const off = readOnboarding(owner).tipsOff
 
   function again() {

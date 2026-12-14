@@ -5,6 +5,7 @@ import {
   ownerKey, readOnboarding, subscribe, onboardingVersion, markTipSeen, setTipsOff,
 } from '../../lib/onboarding'
 import { TIP_BUTTON, TIP_OFF_BUTTON, TIP_LABEL } from '../../lib/tips'
+import { placeTip, OVERLAY_SELECTOR, TIP_ARROW_INSET } from '../../lib/tipPlace'
 import '../../styles/onboarding.css'
 
 // A one-time tip: a small popover with one short sentence and "Got it",
@@ -13,16 +14,26 @@ import '../../styles/onboarding.css'
 //
 // It is not a dialog: it takes no focus and blocks nothing. It follows its
 // anchor while the page scrolls, steps aside while the anchor is out of
-// view or a dialog is open, and is announced politely to screen readers.
-// Escape (with focus in the tip) and "Got it" dismiss it for good.
+// view, covered, or a dialog is open, and is announced politely to screen
+// readers. "Got it", Escape (with focus in the tip) and using the thing it
+// points at all dismiss it for good.
 
-const GAP = 10        // between the anchor and the tip
-const EDGE = 12       // the least distance from the window's edge
-const ARROW_INSET = 18
+// Is this element the top thing at its own centre? False when it is off
+// screen, or under a sticky header, a menu's click-away layer or a scrim.
+export function onTop(el) {
+  if (typeof document === 'undefined' || !el) return false
+  const r = el.getBoundingClientRect()
+  if (r.width <= 0 || r.height <= 0) return false
+  const x = r.left + r.width / 2
+  const y = r.top + r.height / 2
+  if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false
+  const top = document.elementFromPoint(x, y)
+  return Boolean(top) && (el.contains(top) || top.contains(el))
+}
 
 // A page may carry the same data-tip on many elements (every card in the
-// feed has a heart). The tip points at the first one that is on screen,
-// otherwise the first that takes up room.
+// feed has a heart). The tip points at the first one that is on screen with
+// nothing over it, otherwise the first that takes up room.
 export function anchorFor(id) {
   if (typeof document === 'undefined' || !id) return null
   let all
@@ -31,40 +42,45 @@ export function anchorFor(id) {
   for (const el of all) {
     const r = el.getBoundingClientRect()
     if (r.width <= 0 || r.height <= 0) continue
-    if (r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth) return el
+    if (r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth && onTop(el)) return el
     fallback = fallback || el
   }
   return fallback || all[0] || null
 }
 
-// Is a dialog or sheet open? Tips and the tour wait for it to close.
-export function dialogOpen() {
-  if (typeof document === 'undefined') return false
-  return Boolean(document.querySelector('[aria-modal="true"], .sheet-scrim'))
+// Is something lying over the whole page? Many of today's overlays carry no
+// role and no class (the tour request, the photo viewer, a menu's click-away
+// layer); what they share is a fixed layer the size of the window. Looks at
+// the middle of the window and walks up from whatever is there.
+function pageCovered() {
+  const w = window.innerWidth
+  const h = window.innerHeight
+  let el = document.elementFromPoint(w / 2, h / 2)
+  while (el && el !== document.body && el !== document.documentElement) {
+    if (getComputedStyle(el).position === 'fixed') {
+      const r = el.getBoundingClientRect()
+      if (r.width >= w * 0.95 && r.height >= h * 0.95) return true
+    }
+    el = el.parentElement
+  }
+  return false
 }
 
-// The anchor is on the page and takes up room (not display: none).
+// Is a dialog, sheet, drawer or other overlay open? Tips and the tour wait
+// for it to close.
+export function dialogOpen() {
+  if (typeof document === 'undefined') return false
+  try { return Boolean(document.querySelector(OVERLAY_SELECTOR)) || pageCovered() } catch { return false }
+}
+
+// The anchor is on the page and takes up room (not display: none). It may
+// still be off screen or covered: the tip is chosen, and shows itself once
+// its anchor is in view with nothing over it.
 export function anchorReady(id) {
   const el = anchorFor(id)
   if (!el) return false
   const r = el.getBoundingClientRect()
   return r.width > 0 && r.height > 0
-}
-
-// Where the tip goes for this anchor box. Pure, so it can be reasoned about:
-// under the anchor when there is room, otherwise above it; never past the
-// window's edge; null when the anchor is out of view or nothing fits.
-export function placeTip(anchor, tip, view, { top = 0, bottom = 0 } = {}) {
-  const inView = anchor.bottom > top && anchor.top < view.height - bottom && anchor.right > 0 && anchor.left < view.width
-  if (!inView || anchor.width <= 0 || anchor.height <= 0) return null
-  const center = anchor.left + anchor.width / 2
-  const left = Math.max(EDGE, Math.min(center - tip.width / 2, view.width - tip.width - EDGE))
-  const arrow = Math.max(ARROW_INSET, Math.min(center - left, tip.width - ARROW_INSET))
-  const below = anchor.bottom + GAP
-  if (below + tip.height <= view.height - bottom - EDGE) return { side: 'below', top: below, left, arrow }
-  const above = anchor.top - GAP - tip.height
-  if (above >= top + EDGE) return { side: 'above', top: above, left, arrow }
-  return null
 }
 
 // The state of one tip for the signed-in person. For a page that wants to
@@ -92,7 +108,7 @@ export default function Tip({ id, text, paused = false, onDismiss, onTurnOff }) 
   const measure = useCallback(() => {
     const el = anchorFor(id)
     const node = box.current
-    if (!el || !node || paused || dialogOpen()) { setSpot(null); return }
+    if (!el || !node || paused || dialogOpen() || !onTop(el)) { setSpot(null); return }
     // The phone tab bar and a page's own bottom bar: keep clear of them.
     const bar = document.querySelector('.app-shell [data-tabbar], .app-shell .tabbar')
     const shell = document.querySelector('.app-shell')
@@ -127,6 +143,30 @@ export default function Tip({ id, text, paused = false, onDismiss, onTurnOff }) 
     }
   }, [schedule])
 
+  // Using the thing the tip points at is as good as "Got it": the tip goes
+  // for good, and it is out of the way of the menu that thing may open.
+  // One listener on the page, so it works for every element with this id.
+  useEffect(() => {
+    const onUse = (e) => {
+      const t = e.target
+      let hit = false
+      try { hit = Boolean(t && t.closest && t.closest(`[data-tip="${id}"]`)) } catch { hit = false }
+      if (hit) onDismiss?.(id)
+    }
+    document.addEventListener('click', onUse, true)
+    return () => document.removeEventListener('click', onUse, true)
+  }, [id, onDismiss])
+
+  // Screen readers: the words go into a live region that is always on the
+  // page, one moment after the tip appears, so the change is announced.
+  const shown = Boolean(spot)
+  const [said, setSaid] = useState('')
+  useEffect(() => {
+    if (!shown) { setSaid(''); return }
+    const timer = setTimeout(() => setSaid(`${TIP_LABEL}: ${text}`), 150)
+    return () => clearTimeout(timer)
+  }, [shown, text])
+
   function close(how) {
     // Hand the keyboard back to the thing the tip was pointing at.
     if (box.current?.contains(document.activeElement)) anchorFor(id)?.focus?.({ preventScroll: true })
@@ -135,23 +175,25 @@ export default function Tip({ id, text, paused = false, onDismiss, onTurnOff }) 
   }
 
   if (typeof document === 'undefined') return null
-  // Kept in the page while hidden so it can be measured; `hidden` takes it
-  // out of view, out of the tab order and away from screen readers.
+  // Kept in the page while hidden so it can be measured: out of view, out
+  // of the tab order and away from screen readers until it has a place.
   const style = spot ? { top: spot.top, left: spot.left } : { top: 0, left: 0, visibility: 'hidden', pointerEvents: 'none' }
   return createPortal(
-    <div
-      ref={box} className={'ob-tip ' + (spot?.side === 'above' ? 'is-above' : 'is-below')} style={style}
-      role="group" aria-label={TIP_LABEL} aria-hidden={spot ? undefined : 'true'} data-tip-for={id}
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close('dismiss') } }}
-    >
-      <span className="ob-tip-arrow" style={{ left: spot?.arrow ?? ARROW_INSET }} aria-hidden="true" />
-      <p className="ob-tip-text">{text}</p>
-      <span className="sr-only" role="status">{spot ? `${TIP_LABEL}: ${text}` : ''}</span>
-      <div className="ob-tip-actions">
-        <button type="button" className="ob-tip-btn ob-tip-off" tabIndex={spot ? 0 : -1} onClick={() => close('off')}>{TIP_OFF_BUTTON}</button>
-        <button type="button" className="ob-tip-btn ob-tip-ok" tabIndex={spot ? 0 : -1} onClick={() => close('dismiss')}>{TIP_BUTTON}</button>
+    <>
+      <div
+        ref={box} className={'ob-tip ' + (spot?.side === 'above' ? 'is-above' : 'is-below')} style={style}
+        role="group" aria-label={TIP_LABEL} aria-hidden={spot ? undefined : 'true'} data-tip-for={id}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close('dismiss') } }}
+      >
+        <span className="ob-tip-arrow" style={{ left: spot?.arrow ?? TIP_ARROW_INSET }} aria-hidden="true" />
+        <p className="ob-tip-text">{text}</p>
+        <div className="ob-tip-actions">
+          <button type="button" className="ob-tip-btn ob-tip-off" tabIndex={spot ? 0 : -1} onClick={() => close('off')}>{TIP_OFF_BUTTON}</button>
+          <button type="button" className="ob-tip-btn ob-tip-ok" tabIndex={spot ? 0 : -1} onClick={() => close('dismiss')}>{TIP_BUTTON}</button>
+        </div>
       </div>
-    </div>,
+      <span className="sr-only" role="status">{said}</span>
+    </>,
     document.body,
   )
 }

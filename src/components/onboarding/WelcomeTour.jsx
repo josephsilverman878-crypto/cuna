@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sheet, Button } from '../ui'
 import { tourScreens, tourFinish, stepLabel, TOUR_LABEL, TOUR_BUTTONS } from '../../lib/tourContent'
 import TourArt from './TourArt'
@@ -19,6 +19,7 @@ export default function WelcomeTour({ open, role, chat = false, messaging = fals
   const screens = tourScreens(role, { chat, messaging })
   const finish = tourFinish(role, { chat, verified })
   const [at, setAt] = useState(0)
+  const main = useRef(null)
 
   // Always start from the first screen.
   useEffect(() => { if (open) setAt(0) }, [open, role])
@@ -28,14 +29,20 @@ export default function WelcomeTour({ open, role, chat = false, messaging = fals
   const screen = screens[index]
   const last = index === screens.length - 1
   const skip = () => onClose?.('skipped')
+  // Back disappears on the first screen. Move the keyboard to the main
+  // button first, so focus is never left on a button that is gone.
+  const back = () => {
+    if (index - 1 === 0) main.current?.focus()
+    setAt(index - 1)
+  }
 
   const footer = (
     <>
       {!last && <Button variant="text" onClick={skip}>{TOUR_BUTTONS.skip}</Button>}
-      {index > 0 && <Button variant="secondary" onClick={() => setAt(index - 1)}>{TOUR_BUTTONS.back}</Button>}
+      {index > 0 && <Button variant="secondary" onClick={back}>{TOUR_BUTTONS.back}</Button>}
       {last
-        ? <Button data-autofocus onClick={() => onFinish?.(finish.path)}>{finish.label}</Button>
-        : <Button data-autofocus onClick={() => setAt(index + 1)}>{TOUR_BUTTONS.next}</Button>}
+        ? <Button ref={main} data-autofocus onClick={() => onFinish?.(finish.path)}>{finish.label}</Button>
+        : <Button ref={main} data-autofocus onClick={() => setAt(index + 1)}>{TOUR_BUTTONS.next}</Button>}
     </>
   )
 

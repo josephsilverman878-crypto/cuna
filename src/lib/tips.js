@@ -35,7 +35,7 @@ export const TIPS = [
 
   // Both roles
   { id: 'inbox-share-contact', role: 'any', route: '/inbox',
-    text: 'Want to talk by phone or email? Open this menu to share your contact info. Nothing is shared until you choose it.' },
+    text: 'Want to talk by phone or email? Open this menu to share your contact info. You pick what is sent.' },
 
   // Posters
   { id: 'post-fill-notes', role: 'poster', route: '/post-listing',

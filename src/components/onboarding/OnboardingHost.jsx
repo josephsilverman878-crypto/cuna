@@ -9,6 +9,7 @@ import {
   finishTour, markTipSeen, setTipsOff, shouldShowTour, tourAllowedOn,
 } from '../../lib/onboarding'
 import { pickTip, tipsFor } from '../../lib/tips'
+import { nextView } from '../../lib/tipPlace'
 import WelcomeTour from './WelcomeTour'
 import Tip, { anchorReady, dialogOpen } from './Tip'
 
@@ -33,12 +34,19 @@ export default function OnboardingHost() {
   const chat = useChat()
   const location = useLocation()
   const navigate = useNavigate()
-  const { pathname, key: viewKey } = location
+  const { pathname } = location
+  // One page view = one stay on a path, not the router's key: the feed rewrites
+  // its own address in place (the map switch, a cleared filter), and that
+  // must not bring a dismissed tip's neighbour up on the same visit.
+  const view = useRef(null)
+  view.current = nextView(view.current, pathname)
+  const viewKey = view.current.no
 
   useSyncExternalStore(subscribe, onboardingVersion, onboardingVersion)
-  const remembers = useMemo(() => canRemember(), [])
 
   const signedIn = Boolean(user && profile)
+  // Signed out, nothing is read from or written to storage.
+  const remembers = useMemo(() => (signedIn ? canRemember() : false), [signedIn])
   const role = signedIn ? profile.role : ''
   const owner = ownerKey(user?.id)
   const state = signedIn ? readOnboarding(owner) : null
@@ -58,6 +66,7 @@ export default function OnboardingHost() {
     if (tourOpen) return
     let timer
     const tryOpen = () => {
+      // Something else is open (a dialog, a menu, the tour request): wait.
       if (dialogOpen() || panelOpen) { timer = setTimeout(tryOpen, RETRY_MS); return }
       usedView.current = viewKey
       setTourOpen(true)

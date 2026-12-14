@@ -8,6 +8,7 @@ import {
 } from '../src/lib/onboarding.js'
 import { TIPS, TIP_BUTTON, TIP_OFF_BUTTON, TIP_LABEL, TIPS_AGAIN, tipById, tipsFor, pickTip, tipMatchesRoute } from '../src/lib/tips.js'
 import { tourScreens, tourFinish, allTourStrings, stepLabel, TOUR_LABEL } from '../src/lib/tourContent.js'
+import { placeTip, nextView, OVERLAY_SELECTOR, TIP_EDGE } from '../src/lib/tipPlace.js'
 import { ROUTES, QUIET_PATHS } from '../src/lib/nav.js'
 import { scanDescription } from '../src/lib/fairHousing.js'
 
@@ -138,6 +139,28 @@ test('subscribers hear every change', () => {
   stop()
   finishTour(A, 'done', s)
   assert.equal(calls, 3)
+})
+
+test('a change made in another tab is heard too, and the listener is taken away with the last subscriber', () => {
+  const heard = {}
+  const win = {
+    addEventListener: (type, fn) => { heard[type] = fn },
+    removeEventListener: (type, fn) => { if (heard[type] === fn) delete heard[type] },
+  }
+  let calls = 0
+  const stopOne = subscribe(() => { calls += 1 }, win)
+  const stopTwo = subscribe(() => { calls += 1 }, win)
+  assert.equal(typeof heard.storage, 'function')
+  heard.storage({ key: 'something_else' })
+  assert.equal(calls, 0, 'another key is not ours')
+  heard.storage({ key: ONBOARDING_KEY })
+  assert.equal(calls, 2)
+  heard.storage({ key: null })
+  assert.equal(calls, 4, 'storage cleared')
+  stopOne()
+  assert.equal(typeof heard.storage, 'function', 'still one subscriber')
+  stopTwo()
+  assert.equal(heard.storage, undefined)
 })
 
 test('private mode: nothing throws, nothing is remembered between visits, and a closed tour stays closed for the page', () => {
@@ -297,6 +320,12 @@ test('no banned wording: Cuna is never a broker or an agent, and never "Cuna\'s 
     assert.doesNotMatch(w, /Cuna\b[^.]*\b(is|as|your|an|a)\s+(real estate\s+)?agent\b/i, w)
     assert.doesNotMatch(w, /Tinder|swipe right|match with/i, w)
     assert.doesNotMatch(w, /guarantee|best |perfect|always|never miss|instantly/i, w)
+    // No promise about what another person will do, or about privacy that
+    // depends on a setting (reply by email off shows the sender's address).
+    assert.doesNotMatch(w, /gets? back to you|will reply|will answer|will respond/i, w)
+    assert.doesNotMatch(w, /nothing is shared|stays? private from|never see/i, w)
+    // Lead emails depend on a server setting nobody can check from here.
+    assert.doesNotMatch(w, /you get an email|by email|emails? you/i, w)
   }
   // "agent" only ever means the person who posted a listing.
   for (const w of everyString.filter(x => /\bagent\b/i.test(x))) assert.match(w, /\b(an|the|its) agent\b/i, w)
@@ -317,6 +346,53 @@ test('every string passes the fair-housing scan', () => {
   assert.ok(live.blocked.length + live.flagged.length > 0, 'the scan itself is live')
 })
 
+// ------------------------------------------------------------------ placing a tip
+const VIEW = { width: 375, height: 700 }
+const TIP = { width: 300, height: 120 }
+const box = (left, top, width = 40, height = 40) => ({ left, top, width, height, right: left + width, bottom: top + height })
+
+test('a tip goes under its anchor, or above when there is no room, and never past the edge', () => {
+  const under = placeTip(box(20, 100), TIP, VIEW)
+  assert.equal(under.side, 'below')
+  assert.equal(under.top, 150)
+  assert.equal(under.left, TIP_EDGE, 'kept inside the left edge')
+  const right = placeTip(box(330, 100), TIP, VIEW)
+  assert.equal(right.left, VIEW.width - TIP.width - TIP_EDGE, 'kept inside the right edge')
+  assert.ok(right.arrow <= TIP.width - 18 && right.arrow >= 18)
+  const above = placeTip(box(20, 600), TIP, VIEW)
+  assert.equal(above.side, 'above')
+  assert.equal(above.top, 600 - 10 - TIP.height)
+  assert.equal(placeTip(box(20, 560), TIP, VIEW, { bottom: 60 }).side, 'above', 'keeps clear of the tab bar')
+})
+
+test('a tip has no place when its anchor is out of view, has no size or nothing fits', () => {
+  assert.equal(placeTip(box(20, -80), TIP, VIEW), null)
+  assert.equal(placeTip(box(20, 800), TIP, VIEW), null)
+  assert.equal(placeTip(box(20, 100, 0, 0), TIP, VIEW), null)
+  assert.equal(placeTip(box(20, 660), TIP, VIEW, { bottom: 60 }), null, 'behind the tab bar')
+  assert.equal(placeTip(box(20, 60, 40, 40), { width: 300, height: 400 }, { width: 375, height: 300 }), null)
+})
+
+test('one page view is one stay on a path, whatever the address does in place', () => {
+  const a = nextView(null, '/feed')
+  assert.equal(nextView(a, '/feed'), a, 'the map switch rewrites the address: same view')
+  const b = nextView(a, '/history')
+  assert.notEqual(b.no, a.no)
+  const c = nextView(b, '/feed')
+  assert.notEqual(c.no, a.no, 'coming back is a new view')
+  const host = read('src/components/onboarding/OnboardingHost.jsx')
+  assert.doesNotMatch(host, /key: viewKey|location\.key/, 'the view is not keyed on location.key')
+})
+
+test('tips and the tour wait for every kind of overlay the app has', () => {
+  for (const part of ['[aria-modal="true"]', '[role="dialog"]', '.sheet-scrim', '.ck-scrim', '.ms-modal']) {
+    assert.ok(OVERLAY_SELECTOR.includes(part), part)
+  }
+  const tip = read('src/components/onboarding/Tip.jsx')
+  assert.match(tip, /elementFromPoint/, 'a covered anchor is not pointed at')
+  assert.match(tip, /addEventListener\('click', onUse, true\)/, 'using the anchor dismisses the tip')
+})
+
 // ------------------------------------------------------------------ the build
 test('onboarding.css uses tokens only: no colour written out', () => {
   const css = read('src/styles/onboarding.css').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -326,7 +402,7 @@ test('onboarding.css uses tokens only: no colour written out', () => {
 })
 
 test('the pure files stay pure (no React, no import.meta.env, no browser globals at load)', () => {
-  for (const file of ['src/lib/onboarding.js', 'src/lib/tips.js', 'src/lib/tourContent.js']) {
+  for (const file of ['src/lib/onboarding.js', 'src/lib/tips.js', 'src/lib/tourContent.js', 'src/lib/tipPlace.js']) {
     const src = read(file).replace(/^\s*\/\/.*$/gm, '')
     assert.doesNotMatch(src, /import\.meta|from 'react'|\bwindow\.[a-zA-Z]|\bdocument\.[a-zA-Z]/, file)
   }

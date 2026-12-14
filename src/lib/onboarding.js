@@ -62,9 +62,30 @@ let version = 0
 
 // Components re-render when the state changes:
 //   useSyncExternalStore(subscribe, onboardingVersion)
-export function subscribe(fn) {
+// That includes a change made in another tab of this browser (a tour
+// finished there does not show again here): the browser's "storage" event
+// is listened to while anything is subscribed. `target` is the window; in
+// Node there is none and nothing is listened to.
+function defaultTarget() {
+  return typeof globalThis.addEventListener === 'function' && typeof globalThis.removeEventListener === 'function' ? globalThis : null
+}
+function onStorage(e) {
+  // key is null when the whole storage was cleared.
+  if (!e || e.key === ONBOARDING_KEY || e.key === null) changed()
+}
+let listeningOn = null
+export function subscribe(fn, target = defaultTarget()) {
   listeners.add(fn)
-  return () => listeners.delete(fn)
+  if (!listeningOn && target) {
+    try { target.addEventListener('storage', onStorage); listeningOn = target } catch { listeningOn = null }
+  }
+  return () => {
+    listeners.delete(fn)
+    if (listeners.size === 0 && listeningOn) {
+      try { listeningOn.removeEventListener('storage', onStorage) } catch { /* nothing to undo */ }
+      listeningOn = null
+    }
+  }
 }
 export function onboardingVersion() {
   return version
