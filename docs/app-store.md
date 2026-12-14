@@ -496,13 +496,15 @@ Apple's sizes: https://developer.apple.com/help/app-store-connect/reference/scre
 
 Rules: 1 to 10 screenshots per size. PNG or JPEG. No transparency. Portrait.
 
-Because the app runs on iPhone and iPad, **two sets are required**. Take a
-third so the large iPhones get a sharp set too.
+Because the app runs on iPhone and iPad, take all **three sets** below.
+Apple's page is not perfectly clear about which iPhone set is the required
+one (its table asks for a large display set, its "required device sizes"
+list names the medium one), so having both avoids a refused upload.
 
 | Set | Exact size in pixels (portrait) | Simulator to use | Required? |
 |---|---|---|---|
 | iPhone, medium Dynamic Island display | **1206 x 2622** (or 1179 x 2556) | iPhone 17 Pro (or iPhone 16 / 15 Pro for 1179 x 2556) | **Required** |
-| iPhone, large display | **1320 x 2868** (or 1290 x 2796, or 1260 x 2736) | iPhone 17 Pro Max | Optional on Apple's page today; take it anyway |
+| iPhone, large display | **1320 x 2868** (or 1290 x 2796, or 1260 x 2736) | iPhone 17 Pro Max | **Take it.** It covers Apple's large display requirement |
 | iPad, 13-inch display | **2064 x 2752** (or 2048 x 2732) | iPad Pro 13-inch | **Required**, because the app runs on iPad |
 
 Apple scales these down for smaller devices. Apple's page also lists two new
@@ -634,6 +636,10 @@ approved, so create these on the live site first:
 2. **Demo agent**: sign up at hellocuna.com/register/pro with a second
    address. Approve it yourself in /admin. Post one real-looking listing with
    photos (your own, or one you have permission to show).
+   Put that listing's name into step 3 of the notes below, where it says
+   `[demo listing name]`. A tour request on any other home sends a real
+   email to the real agent who posted it, so the reviewer must be pointed
+   at this one.
 3. **Spare renter**: a third account, so the reviewer can test "Delete my
    account" on the first one and still have one to sign in with.
 4. Use passwords made only for these accounts. **Type them only into App
@@ -658,8 +664,9 @@ approved, so create these on the live site first:
 > 1. Feed: scroll homes, tap the heart to save one.
 > 2. Open a home: rent and every fee are shown. Tap the round Share button
 >    at the right edge to open the native share sheet.
-> 3. Request a tour: the form shows exactly what will be shared. For these
->    demo accounts the email goes to our own test inbox.
+> 3. Request a tour: the form shows exactly what will be shared. Please use
+>    the home posted by our demo agent account, "[demo listing name]", so
+>    the request goes to that demo account and not to a real agent.
 > 4. Messages (bottom bar): open the conversation. The menu at the top right
 >    has Block and Report.
 > 5. On any home: "Report this listing".

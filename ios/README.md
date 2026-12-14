@@ -122,9 +122,14 @@ Behaviour in plain words:
 - **Sign-in stays.** The web view uses the iPhone's standard permanent store
   for website data, so the session (kept in the browser's local storage by
   the site) is still there the next time the app opens.
-- **Links.** hellocuna.com pages stay in the app, including links that ask
-  for a new tab. Other websites open in a Safari sheet over the app. Email,
-  phone, text message, Maps and App Store links go to the right app.
+- **Links.** hellocuna.com pages stay in the app. A Cuna link that asks for
+  a new tab (Terms and Privacy on the sign-up pages) opens in a sheet with a
+  Done button, so the form underneath keeps what was typed. Other websites
+  open in a Safari sheet over the app. Email, phone, text message, Maps and
+  App Store links go to the right app.
+- **Files.** A file the site offers to save (the CSV template on the bulk
+  upload page) is saved and then the iPhone share sheet opens, with Save to
+  Files, Mail and AirDrop.
 - **Photos.** The site's ordinary "choose photos" buttons open the iPhone's
   own picker (Photo Library, Take Photo, Choose Files). The camera wording is
   in `Info.plist`. The app never asks for the microphone: every upload button
@@ -134,7 +139,12 @@ Behaviour in plain words:
 - **Edges of the screen.** The page runs under the status bar and the home
   indicator. The colour behind it is the site's sand, and the status bar text
   is dark. The site must pad itself: see "What the website should do".
-- **Pull to refresh**, **swipe from the edge to go back or forward**.
+- **Pull to refresh**, **swipe from the edge to go back or forward**. Pull to
+  refresh is off on the long forms (sign up, post or edit a listing, bulk
+  upload, application, reset password), because a reload would wipe them.
+  The list is `noPullToRefreshPrefixes` in `Cuna/AppConfig.swift`.
+- **First screen.** The page shows as soon as it starts to arrive. The app
+  does not wait for every font, map and photo.
 - **Offline.** If a page cannot load, a native screen says so with a Try again
   button, and tries again by itself when the connection returns.
 - **Share.** On listing, building, agent and neighborhood pages a round Share
@@ -166,12 +176,14 @@ Suggested uses:
    `viewport-fit=cover` the page is simply kept clear of the notch, which also
    looks fine.
 4. Optional bridge, only if the site wants its own Share button to open the
-   native sheet, or wants to hide the native button on a page:
+   native sheet, wants to hide the native button on a page, or wants pull to
+   refresh off while a form is open (for example the Request a tour sheet):
 
 ```js
 const app = window.webkit?.messageHandlers?.cuna
 app?.postMessage({ type: 'share', url: location.href })   // open the share sheet
 app?.postMessage({ type: 'shareButton', visible: false }) // hide the native button on this page
+app?.postMessage({ type: 'pullToRefresh', enabled: false }) // no pull to refresh (send true to bring it back)
 ```
 
 Service workers do not run inside the app's web view. The native offline
@@ -226,5 +238,11 @@ version.
 5. Swipe from the left edge to go back.
 6. On a listing, tap the round Share button.
 7. Rotate an iPad and try Split View.
-8. Leave the app unopened for 8 days (TestFlight build) and confirm you are
+8. On the sign-up page, type a name, tap Terms, tap Done: the name is still
+   there.
+9. Signed in as an agent, open Bulk upload and tap the template download:
+   the share sheet opens with `cuna-listings-template.csv`.
+10. On Post a listing, pull down: the page does not reload.
+11. On an iPad, check the pages look the same as in Safari on that iPad.
+12. Leave the app unopened for 8 days (TestFlight build) and confirm you are
    still signed in.

@@ -27,6 +27,13 @@ enum AppConfig {
     /// the button itself through the bridge (see ios/README.md).
     static let sharePathPrefixes = ["/listing/", "/building/", "/agent/", "/neighborhoods/"]
 
+    /// Pages with a long form. Pull to refresh is off on these, because a
+    /// reload would wipe what the person has typed and the photos they chose.
+    /// A page can also switch it off or on itself through the bridge.
+    static let noPullToRefreshPrefixes = [
+        "/register", "/post-listing", "/edit-listing", "/bulk", "/application", "/reset-password",
+    ]
+
     /// The name the page uses to talk to the app:
     /// window.webkit.messageHandlers.cuna.postMessage({ type: "share" })
     static let bridgeName = "cuna"

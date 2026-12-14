@@ -42,9 +42,11 @@ enum LinkPolicyTests {
         expect("https://HELLOCUNA.com/feed", .allow)
         expect("https://hellocuna.com/api/listing-freshness?t=abc", .allow)
 
-        // target="_blank" and window.open to Cuna load in the same web view.
-        expect("https://hellocuna.com/privacy", newWindow: true, .loadInPlace)
-        expect("https://hellocuna.com/terms", main: false, newWindow: true, .loadInPlace)
+        // target="_blank" and window.open to Cuna open in a sheet over the
+        // page, so a half-filled sign-up form underneath is not lost.
+        expect("https://hellocuna.com/privacy", newWindow: true, .openInSheet)
+        expect("https://hellocuna.com/terms", main: false, newWindow: true, .openInSheet)
+        expect("https://www.hellocuna.com/terms", newWindow: true, .openInSheet)
 
         // Other sites open in the in-app Safari sheet.
         expect("https://dos.ny.gov/licensing/eaccessny.html", .openInSafariView)
@@ -84,9 +86,46 @@ enum LinkPolicyTests {
         expect("ftp://example.com/x", .cancel)
         expect("someapp://do-something", .cancel)
 
-        // Files the page made itself.
-        expect("blob:https://hellocuna.com/0b1c", .allow)
-        expect("blob:https://hellocuna.com/0b1c", newWindow: true, .loadInPlace)
+        // Files the page made itself: fine in a frame, never as the whole
+        // page or a new window. (A download is taken before these rules.)
+        expect("blob:https://hellocuna.com/0b1c", main: false, .allow)
+        expect("blob:https://hellocuna.com/0b1c", .cancel)
+        expect("blob:https://hellocuna.com/0b1c", newWindow: true, .cancel)
+
+        // What may be saved as a file.
+        func downloadable(_ s: String) -> Bool {
+            LinkPolicy.isDownloadable(URL(string: s)!, internalHosts: hosts)
+        }
+        expectEqual(downloadable("blob:https://hellocuna.com/0b1c"), true)
+        expectEqual(downloadable("data:text/csv,a"), true)
+        expectEqual(downloadable("https://hellocuna.com/files/guide.pdf"), true)
+        expectEqual(downloadable("http://hellocuna.com/files/guide.pdf"), false)
+        expectEqual(downloadable("https://example.org/file.zip"), false)
+        expectEqual(downloadable("file:///etc/hosts"), false)
+
+        // Download file names.
+        expectEqual(LinkPolicy.safeFilename("cuna-listings-template.csv"), "cuna-listings-template.csv")
+        expectEqual(LinkPolicy.safeFilename("../../etc/passwd"), "passwd")
+        expectEqual(LinkPolicy.safeFilename("..\\..\\x.csv"), "x.csv")
+        expectEqual(LinkPolicy.safeFilename(".hidden"), "hidden")
+        expectEqual(LinkPolicy.safeFilename("a:b.csv"), "ab.csv")
+        expectEqual(LinkPolicy.safeFilename(""), "download")
+        expectEqual(LinkPolicy.safeFilename("  /  "), "download")
+
+        // Pull to refresh is off on the long forms.
+        let forms = ["/register", "/post-listing", "/edit-listing", "/bulk", "/application", "/reset-password"]
+        func pull(_ s: String) -> Bool {
+            LinkPolicy.allowsPullToRefresh(for: URL(string: s), blockedPrefixes: forms)
+        }
+        expectEqual(pull("https://hellocuna.com/feed"), true)
+        expectEqual(pull("https://hellocuna.com/listing/abc"), true)
+        expectEqual(pull("https://hellocuna.com/register"), false)
+        expectEqual(pull("https://hellocuna.com/register/pro"), false)
+        expectEqual(pull("https://hellocuna.com/post-listing"), false)
+        expectEqual(pull("https://hellocuna.com/edit-listing/abc"), false)
+        expectEqual(pull("https://hellocuna.com/bulk"), false)
+        expectEqual(pull("https://hellocuna.com/registered-agents"), true)
+        expectEqual(LinkPolicy.allowsPullToRefresh(for: nil, blockedPrefixes: forms), true)
 
         // Sharing: the page address without query or fragment, Cuna pages only.
         func share(_ s: String) -> String? {
