@@ -29,31 +29,31 @@ export default function PostingHelp() {
 
   return (
     <section className="card" style={{ padding: '18px 20px' }} aria-label="Posting help">
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
         <LifeBuoy size={18} color="var(--terracotta)" aria-hidden="true" /> Posting help
       </h2>
-      <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '0 0 10px' }}>
-        Ask how posting works on Cuna. Answers come from the <Link to="/help" style={{ color: 'var(--terracotta)' }}>Help page</Link> and the posting rules.
+      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 10px' }}>
+        Ask how posting works on Cuna. Answers come from the <Link to="/help" style={{ color: 'var(--color-primary-text)' }}>Help page</Link> and the posting rules.
       </p>
-      <form onSubmit={submit} style={{ display: 'flex', gap: '8px' }}>
+      <form onSubmit={submit} style={{ display: 'flex', gap: 'var(--space-2)' }}>
         <input value={q} onChange={e => setQ(e.target.value)} maxLength={300} aria-label="Your question about posting"
           placeholder="How many photos do I need?"
-          style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--sand-dark)', background: 'var(--white)', fontSize: '14px', fontFamily: 'var(--font-body)' }} />
-        <button type="submit" className="btn btn-primary" disabled={q.trim().length < 3 || busy} style={{ padding: '0 16px', fontSize: '14px' }}>
+          style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 'var(--text-sm-plus)', fontFamily: 'var(--font-body)' }} />
+        <button type="submit" className="btn btn-primary" disabled={q.trim().length < 3 || busy} style={{ padding: '0 16px', fontSize: 'var(--text-sm-plus)' }}>
           {busy ? '…' : 'Ask'}
         </button>
       </form>
       {res && (
-        <div role="status" style={{ marginTop: '12px' }}>
-          <p style={{ fontSize: '14px', lineHeight: 1.6, margin: 0 }}>{res.text}</p>
+        <div role="status" style={{ marginTop: 'var(--space-3)' }}>
+          <p style={{ fontSize: 'var(--text-sm-plus)', lineHeight: 1.6, margin: 0 }}>{res.text}</p>
           {!res.answered && (
-            <a href={`mailto:${CONTACT}`} className="btn btn-secondary" style={{ display: 'inline-block', padding: '9px 14px', fontSize: '13px', marginTop: '10px', textDecoration: 'none' }}>
+            <a href={`mailto:${CONTACT}`} className="btn btn-secondary" style={{ display: 'inline-block', padding: '9px 14px', fontSize: 'var(--text-sm)', marginTop: '10px', textDecoration: 'none' }}>
               Write to {CONTACT}
             </a>
           )}
         </div>
       )}
-      <AiLabel style={{ marginTop: '12px' }} />
+      <AiLabel style={{ marginTop: 'var(--space-3)' }} />
     </section>
   )
 }

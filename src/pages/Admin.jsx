@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import BottomNav from '../components/BottomNav'
-import AdminReports from '../components/AdminReports'
+import AdminReports, { PanelLoading, PanelError, Fact } from '../components/AdminReports'
 import AdminMessageReports from '../components/AdminMessageReports'
 import { MESSAGING_ON } from '../lib/messaging'
 import AdminFlags from '../components/AdminFlags'
@@ -13,32 +12,81 @@ import { PHONE_ON } from '../lib/phone'
 import { aiFeature } from '../lib/ai'
 import VerificationChecks from '../components/VerificationChecks'
 import toast from 'react-hot-toast'
-import { ChevronLeft, Check, ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
-import EmptyState from '../components/EmptyState'
+import { Check, ExternalLink, CheckCircle2, ClipboardList, Lock } from 'lucide-react'
+import { Button, Card, Badge, ConfirmDialog, EmptyState } from '../components/ui'
+import { PageHeader } from '../components/shell'
+import '../styles/pages/admin.css'
+
+const DOS_SEARCH = 'https://dos.ny.gov/licensing/eaccessny.html'
+
+// The tab row. Arrow keys move along it, Home and End jump to the ends;
+// on a narrow phone it scrolls sideways inside itself.
+function Tabs({ tabs, value, onChange }) {
+  const refs = useRef({})
+  const go = (i) => {
+    const t = tabs[(i + tabs.length) % tabs.length]
+    onChange(t.id)
+    const el = refs.current[t.id]
+    el?.focus()
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }
+  const onKeyDown = (e, i) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(i + 1) }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(i - 1) }
+    else if (e.key === 'Home') { e.preventDefault(); go(0) }
+    else if (e.key === 'End') { e.preventDefault(); go(tabs.length - 1) }
+  }
+  return (
+    <div role="tablist" aria-label="Admin sections" className="seg ad-tabs">
+      {tabs.map((t, i) => (
+        <button
+          key={t.id} type="button" role="tab" id={`ad-tab-${t.id}`} className="seg-item"
+          ref={el => { refs.current[t.id] = el }}
+          aria-selected={t.id === value ? 'true' : 'false'} aria-controls="ad-panel"
+          tabIndex={t.id === value ? 0 : -1}
+          onClick={() => onChange(t.id)} onKeyDown={e => onKeyDown(e, i)}
+        >{t.label}</button>
+      ))}
+    </div>
+  )
+}
 
 export default function Admin() {
   const { profile } = useAuth()
   const navigate = useNavigate()
   const [posters, setPosters] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadedTab, setLoadedTab] = useState(null)   // which tab the rows in `posters` belong to
+  const fetchSeq = useRef(0)
   const [approving, setApproving] = useState(null)
+  const [revoking, setRevoking] = useState(null)   // the poster the "Revoke?" dialog is about
   const [tab, setTab] = useState('pending')
 
-  useEffect(() => { if (profile?.is_admin && tab !== 'reports' && tab !== 'flags' && tab !== 'ai' && tab !== 'messages' && tab !== 'phone') fetchPosters() }, [profile, tab])
+  // The two poster lists are the only tabs this page loads itself; every
+  // other tab is a panel that loads its own numbers.
+  const posterTab = tab === 'pending' || tab === 'verified'
+  useEffect(() => { if (profile?.is_admin && posterTab) fetchPosters() }, [profile, tab])
 
   async function fetchPosters() {
+    // Only the newest answer counts: a slow answer for the tab the admin
+    // just left must not fill the list under the other tab's buttons.
+    const seq = ++fetchSeq.current
     setLoading(true)
+    setLoadFailed(false)
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('role', 'poster')
       .eq('verified', tab === 'verified')
       .order('created_at', { ascending: false })
+    if (seq !== fetchSeq.current) return
     if (error) {
       console.error('Admin fetch error:', error)
-      toast.error('Could not load posters')
+      setLoadFailed(true)
     }
     setPosters(data || [])
+    setLoadedTab(tab)
     setLoading(false)
   }
 
@@ -50,154 +98,153 @@ export default function Admin() {
       .eq('id', poster.id)
     if (error) {
       console.error('Approve error:', error)
-      toast.error(error.message || 'Could not approve')
+      toast.error(error.message || 'Could not approve. Try again.')
     } else {
-      toast.success(poster.name + ' verified')
+      toast.success((poster.name || 'Poster') + ' is approved')
       setPosters(prev => prev.filter(p => p.id !== poster.id))
     }
     setApproving(null)
   }
 
+  // Runs only after the admin confirms in the dialog.
   async function revoke(poster) {
-    if (!window.confirm('Revoke verification for ' + poster.name + '?')) return
     setApproving(poster.id)
     const { error } = await supabase
       .from('profiles')
       .update({ verified: false, verified_at: null })
       .eq('id', poster.id)
     if (error) {
-      toast.error(error.message || 'Could not revoke')
+      toast.error(error.message || 'Could not revoke. Try again.')
     } else {
       toast.success('Verification revoked')
       setPosters(prev => prev.filter(p => p.id !== poster.id))
     }
     setApproving(null)
+    setRevoking(null)
   }
 
   if (!profile?.is_admin) {
     return (
-      <div className="center" style={{ height: '100dvh', flexDirection: 'column', gap: '16px' }}>
-        <p style={{ color: 'var(--warm-gray)' }}>Not authorized.</p>
-        <button className="btn-primary" onClick={() => navigate('/')}>Go home</button>
+      <div className="ad-page">
+        <PageHeader title="Admin" />
+        <div className="ad-gate">
+          <EmptyState icon={Lock} tone="quiet" title="This page is for Cuna admins"
+            text="Your account does not have admin access. If you think it should, write to hello@hellocuna.com.">
+            <Button onClick={() => navigate('/')}>Go home</Button>
+          </EmptyState>
+        </div>
       </div>
     )
   }
 
-  const Row = ({ label, value }) => (
-    <div style={{ display: 'flex', gap: '12px', fontSize: '13px', padding: '4px 0' }}>
-      <span style={{ color: 'var(--warm-gray)', minWidth: '110px', flexShrink: 0 }}>{label}</span>
-      <span style={{ fontWeight: 500 }}>{value || '—'}</span>
-    </div>
-  )
+  const tabs = [
+    { id: 'pending', label: 'Pending' },
+    { id: 'verified', label: 'Verified' },
+    { id: 'reports', label: 'Reports' },
+    { id: 'flags', label: 'Flags' },
+    ...(MESSAGING_ON ? [{ id: 'messages', label: 'Messages' }] : []),
+    ...(PHONE_ON ? [{ id: 'phone', label: 'Phone' }] : []),
+    // SLOT: the "Outside agents" tab goes here, with its panel in the
+    // switch below (search for the second SLOT comment):
+    //   { id: 'outside', label: 'Outside agents' },
+    ...(aiFeature('admin') ? [{ id: 'ai', label: 'AI' }] : []),
+  ]
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '100px' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
-        padding: '16px 24px', position: 'sticky', top: 0, zIndex: 50,
-        display: 'flex', alignItems: 'center', gap: '16px',
-      }}>
-        <button onClick={() => navigate('/')} style={{
-          background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex',
-        }}>
-          <ChevronLeft size={24} />
-        </button>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600 }}>
-          Agent verification
-        </h1>
-      </div>
+    <div className="ad-page">
+      <PageHeader title="Admin" subtitle="Posters, reports and usage" />
 
-      <div style={{ maxWidth: '640px', margin: '0 auto', padding: '24px' }}>
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-          {[['pending', 'Pending'], ['verified', 'Verified'], ['reports', 'Reports'], ['flags', 'Flags'], ...(MESSAGING_ON ? [['messages', 'Messages']] : []), ...(PHONE_ON ? [['phone', 'Phone']] : []), ...(aiFeature('admin') ? [['ai', 'AI']] : [])].map(([id, label]) => (
-            <button
-              key={id}
-              onClick={() => setTab(id)}
-              style={{
-                padding: '8px 16px', borderRadius: '20px', fontSize: '13px', fontWeight: 500,
-                background: tab === id ? 'var(--terracotta)' : 'var(--white)',
-                color: tab === id ? 'white' : 'var(--warm-gray)',
-                border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      <div className="ad-body">
+        <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
-        {tab === 'reports' ? <AdminReports /> : tab === 'messages' ? <AdminMessageReports /> : tab === 'flags' ? <AdminFlags /> : tab === 'ai' ? <AdminAi /> : tab === 'phone' ? <AdminPhone /> : (<>
-        <button
-          onClick={() => window.open('https://dos.ny.gov/licensing/eaccessny.html', '_blank')}
-          style={{
-            background: 'none', border: 'none', cursor: 'pointer', padding: 0,
-            display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '20px',
-            fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)',
-          }}
-        >
-          Open NY DOS license search
-          <ExternalLink size={13} />
-        </button>
-
-        {loading ? (
-          <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
-        ) : posters.length === 0 ? (
-          tab === 'pending'
-            ? <EmptyState icon={CheckCircle2} tone="good" text="No posters waiting for review." />
-            : <EmptyState icon={ClipboardList} tone="quiet" text="No verified posters yet." />
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            {posters.map(p => (
-              <div key={p.id} className="card" style={{ padding: '20px' }}>
-                <div style={{ marginBottom: '12px' }}>
-                  <div style={{ fontWeight: 600, fontSize: '16px' }}>{p.name}</div>
-                  <div style={{ fontSize: '13px', color: 'var(--terracotta)' }}>{p.email}</div>
+        <div role="tabpanel" id="ad-panel" aria-labelledby={`ad-tab-${tab}`}>
+          {tab === 'reports' ? <AdminReports />
+            : tab === 'messages' ? <AdminMessageReports />
+            : tab === 'flags' ? <AdminFlags />
+            : tab === 'ai' ? <AdminAi />
+            : tab === 'phone' ? <AdminPhone />
+            // SLOT: the "Outside agents" panel goes here:
+            //   : tab === 'outside' ? <AdminOutside />
+            : (
+              <div className="ad-panel">
+                <div className="ad-toolbar">
+                  <p className="ad-note">
+                    {tab === 'pending'
+                      ? 'Posters waiting for a person to check them. Look at the license and the checks, then approve. Nothing is approved automatically.'
+                      : 'Posters you have approved. They can publish listings.'}
+                  </p>
+                  <a className="btn-text btn-sm" href={DOS_SEARCH} target="_blank" rel="noopener noreferrer">
+                    Open NY DOS license search <ExternalLink size={15} aria-hidden="true" />
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
                 </div>
 
-                <div style={{ borderTop: '1px solid var(--sand-dark)', paddingTop: '12px', marginBottom: '16px' }}>
-                  <Row label="Phone" value={p.phone} />
-                  <Row label="Licensed name" value={p.license_name} />
-                  <Row label="License no." value={p.license_number} />
-                  <Row label="License type" value={p.license_type} />
-                  <Row label="Brokerage" value={p.brokerage_name} />
-                  <Row label="Signed up" value={p.created_at ? new Date(p.created_at).toLocaleDateString() : null} />
-                </div>
-
-                <VerificationChecks poster={p} />
-
-                {tab === 'pending' ? (
-                  <button
-                    className="btn-primary w-full"
-                    onClick={() => approve(p)}
-                    disabled={approving === p.id}
-                    style={{
-                      opacity: approving === p.id ? 0.7 : 1,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                    }}
-                  >
-                    <Check size={16} />
-                    {approving === p.id ? 'Approving...' : 'Approve agent'}
-                  </button>
+                {loading || loadedTab !== tab ? (
+                  <PanelLoading />
+                ) : loadFailed ? (
+                  <PanelError what="the posters" onRetry={fetchPosters} />
+                ) : posters.length === 0 ? (
+                  tab === 'pending'
+                    ? <EmptyState icon={CheckCircle2} tone="good" title="No posters waiting for review" text="You are all caught up. New sign-ups from agents and owners show here.">
+                        <Button variant="secondary" onClick={() => setTab('verified')}>See verified posters</Button>
+                      </EmptyState>
+                    : <EmptyState icon={ClipboardList} tone="quiet" title="No verified posters yet" text="A poster shows here once you approve them.">
+                        <Button variant="secondary" onClick={() => setTab('pending')}>See who is waiting</Button>
+                      </EmptyState>
                 ) : (
-                  <button
-                    onClick={() => revoke(p)}
-                    disabled={approving === p.id}
-                    style={{
-                      width: '100%', padding: '12px', background: 'rgba(229,62,62,0.12)',
-                      border: 'none', borderRadius: '12px', cursor: 'pointer',
-                      fontWeight: 600, fontSize: '13px', color: '#e53e3e',
-                    }}
-                  >
-                    {approving === p.id ? 'Working...' : 'Revoke verification'}
-                  </button>
+                  <div className="ad-grid">
+                    {posters.map(p => (
+                      <Card key={p.id} padding="sm" className="ad-card">
+                        <div className="ad-card-head">
+                          <div>
+                            <h2 className="ad-card-title">{p.name || 'No name given'}</h2>
+                            <div className="ad-card-sub">{p.email}</div>
+                            <div className="ad-badges">
+                              {tab === 'pending' ? <Badge tone="warning">Waiting for review</Badge> : <Badge tone="success">Verified</Badge>}
+                              {p.license_type === 'owner' && <Badge>Owner</Badge>}
+                            </div>
+                          </div>
+                        </div>
+
+                        <dl className="ad-facts">
+                          <Fact label="Brokerage">{p.brokerage_name}</Fact>
+                          <Fact label="Licensed name">{p.license_name}</Fact>
+                          <Fact label="License no.">{p.license_number}</Fact>
+                          <Fact label="License type">{p.license_type}</Fact>
+                          <Fact label="Phone">{p.phone}</Fact>
+                          <Fact label="Signed up">{p.created_at ? new Date(p.created_at).toLocaleDateString() : null}</Fact>
+                        </dl>
+
+                        {/* The email-domain line and the on-demand public-record checks. Information only. */}
+                        <VerificationChecks poster={p} />
+
+                        {tab === 'pending' ? (
+                          <Button block icon={Check} loading={approving === p.id} onClick={() => approve(p)}>
+                            {approving === p.id ? 'Approving' : 'Approve'}<span className="sr-only"> {p.name}</span>
+                          </Button>
+                        ) : (
+                          <Button block variant="danger" quiet disabled={approving === p.id} onClick={() => setRevoking(p)}>
+                            Revoke verification<span className="sr-only"> for {p.name}</span>
+                          </Button>
+                        )}
+                      </Card>
+                    ))}
+                  </div>
                 )}
               </div>
-            ))}
-          </div>
-        )}
-        </>)}
+            )}
+        </div>
       </div>
 
-      <BottomNav />
+      <ConfirmDialog
+        open={!!revoking}
+        title={`Revoke verification for ${revoking?.name || 'this poster'}?`}
+        message="They will not be able to publish listings until you approve them again. You can approve them again from the Pending tab."
+        confirmLabel="Revoke verification"
+        loading={!!revoking && approving === revoking.id}
+        onConfirm={() => revoke(revoking)}
+        onCancel={() => setRevoking(null)}
+      />
     </div>
   )
 }

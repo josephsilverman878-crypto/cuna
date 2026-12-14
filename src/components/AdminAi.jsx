@@ -3,6 +3,10 @@ import toast from 'react-hot-toast'
 import { adminAiCosts, adminAiDays, loadUsage, aiHealth, aiRequest, aiFeature } from '../lib/ai'
 import AiLabel from './AiLabel'
 import AdminWriteups from './AdminWriteups'
+import { Button, Card, Segmented, EmptyState, TileGridSkeleton } from './ui'
+import { PanelError } from './AdminReports'
+import { usd, dayLabel, Stat, StatTable } from './AdminPhone'
+import { MessageCircle } from 'lucide-react'
 
 // /admin → AI: how much Cuna's assistant is used and what it costs.
 // Reads aggregates only (admin_ai_costs and admin_ai_days,
@@ -29,16 +33,6 @@ const FEATURE_LABELS = {
   chat: 'Ask Cuna (chat)',
 }
 
-function usd(n) {
-  const v = Number(n) || 0
-  return '$' + (v >= 100 ? v.toFixed(0) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3))
-}
-
-function dayLabel(iso) {
-  const [y, m, d] = String(iso).split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
 function sum(rows, key) {
   return rows.reduce((t, r) => t + (Number(r[key]) || 0), 0)
 }
@@ -59,18 +53,14 @@ function groupBy(rows, key) {
   }))
 }
 
-const card = {
-  background: 'var(--white)', borderRadius: 'var(--radius-sm)', padding: '14px 16px', boxShadow: 'var(--shadow-sm)',
-}
-const th = { textAlign: 'right', fontSize: '11px', fontWeight: 600, color: 'var(--warm-gray)', padding: '6px 0 6px 6px', whiteSpace: 'nowrap' }
-const td = { textAlign: 'right', fontSize: '13px', padding: '8px 0 8px 6px', borderTop: '1px solid var(--sand-dark)', whiteSpace: 'nowrap' }
-
 export default function AdminAi() {
   const [days, setDays] = useState(14)
   const [rows, setRows] = useState(null)
   const [dayRows, setDayRows] = useState([])
   const [status, setStatus] = useState(null)   // { allowance, spent_today, paused, store }
   const [missing, setMissing] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [health, setHealth] = useState(null)
   const [checking, setChecking] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -79,6 +69,7 @@ export default function AdminAi() {
   useEffect(() => {
     let cancelled = false
     setRows(null)
+    setFailed(false)
     ;(async () => {
       // Today's allowances and total come from the server (they are env
       // settings); the database then counts who reached 100% of theirs.
@@ -95,7 +86,7 @@ export default function AdminAi() {
         // PGRST202 / 42883: the functions are not in the database yet.
         const notApplied = error.code === 'PGRST202' || error.code === '42883'
         setMissing(notApplied)
-        if (!notApplied) { console.error('AI usage failed:', error); toast.error('Could not load AI usage') }
+        if (!notApplied) { console.error('AI usage failed:', error); setFailed(true) }
       } else {
         setMissing(false)
       }
@@ -103,7 +94,7 @@ export default function AdminAi() {
       setDayRows(perDay.data || [])
     })()
     return () => { cancelled = true }
-  }, [days])
+  }, [days, attempt])
 
   const totals = useMemo(() => {
     const r = rows || []
@@ -138,55 +129,51 @@ export default function AdminAi() {
     const r = await aiRequest('selftest')
     setTesting(false)
     setTest(r)
-    if (r.ok) toast.success('The assistant answered')
+    if (r.ok) toast.success('Cuna answered')
   }
 
-  const pill = (on) => ({
-    padding: '8px 16px', borderRadius: '20px', fontSize: '13px', fontWeight: 500,
-    background: on ? 'var(--terracotta)' : 'var(--white)', color: on ? 'white' : 'var(--warm-gray)',
-    border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
-  })
   const line = (label, value, good) => (
-    <div key={label} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '13px', padding: '6px 0', borderTop: '1px solid var(--sand-dark)' }}>
-      <span style={{ color: 'var(--warm-gray)' }}>{label}</span>
-      <span style={{ fontWeight: 600, textAlign: 'right', color: good === false ? 'var(--terracotta-dark)' : 'var(--charcoal)' }}>{value}</span>
+    <div key={label} className="ad-line">
+      <dt>{label}</dt>
+      <dd className={good === false ? 'is-bad' : undefined}>{value}</dd>
     </div>
   )
+  const at100 = (d) => (Number(d.users_at_limit) || 0) + (Number(d.visitors_at_limit) || 0)
 
   return (
-    <div>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-        {[7, 14, 30].map(d => (
-          <button key={d} onClick={() => setDays(d)} style={pill(days === d)}>{d} days</button>
-        ))}
+    <div className="ad-panel">
+      <div className="ad-toolbar">
+        <Segmented label="How many days to show" value={days} onChange={setDays}
+          options={[7, 14, 30].map(d => ({ value: d, label: `${d} days` }))} />
       </div>
-      <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '16px' }}>
+      <p className="ad-note">
         Counts, tokens and a cost estimate only. This usage record never holds what people type or what Cuna answers. A signed-in person's saved Ask Cuna chats belong to them and are not shown on any admin page. Days are New York days. The cost is an estimate from the published token and web-search prices; the provider's invoice is the real figure. Dollar amounts appear on this page only: everyone else sees a percentage of their daily allowance.
       </p>
 
       {rows === null ? (
-        <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
+        <TileGridSkeleton count={6} />
       ) : missing ? (
-        <div style={{ ...card, fontSize: '13px', lineHeight: 1.5 }}>
-          The usage-allowance functions are not in the database yet. Run <strong>50-ai-allowance.sql</strong> in the Supabase SQL editor, then reload this page.
-        </div>
+        <Card padding="sm">
+          <p className="ad-note">
+            The usage-allowance functions are not in the database yet. Run <strong>50-ai-allowance.sql</strong> in the Supabase SQL editor, then reload this page.
+          </p>
+        </Card>
+      ) : failed ? (
+        <PanelError what="the AI usage numbers" onRetry={() => setAttempt(n => n + 1)} />
       ) : (
         <>
           {status && (
-            <div style={{ ...card, marginBottom: '16px', border: status.paused ? '1px solid var(--terracotta)' : 'none' }}>
-              <div style={{ fontSize: '11px', color: 'var(--warm-gray)', marginBottom: '4px' }}>Today (New York day)</div>
-              <div style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, lineHeight: 1.2 }}>
-                {usd(status.spent_today)} of the {usd(status.allowance.global)} daily cap
-              </div>
-              <p style={{ fontSize: '12px', lineHeight: 1.5, margin: '6px 0 0', color: status.paused ? 'var(--terracotta-dark)' : 'var(--warm-gray)', fontWeight: status.paused ? 600 : 400 }}>
+            <Card padding="sm" className={'ad-section' + (status.paused ? ' ad-alert' : '')} role="status">
+              <Stat big label="Today (New York day)" value={`${usd(status.spent_today)} of the ${usd(status.allowance.global)} daily cap`} />
+              <p className="ad-quiet">
                 {status.paused
-                  ? 'Paused: the daily cap was reached. The assistant is off for everyone until midnight New York time.'
+                  ? <strong className="ad-alert-text">Paused: the daily cap was reached. Cuna's AI is off for everyone until midnight New York time.</strong>
                   : `Running. Each signed-in user may use ${usd(status.allowance.user)} a day, each logged-out visitor ${usd(status.allowance.visitor)}.`}
                 {status.store !== 'service' ? ' This deployment counts in memory only (no service key), so the tables below stay empty.' : ''}
               </p>
-            </div>
+            </Card>
           )}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+          <div className="ad-stats">
             {[
               ['Estimated cost', usd(totals.cost)],
               ['Of which web search', `${usd(totals.searchCost)} (${totals.searches} ${totals.searches === 1 ? 'search' : 'searches'})`],
@@ -195,141 +182,92 @@ export default function AdminAi() {
               ['Requests', totals.requests.toLocaleString('en-US')],
               ['Fair-housing regenerations', `${totals.regen}${totals.fallbacks ? ` (${totals.fallbacks} fell back)` : ''}`],
             ].map(([label, value]) => (
-              <div key={label} style={card}>
-                <div style={{ fontSize: '11px', color: 'var(--warm-gray)', marginBottom: '4px' }}>{label}</div>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 600, lineHeight: 1.2 }}>{value}</div>
-              </div>
+              <Card key={label} padding="sm"><Stat label={label} value={value} /></Card>
             ))}
           </div>
           {(totals.limited > 0 || totals.errors > 0 || totals.pausedDays > 0) && (
-            <p style={{ fontSize: '12px', color: 'var(--warm-gray)', marginBottom: '16px' }}>
+            <p className="ad-quiet">
               {totals.limited} turned away at an allowance or the cap · {totals.errors} failed{totals.pausedDays > 0 ? ` · the daily cap was reached on ${totals.pausedDays} ${totals.pausedDays === 1 ? 'day' : 'days'}` : ''}
             </p>
           )}
 
           {rows.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--warm-gray)', fontSize: '14px' }}>
-              No assistant requests in the last {days} days.
-            </div>
+            <EmptyState icon={MessageCircle} tone="quiet" title={`No AI requests in the last ${days} days`}
+              text="Numbers show here once someone uses Ask Cuna. You can run the health check below to make sure it is ready.">
+              {days < 30 && <Button variant="secondary" onClick={() => setDays(30)}>Look back 30 days</Button>}
+            </EmptyState>
           ) : (
             <>
-              <div style={{ ...card, marginBottom: '16px', overflowX: 'auto' }}>
-                <h2 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '4px' }}>Cost by feature</h2>
-                <p style={{ fontSize: '11px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '4px' }}>
+              <Card padding="sm" className="ad-section">
+                <h2 className="ad-section-title">Cost by feature</h2>
+                <p className="ad-note">
                   Asked = requests. Cached = answered from a stored answer: no model call, no cost, and the person's usage bar does not move. Redone = rewritten after the fair-housing check. Search = the web-search part of the cost. Cost is an estimate and includes the search part.
                 </p>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr>
-                      <th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Feature</th>
-                      <th style={th}>Asked</th>
-                      <th style={th}>Cached</th>
-                      <th style={th} title="Fair-housing regenerations">Redone</th>
-                      <th style={th}>Search</th>
-                      <th style={th}>Cost</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {byFeature.map(f => (
-                      <tr key={f.key}>
-                        <td style={{ ...td, textAlign: 'left', paddingLeft: 0, whiteSpace: 'normal' }}>{FEATURE_LABELS[f.key] || f.key}</td>
-                        <td style={td}>{f.requests}</td>
-                        <td style={td}>{f.cache_hits}</td>
-                        <td style={td}>{f.fh_regenerations}</td>
-                        <td style={td}>{f.search_cost_usd > 0 ? usd(f.search_cost_usd) : '—'}</td>
-                        <td style={td}>{usd(f.cost_usd)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div style={{ ...card, marginBottom: '16px', overflowX: 'auto' }}>
-                <h2 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '4px' }}>Ask Cuna (chat) by day</h2>
-                <p style={{ fontSize: '11px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '4px' }}>
+                <StatTable caption="Cost by feature" rows={byFeature} rowKey={f => f.key} columns={[
+                  { label: 'Feature', cell: f => FEATURE_LABELS[f.key] || f.key },
+                  { label: 'Asked', cell: f => f.requests },
+                  { label: 'Cached', cell: f => f.cache_hits },
+                  { label: 'Redone', title: 'Fair-housing regenerations', cell: f => f.fh_regenerations },
+                  { label: 'Search', cell: f => f.search_cost_usd > 0 ? usd(f.search_cost_usd) : 'None' },
+                  { label: 'Cost', cell: f => usd(f.cost_usd) },
+                ]} />
+              </Card>
+              <Card padding="sm" className="ad-section">
+                <h2 className="ad-section-title">Ask Cuna (chat) by day</h2>
+                <p className="ad-note">
                   Messages = chat messages answered. Searches = web searches the chat ran. At 100% = people whose day reached their whole AI allowance (all features together). Only counts and costs are kept: this page never shows what anyone typed or what Cuna answered.
                 </p>
                 {chatDays.length === 0 ? (
-                  <p style={{ fontSize: '13px', color: 'var(--warm-gray)', padding: '8px 0' }}>No chat messages in the last {days} days.</p>
+                  <p className="ad-quiet">No chat messages in the last {days} days.</p>
                 ) : (
-                  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead>
-                      <tr>
-                        <th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Day</th>
-                        <th style={th}>Messages</th>
-                        <th style={th}>Searches</th>
-                        <th style={th}>At 100%</th>
-                        <th style={th}>Per message</th>
-                        <th style={th}>Cost</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {chatDays.map(d => (
-                        <tr key={d.day}>
-                          <td style={{ ...td, textAlign: 'left', paddingLeft: 0 }}>{dayLabel(d.day)}</td>
-                          <td style={td}>{d.requests}</td>
-                          <td style={td}>{d.web_searches || 0}</td>
-                          <td style={td}>{d.at100}</td>
-                          <td style={td}>{d.requests > 0 ? usd(d.cost_usd / d.requests) : '—'}</td>
-                          <td style={td}>{usd(d.cost_usd)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <StatTable caption="Ask Cuna chat by day" rows={chatDays} rowKey={d => d.day} columns={[
+                    { label: 'Day', cell: d => dayLabel(d.day) },
+                    { label: 'Messages', cell: d => d.requests },
+                    { label: 'Searches', cell: d => d.web_searches || 0 },
+                    { label: 'At 100%', cell: d => d.at100 },
+                    { label: 'Per message', cell: d => d.requests > 0 ? usd(d.cost_usd / d.requests) : 'None' },
+                    { label: 'Cost', cell: d => usd(d.cost_usd) },
+                  ]} />
                 )}
-              </div>
-              <div style={{ ...card, marginBottom: '16px', overflowX: 'auto' }}>
-                <h2 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '4px' }}>Cost by day</h2>
-                <p style={{ fontSize: '11px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '4px' }}>
+              </Card>
+              <Card padding="sm" className="ad-section">
+                <h2 className="ad-section-title">Cost by day</h2>
+                <p className="ad-note">
                   At 100% = people whose day reached their whole allowance (signed in + visitors).
                 </p>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr>
-                      <th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Day</th>
-                      <th style={th}>Asked</th>
-                      <th style={th}>Cached</th>
-                      <th style={th}>At 100%</th>
-                      <th style={th}>Search</th>
-                      <th style={th}>Cost</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {dayRows.map(d => (
-                      <tr key={d.day}>
-                        <td style={{ ...td, textAlign: 'left', paddingLeft: 0 }}>{dayLabel(d.day)}{d.paused ? ' (cap reached)' : ''}</td>
-                        <td style={td}>{d.requests}</td>
-                        <td style={td}>{d.cache_hits}</td>
-                        <td style={td}>{(Number(d.users_at_limit) || 0) + (Number(d.visitors_at_limit) || 0)}</td>
-                        <td style={td}>{Number(d.search_cost_usd) > 0 ? usd(d.search_cost_usd) : '—'}</td>
-                        <td style={td}>{usd(d.cost_usd)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                <StatTable caption="Cost by day" rows={dayRows} rowKey={d => d.day} columns={[
+                  { label: 'Day', cell: d => dayLabel(d.day) + (d.paused ? ' (cap reached)' : '') },
+                  { label: 'Asked', cell: d => d.requests },
+                  { label: 'Cached', cell: d => d.cache_hits },
+                  { label: 'At 100%', cell: at100 },
+                  { label: 'Search', cell: d => Number(d.search_cost_usd) > 0 ? usd(d.search_cost_usd) : 'None' },
+                  { label: 'Cost', cell: d => usd(d.cost_usd) },
+                ]} />
+              </Card>
             </>
           )}
         </>
       )}
 
-      <div style={{ ...card, marginTop: '16px' }}>
-        <h2 style={{ fontSize: '14px', fontWeight: 600, marginBottom: '6px' }}>Health check</h2>
-        <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '12px' }}>
+      <Card padding="sm" className="ad-section">
+        <h2 className="ad-section-title">Health check</h2>
+        <p className="ad-note">
           Confirms the model key works and the tables are reachable. The key is never shown. The check itself costs nothing; the test question costs a fraction of a cent of your own daily allowance.
         </p>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: health ? '12px' : 0 }}>
-          <button className="btn btn-primary" onClick={runHealth} disabled={checking} style={{ padding: '10px 16px', fontSize: '13px' }}>
-            {checking ? 'Checking…' : 'Run health check'}
-          </button>
+        <div className="ad-buttons">
+          <Button variant="secondary" loading={checking} onClick={runHealth}>
+            {checking ? 'Checking' : 'Run health check'}
+          </Button>
           {health?.ok && health.ai_enabled && (
-            <button className="btn btn-secondary" onClick={runTest} disabled={testing} style={{ padding: '10px 16px', fontSize: '13px' }}>
-              {testing ? 'Asking…' : 'Ask a test question'}
-            </button>
+            <Button variant="text" loading={testing} onClick={runTest}>
+              {testing ? 'Asking' : 'Ask a test question'}
+            </Button>
           )}
         </div>
         {health && (
-          <div>
-            {line('Assistant switched on (server)', health.ai_enabled ? 'Yes' : 'No', health.ai_enabled)}
+          <div role="status">
+          <dl className="ad-lines">
+            {line('AI switched on (server)', health.ai_enabled ? 'Yes' : 'No', health.ai_enabled)}
             {'key' in health ? (
               <>
                 {line('Model key', health.key === 'present' ? 'Works' : health.key === 'rejected' ? 'Rejected by the provider' : 'Missing', health.key === 'present')}
@@ -337,30 +275,31 @@ export default function AdminAi() {
                 {line('Allowance, cache and usage log', health.store === 'service' ? (health.store_tables === 'ok' ? 'Working' : health.store_tables) : health.store === 'memory' ? 'In memory only (no service key on this deployment)' : 'Missing service key', health.store === 'service' && health.store_tables === 'ok')}
                 {health.allowance && line('Daily allowance', `${usd(health.allowance.user)} signed in · ${usd(health.allowance.visitor)} visitor · ${usd(health.allowance.global)} cap for everyone`)}
                 {line('Web search', health.web_search ? 'On' : 'Off')}
-                {line('Assistant actions', health.actions ? 'On' : 'Off')}
+                {line('Actions after a Confirm tap', health.actions ? 'On' : 'Off')}
                 {line('Deployment', health.environment)}
               </>
             ) : (
-              line('Details', health.error === 'unreachable' ? 'The check could not be reached' : 'Sign in as an admin to see them', false)
+              line('Details', health.error === 'unreachable' ? 'The check could not be reached. Try again in a moment.' : 'Sign in as an admin to see them', false)
             )}
+          </dl>
           </div>
         )}
         {test && (
-          <div style={{ marginTop: '12px', fontSize: '13px', lineHeight: 1.5 }}>
+          <div className="ad-result" role="status">
             {test.ok ? (
               <>
                 <div><strong>Answer:</strong> {test.output?.count} stations; first is {test.output?.first || 'none'}.</div>
-                <div style={{ color: 'var(--warm-gray)' }}>{test.output?.note}</div>
-                {test.fallback && <div style={{ color: 'var(--terracotta-dark)' }}>The neutral fallback was used.</div>}
+                <div className="ad-quiet">{test.output?.note}</div>
+                {test.fallback && <div className="is-bad">The neutral fallback was used.</div>}
               </>
             ) : (
-              <div style={{ color: 'var(--terracotta-dark)' }}>{test.message || 'The test question failed.'}</div>
+              <div className="is-bad">{test.message || 'The test question failed. Try again in a moment.'}</div>
             )}
           </div>
         )}
-      </div>
+      </Card>
       {aiFeature('writeup') && <AdminWriteups />}
-      <AiLabel style={{ marginTop: '16px' }} />
+      <AiLabel />
     </div>
   )
 }
