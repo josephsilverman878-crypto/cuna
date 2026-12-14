@@ -1,28 +1,82 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import toast from 'react-hot-toast'
-import { X, CalendarCheck } from 'lucide-react'
+import { AlertCircle, CalendarCheck, Check, CheckCircle2, EyeOff, Mail, MessageCircle } from 'lucide-react'
 import { APPLICATIONS_ENABLED, getMyApplication, snapshotOf } from '../lib/applications'
-import { IconBadge } from './EmptyState'
 import { PHONE_ON, myPhone } from '../lib/phone'
 import { tourPhone } from '../lib/phoneShare'
-import { CheckCircle2 as CheckCircle2BadgeIcon } from 'lucide-react'
+import { markFirst } from '../lib/firsts'
+import { ROUTES } from '../lib/nav'
+import { Button, Celebration, Chip, Field, IconBadge, Segmented, Sheet, Toggle } from './ui'
+import '../styles/pages/contact.css'
+
+const MAX_TIMES = 3
+const TOUR_TYPES = [
+  { value: 'in_person', label: 'In person' },
+  { value: 'video', label: 'Video chat' },
+]
+
+// A failure before anything was saved, in plain words. The database's own
+// limit messages are already plain ("Too many requests in the last hour.
+// Please try again later.") and are shown as they are; a dropped connection
+// or a technical database message gets a plain sentence instead. `retry`
+// says whether pressing the button again right away can help.
+function plainError(err, what) {
+  const raw = String(err?.message || '').replace(/[.\s]+$/, '')
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) {
+    return { text: 'We could not reach Cuna. Check your connection and try again. Nothing was sent.', retry: true }
+  }
+  if (!raw || /violates|row-level|jwt|permission denied|relation|column|syntax|typeerror|pgrst|constraint|could not save/i.test(raw)) {
+    return { text: `${what} could not be sent. Nothing was sent, so you can try again.`, retry: true }
+  }
+  return { text: raw + '. Nothing was sent.', retry: !/later|wait/i.test(raw) }
+}
+
+// How a chosen time reads on its chip (the same wording the agent gets).
+function timeLabel(t) {
+  return new Date(t).toLocaleString('en-US', {
+    weekday: 'short', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit',
+  })
+}
 
 // onSent (optional) is called once, as soon as the request row is saved.
 // initialMessage (optional) starts the note box with text the person can edit.
 export default function RequestTour({ listing, onClose, onSent, initialMessage = '' }) {
   const { user, profile } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [sending, setSending] = useState(false)
+  // false: the form. 'sent': saved and emailed. 'saved': the request is saved
+  // for the agent but the email did not go out (said plainly, never as a
+  // plain success, and without a second send that would save a second row).
   const [sent, setSent] = useState(false)
+  const [error, setError] = useState(null)
+  const [party, setParty] = useState(false)
   const [tourType, setTourType] = useState('in_person')
-  const [times, setTimes] = useState([''])
-  // Parallel to `times`. True where the input holds a partial datetime that the
-  // browser reports as an empty value — see updateTime.
-  const [timeErrors, setTimeErrors] = useState([false])
+  // Times the person has added (each one a chip), and the one still in the
+  // picker. Both are datetime-local strings. A filled picker counts even if
+  // "Add" was never pressed, so nothing the person entered is dropped.
+  const [chosen, setChosen] = useState([])
+  const [draft, setDraft] = useState('')
+  // True when the picker holds a partial datetime that the browser reports
+  // as an empty value (see updateDraft).
+  const [draftBad, setDraftBad] = useState(false)
+  const draftRef = useRef(null)
+  const chipsRef = useRef(null)
+  // Set when a time is added or removed, so focus follows (see the effect).
+  const refocus = useRef(false)
+  // False once the form is gone. In Ask Cuna the card closes this form as
+  // soon as the row is saved (onSent), before the email has finished.
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  const times = [...chosen, ...(draft && !chosen.includes(draft) ? [draft] : [])].slice(0, MAX_TIMES)
   const [message, setMessage] = useState(() => String(initialMessage || '').slice(0, 500))
   const [renterProfile, setRenterProfile] = useState(null)
   const [loadingProfile, setLoadingProfile] = useState(true)
+  const [profileError, setProfileError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   // With phone verification on, a tour request carries the renter's phone
   // only when that number is verified (phone_numbers, the renter's own row).
   // undefined while loading: nothing is shared until it is known.
@@ -49,7 +103,8 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   }, [user.id])
 
   // Load the renter's privacy toggles up front so the preview below shows
-  // exactly what will be shared — the same object is used to build the payload.
+  // exactly what will be shared: the same object is used to build the payload.
+  // reloadKey only re-runs this same read when the person presses "Try again".
   useEffect(() => {
     let cancelled = false
     async function loadRenterProfile() {
@@ -61,12 +116,13 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
       if (error) console.error('Renter profile fetch failed:', error)
       if (!cancelled) {
         setRenterProfile(data || null)
+        setProfileError(Boolean(error))
         setLoadingProfile(false)
       }
     }
     loadRenterProfile()
     return () => { cancelled = true }
-  }, [user.id])
+  }, [user.id, reloadKey])
 
   // Only fields whose matching toggle is ON. Absent toggles share nothing.
   // If the profile row is missing entirely, nothing optional is shared.
@@ -99,49 +155,86 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     return range ? range.replace('_', '-') : ''
   }
 
-  // Human-readable list of the optional items being shared, for the preview.
-  const sharedLabels = []
-  if (shared.renterPhone) sharedLabels.push('Phone: ' + shared.renterPhone)
+  // The privacy summary: one row per thing, read from `shared` (the very
+  // object that goes into the payload), so the list cannot say something
+  // different from what is sent. Name and email always go. The other four
+  // follow the four switches in the profile; show_pets covers both the yes/no
+  // and the details. `why` says, in a few words, why a row stays private.
+  const rp = renterProfile
+  const off = rp ? 'Switched off in your profile' : profileError ? 'Your settings did not load' : 'Not set up in your profile'
+  let moveInText = null
   // A date-only string through new Date() is read as UTC midnight and shows
   // the previous day in New York; build the date from its parts instead.
   if (shared.moveInDate) {
     const [y, m, d] = String(shared.moveInDate).slice(0, 10).split('-').map(Number)
-    sharedLabels.push('Move-in: ' + new Date(y, m - 1, d).toLocaleDateString())
+    moveInText = new Date(y, m - 1, d).toLocaleDateString()
   }
-  if (shared.hasPets !== undefined) {
-    sharedLabels.push(shared.hasPets
-      ? 'Pets: has pets' + (shared.petDetails ? ` (${shared.petDetails})` : '')
-      : 'Pets: no pets')
-  }
-  if (shared.creditScoreRange) sharedLabels.push('Credit: ' + formatCredit(shared.creditScoreRange))
+  const privacyRows = [
+    { key: 'name', label: 'Name', on: true, value: profile?.name },
+    { key: 'email', label: 'Email', on: true, value: profile?.email },
+    {
+      key: 'phone', label: 'Phone', on: Boolean(shared.renterPhone), value: shared.renterPhone,
+      why: rp?.show_phone === true ? (phoneNote ? 'Not included yet (see below)' : 'No number saved') : off,
+    },
+    {
+      key: 'move_in', label: 'Move-in date', on: Boolean(shared.moveInDate), value: moveInText,
+      why: rp?.show_move_in === true ? 'No date saved' : off,
+    },
+    {
+      key: 'pets', label: 'Pets', on: shared.hasPets !== undefined,
+      value: shared.hasPets ? 'Has pets' + (shared.petDetails ? ` (${shared.petDetails})` : '') : 'No pets',
+      why: off,
+    },
+    {
+      key: 'credit', label: 'Credit score range', on: Boolean(shared.creditScoreRange), value: formatCredit(shared.creditScoreRange),
+      why: rp?.show_credit === true ? 'No range saved' : off,
+    },
+  ]
+  const sharedRows = privacyRows.filter(r => r.on)
+  const privateRows = privacyRows.filter(r => !r.on)
 
-  // badInput is read EAGERLY here. It previously sat inside the setTimeErrors
-  // updater, which React defers to render time — and ValidityState is a live
-  // object, so that read happened after the event rather than during it.
-  function updateTime(i, e) {
+  // badInput is read EAGERLY here, during the event: ValidityState is a live
+  // object, so reading it later (inside a state updater) reads a later state.
+  function updateDraft(e) {
     const el = e.target
     const value = el.value
     const bad = el.validity?.badInput === true
-    setTimes(prev => prev.map((t, idx) => idx === i ? value : t))
-    setTimeErrors(prev => prev.map((b, idx) => idx === i ? bad : b))
+    setDraft(value)
+    setDraftBad(bad)
   }
 
   function addTime() {
-    if (times.length >= 3) return
-    setTimes(prev => [...prev, ''])
-    setTimeErrors(prev => [...prev, false])
+    if (!draft || draftBad || chosen.length >= MAX_TIMES) return
+    if (!chosen.includes(draft)) setChosen(prev => [...prev, draft])
+    setDraft('')
+    refocus.current = true
   }
 
-  function removeTime(i) {
-    setTimes(prev => prev.filter((_, idx) => idx !== i))
-    setTimeErrors(prev => prev.filter((_, idx) => idx !== i))
+  function removeTime(t) {
+    refocus.current = true
+    setChosen(prev => prev.filter(x => x !== t))
   }
+
+  // Adding the third time takes the picker away, and removing a time takes
+  // away the button that was pressed. Either way the keyboard would be left
+  // on nothing, so move it: to the picker when there is one, otherwise to
+  // the last chosen time.
+  useEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    if (draftRef.current) draftRef.current.focus()
+    else {
+      const xs = chipsRef.current?.querySelectorAll('.chip-x')
+      xs?.[xs.length - 1]?.focus()
+    }
+  }, [chosen])
 
   async function submit() {
+    setError(null)
     // Refuse to send rather than quietly dropping a half-entered time and
-    // telling the agent no times were offered.
-    if (timeErrors.some(Boolean)) {
-      toast.error('One of your preferred times is incomplete')
+    // telling the agent no times were offered. The message shows on the field.
+    if (draftBad) {
+      draftRef.current?.focus()
       return
     }
     // Last line of defence. The callers disable their buttons when poster
@@ -149,10 +242,13 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     // it refuses here too rather than sending a payload api/send-inquiry.js
     // will reject with a 400 after the renter has filled the form.
     if (!listing?.profiles?.email) {
-      toast.error('This listing is no longer accepting tour requests')
+      setError({ text: 'This listing is no longer accepting tour requests.', retry: false })
       return
     }
 
+    // Set once the row is in. From then on a failure is an email failure:
+    // the request exists, so the form must not invite a second send.
+    let saved = false
     setSending(true)
     try {
       const cleanTimes = times
@@ -211,6 +307,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
         .from('inquiries').insert(insertPayload)
       if (dbError) throw new Error(dbError.message || 'Could not save your request')
       // The request now exists for the agent, whatever happens to the email.
+      saved = true
       onSent?.(listing)
 
       const resp = await fetch('/api/send-inquiry', {
@@ -220,192 +317,195 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
       })
       if (!resp.ok) throw new Error('Your request was saved for the agent, but the email could not be sent')
 
-      setSent(true)
+      setSent('sent')
+      // The first tour request ever gets one small celebration. Only while
+      // this form is still on screen: marking it after the form has closed
+      // would use up the one celebration with nothing shown.
+      if (mounted.current && markFirst(user.id, 'first_tour')) setParty(true)
     } catch (err) {
       console.error('Tour request failed:', err)
-      toast.error(err.message || 'Could not send request')
+      if (saved) setSent('saved')
+      else {
+        // Nothing was saved and no email left, so sending again is safe.
+        setError(plainError(err, 'Your request'))
+      }
     } finally {
       setSending(false)
     }
   }
 
-  return (
-    <div
-      onClick={onClose}
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        zIndex: 300, padding: '24px',
-      }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{
-          background: 'var(--white)', borderRadius: '24px',
-          width: '100%', maxWidth: '440px', maxHeight: '85dvh', overflowY: 'auto',
-          padding: '24px',
-        }}
-      >
-        {sent ? (
-          <div style={{ textAlign: 'center', padding: '20px 0' }}>
-            <IconBadge icon={CheckCircle2BadgeIcon} tone="good" style={{ marginBottom: '12px' }} />
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', marginBottom: '10px' }}>
-              Request sent
-            </h2>
-            <p style={{ fontSize: '14px', color: 'var(--warm-gray)', lineHeight: 1.6, marginBottom: '20px' }}>
-              Your tour request for {listing.address} is on its way.
-              Look for a confirmation email — the agent will reply to you directly.
+  const sale = listing.listing_type === 'sale'
+  const priceText = listing.price ? `$${Number(listing.price).toLocaleString()}${sale ? '' : '/mo'}` : ''
+  const docCount = (application?.documents || []).length
+  const onSavedPage = location.pathname === ROUTES.saved
+  const checking = loadingProfile || phoneRow === undefined
+
+  if (sent) {
+    const emailed = sent === 'sent'
+    return (
+      <>
+        <Sheet
+          open onClose={onClose} title={emailed ? 'Request sent' : 'Request saved'} hideTitle
+          footer={(
+            <div className="ct-foot">
+              <div className="ct-foot-row">
+                {!onSavedPage && (
+                  <Button variant="secondary" onClick={() => { onClose?.(); navigate(ROUTES.saved) }}>See saved homes</Button>
+                )}
+                <Button data-autofocus onClick={onClose}>Done</Button>
+              </div>
+            </div>
+          )}
+        >
+          <div className="ct-done" role="status">
+            <IconBadge icon={emailed ? CheckCircle2 : AlertCircle} tone={emailed ? 'good' : 'warm'} />
+            <p className="ct-done-title">{emailed ? 'Request sent' : 'Request saved, email not sent'}</p>
+            <p className="ct-done-text">
+              {emailed
+                ? `Your tour request for ${listing.address} is on its way to the agent.`
+                : `Your tour request for ${listing.address} is saved and the agent can see it on Cuna, but the email to them did not go out. You do not need to send it again.`}
             </p>
-            <button className="btn-primary w-full" onClick={onClose}>Done</button>
+            <ul className="ct-next">
+              {emailed && <li><Mail size={15} aria-hidden="true" /><span>A copy is on its way to {profile?.email || 'your email'}.</span></li>}
+              <li><MessageCircle size={15} aria-hidden="true" /><span>The agent replies to you directly by email{shared.renterPhone ? ' or phone' : ''}.</span></li>
+              <li><CalendarCheck size={15} aria-hidden="true" /><span>Nothing is booked until the two of you agree on a time.</span></li>
+            </ul>
           </div>
-        ) : (
-          <>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4px' }}>
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, margin: 0 }}>
-                Request a tour
-              </h2>
-              <button onClick={onClose} style={{
-                background: 'var(--sand)', border: 'none', borderRadius: '50%',
-                width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                cursor: 'pointer', flexShrink: 0,
-              }}>
-                <X size={16} />
-              </button>
-            </div>
-            <p style={{ fontSize: '13px', color: 'var(--warm-gray)', marginBottom: '20px' }}>
-              {listing.address} · ${listing.price?.toLocaleString()}/mo
+        </Sheet>
+        <Celebration active={party} onDone={() => setParty(false)} />
+      </>
+    )
+  }
+
+  return (
+    <Sheet
+      open onClose={onClose} title="Request a tour" dismissable={!sending}
+      footer={(
+        <div className="ct-foot">
+          {error && (
+            <p className="ct-alert" role="alert">
+              <AlertCircle size={16} aria-hidden="true" />
+              <span>{error.text}</span>
             </p>
+          )}
+          <div className="ct-foot-row">
+            <Button icon={CalendarCheck} loading={sending} onClick={submit}>
+              {sending ? 'Sending…' : error?.retry ? 'Try again' : 'Send request'}
+            </Button>
+          </div>
+        </div>
+      )}
+    >
+      <div className="ct-stack">
+        <p className="ct-listing">
+          <strong>{listing.address}</strong>{priceText ? ` · ${priceText}` : ''}
+        </p>
 
-            <div style={{
-              background: 'var(--sand)', borderRadius: '10px', padding: '12px 14px', marginBottom: '20px',
-            }}>
-              <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: 0, lineHeight: 1.5 }}>
-                Sent as <strong>{profile?.name}</strong> ({profile?.email}).
-                The agent will reply to your email.
-              </p>
-
-              {loadingProfile || phoneRow === undefined ? (
-                <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '10px 0 0' }}>
-                  Checking what you're sharing…
-                </p>
-              ) : (
-                <>
-                  <p style={{
-                    fontSize: '11px', fontWeight: 700, color: 'var(--charcoal)',
-                    textTransform: 'uppercase', letterSpacing: '0.5px', margin: '12px 0 6px',
-                  }}>
-                    Also shared with this agent
-                  </p>
-                  {sharedLabels.length > 0 ? (
-                    <ul style={{ margin: 0, paddingLeft: '18px' }}>
-                      {sharedLabels.map(label => (
-                        <li key={label} style={{ fontSize: '12px', color: 'var(--charcoal-soft)', lineHeight: 1.6 }}>
-                          {label}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: 0, lineHeight: 1.5 }}>
-                      Nothing else — only your name and email.
-                    </p>
-                  )}
-                  {phoneNote && (
-                    <p style={{ fontSize: '12px', color: 'var(--charcoal-soft)', margin: '8px 0 0', lineHeight: 1.5 }}>
-                      {phoneNote}
-                    </p>
-                  )}
-                  <p style={{ fontSize: '11px', color: 'var(--warm-gray)', margin: '8px 0 0', lineHeight: 1.5 }}>
-                    Controlled by the sharing toggles in your profile.
-                  </p>
-                </>
-              )}
+        <section className="ct-privacy" aria-labelledby="ct-privacy-title" aria-busy={checking ? 'true' : undefined}>
+          <h3 className="ct-privacy-title" id="ct-privacy-title">What the agent will see</h3>
+          {checking ? (
+            <div className="ct-privacy-loading">
+              <span className="sr-only">Checking what you share…</span>
+              <span className="skeleton ct-bone ct-bone-a" aria-hidden="true" />
+              <span className="skeleton ct-bone ct-bone-b" aria-hidden="true" />
+              <span className="skeleton ct-bone ct-bone-c" aria-hidden="true" />
             </div>
-
-            <label className="label">Tour type</label>
-            <div style={{ display: 'flex', gap: '10px', margin: '8px 0 20px' }}>
-              {[
-                { v: 'in_person', l: 'In person' },
-                { v: 'video', l: 'Video chat' },
-              ].map(({ v, l }) => (
-                <button key={v} type="button" onClick={() => setTourType(v)}
-                  style={{
-                    flex: 1, padding: '10px', borderRadius: '10px', fontSize: '14px', fontWeight: 600,
-                    border: `2px solid ${tourType === v ? 'var(--terracotta)' : 'var(--sand-dark)'}`,
-                    background: tourType === v ? 'rgba(180,74,54,0.08)' : 'var(--white)',
-                    color: tourType === v ? 'var(--terracotta)' : 'var(--warm-gray)',
-                    cursor: 'pointer',
-                  }}>
-                  {l}
-                </button>
-              ))}
-            </div>
-
-            <label className="label">Preferred times (optional, up to 3)</label>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', margin: '8px 0 6px' }}>
-              {times.map((t, i) => (
-                <div key={i}>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input type="datetime-local" value={t}
-                      onChange={e => updateTime(i, e)}
-                      onBlur={e => updateTime(i, e)}
-                      style={{ flex: 1, border: timeErrors[i] ? '1.5px solid var(--pass-red)' : undefined }} />
-                    {times.length > 1 && (
-                      <button type="button" onClick={() => removeTime(i)} style={{
-                        background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex',
-                      }}>
-                        <X size={16} />
-                      </button>
-                    )}
-                  </div>
-                  {timeErrors[i] && (
-                    <p style={{ fontSize: '12px', color: 'var(--pass-red)', margin: '6px 0 0' }}>
-                      Incomplete — fill in the date and the full time, including AM/PM.
-                    </p>
-                  )}
+          ) : (
+            <>
+              <div>
+                <p className="ct-privacy-group">Shared with this agent</p>
+                <ul className="ct-privacy-list">
+                  {sharedRows.map(r => (
+                    <li key={r.key} className="ct-privacy-row is-shared">
+                      <Check size={15} aria-hidden="true" />
+                      <span><b>{r.label}:</b> {r.value || 'not set'}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {privateRows.length > 0 && (
+                <div>
+                  <p className="ct-privacy-group">Not shared</p>
+                  <ul className="ct-privacy-list">
+                    {privateRows.map(r => (
+                      <li key={r.key} className="ct-privacy-row is-private">
+                        <EyeOff size={15} aria-hidden="true" />
+                        <span><b>{r.label}.</b> {r.why}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              ))}
-            </div>
-            {times.length < 3 && (
-              <button type="button" onClick={addTime} style={{
-                background: 'none', border: 'none', cursor: 'pointer',
-                color: 'var(--terracotta)', fontSize: '13px', fontWeight: 600, padding: 0, marginBottom: '14px',
-              }}>
-                + Add another time
-              </button>
-            )}
+              )}
+              {phoneNote && <p className="ct-privacy-note">{phoneNote}</p>}
+              {profileError ? (
+                <div className="ct-inline-retry" role="alert">
+                  <p className="ct-privacy-note">
+                    We could not load your sharing settings, so only your name and email will go.
+                  </p>
+                  <Button variant="text" size="sm" onClick={() => { setLoadingProfile(true); setReloadKey(k => k + 1) }}>Try again</Button>
+                </div>
+              ) : (
+                <p className="ct-privacy-note">
+                  You choose this with the sharing switches in your profile. The agent replies to your email.
+                </p>
+              )}
+            </>
+          )}
+        </section>
 
-            <label className="label">Message (optional)</label>
-            <textarea rows={3} placeholder="Anything the agent should know…"
-              value={message} onChange={e => setMessage(e.target.value)}
-              style={{ marginTop: '8px', marginBottom: '20px', resize: 'vertical', width: '100%' }} />
+        <div className="ct-group">
+          <span className="ct-group-label" aria-hidden="true">Tour type</span>
+          <Segmented label="Tour type" block options={TOUR_TYPES} value={tourType} onChange={setTourType} />
+        </div>
 
-            {APPLICATIONS_ENABLED && application && (
-
-              <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '13px', lineHeight: 1.5, padding: '10px 12px', background: 'var(--sand)', borderRadius: '10px', marginBottom: '12px', cursor: 'pointer' }}>
-
-                <input type="checkbox" checked={shareApplication} onChange={e => setShareApplication(e.target.checked)} style={{ marginTop: '3px' }} />
-
-                <span>Share my rental application with this agent{(application.documents || []).length ? ` (${(application.documents || []).length} document${(application.documents || []).length === 1 ? '' : 's'})` : ''}. A copy goes with this request only.</span>
-
-              </label>
-
-            )}
-
-            <button
-              className="btn-primary w-full"
-              onClick={submit}
-              disabled={sending}
-              style={{
-                opacity: sending ? 0.7 : 1,
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-              }}
+        <div className="ct-group">
+          {chosen.length < MAX_TIMES ? (
+            <Field
+              label="Times that work for you" optional
+              hint={`Pick a day and time, then press Add. Up to ${MAX_TIMES}.`}
+              error={draftBad ? 'That time is not complete. Fill in the date and the full time, including AM or PM.' : undefined}
             >
-              <CalendarCheck size={16} />
-              {sending ? 'Sending…' : 'Send request'}
-            </button>
-          </>
+              {(control) => (
+                <div className="ct-time-add">
+                  <input
+                    ref={draftRef} type="datetime-local" className="field-input" value={draft}
+                    onChange={updateDraft} onBlur={updateDraft} {...control}
+                  />
+                  <Button variant="secondary" onClick={addTime} disabled={!draft || draftBad}>Add</Button>
+                </div>
+              )}
+            </Field>
+          ) : (
+            <>
+              <span className="ct-group-label">Times that work for you</span>
+              <p className="ct-fine">That is {MAX_TIMES} times, the most you can send. Remove one to pick another.</p>
+            </>
+          )}
+          {chosen.length > 0 && (
+            <ul className="ct-chips" aria-label="Times you picked" ref={chipsRef}>
+              {chosen.map(t => (
+                <li key={t}>
+                  <Chip onRemove={() => removeTime(t)} removeLabel={`Remove ${timeLabel(t)}`}>{timeLabel(t)}</Chip>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <Field
+          as="textarea" label="Message" optional rows={3} inputClassName="ct-textarea"
+          placeholder="Anything the agent should know"
+          value={message} onChange={e => setMessage(e.target.value)}
+        />
+
+        {APPLICATIONS_ENABLED && application && (
+          <Toggle
+            checked={shareApplication} onChange={setShareApplication}
+            label="Share my rental application"
+            hint={`A copy goes to this agent with this request only${docCount ? ` (${docCount} document${docCount === 1 ? '' : 's'})` : ''}.`}
+          />
         )}
       </div>
-    </div>
+    </Sheet>
   )
 }
