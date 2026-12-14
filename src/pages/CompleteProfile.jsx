@@ -1,8 +1,16 @@
-import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
+import { AlertCircle, Building2, Search } from 'lucide-react'
+import AuthLayout, { FormAlert, TermsCheck, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
+import { Button, Field } from '../components/ui'
+
+const ROLES = [
+  { value: 'renter', label: 'Renter', sub: 'Looking for a home', icon: Search },
+  { value: 'poster', label: 'Landlord or agent', sub: 'Listing a property', icon: Building2 },
+]
 
 export default function CompleteProfile() {
   const { user, fetchProfile, signOut } = useAuth()
@@ -10,13 +18,37 @@ export default function CompleteProfile() {
   const [loading, setLoading] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const [form, setForm] = useState({ role: '', name: '' })
+  const [errors, setErrors] = useState({})
+  const [problem, setProblem] = useState('')
+  const roleRefs = useRef([])
 
-  function update(field, value) { setForm(f => ({ ...f, [field]: value })) }
+  function update(field, value) {
+    setForm(f => ({ ...f, [field]: value }))
+    if (errors[field]) setErrors(e => ({ ...e, [field]: undefined }))
+  }
+
+  // The two roles are one radio group: Tab reaches it once, arrows choose.
+  function onRoleKey(e, i) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const to = (i + step + ROLES.length) % ROLES.length
+    update('role', ROLES[to].value)
+    roleRefs.current[to]?.focus()
+  }
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!form.role) { toast.error('Please select a role'); return }
-    if (!accepted) { toast.error('Please accept the Terms of Service and Privacy Policy'); return }
+    const found = readFormErrors(e.currentTarget)
+    if (!form.role) found.role = 'Choose one to continue.'
+    if (!accepted) found.accepted = 'Please tick the box to agree to the Terms of Service and Privacy Policy.'
+    setErrors(found)
+    setProblem('')
+    if (Object.keys(found).length) {
+      if (found.role) roleRefs.current[0]?.focus()
+      else focusFirstError(e.currentTarget, found)
+      return
+    }
     setLoading(true)
     try {
       // A plain INSERT, deliberately not an upsert.
@@ -75,105 +107,57 @@ export default function CompleteProfile() {
       navigate('/')
     } catch (err) {
       console.error('Profile completion failed:', err)
-      toast.error(err.message || 'Could not save profile')
+      // A database message is not plain words: only "no connection" is passed on.
+      const offline = /failed to fetch|networkerror|load failed/i.test(String(err?.message || ''))
+      setProblem(offline ? friendlyAuthError(err) : 'We could not save that. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
+  const roleTab = Math.max(0, ROLES.findIndex(r => r.value === form.role))
+
   return (
-    <div style={{
-      minHeight: '100dvh', display: 'flex', alignItems: 'center',
-      justifyContent: 'center', padding: '24px',
-      background: 'linear-gradient(160deg, #F5F0E8 0%, #EDE6D6 100%)',
-    }}>
-      <div style={{ width: '100%', maxWidth: '460px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: '36px', fontWeight: 600, color: 'var(--terracotta)' }}>
-            cuna
+    <AuthLayout
+      wide logoLink={false}
+      title="One last step"
+      promise={`Tell us who you are and you are in. Signed in as ${user?.email}.`}
+      footer={<Button variant="text" size="sm" onClick={signOut}>Sign out</Button>}
+    >
+      <form onSubmit={handleSubmit} className="au-form" noValidate>
+        <FormAlert>{problem}</FormAlert>
+        <div>
+          <div className="au-group-label" id="role-label">I am a</div>
+          <div className="au-roles" role="radiogroup" aria-labelledby="role-label" aria-describedby={errors.role ? 'role-error' : undefined}>
+            {ROLES.map((r, i) => (
+              <button
+                key={r.value} type="button" role="radio" className="au-role"
+                ref={el => { roleRefs.current[i] = el }}
+                aria-checked={form.role === r.value ? 'true' : 'false'}
+                tabIndex={i === roleTab ? 0 : -1}
+                onClick={() => update('role', r.value)}
+                onKeyDown={e => onRoleKey(e, i)}
+              >
+                <r.icon size={20} aria-hidden="true" />
+                <span className="au-role-name">{r.label}</span>
+                <span className="au-role-sub">{r.sub}</span>
+              </button>
+            ))}
           </div>
-          <p style={{ marginTop: '8px', color: 'var(--warm-gray)', fontSize: '15px' }}>
-            Finish setting up your account
-          </p>
+          {errors.role && <div className="field-error" id="role-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{errors.role}</span></div>}
         </div>
-
-        <div className="card" style={{ padding: '36px' }}>
-          <p style={{ color: 'var(--warm-gray)', fontSize: '14px', lineHeight: 1.5, marginTop: 0, marginBottom: '24px' }}>
-            We just need a few details before you can continue. Signed in as {user?.email}.
-          </p>
-
-          <div style={{ marginBottom: '24px' }}>
-            <label className="label">I am a</label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '8px' }}>
-              {[
-                { value: 'renter', label: '🔍 Renter', sub: 'Looking for a space' },
-                { value: 'poster', label: '🏠 Landlord / Agent', sub: 'Listing a property' },
-              ].map(r => (
-                <button
-                  key={r.value}
-                  type="button"
-                  onClick={() => update('role', r.value)}
-                  style={{
-                    padding: '16px 12px', borderRadius: 'var(--radius-sm)',
-                    border: `2px solid ${form.role === r.value ? 'var(--terracotta)' : 'var(--warm-gray-light)'}`,
-                    background: form.role === r.value ? 'rgba(196,113,74,0.06)' : 'var(--white)',
-                    textAlign: 'left', cursor: 'pointer', transition: 'all 0.2s',
-                  }}
-                >
-                  <div style={{ fontSize: '15px', fontWeight: 500, color: 'var(--charcoal)' }}>{r.label}</div>
-                  <div style={{ fontSize: '12px', color: 'var(--warm-gray)', marginTop: '2px' }}>{r.sub}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div>
-              <label className="label">Full name *</label>
-              <input type="text" required placeholder="Your full name"
-                value={form.name} onChange={e => update('name', e.target.value)} />
-            </div>
-            <label style={{
-              display: 'flex', alignItems: 'flex-start', gap: '10px',
-              marginTop: '8px', cursor: 'pointer',
-            }}>
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={e => setAccepted(e.target.checked)}
-                style={{ marginTop: '3px', width: '16px', height: '16px', flexShrink: 0, cursor: 'pointer' }}
-              />
-              <span style={{ fontSize: '13px', color: 'var(--warm-gray)', lineHeight: 1.5 }}>
-                I am 18 or older and agree to Cuna's{' '}
-                <Link to="/terms" target="_blank" style={{ color: 'var(--terracotta)', fontWeight: 500 }}>
-                  Terms of Service
-                </Link>{' '}
-                and{' '}
-                <Link to="/privacy" target="_blank" style={{ color: 'var(--terracotta)', fontWeight: 500 }}>
-                  Privacy Policy
-                </Link>.
-              </span>
-            </label>
-
-            <button
-              type="submit" className="btn-primary w-full"
-              style={{ marginTop: '8px', opacity: loading ? 0.7 : 1 }}
-              disabled={loading || !form.role || !accepted}
-            >
-              {loading ? 'Saving...' : 'Continue'}
-            </button>
-          </form>
-        </div>
-
-        <p style={{ textAlign: 'center', marginTop: '24px', fontSize: '13px' }}>
-          <button onClick={signOut} style={{
-            background: 'none', border: 'none', cursor: 'pointer',
-            color: 'var(--warm-gray)', fontSize: '13px',
-          }}>
-            Sign out
-          </button>
-        </p>
-      </div>
-    </div>
+        <p className="au-small">This cannot be changed later, so pick the one that fits.</p>
+        <Field
+          label="Full name" name="name" type="text" required autoComplete="name" placeholder="Your full name"
+          data-missing="Enter your name."
+          value={form.name} onChange={e => update('name', e.target.value)} error={errors.name}
+        />
+        <TermsCheck
+          checked={accepted} error={errors.accepted}
+          onChange={v => { setAccepted(v); if (v) setErrors(e => ({ ...e, accepted: undefined })) }}
+        />
+        <Button type="submit" block loading={loading}>{loading ? 'Saving' : 'Continue'}</Button>
+      </form>
+    </AuthLayout>
   )
 }

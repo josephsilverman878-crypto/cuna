@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { enabledProviders, PROVIDERS, signInWithProvider } from '../lib/oauth'
+import { Button } from './ui'
+import { friendlyAuthError } from './AuthLayout'
 
 // Renders nothing unless VITE_OAUTH_PROVIDERS names a provider.
 export default function OAuthButtons({ next = '/' }) {
@@ -11,23 +13,19 @@ export default function OAuthButtons({ next = '/' }) {
   async function go(p) {
     setBusy(p)
     try { await signInWithProvider(p, next) }
-    catch (err) { toast.error(err.message || 'Sign in failed'); setBusy(null) }
+    catch (err) { toast.error(friendlyAuthError(err, 'We could not open the sign-in page. Please try again.')); setBusy(null) }
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '16px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--warm-gray)', fontSize: '12px' }}>
-        <div style={{ flex: 1, height: '1px', background: 'var(--sand-dark)' }} />or<div style={{ flex: 1, height: '1px', background: 'var(--sand-dark)' }} />
-      </div>
+    <div className="au-oauth">
+      <div className="au-divider">or</div>
       {providers.map(p => (
-        <button key={p} type="button" onClick={() => go(p)} disabled={busy === p} className="btn-secondary" style={{
-          width: '100%', padding: '12px', fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: busy === p ? 0.7 : 1,
-        }}>
+        <Button key={p} variant="secondary" block loading={busy === p} onClick={() => go(p)}>
           {p === 'google' ? <GoogleMark /> : <AppleMark />}
-          {busy === p ? 'Opening…' : PROVIDERS[p].label}
-        </button>
+          {busy === p ? 'Opening' : PROVIDERS[p].label}
+        </Button>
       ))}
-      <p style={{ fontSize: '11px', color: 'var(--warm-gray)', margin: 0, lineHeight: 1.5, textAlign: 'center' }}>
+      <p className="au-small">
         New accounts still choose a role and accept the Terms and Privacy Policy on the next screen.
       </p>
     </div>

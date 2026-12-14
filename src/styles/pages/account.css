@@ -1,0 +1,239 @@
+/* ------------------------------------------------------------------
+   Account and sign-in (group F of the design pass). Tokens only.
+   au-  the sign-in, sign-up, password and email-link screens
+        (src/components/AuthLayout.jsx and the pages that use it)
+   ac-  Profile, the rental application, and the cards inside them
+   ------------------------------------------------------------------ */
+
+/* ---------- The one centered card every sign-in screen uses ---------- */
+.au-page {
+  flex: 1; min-height: 100dvh; min-width: 0; display: flex; align-items: center; justify-content: center;
+  padding: var(--space-6) var(--space-4);
+  background: linear-gradient(160deg, var(--sand) 0%, var(--sand-dark) 100%);
+}
+.au-col { width: 100%; max-width: 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
+.au-col-wide { max-width: 480px; }
+.au-logo {
+  align-self: center; padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs);
+  font-family: var(--font-display); font-size: var(--text-3xl); font-weight: 600; line-height: 1; color: var(--terracotta);
+}
+.au-card.card { padding: var(--space-7) var(--space-6); min-width: 0; }
+.au-head { margin-bottom: var(--space-5); }
+.au-title { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); overflow-wrap: anywhere; }
+.au-promise { margin-top: var(--space-2); font-size: var(--text-base); line-height: var(--leading-normal); color: var(--text-muted); overflow-wrap: anywhere; }
+.au-center { text-align: center; }
+.au-center .empty-icon { margin: 0 auto var(--space-4); }
+.au-alt { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; font-size: var(--text-sm-plus); line-height: var(--leading-normal); color: var(--color-text-soft); }
+.au-link { color: var(--color-primary-text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; border-radius: var(--radius-xs); }
+.au-link:hover { color: var(--color-primary-hover); }
+/* A link that stands on its own line is a full 44px target. */
+.au-link-row { display: inline-flex; align-items: center; gap: var(--space-1); min-height: var(--control-h); }
+
+/* ---------- Forms on those screens ---------- */
+.au-form { display: flex; flex-direction: column; gap: var(--space-4); }
+.au-row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+/* These can carry an email address or a file name: a long one wraps. */
+.au-text { font-size: var(--text-base); line-height: 1.6; color: var(--color-text-soft); overflow-wrap: anywhere; }
+.au-text strong { color: var(--color-text); font-weight: 600; }
+.au-small { font-size: var(--text-sm); line-height: 1.6; color: var(--text-muted); }
+.au-actions { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-5); }
+.au-section { display: flex; flex-direction: column; gap: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.au-section-title { font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: 1.3; color: var(--color-text); }
+.au-section-title + .au-small { margin-top: calc(var(--space-2) * -1); }
+
+/* A problem with the whole form (wrong password, no connection). */
+.au-alert {
+  display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: var(--color-danger-bg); color: var(--color-danger); font-size: var(--text-sm-plus); line-height: 1.5; font-weight: 500;
+}
+.au-alert svg { flex-shrink: 0; margin-top: 3px; }
+.au-alert span, .au-note, .ac-page .field-error span, .ac-sub { min-width: 0; overflow-wrap: anywhere; }
+/* A calm note (what happened, what to do next). */
+.au-note { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-tint-strong); color: var(--color-text); font-size: var(--text-sm-plus); line-height: 1.5; }
+.au-note .btn-text { margin: var(--space-1) 0 0 calc(var(--space-3) * -1); color: var(--color-primary-text); font-weight: 600; }
+.au-center .au-note { margin-top: var(--space-4); text-align: left; }
+
+/* The password box with its show / hide button. */
+.au-pass { position: relative; }
+.au-pass .field-input { padding-right: 52px; }
+.au-pass .au-pass-btn { position: absolute; top: 50%; right: var(--space-1); transform: translateY(-50%); }
+@media (pointer: coarse) { .au-pass .au-pass-btn { right: 0; } }
+
+/* "I agree" tick box. The whole line is the target. */
+.au-check { display: flex; align-items: flex-start; gap: var(--space-3); min-height: var(--control-h); padding: var(--space-2) 0; cursor: pointer; font-size: var(--text-sm); line-height: 1.55; color: var(--color-text-soft); }
+.au-check input[type="checkbox"] { width: 20px; height: 20px; margin: 0; padding: 0; flex-shrink: 0; cursor: pointer; accent-color: var(--color-primary-solid); }
+.au-check-wrap { display: flex; flex-direction: column; gap: var(--space-1); }
+
+/* "or" between the form and Google / Apple. */
+.au-oauth { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-5); }
+.au-divider { display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-xs); color: var(--text-muted); }
+.au-divider::before, .au-divider::after { content: ''; flex: 1; height: 1px; background: var(--color-border); }
+.au-oauth .btn-secondary { color: var(--color-text); border-color: var(--color-control); }
+.au-oauth .au-small { text-align: center; }
+
+/* The other door: renter <-> agent or landlord. */
+.au-door {
+  display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text);
+  text-align: left; transition: border-color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+.au-door:hover { border-color: var(--color-primary); background: var(--color-tint-strong); }
+.au-door-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 50%; background: var(--color-tint-strong); color: var(--color-primary-text); }
+.au-door-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); line-height: 1.4; color: var(--text-muted); }
+.au-door-text strong { font-size: var(--text-base); font-weight: 600; color: var(--color-text); }
+.au-door > svg { flex-shrink: 0; color: var(--color-primary-text); }
+
+/* Renter or landlord: two big choices (CompleteProfile). */
+.au-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
+.au-role {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-height: 88px; padding: var(--space-4);
+  border-radius: var(--radius-md); border: 1.5px solid var(--color-control); background: var(--color-surface); color: var(--color-text); text-align: left;
+  transition: border-color var(--duration) var(--ease), background-color var(--duration) var(--ease);
+}
+.au-role:hover { border-color: var(--color-primary); }
+.au-role[aria-checked="true"] { border-color: var(--color-primary); background: var(--color-tint-strong); box-shadow: inset 0 0 0 1px var(--color-primary); }
+.au-role svg { color: var(--color-primary-text); }
+.au-role-name { font-size: var(--text-base); font-weight: 600; }
+.au-role-sub { font-size: var(--text-sm); line-height: 1.4; color: var(--text-muted); }
+.au-group-label { font-size: var(--text-sm); font-weight: 600; color: var(--color-text); margin-bottom: var(--space-2); }
+
+/* The address a confirmation email went to. */
+.au-email { display: inline-block; max-width: 100%; margin: var(--space-3) 0 var(--space-1); padding: var(--space-2) var(--space-4); border-radius: var(--radius-full); background: var(--color-bg); color: var(--color-text); font-size: var(--text-base); font-weight: 600; overflow-wrap: anywhere; }
+.au-left { text-align: left; }
+.au-wait { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); padding: var(--space-4) 0; }
+.au-sk { display: flex; flex-direction: column; gap: var(--space-4); }
+
+@media (max-width: 420px) {
+  .au-page { padding: var(--space-5) var(--space-3); align-items: flex-start; }
+  .au-card.card { padding: var(--space-6) var(--space-5); }
+}
+
+/* ---------- Profile and the rental application ---------- */
+.ac-page { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--color-bg); }
+.ac-body { width: 100%; max-width: 1080px; min-width: 0; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-8); display: flex; flex-direction: column; gap: var(--space-5); }
+.ac-body-narrow { max-width: 960px; }
+.ac-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.ac-col { min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
+/* The sidebar takes 272px of a desktop window, so two columns start later
+   than the shell's own 860px. */
+@media (min-width: 1100px) {
+  .ac-body { padding: var(--space-6) var(--space-6) var(--space-8); }
+  .ac-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); }
+  .ac-col { gap: var(--space-6); }
+}
+
+.ac-card { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; scroll-margin-top: 72px; }
+.ac-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.ac-card-head > :first-child { min-width: 0; }
+.ac-h { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: 1.3; color: var(--color-text); }
+.ac-h:focus { outline: none; }
+.ac-sub { font-size: var(--text-sm); line-height: 1.55; color: var(--text-muted); }
+.ac-h + .ac-sub { margin-top: var(--space-1); }
+.ac-fields { display: flex; flex-direction: column; gap: var(--space-4); }
+.ac-row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
+.ac-dial { display: flex; align-items: center; gap: var(--space-2); }
+.ac-dial-code { min-width: 40px; font-size: var(--text-base); color: var(--color-text-soft); }
+.ac-code { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.ac-code .field { flex: 1 1 160px; max-width: 220px; }
+.ac-code .field-input { letter-spacing: 0.2em; }
+
+/* Name, email, role: read only. */
+.ac-dl { display: flex; flex-direction: column; }
+.ac-dl-row { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+.ac-dl-row:first-child { padding-top: 0; }
+.ac-dl dt { width: 64px; flex-shrink: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.ac-dl dd { flex: 1; min-width: 0; font-size: var(--text-base); color: var(--color-text); overflow-wrap: anywhere; }
+.ac-between { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); font-size: var(--text-base); color: var(--color-text); }
+
+/* The Save row at the foot of a section, with what happened beside it. */
+.ac-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.ac-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); line-height: 1.4; font-weight: 500; color: var(--text-muted); }
+.ac-status.is-unsaved { color: var(--color-warning); }
+.ac-status.is-saved { color: var(--color-success); }
+.ac-links-row { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.ac-links-row .btn-text { padding-left: 0; padding-right: 0; color: var(--color-primary-text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ac-links-row .btn-text:hover { background: transparent; color: var(--color-primary-hover); }
+.ac-links-row .btn-text.is-quiet { color: var(--text-muted); }
+
+/* Switches, one under the other. */
+.ac-toggles { display: flex; flex-direction: column; }
+.ac-toggles > * { padding: var(--space-3) 0; }
+.ac-toggles > * + * { border-top: 1px solid var(--color-border); }
+.ac-toggles > :first-child { padding-top: 0; }
+.ac-toggles > :last-child { padding-bottom: 0; }
+.ac-hint-box { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-warning-bg); color: var(--color-warning); font-size: var(--text-sm); line-height: 1.5; }
+.ac-note { display: flex; align-items: flex-start; gap: var(--space-3); font-size: var(--text-sm-plus); line-height: 1.6; color: var(--color-text-soft); }
+.ac-note svg { flex-shrink: 0; margin-top: 3px; color: var(--color-success); }
+.ac-note.is-warning { color: var(--color-warning); }
+.ac-note.is-warning svg { color: var(--color-warning-icon); }
+.ac-group-label { font-size: var(--text-sm); font-weight: 600; color: var(--color-text); margin-bottom: var(--space-2); }
+
+/* Help and legal: a short list of links. */
+.ac-links { list-style: none; display: flex; flex-direction: column; }
+.ac-links li + li { border-top: 1px solid var(--color-border); }
+.ac-links a { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h); padding: var(--space-2) 0; border-radius: var(--radius-xs); font-size: var(--text-base); color: var(--color-text); }
+.ac-links a:hover { color: var(--color-primary-text); }
+.ac-links a > span { flex: 1; min-width: 0; }
+.ac-links svg { flex-shrink: 0; color: var(--text-muted); }
+
+.ac-end { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); }
+@media (min-width: 560px) { .ac-end { align-items: flex-start; } .ac-end > .btn-secondary { min-width: 200px; } }
+.ac-sk { display: flex; flex-direction: column; gap: var(--space-4); }
+
+/* ---------- The rental application ---------- */
+.ap-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.ap-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
+@media (min-width: 1100px) {
+  .ap-layout { grid-template-columns: 280px minmax(0, 1fr); gap: var(--space-6); }
+  .ap-aside { position: sticky; top: 76px; }
+}
+.ap-progress { display: flex; flex-direction: column; gap: var(--space-2); }
+.ap-progress-line { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); color: var(--text-muted); }
+.ap-progress-line strong { font-size: var(--text-base); font-weight: 600; color: var(--color-text); }
+.ap-bar { width: 100%; height: 8px; border-radius: var(--radius-full); background: var(--color-surface-sunken); overflow: hidden; }
+.ap-bar-fill { height: 100%; border-radius: var(--radius-full); background: var(--color-primary-solid); transition: width var(--duration-slow) var(--ease); }
+.ap-steps { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.ap-step {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--control-h); padding: var(--space-2) var(--space-2);
+  border-radius: var(--radius-sm); background: none; color: var(--color-text); font-size: var(--text-base); text-align: left;
+}
+.ap-step:hover { background: var(--color-bg); }
+.ap-step-dot { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid var(--color-control); font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); }
+.ap-step.is-done .ap-step-dot { border-color: var(--color-success); background: var(--color-success); color: var(--color-on-primary); }
+.ap-step-name { flex: 1; min-width: 0; }
+.ap-step-state { font-size: var(--text-xs); color: var(--text-muted); }
+.ap-ref { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-bg); }
+.ap-ref-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.ap-docs { list-style: none; display: flex; flex-direction: column; }
+.ap-doc { display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); border-bottom: 1px solid var(--color-border); }
+.ap-doc:last-child { border-bottom: none; }
+.ap-doc > svg { flex-shrink: 0; color: var(--color-primary-text); }
+.ap-doc-name { flex: 1; min-width: 0; min-height: var(--control-h); padding: 0; background: none; color: var(--color-text); font-size: var(--text-base); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: var(--radius-xs); }
+.ap-doc-name:hover { color: var(--color-primary-text); text-decoration: underline; }
+.ap-doc.is-busy { color: var(--text-muted); font-size: var(--text-base); }
+.ap-doc.is-busy .ap-doc-name { color: var(--text-muted); }
+.ap-doc-spin { width: 16px; height: 16px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--color-primary); border-right-color: transparent; animation: spin 0.7s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ap-doc-spin { animation: none; border-style: dotted; border-right-color: var(--color-primary); } .ap-bar-fill { transition: none; } }
+.ap-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); opacity: 0; }
+
+/* Save stays in reach: it sticks above the tab bar on a phone. */
+.ap-savebar {
+  position: sticky; bottom: var(--shell-bottom-h, 0px); z-index: var(--z-sticky);
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4); padding-bottom: calc(var(--space-3) + var(--shell-safe-b, 0px));
+  background: var(--color-surface); border-top: 1px solid var(--color-border); box-shadow: var(--shadow-up);
+}
+.ap-savebar-inner { width: 100%; max-width: 960px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.ap-savebar-inner > .btn-primary { margin-left: auto; }
+.ap-savebar .field-error { flex: 1 1 100%; }
+@media (max-width: 480px) { .ap-savebar-inner > .btn-primary { flex: 1 1 100%; } }
+
+/* Small fixes for pieces inside the sign-in card. */
+.au-form > .au-link-row { align-self: center; }
+.au-form + .au-note, .au-actions + .au-note { margin-top: var(--space-4); }
+button.au-link { background: none; padding: 0; font: inherit; cursor: pointer; }
+.au-center .au-small { margin-top: var(--space-4); }
+.au-center .au-actions.au-small { align-items: center; gap: 0; }
+.au-center .au-text + .au-small { margin-top: var(--space-3); }
+.au-center .au-sk { align-items: center; }
+.au-alt .au-door { align-self: stretch; }
