@@ -182,6 +182,8 @@ test('search_cuna_listings returns only real active rows that match, as cards bu
   assert.equal(r.cards[0].type, 'listings')
   assert.deepEqual(r.cards[0].items.map(i => i.id), [id(1), id(2)])
   assert.equal(r.cards[0].items[0].photo, 'https://img.example/a.jpg')
+  assert.deepEqual(r.cards[0].items[0].photos, ['https://img.example/a.jpg'], 'the photos are the row\'s own')
+  assert.equal(r.cards[0].items[0].listed_at, '2026-11-11', 'falls back to created_at when the row has no listed_at')
   assert.match(r.text, /2 active listings match/)
   const lines = await runTool(ctx, 'search_cuna_listings', { subway_lines: ['L train'] })
   assert.equal(lines.cards.length, 0)

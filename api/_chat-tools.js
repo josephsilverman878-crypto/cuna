@@ -25,7 +25,7 @@ import { checkupItems } from '../src/lib/listingCheckup.js'
 import { CONTACT } from '../src/lib/helpContent.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const LISTING_COLUMNS = 'id, address, neighborhood, neighborhood_id, listing_type, property_type, price, net_effective_price, bedrooms, bathrooms, sqft, amenities, pets_policy, available_date, months_free, lease_term_months, photos, created_at'
+const LISTING_COLUMNS = 'id, address, neighborhood, neighborhood_id, listing_type, property_type, price, net_effective_price, bedrooms, bathrooms, sqft, amenities, pets_policy, available_date, months_free, lease_term_months, photos, created_at, listed_at'
 const SORTS = ['newest', 'price_asc', 'price_desc', 'net_asc', 'sqft_desc', 'updated']
 const PETS = ['allowed', 'cats_only', 'none']
 
@@ -197,7 +197,21 @@ function listingCard(l) {
     price: Number(l.price), net_effective_price: Number(l.months_free) > 0 && l.net_effective_price ? Number(l.net_effective_price) : null,
     bedrooms: l.bedrooms, bathrooms: l.bathrooms, sqft: l.sqft || null,
     photo: Array.isArray(l.photos) && /^https:\/\//.test(String(l.photos[0] || '')) ? l.photos[0] : null,
+    // The card's photo arrows: Cuna's own photo addresses, https only, at most 8.
+    photos: cardPhotos(l.photos),
+    listed_at: l.listed_at || l.created_at || null,
   }
+}
+
+const MAX_CARD_PHOTOS = 8
+function cardPhotos(photos) {
+  const out = []
+  for (const p of Array.isArray(photos) ? photos : []) {
+    if (typeof p !== 'string' || !/^https:\/\/\S+$/.test(p) || out.includes(p)) continue
+    out.push(p)
+    if (out.length >= MAX_CARD_PHOTOS) break
+  }
+  return out
 }
 
 // Filters from the model -> the feed's own filter shape plus matched
