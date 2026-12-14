@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { Train, Clock, Check, Info, Mail, BedDouble, Bath, Lock, School, Cross, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
+import { Train, Clock, Check, Info, Mail, Lock, School, Cross, ChevronDown, ChevronUp, ExternalLink, Compass, SearchX, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { QUIZ_PATH } from '../lib/ai'
@@ -10,13 +11,19 @@ import { NEIGHBORHOODS } from '../lib/neighborhoods'
 import { matchNeighborhoods, askedPriceRange } from '../lib/neighborhoodMatch'
 import { fetchListingsForNeighborhoods } from '../lib/listingsForNeighborhood'
 import { nearbyFor, NYC_SCHOOL_SEARCH_URL, SCHOOL_LIST_SCHOOL_YEAR } from '../lib/neighborhoodNearby'
+import { Badge, Button, Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
+import { SubwayRoutes } from '../components/listing/ListingChips'
+import PublicPage, { InlineError } from '../components/public/PublicPage'
+import HomesGrid from '../components/public/HomesGrid'
+import { useSaves } from '../components/public/useSaves'
+import { plain } from '../components/public/plain'
 
-const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&q=80'
 const INQUIRY_EMAIL = 'hello@hellocuna.com'
 // Top 3 get cards; the rest are candidates for "Nearby with listings".
 const SHOWN = 3
 const LOOKUP_DEPTH = 10
 const RESULTS_PATH = '/new-to-ny/results'
+const LOGIN_PATH = `/login?next=${encodeURIComponent(RESULTS_PATH)}`
 
 // A save the visitor asked for before signing in. Survives the trip to /login
 // (and to /register, which lands them elsewhere) and completes on return.
@@ -55,7 +62,7 @@ function clearPendingSave() {
   }
 }
 
-// Quiz answers only — budget, size, commute and pace. Nothing else goes in.
+// Quiz answers only: budget, size, commute and pace. Nothing else goes in.
 function mailtoLink(neighborhoodName, answers) {
   const wanted = ['budget', 'size', 'commute_to', 'commute_max', 'pace']
   const rows = describeAnswers(answers).filter(r => wanted.includes(r.id))
@@ -70,132 +77,42 @@ function mailtoLink(neighborhoodName, answers) {
   return `mailto:${INQUIRY_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }
 
-function Shell({ children }) {
-  return (
-    <div style={{
-      minHeight: '100dvh',
-      background: 'linear-gradient(160deg, #F5F0E8 0%, #EDE6D6 100%)',
-    }}>
-      <header style={{ padding: '20px 24px' }}>
-        <Link to="/" style={{
-          fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600,
-          color: 'var(--terracotta)',
-        }}>
-          cuna
-        </Link>
-      </header>
-      <main style={{ padding: '8px 24px 64px' }}>
-        <div style={{ width: '100%', maxWidth: '560px', margin: '0 auto' }}>
-          {children}
-        </div>
-      </main>
-    </div>
-  )
-}
-
-// Compact row. Feed.jsx's card is a full-width photo carousel, too heavy for a
-// three-up preview, so this is its own smaller layout.
-function ListingRow({ listing }) {
-  const cover = listing.photos?.length > 0 ? listing.photos[0] : FALLBACK_PHOTO
-  return (
-    <Link
-      to={'/listing/' + listing.id}
-      style={{
-        display: 'flex', gap: '12px', alignItems: 'stretch',
-        border: '1px solid var(--sand-dark)', borderRadius: 'var(--radius-sm)',
-        overflow: 'hidden', background: 'var(--white)',
-      }}
-    >
-      <img
-        src={cover}
-        alt=""
-        style={{ width: '84px', height: '84px', objectFit: 'cover', flexShrink: 0 }}
-        onError={e => { e.target.src = FALLBACK_PHOTO }}
-      />
-      <div style={{ padding: '10px 12px 10px 0', minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-        <div style={{
-          fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 600,
-          color: 'var(--terracotta)', lineHeight: 1.1,
-        }}>
-          ${listing.price?.toLocaleString()}<span style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>/mo</span>
-        </div>
-        <div style={{
-          fontSize: '13px', color: 'var(--charcoal)', marginTop: '2px',
-          whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-        }}>
-          {listing.address}
-        </div>
-        <div style={{ display: 'flex', gap: '10px', marginTop: '4px', fontSize: '12px', color: 'var(--charcoal-soft)' }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-            <BedDouble size={12} /> {listing.bedrooms}
-          </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-            <Bath size={12} /> {listing.bathrooms}
-          </span>
-        </div>
-      </div>
-    </Link>
-  )
-}
-
 // Ranks 4-10 while signed out: the name and borough are blurred, so the row
 // shows that more matches exist without giving them away.
 function LockedRow({ result, rank }) {
   const n = result.neighborhood
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: '12px',
-      padding: '14px 16px', background: 'var(--white)',
-      border: '1px solid var(--sand-dark)', borderRadius: 'var(--radius-sm)',
-    }}>
-      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--warm-gray)', flexShrink: 0 }}>
-        #{rank}
-      </span>
-      <div aria-hidden="true" style={{ filter: 'blur(4px)', userSelect: 'none', flex: 1, minWidth: 0 }}>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 600, lineHeight: 1.2 }}>
-          {n.name}
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>{n.borough}</div>
-      </div>
-      <Lock size={15} color="var(--warm-gray)" style={{ flexShrink: 0 }} />
-    </div>
+    <li>
+      <span className="pp-rank" aria-hidden="true">#{rank}</span>
+      <span className="pp-locked-text" aria-hidden="true">{n.name}, {n.borough}</span>
+      <Lock size={16} aria-hidden="true" />
+      <span className="sr-only">Match number {rank}. Sign in to see it.</span>
+    </li>
   )
 }
 
 function Fallback({ neighborhood, answers, nearby, isBuyer }) {
   return (
-    <div style={{
-      border: '1px dashed var(--sand-dark)', borderRadius: 'var(--radius-sm)',
-      padding: '14px', background: 'rgba(255,255,255,0.5)',
-    }}>
-      <p style={{ fontSize: '13px', color: 'var(--charcoal)', margin: '0 0 12px', lineHeight: 1.5 }}>
+    <div className="pp-none">
+      <p className="pp-muted">
         {isBuyer
-          ? "We don't have homes for sale in this neighborhood yet"
+          ? "We don't have homes for sale in this neighborhood yet."
           : 'Nothing listed here right now.'}
       </p>
 
-      <a
-        href={mailtoLink(neighborhood.name, answers)}
-        className="btn-secondary"
-        style={{
-          display: 'inline-flex', alignItems: 'center', gap: '6px',
-          fontSize: '13px', padding: '10px 18px', textDecoration: 'none',
-        }}
-      >
-        <Mail size={14} />
+      <a href={mailtoLink(neighborhood.name, answers)} className="btn-secondary btn-sm">
+        <Mail size={15} aria-hidden="true" />
         Tell us what you're looking for
       </a>
 
       {nearby.length > 0 && (
-        <div style={{ marginTop: '14px' }}>
-          <div className="label" style={{ marginBottom: '6px' }}>Nearby with listings</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+        <div className="pp-lines">
+          <div className="pp-kicker">Nearby with listings</div>
+          <ul className="pp-chips">
             {nearby.map(n => (
-              <span key={n.id} className="tag">
-                {n.name} · {n.count}
-              </span>
+              <li key={n.id}><Badge>{n.name} · {n.count}</Badge></li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
     </div>
@@ -233,68 +150,54 @@ function NearbySection({ neighborhoodId }) {
 
   const summary = [plural(schoolCount, 'public school')]
   if (hospitalCount > 0) summary.push(plural(hospitalCount, 'hospital'))
+  const listId = 'nearby-' + neighborhoodId
 
   return (
-    <div style={{ padding: '16px 20px 0' }}>
+    <div className="pp-hood-part">
       {district && (
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', color: 'var(--charcoal)' }}>
-          <School size={14} color="var(--warm-gray)" style={{ flexShrink: 0 }} />
-          <span>{district}</span>
-        </div>
+        <div className="pp-hero-line"><School size={15} aria-hidden="true" /><span>{district}</span></div>
       )}
 
       {(schoolCount > 0 || hospitalCount > 0) && (
         <>
-          <button
-            type="button"
-            onClick={() => setOpen(o => !o)}
-            aria-expanded={open}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '6px', marginTop: district ? '8px' : 0,
-              background: 'none', border: 'none', padding: 0, cursor: 'pointer',
-              fontSize: '13px', color: 'var(--charcoal-soft)', textAlign: 'left',
-            }}
-          >
-            <span>In this neighborhood: {summary.join(' · ')}</span>
-            {open ? <ChevronUp size={14} color="var(--warm-gray)" /> : <ChevronDown size={14} color="var(--warm-gray)" />}
-          </button>
+          <div>
+            <Button
+              variant="text" size="sm" iconRight={open ? ChevronUp : ChevronDown}
+              onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={listId}
+            >
+              In this neighborhood: {summary.join(' · ')}
+            </Button>
+          </div>
 
           {open && (
-            <div style={{ marginTop: '10px' }}>
+            <div id={listId} className="pp-lines">
               {schoolCount > 0 && (
                 <>
-                  <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <ul className="pp-places">
                     {nearby.schools.map(s => (
-                      <li key={`${s.name}-${s.district}`} style={{ fontSize: '13px', lineHeight: 1.45, color: 'var(--charcoal)' }}>
+                      <li key={`${s.name}-${s.district}`}>
                         {s.name}
-                        <span style={{ color: 'var(--warm-gray)' }}>
-                          {s.grades ? ` · ${s.grades}` : ''} · {s.kind} · District {s.district}
+                        <span className="pp-places-sub">
+                          {[s.grades, s.kind, `District ${s.district}`].filter(Boolean).join(' · ')}
                         </span>
                       </li>
                     ))}
                   </ul>
-                  <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '10px 0 0' }}>
+                  <p className="pp-source">
                     School list as of the {SCHOOL_LIST_SCHOOL_YEAR} school year.{' '}
                     School assignment depends on your exact address. Check it on{' '}
-                    <a
-                      href={NYC_SCHOOL_SEARCH_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: 'var(--terracotta)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-                    >
+                    <a href={NYC_SCHOOL_SEARCH_URL} target="_blank" rel="noopener noreferrer" className="pp-link pp-link-ext">
                       the city's school search
-                      <ExternalLink size={11} />
+                      <ExternalLink size={12} aria-hidden="true" />
+                      <span className="sr-only">(opens in a new tab)</span>
                     </a>.
                   </p>
                 </>
               )}
               {hospitalCount > 0 && (
-                <ul style={{ margin: schoolCount > 0 ? '12px 0 0' : 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <ul className="pp-places pp-places-icon">
                   {nearby.hospitals.map(h => (
-                    <li key={h} style={{ display: 'flex', gap: '6px', alignItems: 'center', fontSize: '13px', color: 'var(--charcoal)' }}>
-                      <Cross size={12} color="var(--warm-gray)" style={{ flexShrink: 0 }} />
-                      <span>{h}</span>
-                    </li>
+                    <li key={h}><Cross size={14} aria-hidden="true" /><span>{h}</span></li>
                   ))}
                 </ul>
               )}
@@ -306,119 +209,89 @@ function NearbySection({ neighborhoodId }) {
   )
 }
 
-function NeighborhoodCard({ result, answers, rank, listings, listingsLoading, listingsError, nearby }) {
+function NeighborhoodCard({ result, answers, rank, listings, listingsLoading, listingsError, onRetryListings, nearby, saves }) {
   const n = result.neighborhood
   const priced = askedPriceRange(answers, n)
   const isBuyer = answers.tenure === 'buy'
 
   return (
-    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ padding: '20px 20px 0' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px' }}>
-          <h2 style={{
-            fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600,
-            lineHeight: 1.15, margin: 0,
-          }}>
-            {n.name}
-          </h2>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--terracotta)', flexShrink: 0 }}>
-            #{rank}
-          </span>
+    <Card as="article" padding="none" className="pp-hood">
+      <div className="pp-hood-part">
+        <div className="pp-hood-head">
+          <h2 className="pp-hood-name">{n.name}</h2>
+          <span className="pp-rank"><span className="sr-only">Match number </span><span aria-hidden="true">#</span>{rank}</span>
         </div>
-        <div style={{ fontSize: '13px', color: 'var(--warm-gray)', marginTop: '2px' }}>{n.borough}</div>
-        <p style={{ fontSize: '14px', color: 'var(--charcoal-soft)', lineHeight: 1.6, margin: '14px 0 0' }}>
-          {n.description}
-        </p>
+        <div className="pp-eyebrow">{n.borough}</div>
+        <p className="pp-hood-desc">{plain(n.description)}</p>
       </div>
 
-      {result.reasons.length > 0 && (
-        <div style={{ padding: '16px 20px 0' }}>
-          <div className="label" style={{ marginBottom: '8px' }}>Why this fits</div>
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {result.reasons.map(reason => (
-              <li key={reason} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                <Check size={15} color="var(--like-green)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span style={{ fontSize: '14px', lineHeight: 1.5, color: 'var(--charcoal)' }}>{reason}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {result.caveats.length > 0 && (
-        <div style={{ padding: '16px 20px 0' }}>
-          <div className="label" style={{ marginBottom: '8px' }}>Worth knowing</div>
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            {result.caveats.map(caveat => (
-              <li key={caveat} style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                <Info size={14} color="var(--warm-gray)" style={{ flexShrink: 0, marginTop: '3px' }} />
-                <span style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--warm-gray)' }}>{caveat}</span>
-              </li>
-            ))}
-          </ul>
+      {(result.reasons.length > 0 || result.caveats.length > 0) && (
+        <div className="pp-hood-two">
+          {result.reasons.length > 0 && (
+            <div className="pp-hood-part">
+              <h3 className="pp-kicker">Why this fits</h3>
+              <ul className="pp-checks pp-checks-good">
+                {result.reasons.map(reason => (
+                  <li key={reason}><Check size={16} aria-hidden="true" /><span>{plain(reason)}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {result.caveats.length > 0 && (
+            <div className="pp-hood-part">
+              <h3 className="pp-kicker">Worth knowing</h3>
+              <ul className="pp-checks pp-checks-quiet">
+                {result.caveats.map(caveat => (
+                  <li key={caveat}><Info size={15} aria-hidden="true" /><span>{plain(caveat)}</span></li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 
       <NearbySection neighborhoodId={n.id} />
 
-      <div style={{ padding: '18px 20px 0' }}>
-        <div className="label" style={{ marginBottom: '8px' }}>Available on Cuna</div>
+      <div className="pp-hood-part">
+        <h3 className="pp-kicker">Available on Cuna</h3>
         {listingsLoading ? (
-          <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>Checking listings…</p>
+          <ListingListSkeleton count={3} size="compact" layout="grid" />
         ) : listingsError ? (
-          <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0, lineHeight: 1.5 }}>
-            We couldn't load listings just now. The neighborhood match above still stands.
-          </p>
+          <InlineError text="We couldn't load listings just now. The neighborhood match above still stands." onRetry={onRetryListings} />
         ) : listings.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {listings.map(listing => <ListingRow key={listing.id} listing={listing} />)}
-          </div>
+          <HomesGrid listings={listings} saves={saves} headingLevel={4} />
         ) : (
-          <Fallback
-            neighborhood={n}
-            answers={answers}
-            nearby={nearby}
-            isBuyer={isBuyer}
-          />
+          <Fallback neighborhood={n} answers={answers} nearby={nearby} isBuyer={isBuyer} />
         )}
       </div>
 
-      <div style={{
-        margin: '18px 0 0', padding: '14px 20px',
-        borderTop: '1px solid var(--sand-dark)',
-        display: 'flex', flexDirection: 'column', gap: '10px',
-      }}>
+      <div className="pp-hood-foot">
         {priced && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', fontSize: '13px' }}>
-            <span style={{ color: 'var(--warm-gray)' }}>{priced.label}</span>
-            <span style={{ fontWeight: 600, color: 'var(--terracotta)', textAlign: 'right' }}>{priced.text}</span>
+          <div className="pp-hood-price">
+            <span>{plain(priced.label)}</span>
+            <strong>{plain(priced.text)}</strong>
           </div>
         )}
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', fontSize: '13px' }}>
-          <Train size={14} color="var(--warm-gray)" style={{ flexShrink: 0, marginTop: '3px' }} />
-          <span style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-            {n.subway_lines.map(line => (
-              <span key={line} className="tag" style={{ padding: '2px 8px', fontSize: '11px' }}>{line}</span>
-            ))}
-          </span>
+        <div className="pp-hood-row">
+          <Train size={15} aria-hidden="true" />
+          <SubwayRoutes routes={n.subway_lines} max={24} />
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', color: 'var(--charcoal-soft)' }}>
-          <Clock size={14} color="var(--warm-gray)" style={{ flexShrink: 0 }} />
+        <div className="pp-hood-row">
+          <Clock size={15} aria-hidden="true" />
           <span>
-            ~{n.commute_minutes.midtown} min to Midtown · ~{n.commute_minutes.downtown_fidi} min to the Financial District
+            About {n.commute_minutes.midtown} min to Midtown · about {n.commute_minutes.downtown_fidi} min to the Financial District
           </span>
         </div>
-        <div style={{ fontSize: '11px', color: 'var(--warm-gray)', fontStyle: 'italic' }}>
-          {n.data_note}
-        </div>
+        <p className="pp-source">{plain(n.data_note)}</p>
       </div>
-    </div>
+    </Card>
   )
 }
 
 export default function NewToNYResults() {
   const navigate = useNavigate()
   const { user, profile, loading } = useAuth()
+  const saves = useSaves()
   const [answers, setAnswers] = useState(null)
   const [loaded, setLoaded] = useState(false)
   const [saveState, setSaveState] = useState('idle') // idle | saving | saved | error
@@ -427,6 +300,7 @@ export default function NewToNYResults() {
   const [listingsByHood, setListingsByHood] = useState({})
   const [listingsLoading, setListingsLoading] = useState(false)
   const [listingsError, setListingsError] = useState(false)
+  const [listingsTry, setListingsTry] = useState(0)
 
   // Same owner rule as the quiz itself: wait for auth to resolve, then read
   // only a draft this visitor is allowed to see. Reading while `loading` is
@@ -446,6 +320,13 @@ export default function NewToNYResults() {
     [answers]
   )
 
+  // Success feedback for both ways a save can finish (the button, and the
+  // save completed after signing in).
+  function saved() {
+    setSaveState('saved')
+    toast.success('Saved to your account.')
+  }
+
   // Completes a save the visitor asked for before signing in. Nothing is ever
   // written without that earlier button press.
   useEffect(() => {
@@ -461,13 +342,13 @@ export default function NewToNYResults() {
       .upsert({ id: user.id, quiz_answers: answers, quiz_saved_at: now, updated_at: now })
       .then(({ error }) => {
         if (error) throw error
-        setSaveState('saved')
+        saved()
       })
       .catch(err => {
         console.error('Saving quiz answers failed:', err)
         setSaveState('error')
       })
-  }, [answers, user, profile?.role])
+  }, [answers, user, profile?.role]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!answers || results.length === 0) return
@@ -484,9 +365,8 @@ export default function NewToNYResults() {
       })
       .finally(() => { if (!cancelled) setListingsLoading(false) })
     return () => { cancelled = true }
-  }, [answers, results])
+  }, [answers, results, listingsTry])
 
-  const isPoster = profile?.role === 'poster'
   const isRenter = profile?.role === 'renter'
   // Posters get every result and no save option; everyone else may save.
   const canSave = !user || isRenter
@@ -503,7 +383,7 @@ export default function NewToNYResults() {
         updated_at: now,
       })
       if (error) throw error
-      setSaveState('saved')
+      saved()
     } catch (err) {
       console.error('Saving quiz answers failed:', err)
       setSaveState('error')
@@ -515,7 +395,7 @@ export default function NewToNYResults() {
     if (!user) {
       // Remember the intent, then use the app's existing sign-in round trip.
       writePendingSave()
-      navigate(`/login?next=${encodeURIComponent(RESULTS_PATH)}`)
+      navigate(LOGIN_PATH)
       return
     }
     if (!isRenter) return
@@ -523,27 +403,33 @@ export default function NewToNYResults() {
     persist(answers)
   }
 
-  if (!loaded) return <Shell>{null}</Shell>
+  if (!loaded) {
+    return (
+      <PublicPage title="Your neighborhoods" fallback={QUIZ_PATH}>
+        <div className="pp-hoods" role="status" aria-label="Loading">
+          {[0, 1].map(i => (
+            <Card key={i} className="pp-card" aria-hidden="true">
+              <Bone width="44%" height={28} /><Bone width="24%" height={12} /><Bone width="92%" /><Bone width="78%" /><Bone height={120} radius={12} />
+            </Card>
+          ))}
+        </div>
+      </PublicPage>
+    )
+  }
 
   if (!answers) {
     return (
-      <Shell>
-        <h1 style={{
-          fontFamily: 'var(--font-display)', fontSize: 'clamp(30px, 6.5vw, 44px)',
-          fontWeight: 500, lineHeight: 1.1, marginBottom: '12px',
-        }}>
-          No answers saved yet
-        </h1>
-        <p style={{ fontSize: '16px', color: 'var(--warm-gray)', lineHeight: 1.6, marginBottom: '28px' }}>
-          Take the quiz and we'll show you the neighborhoods that fit.
-        </p>
-        <button className="btn-primary" onClick={() => navigate(QUIZ_PATH)}>Take the quiz</button>
-      </Shell>
+      <PublicPage title="Your neighborhoods" fallback={QUIZ_PATH}>
+        <EmptyState icon={Compass} title="No answers saved yet" text="Take the quiz and we'll show you the neighborhoods that fit.">
+          <Link className="btn-primary" to={QUIZ_PATH}>Take the quiz</Link>
+        </EmptyState>
+      </PublicPage>
     )
   }
 
   const top = results.slice(0, SHOWN)
   const summary = describeAnswers(answers)
+  const retryListings = () => setListingsTry(n => n + 1)
 
   // Any ranked neighborhood that actually has listings, for the fallback block.
   const withListings = results
@@ -554,140 +440,102 @@ export default function NewToNYResults() {
     }))
     .filter(x => x.count > 0)
 
-  return (
-    <Shell>
-      <h1 style={{
-        fontFamily: 'var(--font-display)', fontSize: 'clamp(30px, 6.5vw, 44px)',
-        fontWeight: 500, lineHeight: 1.1, marginBottom: '10px',
-      }}>
-        {top.length ? 'Your neighborhoods' : 'No matches yet'}
-      </h1>
+  const card = (result, rank) => (
+    <NeighborhoodCard
+      key={result.neighborhood.id}
+      result={result}
+      answers={answers}
+      rank={rank}
+      listings={listingsByHood[result.neighborhood.id] || []}
+      listingsLoading={listingsLoading}
+      listingsError={listingsError}
+      onRetryListings={retryListings}
+      nearby={withListings.filter(x => x.id !== result.neighborhood.id).slice(0, 4)}
+      saves={saves}
+    />
+  )
 
+  return (
+    <PublicPage
+      title={top.length ? 'Your neighborhoods' : 'No matches yet'}
+      subtitle={top.length ? `Based on what you told us, ${top.length === 1 ? 'this is the closest fit' : `these ${top.length} fit best`}.` : undefined}
+      fallback={QUIZ_PATH}
+    >
       {top.length > 0 ? (
         <>
-          <p style={{ fontSize: '15px', color: 'var(--warm-gray)', lineHeight: 1.6, marginBottom: '20px' }}>
-            Based on what you told us, these {top.length === 1 ? 'is the closest fit' : `${top.length} fit best`}.
-          </p>
-
           {canSave && (
-            <div style={{ marginBottom: '28px' }}>
-              <button
-                className={saveState === 'saved' ? 'btn-secondary' : 'btn-primary'}
-                onClick={handleSave}
-                disabled={saveState === 'saving' || saveState === 'saved'}
-                style={{ opacity: saveState === 'saving' ? 0.7 : 1 }}
-              >
-                {saveState === 'saving'
-                  ? 'Saving…'
-                  : saveState === 'saved'
-                  ? 'Saved to your account'
-                  : 'Save my results'}
-              </button>
+            <div className="pp-lines">
+              <div className="pp-results-top">
+                {saveState === 'saved' ? (
+                  <span className="pp-saved" role="status"><CheckCircle2 size={18} aria-hidden="true" />Saved to your account</span>
+                ) : (
+                  <Button onClick={handleSave} loading={saveState === 'saving'}>
+                    {saveState === 'saving' ? 'Saving' : 'Save my results'}
+                  </Button>
+                )}
+                {!user && saveState !== 'saved' && <span className="pp-muted">You will sign in first. Your answers stay here.</span>}
+              </div>
               {saveState === 'error' && (
-                <p style={{ fontSize: '13px', color: 'var(--pass-red)', margin: '10px 0 0' }}>
-                  We couldn't save your results just now. Try again.
-                </p>
+                <p className="pp-error" role="alert">We couldn't save your results just now. Press the button to try again.</p>
               )}
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {top.map((result, i) => (
-              <NeighborhoodCard
-                key={result.neighborhood.id}
-                result={result}
-                answers={answers}
-                rank={i + 1}
-                listings={listingsByHood[result.neighborhood.id] || []}
-                listingsLoading={listingsLoading}
-                listingsError={listingsError}
-                nearby={withListings.filter(x => x.id !== result.neighborhood.id).slice(0, 4)}
-              />
-            ))}
+          <div className="pp-hoods">
+            {top.map((result, i) => card(result, i + 1))}
           </div>
 
           {results.length > SHOWN && (
-            <div style={{ marginTop: '28px' }}>
-              <h2 style={{
-                fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 600,
-                margin: '0 0 12px',
-              }}>
-                See more neighborhoods
-              </h2>
+            <section className="pp-section" aria-labelledby="more-hoods">
+              <h2 className="pp-h2" id="more-hoods">See more neighborhoods</h2>
 
               {user ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {results.slice(SHOWN, LOOKUP_DEPTH).map((result, i) => (
-                    <NeighborhoodCard
-                      key={result.neighborhood.id}
-                      result={result}
-                      answers={answers}
-                      rank={SHOWN + i + 1}
-                      listings={listingsByHood[result.neighborhood.id] || []}
-                      listingsLoading={listingsLoading}
-                      listingsError={listingsError}
-                      nearby={withListings.filter(x => x.id !== result.neighborhood.id).slice(0, 4)}
-                    />
-                  ))}
+                <div className="pp-hoods">
+                  {results.slice(SHOWN, LOOKUP_DEPTH).map((result, i) => card(result, SHOWN + i + 1))}
                 </div>
               ) : (
                 <>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <ul className="pp-locked">
                     {results.slice(SHOWN, LOOKUP_DEPTH).map((result, i) => (
                       <LockedRow key={result.neighborhood.id} result={result} rank={SHOWN + i + 1} />
                     ))}
-                  </div>
-                  <div style={{ textAlign: 'center', marginTop: '16px' }}>
-                    <p style={{ fontSize: '14px', color: 'var(--warm-gray)', margin: '0 0 12px', lineHeight: 1.5 }}>
-                      Sign in to see all your matches.
-                    </p>
-                    <button
-                      className="btn-secondary"
-                      onClick={() => navigate(`/login?next=${encodeURIComponent(RESULTS_PATH)}`)}
-                    >
-                      Sign in
-                    </button>
+                  </ul>
+                  <div className="pp-cta">
+                    <p className="pp-muted">Sign in to see all your matches.</p>
+                    <Link className="btn-secondary" to={LOGIN_PATH}>Sign in</Link>
                   </div>
                 </>
               )}
-            </div>
+            </section>
           )}
         </>
       ) : (
-        <div className="card" style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: '15px', color: 'var(--charcoal)', lineHeight: 1.6, marginBottom: '8px' }}>
-            Nothing in our current data fits that budget. Try adjusting it.
-          </p>
-          <p style={{ fontSize: '13px', color: 'var(--warm-gray)', lineHeight: 1.6, marginBottom: '20px' }}>
-            We would rather show you nothing than a place you cannot afford.
-          </p>
-          <button className="btn-primary" onClick={() => navigate(QUIZ_PATH)}>Adjust your answers</button>
-        </div>
+        <Card>
+          <EmptyState icon={SearchX} tone="quiet" padding="8px 0" title="Nothing in our current data fits that budget" text="Try adjusting it. We would rather show you nothing than a place you cannot afford.">
+            <Link className="btn-primary" to={QUIZ_PATH}>Adjust your answers</Link>
+          </EmptyState>
+        </Card>
       )}
 
-      <details style={{ marginTop: '28px' }}>
-        <summary style={{
-          cursor: 'pointer', fontSize: '14px', fontWeight: 600, color: 'var(--terracotta)',
-          padding: '10px 0', listStyle: 'revert',
-        }}>
-          Your answers
-        </summary>
-        <div className="card" style={{ padding: 0, overflow: 'hidden', marginTop: '10px' }}>
-          {summary.map((row, i) => (
-            <div key={row.id} style={{
-              padding: '12px 16px',
-              borderTop: i === 0 ? 'none' : '1px solid var(--sand-dark)',
-            }}>
-              <div className="label" style={{ marginBottom: '3px' }}>{row.prompt}</div>
-              <div style={{ fontSize: '14px', color: 'var(--charcoal)', lineHeight: 1.5 }}>{row.value}</div>
-            </div>
-          ))}
-        </div>
+      <details className="pp-answers">
+        <summary>Your answers<ChevronDown size={18} aria-hidden="true" /></summary>
+        <Card padding="none">
+          <dl>
+            {summary.map(row => (
+              <div key={row.id}>
+                <dt>{plain(row.prompt)}</dt>
+                <dd>{plain(row.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
       </details>
 
-      <div style={{ display: 'flex', justifyContent: 'center', marginTop: '28px' }}>
-        <button className="btn-secondary" onClick={() => navigate(QUIZ_PATH)}>Retake the quiz</button>
-      </div>
-    </Shell>
+      {top.length > 0 && (
+        <div className="pp-cta">
+          <Link className="btn-secondary" to={QUIZ_PATH}>Retake the quiz</Link>
+        </div>
+      )}
+    </PublicPage>
   )
 }
