@@ -132,7 +132,7 @@ export default function Profile() {
   })
 
   // Load the renter row exactly ONCE per user. This effect calls setForm(), so
-  // every re-run overwrites whatever is on screen — that is how a toggle flipped
+  // every re-run overwrites whatever is on screen. That is how a toggle flipped
   // OFF got written back as true. Narrowing the deps array is NOT sufficient on
   // its own: AuthContext does setProfile(data) with whatever its query returned,
   // so a transient failure makes profile?.role undefined and the next auth event
@@ -146,7 +146,7 @@ export default function Profile() {
 
   // Same one-shot guard as the renter form above, for the same reason. This
   // effect calls setPosterForm(), and a token refresh re-fires onAuthStateChange,
-  // which hands AuthContext a NEW profile object — a real dep change that would
+  // which hands AuthContext a NEW profile object: a real dep change that would
   // silently overwrite unsaved license edits with the last-saved values. The deps
   // array is not the guard; the refs are.
   useEffect(() => {

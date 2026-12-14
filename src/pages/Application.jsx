@@ -112,9 +112,19 @@ export default function Application() {
       return
     }
     const next = { ...app, documents: app.documents.filter(p => p !== path) }
-    const { data } = await saveMyApplication(user.id, next)
+    const { data, error: saveError } = await saveMyApplication(user.id, next)
     if (data) { setApp({ ...EMPTY, ...data, annual_income: data.annual_income ?? '', references_list: data.references_list || [] }); setDirty(false) }
     setRemoving(false); setAskDoc(null)
+    // The file is gone but the list was not updated: say so, not "removed".
+    if (saveError || !data) {
+      console.error('Application save after a document delete failed:', saveError)
+      // Show the list as it now is, and leave it for Save to write.
+      setApp(a => ({ ...a, documents: (a.documents || []).filter(p => p !== path) }))
+      setDirty(true); setSaved(false)
+      setUploadError('The file was deleted, but your application did not save. Press Save application to finish.')
+      return
+    }
+    setUploadError('')
     toast.success('Document removed')
   }
 
@@ -248,7 +258,7 @@ export default function Application() {
                   <Field label="Job title" value={app.job_title || ''} maxLength={120} autoComplete="organization-title" onChange={e => set('job_title', e.target.value)} />
                 </div>
                 <Field
-                  label="Yearly income ($)" type="number" min="0" step="1000" inputMode="numeric" placeholder="85000"
+                  label="Annual income ($)" type="number" min="0" step="1000" inputMode="numeric" placeholder="85000"
                   value={app.annual_income} onChange={e => set('annual_income', e.target.value)}
                   hint="The amount only. Many landlords look for income around 40 times the monthly rent. Vouchers and other lawful income count the same."
                 />
@@ -278,7 +288,7 @@ export default function Application() {
                 <div key={i} className="ap-ref" role="group" aria-label={`Reference ${i + 1}`}>
                   <div className="ap-ref-head">
                     <span>Reference {i + 1}</span>
-                    <Button variant="text" size="sm" onClick={() => set('references_list', app.references_list.filter((_, j) => j !== i))}>Remove</Button>
+                    <Button variant="text" size="sm" aria-label={`Remove reference ${i + 1}`} onClick={() => set('references_list', app.references_list.filter((_, j) => j !== i))}>Remove</Button>
                   </div>
                   <div className="ac-row2">
                     <Field label="Name" value={r.name} maxLength={80} onChange={e => setRef(i, 'name', e.target.value)} />

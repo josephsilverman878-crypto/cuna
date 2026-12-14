@@ -107,7 +107,9 @@ export default function CompleteProfile() {
       navigate('/')
     } catch (err) {
       console.error('Profile completion failed:', err)
-      setProblem(friendlyAuthError(err, 'We could not save that. Please try again.'))
+      // A database message is not plain words: only "no connection" is passed on.
+      const offline = /failed to fetch|networkerror|load failed/i.test(String(err?.message || ''))
+      setProblem(offline ? friendlyAuthError(err) : 'We could not save that. Please try again.')
     } finally {
       setLoading(false)
     }

@@ -21,7 +21,7 @@ export default function AuthLayout({ title, promise, icon, tone = 'warm', center
       <div className={'au-col' + (wide ? ' au-col-wide' : '')}>
         {logoLink
           ? <Link to="/" className="au-logo" aria-label="Cuna, home">cuna</Link>
-          : <div className="au-logo" aria-label="Cuna">cuna</div>}
+          : <div className="au-logo">cuna</div>}
         <main className={'card au-card' + (center ? ' au-center' : '')}>
           <div className="au-head">
             {icon && <IconBadge icon={icon} tone={tone} size={56} />}
@@ -57,7 +57,7 @@ export function PasswordField({ label = 'Password', hint, error, ...rest }) {
           <input className="field-input" type={shown ? 'text' : 'password'} {...rest} {...control} />
           <IconButton
             className="au-pass-btn" size="sm" icon={shown ? EyeOff : Eye}
-            label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown ? 'true' : 'false'}
+            label={shown ? 'Hide password' : 'Show password'}
             onClick={() => setShown(s => !s)}
           />
         </div>

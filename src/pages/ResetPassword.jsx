@@ -51,7 +51,7 @@ export default function ResetPassword() {
   if (invalid) {
     return (
       <AuthLayout icon={Hourglass} tone="quiet" title="This link has expired" logoLink={false}
-        footer={<Link to="/login" className="au-link">Back to sign in</Link>}>
+        footer={<Link to="/login" className="au-link au-link-row">Back to sign in</Link>}>
         <p className="au-text">A reset link works once, for one hour. Ask for a new one and we will email it to you.</p>
         <div className="au-actions">
           <Link to="/forgot-password" className="btn-primary btn-block">Send me a new link</Link>
