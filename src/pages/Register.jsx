@@ -16,7 +16,7 @@ export default function Register() {
   const [accepted, setAccepted] = useState(false)
   // Set when the account needs its email confirmed before it can sign in.
   const [confirmEmail, setConfirmEmail] = useState('')
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '' })
 
   function update(field, value) {
     setForm(f => ({ ...f, [field]: value }))
@@ -67,11 +67,6 @@ export default function Register() {
               <label className="label">Email *</label>
               <input type="email" required placeholder="you@example.com"
                 value={form.email} onChange={e => update('email', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Cell phone *</label>
-              <input type="tel" required placeholder="(555) 000-0000"
-                value={form.phone} onChange={e => update('phone', e.target.value)} />
             </div>
             <div>
               <label className="label">Password *</label>

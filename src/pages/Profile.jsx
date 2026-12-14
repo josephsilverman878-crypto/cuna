@@ -15,6 +15,70 @@ import { scanDescription } from '../lib/fairHousing'
 import { saveAgentFields } from '../lib/agents'
 import { geocodeAddress } from '../lib/geocode'
 import { APPLICATIONS_ENABLED } from '../lib/applications'
+import { readOptionalPhone, PHONE_MAX_LENGTH } from '../lib/optionalPhone'
+
+// "Phone (optional)" on the Account card. Sign-up does not ask for a phone, so
+// this is the one place a person adds, changes or removes it. It writes only
+// profiles.phone, for the signed-in person's own row (the owner's UPDATE grant
+// covers that column). Empty saves NULL (allowed since 56-signup-no-phone.sql).
+//
+// Self-contained on purpose: phone verification replaces this with a verified
+// phone card. To remove it, delete this component, its one use below and
+// src/lib/optionalPhone.js.
+function PhoneField({ user, profile, fetchProfile }) {
+  const saved = profile?.phone || ''
+  const [value, setValue] = useState(saved)
+  const [busy, setBusy] = useState(false)
+  // Follow the saved value (first load, after a save) but never overwrite
+  // what the person is in the middle of typing.
+  const dirty = useRef(false)
+  useEffect(() => { if (!dirty.current) setValue(saved) }, [saved])
+
+  async function save() {
+    const read = readOptionalPhone(value)
+    if (!read.ok) { toast.error(read.message); return }
+    setBusy(true)
+    try {
+      // .select() so a write that changed no row is an error, not a silent
+      // "Saved".
+      const { data, error } = await supabase.from('profiles')
+        .update({ phone: read.value }).eq('id', user.id).select('id')
+      if (error) throw error
+      if (!data || data.length === 0) throw new Error('Nothing was saved')
+      dirty.current = false
+      setValue(read.value || '')
+      await fetchProfile(user.id)
+      toast.success(read.value ? 'Phone saved' : 'Phone removed')
+    } catch (err) {
+      console.error('Phone save error:', err)
+      toast.error('Could not save your phone. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const changed = value.trim() !== saved
+  return (
+    <div style={{ padding: '8px 0' }}>
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+        <label htmlFor="profile-phone" style={{ fontSize: '13px', color: 'var(--warm-gray)', width: '60px', flexShrink: 0 }}>Phone</label>
+        <input id="profile-phone" type="tel" autoComplete="tel" placeholder="Optional" maxLength={PHONE_MAX_LENGTH}
+          value={value} onChange={e => { dirty.current = true; setValue(e.target.value) }}
+          style={{ flex: 1, minWidth: 0 }} />
+        <button type="button" className="btn-secondary" onClick={save} disabled={busy || !changed}
+          style={{ padding: '8px 14px', fontSize: '13px', flexShrink: 0, opacity: busy || !changed ? 0.5 : 1 }}>
+          {busy ? 'Saving...' : 'Save'}
+        </button>
+      </div>
+      <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '6px 0 0', lineHeight: 1.5 }}>
+        Optional. {profile?.role === 'renter'
+          ? 'An agent sees it only if you turn on "Share my phone number" below.'
+          : 'Cuna does not show it on your listings or your agent page. Clear the box and save to remove it.'}
+        {changed && !busy && <span role="status" style={{ color: 'var(--terracotta-dark)', fontWeight: 500 }}> Not saved yet: press Save.</span>}
+      </p>
+    </div>
+  )
+}
 
 // Module scope on purpose. Declared inside Profile() this was a new component
 // type on every render, so React unmounted and remounted all four buttons each
@@ -259,7 +323,6 @@ export default function Profile() {
             {[
               { label: 'Name', value: profile?.name },
               { label: 'Email', value: profile?.email },
-              ...(PHONE_ON ? [] : [{ label: 'Phone', value: profile?.phone }]),
               { label: 'Role', value: profile?.role === 'renter' ? 'Renter' : 'Landlord / Agent' },
             ].map(({ label, value }) => (
               <div key={label} style={{ display: 'flex', gap: '12px', padding: '8px 0', borderBottom: '1px solid var(--sand-dark)' }}>
@@ -267,6 +330,8 @@ export default function Profile() {
                 <span style={{ fontSize: '14px', color: 'var(--charcoal)' }}>{value}</span>
               </div>
             ))}
+            {/* With phone verification on, the Phone card below takes over. */}
+            {!PHONE_ON && <PhoneField user={user} profile={profile} fetchProfile={fetchProfile} />}
           </div>
         </div>
 
@@ -493,6 +558,11 @@ export default function Profile() {
               </p>
               <Toggle label="Share my phone number" value={form.show_phone}
                 onToggle={() => update('show_phone', !form.show_phone)} />
+              {form.show_phone && !profile?.phone && (
+                <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '6px 0 0', lineHeight: 1.5 }}>
+                  There is no phone on your account yet, so none is shared. Add one under Account above.
+                </p>
+              )}
               <Toggle label="Share my move-in date" value={form.show_move_in}
                 onToggle={() => update('show_move_in', !form.show_move_in)} />
               <Toggle label="Share pet information" value={form.show_pets}

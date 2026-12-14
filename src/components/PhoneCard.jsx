@@ -148,7 +148,7 @@ export default function PhoneCard({ userId, profilePhone }) {
         <form onSubmit={save}>
           {!row && profilePhone && (
             <p style={{ fontSize: '12px', color: 'var(--warm-gray)', marginBottom: '10px', lineHeight: 1.5 }}>
-              The number you gave when you signed up ({profilePhone}) has not been verified. Enter it here to verify it.
+              The number on your profile ({profilePhone}) has not been verified. Enter it here to verify it.
             </p>
           )}
           <label htmlFor="phone-country" style={label}>Country</label>

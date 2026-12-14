@@ -329,8 +329,11 @@ A phone number is optional and private. Email and password stay the login.
 - Client: src/lib/phone.js (all reads and writes), src/lib/phoneShare.js
   (pure rules), src/components/PhoneCard.jsx, AdminPhone.jsx, the share card
   in src/pages/Inbox.jsx. Tests: `npm run test:phone`.
-- Sign-up still asks for a phone (the handle_new_user trigger needs one).
-  Making it optional needs a change to that trigger; not done.
+- Sign-up does NOT ask for a phone (56-signup-no-phone.sql, applied
+  2026-12-13: profiles.phone may be empty and handle_new_user() no longer
+  requires one). With the phone flags off, Profile has a plain optional
+  "Phone" field (PhoneField in Profile.jsx, src/lib/optionalPhone.js) that
+  writes profiles.phone; with them on, the Phone card replaces it.
 
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero
