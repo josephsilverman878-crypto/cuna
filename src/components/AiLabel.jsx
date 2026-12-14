@@ -9,13 +9,13 @@ export default function AiLabel({ style, usage = true }) {
   return (
     <div style={{ ...style }}>
       <p style={{
-        display: 'flex', alignItems: 'flex-start', gap: '8px', margin: 0,
-        fontSize: '12px', lineHeight: 1.5, color: 'var(--warm-gray)',
+        display: 'flex', alignItems: 'flex-start', gap: 'var(--space-2)', margin: 0,
+        fontSize: 'var(--text-xs)', lineHeight: 1.5, color: 'var(--text-muted)',
       }}>
         <Sparkles size={14} strokeWidth={2} color="var(--terracotta)" style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
         <span>{AI_LABEL}</span>
       </p>
-      {usage && <AiUsage style={{ marginTop: '8px', paddingLeft: '22px' }} />}
+      {usage && <AiUsage style={{ marginTop: 'var(--space-2)', paddingLeft: '22px' }} />}
     </div>
   )
 }

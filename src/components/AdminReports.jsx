@@ -60,7 +60,6 @@ export function ResolveForm({ value, onChange, onResolve, busy }) {
   return (
     <form className="ad-resolve" onSubmit={e => { e.preventDefault(); onResolve() }}>
       <Field label="Resolution note" optional value={value || ''} maxLength={1000}
-        hint="Only admins see this note."
         onChange={e => onChange(e.target.value)} />
       <Button type="submit" variant="secondary" icon={Check} loading={busy} block>
         {busy ? 'Resolving' : 'Mark resolved'}
