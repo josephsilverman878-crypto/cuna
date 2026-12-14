@@ -51,6 +51,7 @@ function ListingCard({
   tourVariant = 'secondary',// 'primary' only where this card is the one thing on the screen
   photoMode,                // 'swipe' | 'static'; compact cards default to 'static'
   eager = false,            // load the first photo at once (the first card on a page)
+  tipIds,                   // { heart, menu }: data-tip ids for one-time tips (src/lib/tips.js). One card on a page at most, and the same object on every render
   headingLevel = 3,
   href,
   className = '',
@@ -124,7 +125,7 @@ function ListingCard({
         {(canSave || menu.length > 0) && (
           <div className="ls-media-actions">
             {menu.length > 0 && (
-              <Menu label={`More options for ${address}`} items={menu} buttonClassName="btn-icon btn-icon-solid btn-sm ls-round" />
+              <Menu label={`More options for ${address}`} items={menu} buttonClassName="btn-icon btn-icon-solid btn-sm ls-round" tip={tipIds?.menu} />
             )}
             {canSave && (
               <IconButton
@@ -132,6 +133,7 @@ function ListingCard({
                 label={`Save ${address}`}
                 title={saved ? 'Saved. Press to remove' : 'Save'}
                 aria-pressed={saved ? 'true' : 'false'}
+                data-tip={tipIds?.heart}
                 className={['ls-round ls-heart', saved && 'is-saved', pop && 'is-pop'].filter(Boolean).join(' ')}
                 onAnimationEnd={() => setPop(false)}
                 onClick={() => onToggleSave(listing)}

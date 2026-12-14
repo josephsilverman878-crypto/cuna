@@ -253,7 +253,7 @@ export default function PosterDashboard() {
               { value: 'overview', label: 'Overview' },
               { value: 'listings', label: DEST.listings.label },
               { value: 'saves', label: `Saves (${totalSaves})` },
-              { value: 'leads', label: `Leads (${inquiries.length})` },
+              { value: 'leads', label: `Leads (${inquiries.length})`, tip: 'dashboard-leads' },
             ]}
           />
         </div>

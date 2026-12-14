@@ -150,7 +150,7 @@ export default function SwipeHistory() {
               label="Saved or hidden" value={tab} onChange={setTab} className="br-saved-tabs"
               options={[
                 { value: 'saved', label: `Saved (${likedCount})` },
-                { value: 'passed', label: `Hidden (${passedCount})` },
+                { value: 'passed', label: `Hidden (${passedCount})`, tip: 'saved-hidden' },
               ]}
             />
 

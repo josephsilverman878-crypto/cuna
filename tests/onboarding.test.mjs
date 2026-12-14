@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import {
   ONBOARDING_KEY, ANON, ownerKey, readOnboarding, canRemember, tourDone, finishTour, tipSeen, markTipSeen,
   tipsOff, setTipsOff, tipAllowed, carryAnonToUser, resetOnboarding, tourAllowedOn, shouldShowTour,
@@ -245,6 +245,58 @@ test('every tip route is a real page: in nav.js and routed in main.jsx', () => {
     assert.ok(routePaths.has(t.route), `${t.id}: ${t.route} is not a <Route> in src/main.jsx`)
     assert.equal(tourAllowedOn(t.route), true, `${t.id} sits on a page where onboarding is silent`)
   }
+})
+
+// Each tip needs one element to point at. The id is written exactly once
+// in src/ outside the tip list (comment lines aside), in the file for its
+// page, and reaches the
+// page as a data-tip attribute: directly, or through a small prop on a
+// shared component (Menu, Segmented, FormCard, ListingCard).
+const TIP_ANCHORS = {
+  'feed-heart': 'src/pages/Feed.jsx',
+  'feed-rent-buy': 'src/pages/Feed.jsx',
+  'feed-hide': 'src/pages/Feed.jsx',
+  'feed-save-search': 'src/pages/Feed.jsx',
+  'saved-hidden': 'src/pages/SwipeHistory.jsx',
+  'profile-privacy': 'src/pages/Profile.jsx',
+  'inbox-share-contact': 'src/pages/Inbox.jsx',
+  'post-fill-notes': 'src/components/FillFromNotes.jsx',
+  'post-checkup': 'src/components/ListingCheckup.jsx',
+  'dashboard-leads': 'src/pages/PosterDashboard.jsx',
+}
+function sourceFiles(dir) {
+  return readdirSync(new URL('../' + dir + '/', import.meta.url), { withFileTypes: true }).flatMap(e => {
+    const p = dir + '/' + e.name
+    if (e.isDirectory()) return sourceFiles(p)
+    return /\.(jsx?|mjs)$/.test(e.name) ? [p] : []
+  })
+}
+
+test('every tip has exactly one anchor in src/, in the file for its page', () => {
+  assert.deepEqual(Object.keys(TIP_ANCHORS).sort(), TIPS.map(t => t.id).sort(), 'TIP_ANCHORS lists every tip')
+  const files = sourceFiles('src').filter(f => f !== 'src/lib/tips.js')
+  assert.ok(files.length > 100, 'src/ was read')
+  for (const t of TIPS) {
+    const quoted = new RegExp(`['"]${t.id}['"]`)
+    const hits = files.flatMap(f => read(f).split('\n').filter(line => !/^\s*\/\//.test(line) && quoted.test(line)).map(line => ({ f, line })))
+    assert.equal(hits.length, 1, `${t.id}: ${hits.length} anchors (${hits.map(h => h.f).join(', ') || 'none'})`)
+    assert.equal(hits[0].f, TIP_ANCHORS[t.id], t.id)
+    assert.match(hits[0].line, /data-tip|\btip(Ids)?\b|\bmenu:|\bheart:/, `${t.id} is not written as a tip anchor`)
+  }
+})
+
+test('the shared components that carry a tip id put it in a data-tip attribute', () => {
+  assert.match(read('src/components/ui/Menu.jsx'), /data-tip=\{tip\}/)
+  const seg = read('src/components/ui/Segmented.jsx')
+  assert.match(seg, /data-tip=\{tip\}/)
+  assert.match(seg, /data-tip=\{o\.tip\}/)
+  assert.match(read('src/components/post/FormBits.jsx'), /data-tip=\{tip\}/)
+  const card = read('src/components/listing/ListingCard.jsx')
+  assert.match(card, /data-tip=\{tipIds\?\.heart\}/)
+  assert.match(card, /tip=\{tipIds\?\.menu\}/)
+  // Only the feed's first card carries them, so each id is on the page once.
+  assert.match(read('src/pages/Feed.jsx'), /tipIds=\{i === 0 \? FIRST_CARD_TIPS : undefined\}/)
+  assert.match(read('src/pages/Feed.jsx'), /\{\.\.\.SAVE_SEARCH_TIP\}/)
 })
 
 test('tips are picked by role and page, one at a time, in list order', () => {

@@ -65,7 +65,7 @@ export default function ListingCheckup({ form, photoCount, neighborhoodName, vid
   )
 
   return (
-    <FormCard title="Listing checkup" icon={ClipboardCheck}>
+    <FormCard title="Listing checkup" icon={ClipboardCheck} tip="post-checkup">
       {items.length === 0 ? (
         <Notice tone="success" role="status">Nothing missing. Read it through once more.</Notice>
       ) : (

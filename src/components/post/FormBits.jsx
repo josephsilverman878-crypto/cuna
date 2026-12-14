@@ -41,12 +41,12 @@ export function Group({ id, step, of, title, aside, children }) {
 }
 
 // A white card with a small heading.
-export function FormCard({ title, icon: Icon, hint, aside, label, children }) {
+export function FormCard({ title, icon: Icon, hint, aside, label, tip, children }) {
   return (
     <Card as="section" className="pl-card" aria-label={label || (typeof title === 'string' ? title : undefined)}>
       {(title || aside) && (
         <div className="pl-card-head">
-          {title && <h3 className="pl-h">{Icon && <Icon size={17} aria-hidden="true" />}{title}</h3>}
+          {title && <h3 className="pl-h" data-tip={tip}>{Icon && <Icon size={17} aria-hidden="true" />}{title}</h3>}
           {aside}
         </div>
       )}

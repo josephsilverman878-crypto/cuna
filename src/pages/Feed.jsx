@@ -37,6 +37,12 @@ import { SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, X } from 'lucide
 import '../styles/pages/browse.css'
 
 const PAGE = 10
+
+// Anchors for the one-time tips (src/lib/tips.js). The first card in the
+// list carries the heart and menu tips; module scope, so the card's memo
+// sees the same object on every render.
+const FIRST_CARD_TIPS = { heart: 'feed-heart', menu: 'feed-hide' }
+const SAVE_SEARCH_TIP = { 'data-tip': 'feed-save-search' }
 // From this width up the list and the map sit side by side.
 const WIDE_QUERY = '(min-width: 1024px)'
 
@@ -691,6 +697,7 @@ export default function Feed() {
           right={(
             <Segmented
               label="Rent or buy" size="sm" value={criteria.filters.listing_type} onChange={setListingType}
+              tip="feed-rent-buy"
               options={LISTING_TYPES.map(t => ({ value: t.id, label: t.label }))}
             />
           )}
@@ -708,8 +715,8 @@ export default function Feed() {
         />
         {ready && activeCount > 0 && (
           wide
-            ? <Button variant="text" size="sm" icon={BookmarkPlus} className="br-bar-end" onClick={openSave}>Save search</Button>
-            : <IconButton label="Save this search" icon={BookmarkPlus} className="br-bar-end" onClick={openSave} />
+            ? <Button variant="text" size="sm" icon={BookmarkPlus} className="br-bar-end" onClick={openSave} {...SAVE_SEARCH_TIP}>Save search</Button>
+            : <IconButton label="Save this search" icon={BookmarkPlus} className="br-bar-end" onClick={openSave} {...SAVE_SEARCH_TIP} />
         )}
       </div>
       <div ref={chipsRef}>
@@ -769,6 +776,7 @@ export default function Feed() {
                     listing={listing}
                     saved={likedIds.has(listing.id)}
                     eager={i === 0}
+                    tipIds={i === 0 ? FIRST_CARD_TIPS : undefined}
                     headingLevel={2}
                     onToggleSave={toggleLike}
                     onHide={hideListing}
