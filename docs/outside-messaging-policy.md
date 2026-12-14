@@ -45,10 +45,13 @@ Add as a new section after the section about messages, with this heading.
 > on a question about a home you advertise. Every email has a "Don't email
 > me again" link. One click is enough, you do not need an account, and it is
 > permanent. You can also write to hello@hellocuna.com and ask us to stop
-> for one address or for your whole firm. After that, Cuna keeps only a
-> coded form of the address or domain, so that it can keep honoring your
-> request. To have your contact details removed altogether, write to
-> hello@hellocuna.com.
+> for one address or for your whole firm. When you do, Cuna deletes your
+> email address from its records and keeps a coded form of it (or of your
+> firm's domain) that cannot be read back, so that it can keep honoring your
+> request. Your name, your brokerage, your email domain and the link to the
+> public page where the address was found stay with the conversation a
+> renter started, so that the renter's inbox still makes sense. To have
+> those removed as well, write to hello@hellocuna.com.
 >
 > **Email providers.** These emails are sent through Resend, the same
 > provider Cuna uses for its other email. Finding an agent's address uses
@@ -72,8 +75,8 @@ Add as a new section after the section about messaging, with this heading.
 >   advertising, no bulk messages, no messages on behalf of someone else, and
 >   nothing unlawful, threatening or discriminatory.
 > - **There are limits.** You can send one first message to an agent about a
->   home, and a small number of first messages a day. You can write again
->   once the agent replies. Cuna may lower these limits, pause this feature,
+>   home, and at most 5 messages a day to agents who are not on Cuna. You
+>   can write again once the agent replies. Cuna may lower these limits, pause this feature,
 >   or switch it off at any time, for everyone or for one account.
 > - **Cuna has not checked the agent or the listing.** The home is advertised
 >   on another website, not on Cuna. Cuna does not verify the agent, the

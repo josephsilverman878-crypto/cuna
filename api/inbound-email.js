@@ -60,6 +60,9 @@ export function isAutomatic(headers) {
   return !!(headerValue(headers, 'x-autoreply') || headerValue(headers, 'x-autorespond') || headerValue(headers, 'x-auto-response-suppress'))
 }
 
+// Replies by email are fully switched on.
+const inboundOn = (env = process.env) => messagingOn(env) && replyByEmailOn(env) && !!inboundDomain(env)
+
 const ROBOT = /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|bounces?|notifications?)([+.-]|@)/i
 const OPEN_LISTING = ['active', 'in_contract']
 
@@ -74,14 +77,16 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
   if (type === 'email.bounced' || type === 'email.complained') {
     // An email to an outside agent bounced or was marked as spam: that
     // address is never written to again, and the auto-pause counts it.
+    // A failure here is THROWN, never swallowed: the route then answers 500
+    // and the provider delivers the event again (recording it twice changes
+    // nothing). Answering 200 would lose the bounce for good: the address
+    // would stay in use and the auto-pause would never count it.
     if (outside) {
-      try {
-        const out = await recordOutsideOutcome(event, { outside, mail, env })
-        if (out.matched) return { outside: true, outcome: out.outcome, paused: out.paused }
-      } catch (err) {
-        console.error('Outside bounce or complaint could not be recorded:', String(err?.message || '').slice(0, 120))
-      }
+      const out = await recordOutsideOutcome(event, { outside, mail, env })
+      if (out.matched) return { outside: true, outcome: out.outcome, paused: out.paused }
     }
+    // Replies by email are off (see the handler): only the part above runs.
+    if (!inboundOn(env)) return { ignored: 'off' }
     // Stop writing to an address that bounces or marks Cuna as spam.
     if (env.VERCEL_ENV !== 'production') return { ignored: 'not_production' }
     const address = bareEmail((data.to || [])[0])
@@ -92,6 +97,7 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
     return { optedOut: true }
   }
   if (type !== 'email.received') return { ignored: 'event' }
+  if (!inboundOn(env)) return { ignored: 'off' }
 
   const domain = inboundDomain(env)
   const candidates = [...(data.to || []), ...(data.received_for || [])].map(bareEmail)
@@ -182,8 +188,14 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
 }
 
 export default async function handler(req, res) {
-  if (!messagingOn() || !replyByEmailOn() || !inboundDomain()) return res.status(404).json({ error: 'Not found' })
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  // With replies by email off this route does not exist, with one exception:
+  // a bounce or a spam complaint for an email that went to an agent who is
+  // not on Cuna is still recorded (signature checked as always), so that
+  // address is never written to again and the auto-pause still counts it,
+  // even after messaging or replies by email were switched off.
+  const on = inboundOn()
+  if (!on && !process.env.RESEND_WEBHOOK_SECRET) return res.status(404).json({ error: 'Not found' })
+  if (req.method !== 'POST') return on ? res.status(405).json({ error: 'Method not allowed' }) : res.status(404).json({ error: 'Not found' })
 
   const raw = await rawBody(req)
   const ok = verifyWebhook({
@@ -198,6 +210,8 @@ export default async function handler(req, res) {
   let event
   try { event = JSON.parse(raw) } catch { return res.status(400).json({ error: 'Bad body' }) }
 
+  const outcome = event?.type === 'email.bounced' || event?.type === 'email.complained'
+  if (!on && !outcome) return res.status(404).json({ error: 'Not found' })
   const store = makeStore()
   const mail = makeMailer()
   if (!store || !mail) return res.status(503).json({ error: 'Not set up' })

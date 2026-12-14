@@ -7,6 +7,9 @@
 //   webCards        a web link card is kept only if its URL came back in
 //                   this message's search results
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
+// (api/_outside.js imports this file too. Neither uses the other while
+// loading, only inside functions, so the circle is harmless.)
+import { outsideOn } from './_outside.js'
 
 // ------------------------------------------------------------- history
 export const MAX_MESSAGE_CHARS = 4000
@@ -145,14 +148,15 @@ const SOFT_LIMIT = 280
 //     linked under the answer by the app, never typed out by the model.
 const HOME_WORDS = /\b(?:bed(?:room)?s?|\d\s?br|studio|apartment|apt|unit|listing|listed|for rent|for sale|rent-stabilized|condo|co-?op|townhouse|sublet)\b/i
 const WEB_ADDRESS = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]{2,}/i
-// With messaging to outside agents on (OUTSIDE_MESSAGING_ENABLED), a sentence
+// With messaging to outside agents on (outsideOn() in api/_outside.js: the
+// flag AND everything the feature needs), a sentence
 // that holds an email address is left out too: an agent's address reaches the
 // person only through the checked lookup behind "Message agent", never from
 // the model's own words. Cuna's own addresses (hello@hellocuna.com) stay.
 const EMAIL_ADDRESS = /[a-z0-9._%+-]+@(?!(?:[a-z0-9-]+\.)*hellocuna\.com\b)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/i
 
 export class SentenceGate {
-  constructor({ emit, known, cited = new Set(), strip = false, noEmails = process.env.OUTSIDE_MESSAGING_ENABLED === 'true' }) {
+  constructor({ emit, known, cited = new Set(), strip = false, noEmails = outsideOn(process.env) }) {
     this.emit = emit; this.known = known; this.cited = cited; this.strip = strip; this.noEmails = noEmails
     this.released = ''; this.pending = ''; this.hold = false; this.dropped = 0
   }

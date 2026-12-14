@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Ban, ChevronLeft, ExternalLink, Globe, Mail, MoreVertical, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
-  fetchOutsideMessages, markOutsideRead, outsideError, releaseHeld, sendOutsideMessage, setOutsideBlocked,
+  NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
 } from '../lib/outside'
 import '../messaging.css'
 
@@ -43,6 +43,9 @@ export default function OutsideThread({ conv, onChanged }) {
   const [sending, setSending] = useState(false)
   const [menu, setMenu] = useState(false)
   const [showing, setShowing] = useState(false)
+  // A follow-up that was saved but that no email carried to the agent.
+  const [unsent, setUnsent] = useState(null)
+  const [retrying, setRetrying] = useState(false)
   const endRef = useRef(null)
   const countRef = useRef(0)
 
@@ -74,13 +77,15 @@ export default function OutsideThread({ conv, onChanged }) {
     const body = text.trim()
     if (!body || sending) return
     setSending(true)
-    const { error } = await sendOutsideMessage(conv.id, body)
+    const { messageId, error, notEmailed } = await sendOutsideMessage(conv.id, body)
     setSending(false)
     if (error) {
       console.error('Send outside message failed:', error)
       toast.error(outsideError(error, 'Your message could not be sent. Please try again.'))
       return
     }
+    // Saved, but email is the only way it reaches this agent: say so.
+    setUnsent(notEmailed ? messageId : null)
     setText('')
     await load()
     onChanged?.()
@@ -93,6 +98,14 @@ export default function OutsideThread({ conv, onChanged }) {
     if (error) { toast.error(outsideError(error)); return }
     toast.success(next ? 'Blocked. No more messages will be passed on here.' : 'Unblocked')
     onChanged?.()
+  }
+
+  async function retryEmail() {
+    if (!unsent || retrying) return
+    setRetrying(true)
+    const ok = await retryOutsideEmail(unsent)
+    setRetrying(false)
+    if (ok) { setUnsent(null); toast.success('Sent to the agent by email.') } else toast.error('Still not sent. Please try again in a few minutes.')
   }
 
   async function showHeld() {
@@ -176,6 +189,14 @@ export default function OutsideThread({ conv, onChanged }) {
                 </button>
               </div>
             )}
+            {unsent && (
+              <div className="ms-note" style={{ margin: '12px' }} role="alert">
+                {NOT_EMAILED}{' '}
+                <button type="button" className="btn-secondary" onClick={retryEmail} disabled={retrying} style={{ marginLeft: '6px' }}>
+                  {retrying ? 'One moment…' : 'Try again'}
+                </button>
+              </div>
+            )}
             <div ref={endRef} />
           </>
         )}
@@ -192,7 +213,11 @@ export default function OutsideThread({ conv, onChanged }) {
       ) : conv.do_not_contact ? (
         <div className="ms-closed">This agent has asked not to be contacted through Cuna.</div>
       ) : conv.waiting ? (
-        <div className="ms-closed">Sent. Waiting for an answer. You can write again once the agent replies.</div>
+        <div className="ms-closed">
+          {conv.send_unconfirmed
+            ? 'Cuna could not confirm that this message went out. If the agent answers, the reply shows up here. You can also reach them on ' + site + '.'
+            : 'Sent. Waiting for an answer. You can write again once the agent replies.'}
+        </div>
       ) : null}
 
       {canWrite && (

@@ -35,6 +35,7 @@ export default function AgentContact({ web }) {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [sentId, setSentId] = useState(null)
+  const [dryRun, setDryRun] = useState(false)
 
   if (!OUTSIDE_ON || !web?.msg || !web?.url) return null
   if (chat?.role === 'poster' || (user && profile && profile.role !== 'renter')) return null
@@ -68,11 +69,14 @@ export default function AgentContact({ web }) {
     setSending(false)
     if (!out.ok) {
       // The lookup has to run again before another try (its 30 minutes ran out).
-      if (out.reason === 'proof' || out.reason === 'card') { setResult(out); setPhase('no'); return }
+      // 'unconfirmed': Cuna does not know whether the email went out. The
+      // conversation is kept, so the card says so and links to it.
+      if (out.reason === 'proof' || out.reason === 'card' || out.reason === 'unconfirmed') { setResult(out); setPhase('no'); return }
       setError(out.message || 'Your message could not be sent. Please try again.')
       return
     }
     setSentId(out.conversationId)
+    setDryRun(!!out.dryRun)
     setPhase('sent')
   }
 
@@ -93,7 +97,7 @@ export default function AgentContact({ web }) {
   return (
     <>
       {phase === 'sent' ? (
-        <Link className="ck-chip" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> Sent. See it in Messages</Link>
+        <Link className="ck-chip" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. See it in Messages' : 'Sent. See it in Messages'}</Link>
       ) : (
         <button type="button" className="ck-chip" onClick={start}><Mail size={13} aria-hidden="true" /> Message agent</button>
       )}
@@ -103,7 +107,7 @@ export default function AgentContact({ web }) {
           <div className="ms-modal-box" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="oc-title">
             <div className="ms-modal-head">
               <h2 id="oc-title">
-                {phase === 'found' ? 'Message this agent?' : phase === 'sent' ? 'Message sent' : phase === 'finding' ? 'Looking for this agent' : 'Message agent'}
+                {phase === 'found' ? 'Message this agent?' : phase === 'sent' ? (dryRun ? 'Test send' : 'Message sent') : phase === 'finding' ? 'Looking for this agent' : 'Message agent'}
               </h2>
               <button type="button" className="ms-round" onClick={close} aria-label="Close"><X size={16} /></button>
             </div>
@@ -187,7 +191,9 @@ export default function AgentContact({ web }) {
 
             {phase === 'sent' && (
               <>
-                <p className="ms-sub">Sent to {contact?.name || 'the agent'}. When they answer, the reply shows up in Messages and you get an email.</p>
+                {dryRun
+                  ? <p className="ms-sub" role="status">Test mode: this went to Cuna's test inbox, not to {contact?.name || 'the agent'}. The agent did not get it.</p>
+                  : <p className="ms-sub">Sent to {contact?.name || 'the agent'}. When they answer, the reply shows up in Messages and you get an email.</p>}
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <Link className="btn-primary" to={sentId ? '/inbox/' + sentId : '/inbox'} onClick={close} style={{ textDecoration: 'none' }}>Open Messages</Link>
                   <button type="button" className="btn-ghost" onClick={close}>Close</button>

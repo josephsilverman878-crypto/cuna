@@ -28,7 +28,7 @@ import { loadCity } from './_ai-city.js'
 import { matchNeighborhoods, toFilters } from './_ai-search.js'
 import { dollarAmounts, urlKey } from './_chat-check.js'
 import {
-  LISTING_PORTALS, checkCardToken, cleanCard, makeProof, outsideLimits, outsideNo, outsideOn, verifyContact,
+  LISTING_PORTALS, checkCardToken, cleanCard, makeProof, outsideLimits, outsideNo, outsideOn, sourceSiteOf, verifyContact,
 } from './_outside.js'
 
 // The fast model: this is a lookup, not a write-up. Kept here because the
@@ -132,7 +132,7 @@ export async function findAgentContact(ctx, rawCard) {
   if (ctx.actor?.kind !== 'user' || !ctx.actor.userId) return outsideNo('sign_in')
   if (ctx.role === 'poster') return outsideNo('role')
   const card = cleanCard(rawCard)
-  if (!card || !checkCardToken(card, env)) return outsideNo('card')
+  if (!card || !checkCardToken(card, env, now())) return outsideNo('card')
   if (!ctx.outside || !ctx.client || !ctx.store) return outsideNo('off')
   const userId = ctx.actor.userId
   const limits = outsideLimits(env)
@@ -154,7 +154,7 @@ export async function findAgentContact(ctx, rawCard) {
   if (pre.agent?.email) {
     return found({
       name: pre.agent.name, brokerage: pre.agent.brokerage || '', email: String(pre.agent.email).toLowerCase(),
-      source_url: pre.agent.source_url, source_site: pre.agent.source_site,
+      source_url: pre.agent.source_url, source_site: sourceSiteOf(pre.agent.source_url),
     }, true)
   }
 

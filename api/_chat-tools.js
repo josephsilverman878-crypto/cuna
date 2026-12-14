@@ -362,10 +362,11 @@ async function proposeAction(ctx, input) {
 function showWebListings(ctx, input) {
   const { cards, dropped } = webCards(input.listings, ctx.webResults)
   // With messaging to outside agents on, each card carries a signature over
-  // its own link. "Message agent" works only for a card that has it, so the
-  // lookup cannot be pointed at a link Cuna's search did not return.
+  // its own link and labels. "Message agent" works only for a card that has
+  // it, so the lookup cannot be pointed at a link Cuna's search did not
+  // return, and the labels cannot be swapped for other words.
   const outside = ctx.role !== 'poster' && outsideOn(ctx.env)
-  if (outside) for (const c of cards) c.msg = cardToken(c.url, ctx.env)
+  if (outside) for (const c of cards) c.msg = cardToken(c, ctx.env)
   if (cards.length === 0) {
     return { text: `No card was shown: ${dropped} of ${dropped} had a link that is not in this message's search results, or no price. Do not describe those homes. Say plainly what you could and could not find.`, cards: [] }
   }

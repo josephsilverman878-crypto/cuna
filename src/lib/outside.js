@@ -53,12 +53,15 @@ export function findAgentContact(card) {
 }
 
 // The renter tapped Send on the confirmation card.
-// -> { ok: true, conversationId } | { ok: false, reason, message }
+// -> { ok: true, conversationId, dryRun } | { ok: false, reason, message, conversation_id? }
+// dryRun: mail is redirected to a test inbox, so the agent got nothing.
+// reason 'unconfirmed': the email provider did not answer, so Cuna does not
+// know whether the email went out; the conversation is kept.
 export async function sendOutsideFirst({ card, found, message }) {
   const out = await post('/api/messages', {
     action: 'outside_send', card, contact: found.contact, proof: found.proof, expiresAt: found.expires_at, message,
   })
-  if (out.ok) refreshOutsideUnread()
+  if (out.ok || out.conversation_id) refreshOutsideUnread()
   return out
 }
 
@@ -73,7 +76,8 @@ function tellServer(payload) {
 // my_conversations() so the inbox list can show both kinds together:
 //   { id, outside: true, other_name, brokerage, address, listing_url,
 //     listing_site, preview, last_from_me, last_message_at, unread, waiting,
-//     held_count, delivery_failed, do_not_contact, blocked_by_me, closed }
+//     held_count, delivery_failed, do_not_contact, blocked_by_me, closed,
+//     send_unconfirmed }
 // Never the agent's email address.
 export function outsideLabel(c) {
   const what = [c.beds, c.area].filter(Boolean).join(' · ')
@@ -95,12 +99,28 @@ export function fetchOutsideMessages(conversationId) {
     .limit(500)
 }
 
-// A follow-up, after the agent has answered. Returns { messageId, error }.
+// A follow-up, after the agent has answered.
+// -> { messageId, error, notEmailed }
+// Email is the only way a message reaches an agent who is not on Cuna. So
+// this waits for the server's answer, and `notEmailed` is true when the
+// message was saved but no email is on its way to the agent (the thread says
+// so; see NOT_EMAILED). It is never left looking sent when it was not.
+export const NOT_EMAILED = 'This message is saved here, but Cuna could not email it to the agent just now.'
 export async function sendOutsideMessage(conversationId, body) {
   const { data, error } = await supabase.rpc('outside_send_message', { p_conversation: conversationId, p_body: body })
-  if (error) return { messageId: null, error }
-  if (data) tellServer({ action: 'outside_notify', messageId: data })
-  return { messageId: data, error: null }
+  if (error) return { messageId: null, error, notEmailed: false }
+  if (!data) return { messageId: data, error: null, notEmailed: false }
+  const out = await post('/api/messages', { action: 'outside_notify', messageId: data })
+  const emailed = !!out && out.ok === true && out.delivered !== false
+  if (!emailed) console.error('Outside follow-up was saved but not emailed:', out?.reason || 'error')
+  return { messageId: data, error: null, notEmailed: !emailed }
+}
+
+// Asks the server once more to email a follow-up that was saved but not
+// emailed. Safe to repeat: one email holds everything not yet sent.
+export async function retryOutsideEmail(messageId) {
+  const out = await post('/api/messages', { action: 'outside_notify', messageId })
+  return !!out && out.ok === true && out.delivered !== false
 }
 
 export async function markOutsideRead(conversationId) {

@@ -19,7 +19,8 @@
 //                                 not fall back to showing the renter's own
 //                                 address to a stranger.
 //   OUTSIDE_DAILY_CAP             first emails a day, site-wide (default 50)
-//   OUTSIDE_RENTER_DAILY          first emails a day per renter (default 5,
+//   OUTSIDE_RENTER_DAILY          emails a day per renter, first and later
+//                                 ones together (default 5,
 //                                 which is also the most it can be)
 //   OUTSIDE_AGENT_WEEKLY          first emails a week to one agent, across
 //                                 all renters (default 3)
@@ -163,10 +164,89 @@ export function nameTokens(name) {
 }
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const hasWord = (text, word) => new RegExp('(^|[^a-z\\u00c0-\\u024f])' + escapeRe(word) + '($|[^a-z\\u00c0-\\u024f])', 'i').test(String(text || ''))
-// A text names the agent when the first and the last name are both in it.
+const LETTER = 'a-z\\u00c0-\\u024f'
+// Where a text spells the agent's name: first name and last name next to
+// each other ("Jane Roe", "Jane A. Roe", "Roe, Jane"), with at most one
+// middle name or initial between. Two names that merely both occur somewhere
+// ("Jane Smith and Bob Roe") are NOT the agent's name.
+// -> [{ start, end }]
+export function nameSpans(text, tokens) {
+  if (!Array.isArray(tokens) || tokens.length < 2) return []
+  const first = escapeRe(tokens[0]); const last = escapeRe(tokens[tokens.length - 1])
+  const before = `(?<![${LETTER}'-])`; const after = `(?![${LETTER}'-])`
+  const forms = [
+    `${before}${first}(?:[ \\t]+(?!(?:and|or|with|the|of|at|for|to|from|by)[ \\t])[${LETTER}][${LETTER}'-]{0,24}\\.?)?[ \\t]+${last}${after}`,
+    `${before}${last},[ \\t]*${first}${after}`,
+  ]
+  const out = []
+  for (const f of forms) {
+    for (const m of String(text || '').matchAll(new RegExp(f, 'gi'))) out.push({ start: m.index, end: m.index + m[0].length })
+  }
+  return out
+}
+// A text names the agent when their name stands in it as adjacent words.
 export function namesAgent(text, tokens) {
-  if (tokens.length < 2) return false
-  return hasWord(text, tokens[0]) && hasWord(text, tokens[tokens.length - 1])
+  return nameSpans(text, tokens).length > 0
+}
+
+// Words agents put in an address that say nothing about whose it is.
+const LOCAL_NOISE = new Set(['realtor', 'realty', 'realestate', 'homes', 'home', 'nyc', 'broker', 'agent', 'estate', 'team', 'group', 'properties', 'sales', 'rentals', 'the'])
+// How far the agent's name may stand from the address in a cited passage.
+export const NAME_TO_ADDRESS_CHARS = 200
+const lettersOf = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
+// Is this address the named agent's own, going by the one passage it was read
+// in? A page can name several people (a team page, a roster), so "the page
+// names the agent" is not enough. ALL of these must hold:
+//   a. the passage (with the page title) spells the agent's name as adjacent
+//      words
+//   b. the address is not named after something else in the passage: no part
+//      of it before the @ is another word of that passage (bob.smith@ on a
+//      page that also says "Bob Smith" is Bob's, whoever else is named there)
+//   c. the address fits the agent: the part before the @ holds their first or
+//      last name (jane.roe@, jroe@, jane@), or it starts with one of their
+//      initials AND the name stands within NAME_TO_ADDRESS_CHARS characters of
+//      the address with no other address in between
+// Anything else is "not found". A wrong "no" costs a renter one message; a
+// wrong "yes" emails a stranger.
+export function addressBelongsTo(passage, email, tokens) {
+  const text = String(passage || '')
+  const address = String(email || '').toLowerCase()
+  const local = address.split('@')[0] || ''
+  if (!local || tokens.length < 2) return false
+  const lower = text.toLowerCase()
+  // Every place the address stands, and every other address, in the passage.
+  const all = [...lower.matchAll(EMAIL_IN_TEXT)].map(m => ({ start: m.index, end: m.index + m[0].length, email: m[0].replace(/\.+$/, '') }))
+  const mine = all.filter(e => e.email === address)
+  if (!mine.length) return false
+  let blank = text
+  for (const e of all) blank = blank.slice(0, e.start) + ' '.repeat(e.end - e.start) + blank.slice(e.end)
+  const spans = nameSpans(blank, tokens)
+  if (!spans.length) return false                                           // a
+  const own = new Set(tokens)
+  const words = new Set(blank.toLowerCase().split(new RegExp(`[^${LETTER}]+`)).filter(w => w.length >= 3 && !own.has(w)))
+  const pieces = local.split(/[^a-z]+/).filter(p => p.length >= 3 && !LOCAL_NOISE.has(p))
+  for (const piece of pieces) {                                             // b
+    if (own.has(piece)) continue
+    if (words.has(piece)) return false
+    // bsmith@ next to "Smith", smithb@ next to "Smith"
+    for (const w of words) {
+      if (w.length >= 4 && piece.length - w.length <= 2 && piece.length > w.length && (piece.endsWith(w) || piece.startsWith(w))) {
+        const rest = piece.endsWith(w) ? piece.slice(0, piece.length - w.length) : piece.slice(w.length)
+        if (![...own].some(t => t.startsWith(rest))) return false
+      }
+    }
+  }
+  const first = tokens[0]; const last = tokens[tokens.length - 1]
+  const flat = lettersOf(local)
+  const holdsName = [first, last].some(t => t.length >= 3 && flat.includes(lettersOf(t)))
+  if (holdsName) return true                                                // c, by name
+  if (!flat || (flat[0] !== lettersOf(first)[0] && flat[0] !== lettersOf(last)[0])) return false
+  return mine.some(e => spans.some(n => {                                   // c, by initial and closeness
+    const gap = n.end <= e.start ? e.start - n.end : n.start >= e.end ? n.start - e.end : 0
+    if (gap > NAME_TO_ADDRESS_CHARS) return false
+    const lo = Math.min(n.end, e.end); const hi = Math.max(n.start, e.start)
+    return !all.some(o => o !== e && o.start >= lo && o.end <= hi)
+  }))
 }
 const FIRM_NOISE = new Set(['real', 'estate', 'realty', 'group', 'the', 'and', 'inc', 'llc', 'corp', 'co', 'company', 'properties', 'property', 'brokerage', 'of', 'nyc', 'new', 'york'])
 function namesFirm(text, brokerage) {
@@ -185,7 +265,9 @@ function namesFirm(text, brokerage) {
 // Accepted only when ALL of these hold:
 //   1. the address stands, letter for letter, in a cited passage of a page
 //      the searches returned (so it cannot be guessed or built)
-//   2. that same page names the agent (first and last name)
+//   2. the passage the address was read in names the agent, as adjacent
+//      words, and the address is theirs and not a colleague's on the same
+//      page (addressBelongsTo)
 //   3. that page is not a listing portal and not Cuna
 //   4. the address is not a portal relay, a shared mailbox or a non-US domain
 //   5. the agent is tied to this listing: their name is on the listing's own
@@ -219,6 +301,7 @@ export function verifyContact({ claim, citations, results, cardUrl }) {
   if (problem) return { ok: false, why: problem }
 
   const pageText = (key) => cites.filter(c => c.key === key).map(c => c.title + ' \n ' + c.text).join(' \n ') + ' \n ' + (known.get(key)?.title || '')
+  const noAddresses = (t) => String(t).replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' ')
   const cardHost = hostOf(cardUrl)
   const cardKey = urlKey(cardUrl)
   const listingText = [
@@ -230,12 +313,13 @@ export function verifyContact({ claim, citations, results, cardUrl }) {
   for (const c of holding) {
     // 3. never a portal's page, never Cuna's own
     if (isPortalHost(c.host) || isCunaHost(c.host)) { why = 'portal_page'; continue }
-    // 2. the page names the agent
-    // (the address itself does not count as naming them: jane.roe@ is not "Jane Roe")
-    const text = pageText(c.key).replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' ')
-    if (!namesAgent(text, tokens)) { why = 'page_does_not_name_agent'; continue }
+    // 2. the passage names the agent and the address is theirs. Checked in
+    // the one passage that holds the address (with its page title), never
+    // across a whole page: a team page names many people.
+    if (!addressBelongsTo(c.title + ' \n ' + c.text, claimed, tokens)) { why = 'page_does_not_name_agent'; continue }
+    const text = noAddresses(pageText(c.key))
     // 5. tied to this listing
-    const tied = namesAgent(listingText, tokens) || (cardHost && c.host === cardHost)
+    const tied = namesAgent(noAddresses(listingText), tokens) || (cardHost && c.host === cardHost)
     if (!tied) { why = 'not_tied_to_listing'; continue }
     const brokerage = basic(claim?.brokerage, 120)
     const shown = brokerage && brokerage.toLowerCase() !== 'none' && (namesFirm(text, brokerage) || namesFirm(listingText, brokerage)) ? brokerage : ''
@@ -248,16 +332,34 @@ export function verifyContact({ claim, citations, results, cardUrl }) {
 }
 
 // ---------------------------------------------------------------- the card token and the proof
-// A web link card carries `msg`, a signature over its URL, added by the
-// server when the card is made (showWebListings). The lookup runs only for a
-// card that has it, so the endpoint cannot be driven with made-up URLs.
-export function cardToken(url, env = process.env) {
-  const key = urlKey(url)
-  return key ? sign(['webcard', key], env, 24) : ''
+// A web link card carries `msg`, added by the server when the card is made
+// (showWebListings): the day it stops working, and a signature over the
+// card's link AND its labels (site, price, bedrooms, area, rent or sale).
+// The lookup and the send run only for a card that has it. So the endpoint
+// cannot be driven with made-up links, and the words that end up in the
+// email's subject line are the ones the server made and scanned (webCards in
+// api/_chat-check.js), never words typed into a request.
+// The token is not tied to one person: a card made before sign-in must still
+// work after it. It is good for CARD_DAYS days.
+export const CARD_DAYS = 7
+function cardParts(card, until) {
+  const c = cleanCard(card)
+  return c ? ['webcard', JSON.stringify([urlKey(c.url), c.source, c.price, c.beds, c.area, c.kind, until])] : null
 }
-export function checkCardToken(card, env = process.env) {
-  const token = cardToken(card?.url, env)
-  return !!token && safeEqual(card?.msg, token)
+export function cardToken(card, env = process.env, now = Date.now()) {
+  const until = Math.floor(now / 86400000) + CARD_DAYS
+  const parts = cardParts(typeof card === 'string' ? { url: card } : card, until)
+  const sig = parts ? sign(parts, env, 24) : ''
+  return sig ? `${until.toString(36)}.${sig}` : ''
+}
+export function checkCardToken(card, env = process.env, now = Date.now()) {
+  const m = /^([0-9a-z]{1,8})\.([0-9a-f]{24})$/.exec(String(card?.msg || ''))
+  if (!m) return false
+  const until = Number.parseInt(m[1], 36)
+  const today = Math.floor(now / 86400000)
+  if (!Number.isFinite(until) || until < today || until > today + CARD_DAYS) return false
+  const parts = cardParts(card, until)
+  return !!parts && safeEqual(m[2], sign(parts, env, 24))
 }
 
 // What the lookup found is not stored. It goes to the browser with a proof
@@ -265,6 +367,10 @@ export function checkCardToken(card, env = process.env) {
 // card), valid for 30 minutes, and comes back with the send. So the address
 // that is emailed is exactly the one the server verified for this person.
 export const PROOF_MINUTES = 30
+// The name of the site the address was read on, always worked out from the
+// page's own link on the server. It is shown to other renters when a
+// confirmed address is reused, so it is never taken from a request.
+export const sourceSiteOf = (sourceUrl) => siteName(sourceUrl) || hostOf(sourceUrl)
 function proofParts({ userId, contact, cardUrl, expiresAt }) {
   return ['oc', JSON.stringify([
     String(userId || ''), String(contact?.email || '').toLowerCase(), String(contact?.source_url || ''), urlKey(cardUrl) || '',
@@ -451,19 +557,21 @@ export const OUTSIDE_MESSAGES = {
   no_mail_server: 'That address does not look like it can receive email, so nothing was sent.',
   no_recipient: 'Email to agents is switched off on this test site, so nothing was sent.',
   send_failed: 'Your message could not be sent just now. Nothing was sent. Please try again.',
+  unconfirmed: 'Cuna could not confirm that your message went out. It is saved in Messages, and if the agent answers, the reply shows up there.',
   empty: 'Write a message first.',
   too_long: 'That message is too long. Keep it under 1,500 characters.',
   error: 'That did not work just now. Please try again.',
 }
 export const outsideNo = (reason, extra = {}) => ({ ok: false, reason, message: OUTSIDE_MESSAGES[reason] || OUTSIDE_MESSAGES.error, ...extra })
 
-// The card as the server trusts it: the URL (checked against its token by
-// the caller) and four short labels. Nothing else from another site.
+// The card as the server reads it: the link and four short labels, all
+// covered by the card's token (checkCardToken), and the site's name, which
+// is always worked out from the link. Nothing else from another site.
 export function cleanCard(card) {
   const url = httpUrl(card?.url)
   if (!url || !urlKey(url)) return null
   return {
-    url, source: basic(card?.source, 60) || siteName(url) || hostOf(url),
+    url, source: siteName(url) || hostOf(url),
     price: basic(card?.price, 40), beds: basic(card?.beds, 30), area: basic(card?.area, 60),
     kind: card?.kind === 'sale' ? 'sale' : 'rent', msg: String(card?.msg || '').slice(0, 64),
   }

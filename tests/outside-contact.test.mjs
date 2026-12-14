@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  LISTING_PORTALS, addressProblem, cardToken, checkCardToken, checkProof, emailsIn, isPortalHost, makeProof, namesAgent, nameTokens,
+  LISTING_PORTALS, addressBelongsTo, addressProblem, cardToken, checkCardToken, checkProof, emailsIn, isPortalHost, makeProof, namesAgent, nameTokens,
   outsideLimits, outsideOn, verifyContact,
 } from '../api/_outside.js'
 import { AGENT_CONTACT, alertFromWebCard, findAgentContact } from '../api/_chat-contact.js'
@@ -23,6 +23,7 @@ const RENTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const LISTING = 'https://streeteasy.com/building/12-example-street/3a'
 const AGENT_PAGE = 'https://www.examplerealty.com/agents/jane-roe'
 const EMAIL = 'jane.roe@examplerealty.com'
+const NOW = Date.parse('2026-12-13T15:00:00Z')
 
 // ---------------------------------------------------------------- the switch
 test('the feature is on only when replies by email, the webhook, the chat and web search are all set up', () => {
@@ -77,12 +78,64 @@ test('an address is refused when it is a portal relay, a shared mailbox, Cuna\'s
   for (const ok of ['jane.roe@examplerealty.com', 'jroe@compass.com', 'jane@firm.nyc', 'jane@firm.co', 'jane@firm.us', 'jane@gmail.com']) assert.equal(addressProblem(ok), null, ok)
 })
 
-test('a name needs a first and a last name, both on the page', () => {
+test('a name is a first and a last name standing next to each other, never two words from two people', () => {
+  const jane = nameTokens('Jane Roe')
   assert.deepEqual(nameTokens('Ms. Jane  A. Roe, Jr.'), ['jane', 'roe'])
-  assert.equal(namesAgent('Listed by Jane Roe of Example Realty', nameTokens('Jane Roe')), true)
-  assert.equal(namesAgent('Listed by Janet Roebuck', nameTokens('Jane Roe')), false)   // whole words only
-  assert.equal(namesAgent('Jane Smith and Bob Roe', nameTokens('Jane Roe')), true)     // both words present (the email must be there too)
+  for (const yes of ['Listed by Jane Roe of Example Realty', 'JANE ROE', 'Jane A. Roe', 'Jane Marie Roe, broker', 'Roe, Jane', 'Agent: jane roe.']) {
+    assert.equal(namesAgent(yes, jane), true, yes)
+  }
+  for (const no of ['Listed by Janet Roebuck', 'Jane Smith and Bob Roe', 'Jane Smith, Bob Roe', 'Jane and Roe', 'Roe Bob Jane', 'Jane\nRoe Realty', 'Jane', '']) {
+    assert.equal(namesAgent(no, jane), false, no)
+  }
   assert.equal(namesAgent('Jane', nameTokens('Jane')), false)
+})
+
+test('an address belongs to the agent only when the passage it stands in says so', () => {
+  const jane = nameTokens('Jane Roe')
+  const yes = [
+    ['Jane Roe, Licensed Salesperson. Email: jane.roe@firm.com', 'jane.roe@firm.com'],
+    ['Jane Roe | Firm \n jroe@firm.com 212-555-0100', 'jroe@firm.com'],
+    ['Jane Roe | Firm \n Contact: jane@firm.com', 'jane@firm.com'],
+    ['Contact Jane Roe at jr@firm.com', 'jr@firm.com'],                    // initials, right next to the name
+    ['Jane A. Roe (roe.j@firm.com)', 'roe.j@firm.com'],
+    ['Our team: Bob Smith bob.smith@firm.com, Jane Roe jane.roe@firm.com', 'jane.roe@firm.com'],
+    ['Jane Roe, sellwithjane@gmail.com', 'sellwithjane@gmail.com'],
+  ]
+  for (const [passage, email] of yes) assert.equal(addressBelongsTo(passage, email, jane), true, passage)
+  const no = [
+    // The two cases from the review: one name made of two people, and a colleague's address on a team page.
+    ['Jane Smith and Bob Roe: bob.roe@firm.com', 'bob.roe@firm.com'],
+    ['Our team: Jane Roe, Senior Agent. Bob Smith, bob.smith@firm.com', 'bob.smith@firm.com'],
+    ['Jane Roe and Bob Smith. bsmith@firm.com', 'bsmith@firm.com'],
+    ['Jane Roe. Bob Monroe: monroe@firm.com', 'monroe@firm.com'],          // "roe" inside someone else's name
+    ['Jane Roe. Office manager: bs@firm.com', 'bs@firm.com'],             // initials that are not hers
+    ['Jane Roe. Reach the desk at thebestbrokers@firm.com', 'thebestbrokers@firm.com'],
+    ['Jane Roe jane.roe@firm.com, then Rita Jones rj@firm.com', 'rj@firm.com'],   // another address stands between
+    ['Jane Roe ' + 'x '.repeat(150) + ' jr@firm.com', 'jr@firm.com'],     // too far from the name
+    ['Questions? jane.roe@firm.com', 'jane.roe@firm.com'],                 // the passage does not name her
+    ['Jane Roe works here.', 'jane.roe@firm.com'],                         // the address is not in the passage
+  ]
+  for (const [passage, email] of no) assert.equal(addressBelongsTo(passage, email, jane), false, passage)
+})
+
+test('rejected: the wrong person on a page that names several people (review cases)', () => {
+  const roster = 'https://www.examplerealty.com/team'
+  const pages = results([LISTING, '12 Example Street #3A | StreetEasy'], [roster, 'Our Team | Example Realty'])
+  const run = (cited_text, email) => verifyContact({
+    claim: { ...CLAIM, email }, citations: [LISTING_CITE, { url: roster, title: 'Our Team | Example Realty', cited_text }], results: pages, cardUrl: LISTING,
+  })
+  // First and last name taken from two different people.
+  assert.deepEqual(run('Jane Smith and Bob Roe: bob.roe@firm.com', 'bob.roe@firm.com'), { ok: false, why: 'page_does_not_name_agent' })
+  // A roster that names Jane Roe and also lists a colleague's address.
+  assert.deepEqual(run('Jane Roe, Senior Agent. Bob Smith, Agent, bob.smith@firm.com', 'bob.smith@firm.com'), { ok: false, why: 'page_does_not_name_agent' })
+  // Her name in one cited passage of the page, a colleague's address in another.
+  const split = verifyContact({
+    claim: { ...CLAIM, email: 'bob.smith@firm.com' }, results: pages, cardUrl: LISTING,
+    citations: [LISTING_CITE, { url: roster, title: 'Our Team | Example Realty', cited_text: 'Jane Roe, Senior Agent' }, { url: roster, title: 'Our Team | Example Realty', cited_text: 'Agent, bob.smith@firm.com' }],
+  })
+  assert.deepEqual(split, { ok: false, why: 'page_does_not_name_agent' })
+  // The same roster, her own address: accepted.
+  assert.equal(run('Bob Smith bob.smith@firm.com. Jane Roe, Senior Agent, jane.roe@firm.com', 'jane.roe@firm.com').ok, true)
 })
 
 // ---------------------------------------------------------------- the verbatim rule
@@ -174,14 +227,26 @@ test('a brokerage name is shown only when the pages hold it; the address used is
 })
 
 // ---------------------------------------------------------------- card token and proof
-test('a card token is a signature over the card\'s own link; any other link fails', () => {
-  const msg = cardToken(LISTING, ENV)
-  assert.match(msg, /^[0-9a-f]{24}$/)
-  assert.equal(checkCardToken({ url: LISTING, msg }, ENV), true)
-  assert.equal(checkCardToken({ url: LISTING + '?x=1', msg }, ENV), false)
-  assert.equal(checkCardToken({ url: 'https://evil.example/', msg }, ENV), false)
-  assert.equal(checkCardToken({ url: LISTING }, ENV), false)
-  assert.equal(checkCardToken({ url: LISTING, msg }, { ...ENV, LINK_SIGNING_SECRET: 'another-secret-another-secret-xx' }), false)
+test('a card token covers the card\'s link and its labels, and runs out after 7 days', () => {
+  const card = { url: LISTING, source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Astoria', kind: 'rent' }
+  const msg = cardToken(card, ENV, NOW)
+  assert.match(msg, /^[0-9a-z]+\.[0-9a-f]{24}$/)
+  assert.equal(checkCardToken({ ...card, msg }, ENV, NOW), true)
+  assert.equal(checkCardToken({ ...card, url: LISTING + '?x=1', msg }, ENV, NOW), false)
+  assert.equal(checkCardToken({ ...card, url: 'https://evil.example/', msg }, ENV, NOW), false)
+  for (const [k, v] of [['beds', 'ACTION REQUIRED'], ['area', 'your account is suspended, reply now'], ['price', '$1/mo'], ['kind', 'sale']]) {
+    assert.equal(checkCardToken({ ...card, [k]: v, msg }, ENV, NOW), false, k)
+  }
+  assert.equal(checkCardToken({ ...card, source: 'Anything', msg }, ENV, NOW), true)   // the site name is worked out from the link
+  assert.equal(checkCardToken(card, ENV, NOW), false)
+  assert.equal(checkCardToken({ ...card, msg: 'f'.repeat(24) }, ENV, NOW), false)       // the old shape of token
+  assert.equal(checkCardToken({ ...card, msg }, { ...ENV, LINK_SIGNING_SECRET: 'another-secret-another-secret-xx' }, NOW), false)
+  const DAY = 86400000
+  assert.equal(checkCardToken({ ...card, msg }, ENV, NOW + 7 * DAY), true)
+  assert.equal(checkCardToken({ ...card, msg }, ENV, NOW + 8 * DAY), false)
+  // The day in the token cannot be pushed out: it is signed too.
+  const later = (Math.floor(NOW / DAY) + 6).toString(36) + '.' + msg.split('.')[1]
+  assert.equal(checkCardToken({ ...card, msg: later }, ENV, NOW), false)
 })
 
 test('a proof covers the person, the address, its page, the name and the card, and runs out after 30 minutes', () => {
@@ -227,11 +292,12 @@ function setup({ queue = [WHO, FOUND], pre = { ok: true, reason: null, agent: nu
   const store = { slots: [], finished: [], async takeSlot(a) { store.slots.push(a); return slot }, async finish(id, fields) { store.finished.push({ id, ...fields }) } }
   const outside = { prechecks: [], async precheck(...a) { outside.prechecks.push(a); return pre }, async blocked() { return blocked } }
   const ctx = {
-    env, client, store, outside, role, requestId: 'req-1', now: () => Date.parse('2026-12-13T15:00:00Z'),
+    env, client, store, outside, role, requestId: 'req-1', now: () => NOW,
     actor: actor === undefined ? { kind: 'user', key: 'u:abc', userId: RENTER } : actor,
     city: { hoods: [{ id: 'h-astoria', name: 'Astoria', lines: ['N', 'W'] }] },
   }
-  const card = { url: LISTING, source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed, 1 bath', area: 'Astoria', kind: 'rent', msg: cardToken(LISTING, env) }
+  const made = { url: LISTING, source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed, 1 bath', area: 'Astoria', kind: 'rent' }
+  const card = { ...made, msg: cardToken(made, env, NOW) }
   return { ctx, client, store, outside, card }
 }
 
@@ -314,7 +380,7 @@ test('lookup: signed out, a poster, or the feature off never reaches the model',
   ]
   for (const [over, reason] of cases) {
     const s = setup(over)
-    const r = await findAgentContact(s.ctx, { ...s.card, msg: cardToken(LISTING, ENV) })
+    const r = await findAgentContact(s.ctx, s.card)
     assert.equal(r.ok, false); assert.equal(r.reason, reason)
     assert.equal(s.client.calls.length, 0); assert.equal(s.store.slots.length, 0)
   }
@@ -377,7 +443,8 @@ test('web link cards carry the token only when the feature is on and the person 
   const webResults = new Map([[urlKey(LISTING), LISTING]])
   const input = { listings: [{ url: LISTING, price: '$3,900/mo', beds: '2 bed', area: 'Astoria', kind: 'rent' }] }
   const on = await runTool({ env: ENV, role: 'renter', webSearch: true, webResults }, 'show_web_listings', input)
-  assert.equal(on.cards[0].items[0].msg, cardToken(LISTING, ENV))
+  assert.equal(checkCardToken(on.cards[0].items[0], ENV), true)
+  assert.equal(checkCardToken({ ...on.cards[0].items[0], area: 'Somewhere else' }, ENV), false)
   assert.match(on.text, /Message agent/)
   assert.match(on.text, /never state an agent's email address/)
   const off = await runTool({ env: { ...ENV, OUTSIDE_MESSAGING_ENABLED: 'false' }, role: 'renter', webSearch: true, webResults }, 'show_web_listings', input)

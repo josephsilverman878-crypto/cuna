@@ -102,12 +102,15 @@ export async function outsideStop(req, res, { outside = makeOutsideStore(), mail
 <form method="POST" action="/api/messages?oa=${esc(agentId)}&amp;t=${esc(t)}"><button type="submit" style="margin-top:12px;background:#C4714A;color:#fff;border:0;border-radius:10px;padding:12px 24px;font-size:15px;font-weight:bold;cursor:pointer">Don&#39;t email me again</button></form>`)
   }
   if (!outside) return page(res, 503, 'Not available right now', contact)
+  let out
   try {
-    await stopAgent({ agentId, reason: 'asked' }, { outside, mail })
+    out = await stopAgent({ agentId, reason: 'asked' }, { outside, mail })
   } catch (err) {
     console.error('Outside stop failed:', err.message)
     return page(res, 500, 'That did not work', contact)
   }
+  // "Done" is said only when the address really went on the list.
+  if (!out?.listed) return page(res, 404, 'Cuna could not find this address', contact)
   return page(res, 200, 'Done', '<p style="line-height:1.6;color:#6B5E57">Cuna will not email this address again.</p>')
 }
 
@@ -139,7 +142,11 @@ export async function outsideAction(action, body, userId, { outside, mail, env =
     if (!conv || conv.renter_id !== userId || message.sender !== 'renter') return { status: 404, json: { error: 'Not found' } }
     await cancelOutsidePending({ conversationId: conv.id, sides: ['renter'], reason: 'read' }, { outside, mail, now })
     const out = await queueOutsideNotification({ conversationId: conv.id, toSide: 'agent' }, { outside, mail, env, now })
-    return { status: 200, json: { ok: true, queued: out.queued, reason: out.reason, held: !!out.held } }
+    // Email is the only way a message reaches an agent who is not on Cuna,
+    // so "no email is going out" is told to the renter, not just logged.
+    // ('nothing_unsent' is fine: an email already holds this message.)
+    const delivered = out.queued || out.reason === 'nothing_unsent'
+    return { status: 200, json: { ok: true, queued: !!out.queued, delivered, reason: out.reason || null, held: !!out.held } }
   }
   // outside_read, outside_closed
   const conv = await outside.conversation(body.conversationId)

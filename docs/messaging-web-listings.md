@@ -230,16 +230,23 @@ complaints arrive at `/api/inbound-email`. `api/` still holds 12 route files.
 first learns who advertises the home. The second looks for that agent's own
 page and is told to leave listing portals out. An address is kept only when
 it stands, letter for letter, in a passage the answer cites, from a page the
-search returned, that is not a listing portal, that names the agent (first
-and last name, not counting the address itself), and when the agent is named
-on the listing. Never a pattern, never a shared mailbox (info@, leasing@),
+search returned, that is not a listing portal, when that same passage (with
+its page title) names the agent as adjacent words, when the address is
+theirs and not a colleague's on the same page (`addressBelongsTo()`: the part
+before the @ holds their first or last name, or starts with one of their
+initials and stands within 200 characters of the name with no other address
+between; never an address named after someone or something else in the
+passage), and when the agent is named on the listing. Never a pattern, never a shared mailbox (info@, leasing@),
 never a portal relay address, only US-style domains. Each lookup uses the
 person's daily AI allowance and logs one `ai_usage` row, feature
 `agent_contact`, counts and cost only.
 
 **Confirmation card** (`src/components/chat/AgentContact.jsx`). Name,
 brokerage, the address, the page it came from (linked), the listing, the
-exact message (editable), what is shared. Nothing is sent before Send. Not
+exact message (editable), what is shared. Nothing is sent before Send. The
+server sends only for a card whose token it made: the token covers the link
+and the labels (price, bedrooms, area, rent or sale) and runs out after 7
+days, and the site names are always worked out from the links. Not
 found: the card says so, keeps "View on [site]" and offers an alert for a
 similar home on Cuna through the usual saved-search card.
 
@@ -251,10 +258,11 @@ one line inviting the agent to post free on Cuna. The renter's email address
 is never in it.
 
 **Limits, all in the database** (`57-outside-messaging.sql`): one first
-message per renter per agent per listing link; 5 first messages per renter
-per New York day; a site-wide daily cap (`OUTSIDE_DAILY_CAP`, default 50,
-passed in by the server); 3 first messages a week to an agent who has not
-answered (`OUTSIDE_AGENT_WEEKLY`); no second message until the agent
+message per renter per agent per listing link; 5 emails to outside agents
+per renter per New York day, first ones and later ones together; a site-wide
+daily cap on first messages (`OUTSIDE_DAILY_CAP`, default 50,
+passed in by the server); 3 first messages a week to one agent
+(`OUTSIDE_AGENT_WEEKLY`); no second message until the agent
 replies; a sender needs a confirmed email address.
 
 **Do not contact.** The link in every email (`/api/messages?oa=...&t=...`)
@@ -278,6 +286,24 @@ firm is delivered but confirms nothing. A reply from any other address is
 kept back until the renter taps Show. Automatic replies are ignored.
 Later emails in a conversation use the stage 1 batching and threading
 (`queueNotification()` with two hooks).
+
+**When a send goes wrong.** If the email provider refuses the first email,
+nothing was sent: the conversation is removed and the renter can try again
+(the agent's row is kept, so a stop link always finds its agent). If the
+provider does not answer at all, Cuna cannot know whether the email went
+out: everything is kept, the send is marked `failed` / `unconfirmed`, the
+renter is told exactly that, and the same message cannot be sent twice. A
+follow-up that no email carried is shown as such in the thread, with a "Try
+again" button. A bounce or complaint that cannot be recorded makes the
+webhook answer 500, so the provider delivers it again.
+
+**Off means off.** With `OUTSIDE_MESSAGING_ENABLED` off (or anything
+`outsideOn()` needs missing), no email goes to an outside agent or to a
+renter about an outside conversation, by any path. A renter's reply by email
+is not taken (they get the usual short note). An agent's reply is still
+saved and shows when the feature is back on. The stop link, bounces and
+complaints keep working with every flag off. An email already handed to the
+provider for a later time (at most five minutes ahead) still goes.
 
 **Testing without emailing anyone.** Outside Production mail goes only to
 `INQUIRY_TEST_RECIPIENT`. In Production, `OUTSIDE_DRY_RUN_TO=<an inbox>`

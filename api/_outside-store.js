@@ -16,8 +16,8 @@ import { baseUrl, recipientFor } from './_links.js'
 import { ATTACHMENT_LINE, bareEmail, fromLine, htmlToText, stripQuotedReply, threadHeaders, unsubscribeUrl } from './_messaging.js'
 import { cancelPending, queueNotification } from './_messaging-store.js'
 import {
-  MAX_FIRST_MESSAGE, addressProblem, checkCardToken, checkProof, cleanCard, outsideLimits, outsideNo, outsideOn,
-  outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail,
+  MAX_FIRST_MESSAGE, addressProblem, checkCardToken, checkProof, cleanCard, hostOf, outsideLimits, outsideNo, outsideOn,
+  outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail, sourceSiteOf,
 } from './_outside.js'
 import { urlKey } from './_chat-check.js'
 import { FREE_MAIL } from '../src/lib/emailDomainCheck.js'
@@ -38,7 +38,10 @@ export function makeOutsideStore(env = process.env) {
   const one = async (q) => { const { data, error } = await q; if (error) throw new Error(error.message); return data }
   const rpc = async (fn, args) => {
     const { data, error } = await db.rpc(fn, args)
-    if (error) { if (error.code === 'P0001') throw new Refusal(error.message); throw new Error(error.message) }
+    if (error) {
+      if (error.code === 'P0001') throw new Refusal(error.message)
+      const err = new Error(error.message); err.code = error.code; throw err
+    }
     return data
   }
   const SEND = 'id, conversation_id, renter_id, agent_id, to_side, kind, first_message_at, through_message_at, message_count, scheduled_for, provider_email_id, status, dry_run, created_at'
@@ -72,11 +75,19 @@ export function makeOutsideStore(env = process.env) {
     stop({ agentId = null, email = null, domain = null, reason }) {
       return rpc('outside_stop', { p_agent: agentId, p_email: email, p_domain: domain, p_reason: reason })
     },
-    recordOutcome(providerEmailId, outcome, limits) {
-      return rpc('outside_record_outcome', {
-        p_provider_email_id: providerEmailId, p_outcome: outcome,
-        p_bounce_rate: limits.bounceRate, p_complaint_rate: limits.complaintRate, p_min_sends: limits.minSends,
-      })
+    async recordOutcome(providerEmailId, outcome, limits) {
+      try {
+        return await rpc('outside_record_outcome', {
+          p_provider_email_id: providerEmailId, p_outcome: outcome,
+          p_bounce_rate: limits.bounceRate, p_complaint_rate: limits.complaintRate, p_min_sends: limits.minSends,
+        })
+      } catch (err) {
+        // 57-outside-messaging.sql is not applied: no email to an outside
+        // agent can exist, so this one was not one. Every other failure is
+        // thrown, so the provider delivers the event again.
+        if (err?.code === 'PGRST202' || err?.code === '42883') return { matched: false }
+        throw err
+      }
     },
     deliverReply(conversationId, side, body, emailId, held, confirmAgent) {
       return rpc('outside_deliver_reply', {
@@ -213,7 +224,10 @@ function leadEmail({ conv, agentId, renterName, listing, messages, sendId, previ
 
 // After a message was saved in an outside conversation: make sure exactly one
 // email is waiting for the other side. toSide: 'agent' | 'renter'.
+// With the feature switched off (outsideOn) nothing is queued, to either
+// side, whichever path asked: the app or a reply that arrived by email.
 export async function queueOutsideNotification({ conversationId, toSide }, { outside, mail, env = process.env, now, sleep }) {
+  if (!outsideOn(env)) return { queued: false, reason: 'off' }
   const c = await outside.conversation(conversationId)
   if (!c) return { queued: false, reason: 'no_conversation' }
   const recipientId = toSide === 'agent' ? agentKey(c.agent_id) : c.renter_id
@@ -267,18 +281,20 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   const { userId } = input
   if (!userId) return outsideNo('sign_in')
   const card = cleanCard(input.card)
-  if (!card || !checkCardToken(card, env)) return outsideNo('card')
+  if (!card || !checkCardToken(card, env, now())) return outsideNo('card')
   const contact = {
     name: String(input.contact?.name || '').slice(0, 80), brokerage: String(input.contact?.brokerage || '').slice(0, 120),
     email: String(input.contact?.email || '').trim().toLowerCase(), source_url: String(input.contact?.source_url || '').slice(0, 600),
-    source_site: String(input.contact?.source_site || '').slice(0, 120),
   }
+  // The site's name is worked out here from the page's link (which the proof
+  // covers). It is never taken from the request: other renters see it later.
+  contact.source_site = sourceSiteOf(contact.source_url)
   // The contact must be the one the server verified for this person and card.
   if (!checkProof({ userId, contact, cardUrl: card.url, expiresAt: input.expiresAt, proof: input.proof }, env, now())) return outsideNo('proof')
   const message = String(input.message || '').trim()
   if (!message) return outsideNo('empty')
   if (message.length > MAX_FIRST_MESSAGE) return outsideNo('too_long')
-  if (addressProblem(contact.email)) return outsideNo('not_found')
+  if (addressProblem(contact.email) || !hostOf(contact.source_url)) return outsideNo('not_found')
 
   // The domain must be able to receive mail. No mailbox is probed.
   let mx = false
@@ -300,26 +316,55 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   }
 
   // The email is built from what the database now holds, never from the request.
-  let out = { ok: false }
+  let payload
   try {
     const saved = await outside.message(begun.message_id)
     const conv = await outside.conversation(begun.conversation_id)
-    const payload = leadEmail({
+    payload = leadEmail({
       conv, agentId: begun.agent_id, renterName: renter?.name, sendId: begun.send_id, previousIds: [], env,
       listing: { url: conv.listing_url, site: conv.listing_site, beds: conv.listing_beds, area: conv.listing_area },
       messages: [{ body: saved.body, created_at: saved.created_at }],
     })
-    out = await mail.send({ ...payload, to: [to] })
   } catch (err) {
-    console.error('Outside first email failed:', err.message)
-    out = { ok: false }
-  }
-  if (!out?.ok) {
-    // Nothing left Cuna, so nothing is kept and nothing counts toward a cap.
-    await outside.abortSend(begun.send_id).catch(err => console.error('Outside abort failed:', err.message))
+    // Nothing was handed to the provider: nothing is kept, nothing counts.
+    console.error('Outside first email could not be built:', String(err?.message || '').slice(0, 120))
+    await outside.abortSend(begun.send_id).catch(e => console.error('Outside abort failed:', String(e?.message || '').slice(0, 120)))
     return outsideNo('send_failed')
   }
-  await outside.setSend(begun.send_id, { provider_email_id: out.id, status: 'sent', closed_at: new Date(now()).toISOString() })
+
+  let out = null
+  let threw = false
+  try { out = await mail.send({ ...payload, to: [to] }) } catch (err) {
+    threw = true
+    console.error('Outside first email: no answer from the provider:', String(err?.message || '').slice(0, 120))
+  }
+  if (threw) {
+    // No answer (a timeout, a dropped connection) is NOT a "no": the provider
+    // may have taken the email. So everything is kept: the "Don't email me
+    // again" link and the reply address in that email keep working, and the
+    // renter cannot send the same thing twice. The send is marked failed,
+    // which is the honest state: Cuna does not know.
+    await outside.closeSend(begun.send_id, 'failed', 'unconfirmed').catch(e => console.error('Outside send could not be marked:', String(e?.message || '').slice(0, 120)))
+    return outsideNo('unconfirmed', { conversation_id: begun.conversation_id })
+  }
+  if (!out?.ok) {
+    // The provider answered and refused: nothing left Cuna. The conversation
+    // and the message go, and the send counts toward nothing. The agent's
+    // row stays (outside_abort_send never deletes one).
+    await outside.abortSend(begun.send_id).catch(err => console.error('Outside abort failed:', String(err?.message || '').slice(0, 120)))
+    return outsideNo('send_failed')
+  }
+  // The email is out. Writing down the provider's id must not turn that into
+  // "it did not work": try twice, and say "sent" either way. Without the id a
+  // later bounce cannot be matched to this send, so the failure is logged.
+  const fields = { provider_email_id: out.id, status: 'sent', closed_at: new Date(now()).toISOString() }
+  let noted = false
+  for (let attempt = 0; attempt < 2 && !noted; attempt++) {
+    try { noted = !!(await outside.setSend(begun.send_id, fields)) } catch (err) {
+      console.error('Outside send id could not be saved:', String(err?.message || '').slice(0, 120))
+    }
+  }
+  if (!noted) console.error('Outside send left without its provider id: a bounce for it cannot be matched.')
   return { ok: true, conversationId: begun.conversation_id, dryRun }
 }
 
@@ -377,6 +422,9 @@ export async function handleOutsideInbound(event, target, { outside, mail, fetch
     const allowed = [bareEmail(renter?.email), test].filter(Boolean)
     if (!from || !allowed.includes(from)) return reject('sender')
     if (conv.renter_blocked_at) return reject('blocked')
+    // Switched off: no email goes to an outside agent by any path, so the
+    // renter's reply is not taken (they get the short note).
+    if (!outsideOn(env)) return reject('off')
     let messageId
     try { messageId = await outside.deliverReply(conv.id, 'renter', body, String(data.email_id), false, false) } catch { return reject('refused') }
     await cancelOutsidePending({ conversationId: conv.id, sides: ['renter'], reason: 'read' }, { outside, mail, now }).catch(() => {})
@@ -398,6 +446,8 @@ export async function handleOutsideInbound(event, target, { outside, mail, fetch
   let messageId
   try { messageId = await outside.deliverReply(conv.id, 'agent', body, String(data.email_id), held, own) } catch { return { ignored: 'refused' } }
   if (held) return { delivered: true, outside: true, held: true, messageId, attachment: hadAttachment, queued: false }
+  // Switched off: an agent's answer is still kept (it is never thrown away),
+  // but the renter is not emailed about it until the feature is back on.
   const out = await queueOutsideNotification({ conversationId: conv.id, toSide: 'renter' }, { outside, mail, env, now })
   return { delivered: true, outside: true, held: false, confirmed: own, messageId, attachment: hadAttachment, queued: out.queued }
 }

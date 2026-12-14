@@ -56,12 +56,17 @@ function world(envOver = {}) {
   w.state = { paused_at: null, paused_reason: null, resumed_at: null }
   w.optOuts = new Set()
   w.mail = {
-    sent: [], cancelled: [], fail: false,
-    async send(p) { if (w.mail.fail) return { ok: false, id: null }; const mid = 'em_' + (w.mail.sent.length + 1); w.mail.sent.push({ ...p, id: mid }); return { ok: true, id: mid } },
+    sent: [], cancelled: [], fail: false, noAnswer: false,
+    // fail: the provider answered "no". noAnswer: no answer at all (a timeout).
+    async send(p) { if (w.mail.noAnswer) throw new Error('timeout'); if (w.mail.fail) return { ok: false, id: null }; const mid = 'em_' + (w.mail.sent.length + 1); w.mail.sent.push({ ...p, id: mid }); return { ok: true, id: mid } },
     async cancel(mid) { w.mail.cancelled.push(mid); return true },
   }
   const isBlocked = (email) => w.dnc.emails.has(email) || w.dnc.domains.has(email.split('@')[1])
-  const counted = (s) => s.kind === 'first' && !s.dry_run && (s.status === 'pending' || s.status === 'sent')
+  // An email to an outside agent that counts toward a limit. The renter's 5 a
+  // day counts every one; the site cap and the weekly cap count first ones.
+  const emailed = (s) => s.to_side === 'agent' && !s.dry_run && (s.status === 'pending' || s.status === 'sent')
+  const counted = (s) => emailed(s) && s.kind === 'first'
+  const renterToday = (rid) => w.sends.filter(s => emailed(s) && s.renter_id === rid && nyDay(Date.parse(s.created_at)) === nyDay(w.t)).length
   const o = w.outside = {
     calls: [],
     async profile(pid) { const p = w.profiles.get(pid); return p ? { id: p.id, name: p.name, email: p.email } : null },
@@ -86,13 +91,13 @@ function world(envOver = {}) {
       }
       if (!dryRun) {
         const today = nyDay(w.t)
-        if (w.sends.filter(s => counted(s) && s.renter_id === userId && nyDay(Date.parse(s.created_at)) === today).length >= limits.renterDaily) {
+        if (renterToday(userId) >= limits.renterDaily) {
           throw new Refusal('You have reached the limit for today on messages to agents outside Cuna. Please try again tomorrow.')
         }
         if (w.sends.filter(s => counted(s) && nyDay(Date.parse(s.created_at)) === today).length >= limits.siteDaily) {
           throw new Refusal('Cuna has reached the limit for today on messages to agents outside Cuna. Please try again tomorrow.')
         }
-        if (agent && agent.status !== 'confirmed'
+        if (agent
           && w.sends.filter(s => counted(s) && s.agent_id === agent.id && Date.parse(s.created_at) > w.t - 7 * DAY).length >= limits.agentWeekly) {
           throw new Refusal('This agent has already had several messages through Cuna this week. Please try again in a few days.')
         }
@@ -117,17 +122,19 @@ function world(envOver = {}) {
     async abortSend(sendId) {
       const s = w.sends.find(x => x.id === sendId && x.kind === 'first' && x.status === 'pending')
       if (!s) return false
-      w.sends = w.sends.filter(x => x !== s)
+      // The conversation and its message go. The send row stays as failed,
+      // and the agent's row is never deleted.
       w.messages = w.messages.filter(m => m.conversation_id !== s.conversation_id)
       w.convs = w.convs.filter(c => c.id !== s.conversation_id)
-      if (s.madeAgent) w.agents = w.agents.filter(a => a.id !== s.agent_id)
+      s.status = 'failed'; s.reason = 'refused'; s.conversation_id = null
       return true
     },
     async stop({ agentId, email, domain, reason }) {
       const hit = []
       if (agentId) {
         const a = w.agents.find(x => x.id === agentId)
-        if (a) { w.dnc.emails.add(a.email); hit.push(a) }
+        if (!a) return { listed: false, agents: 0, provider_ids: [] }
+        w.dnc.emails.add(a.email); hit.push(a)
       } else if (email) { w.dnc.emails.add(email); hit.push(...w.agents.filter(a => a.email === email)) }
       else if (domain) { w.dnc.domains.add(domain); hit.push(...w.agents.filter(a => a.email_domain === domain)) }
       else throw new Refusal('Give an agent, an address or a domain.')
@@ -187,13 +194,18 @@ function world(envOver = {}) {
       w.sends.push(s); return s
     },
     async closeSend(sid, status, reason) { const s = w.sends.find(x => x.id === sid && x.status === 'pending'); if (!s) return null; s.status = status; s.reason = reason; return { id: sid } },
-    async setSend(sid, fields) { const s = w.sends.find(x => x.id === sid); if (!s) return null; Object.assign(s, fields); return { id: sid } },
+    failSetSend: 0,
+    async setSend(sid, fields) { if (o.failSetSend > 0) { o.failSetSend--; throw new Error('db down') } const s = w.sends.find(x => x.id === sid); if (!s) return null; Object.assign(s, fields); return { id: sid } },
   }
   // A renter's follow-up, as outside_send_message() allows it.
   w.followUp = (cid, body) => {
     const c = w.convs.find(x => x.id === cid)
     if (!c.agent_confirmed_at && !w.messages.some(m => m.conversation_id === cid && m.sender === 'agent' && !m.held)) {
       throw new Refusal('Your message was sent. You can write again once the agent replies.')
+    }
+    const waiting = w.sends.some(s => s.conversation_id === cid && s.to_side === 'agent' && s.status === 'pending')
+    if (!c.dry_run && !waiting && renterToday(c.renter_id) >= 5) {
+      throw new Refusal('You have reached the limit for today on messages to agents outside Cuna. Please try again tomorrow.')
     }
     const m = { id: id('m'), conversation_id: cid, sender: 'renter', body, via: 'app', held: false, created_at: iso() }
     w.messages.push(m); return m.id
@@ -206,9 +218,13 @@ const listingUrl = (n) => `https://streeteasy.com/building/${n}-example-street/3
 const contactFor = (email = 'jane.roe@examplerealty.com', name = 'Jane Roe') => ({
   name, brokerage: 'Example Realty', email, source_url: 'https://www.examplerealty.com/agents/' + email.split('@')[0], source_site: 'examplerealty.com',
 })
-function request(w, { userId = R1, n = 1, contact = contactFor(), message = 'Hi, is this still available? I could see it on Saturday.', card: cardOver = {} } = {}) {
+// card: labels the server made (signed). tamper: changes made in the browser
+// after the server signed the card.
+function request(w, { userId = R1, n = 1, contact = contactFor(), message = 'Hi, is this still available? I could see it on Saturday.', card: cardOver = {}, tamper = {} } = {}) {
   const url = listingUrl(n)
-  const card = { url, source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Astoria', kind: 'rent', msg: cardToken(url, w.env), ...cardOver }
+  // The token covers the link and the labels, as the server made them.
+  const made = { url, source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Astoria', kind: 'rent', ...cardOver }
+  const card = { ...made, msg: cardToken(made, w.env, w.now()), ...tamper }
   const { proof, expiresAt } = makeProof({ userId, contact, cardUrl: url }, w.env, w.now())
   return { userId, card, contact, proof, expiresAt, message }
 }
@@ -321,7 +337,7 @@ test('limit: one first message per renter per agent per listing', async () => {
   assert.equal(w.mail.sent.length, 3)
 })
 
-test('limit: 5 first messages per renter per New York day, and the count starts again the next day', async () => {
+test('limit: 5 emails per renter per New York day, and the count starts again the next day', async () => {
   const w = world()
   for (let i = 1; i <= 5; i++) assert.equal((await send(w, { n: i, contact: contactFor(`agent${i}.one@firm${i}.com`, 'Agent One') })).ok, true, 'send ' + i)
   const sixth = await send(w, { n: 6, contact: contactFor('agent6.one@firm6.com', 'Agent One') })
@@ -347,7 +363,7 @@ test('limit: the site-wide daily cap comes from OUTSIDE_DAILY_CAP (default 50) a
   assert.equal(d.outside.calls[0].limits.siteDaily, 50); assert.equal(d.outside.calls[0].limits.renterDaily, 5)
 })
 
-test('limit: an agent who has not answered gets at most 3 first messages a week', async () => {
+test('limit: one agent gets at most 3 first messages a week, across all renters', async () => {
   const w = world()
   w.profiles.set('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4', { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4', name: 'Fourth', email: 'f@renter.example', role: 'renter', confirmed: true })
   assert.equal((await send(w, { userId: R1, n: 1 })).ok, true)
@@ -357,14 +373,98 @@ test('limit: an agent who has not answered gets at most 3 first messages a week'
   assert.equal(fourth.ok, false); assert.match(fourth.message, /several messages through Cuna this week/)
 })
 
-test('a send the provider refused leaves nothing behind and counts toward no limit', async () => {
-  const w = world()
+test('a send the provider refused: the conversation goes, it counts toward no limit, and the agent row is never deleted', async () => {
+  const w = world({ OUTSIDE_RENTER_DAILY: '1' })
   w.mail.fail = true
   const out = await send(w)
   assert.equal(out.ok, false); assert.equal(out.reason, 'send_failed')
-  assert.equal(w.convs.length, 0); assert.equal(w.messages.length, 0); assert.equal(w.sends.length, 0); assert.equal(w.agents.length, 0)
+  assert.equal(w.convs.length, 0); assert.equal(w.messages.length, 0)
+  assert.deepEqual(w.sends.map(s => [s.status, s.reason, s.conversation_id]), [['failed', 'refused', null]])
+  assert.equal(w.agents.length, 1)            // kept: a stop link must always find its agent
   w.mail.fail = false
-  assert.equal((await send(w)).ok, true)      // the renter can simply try again
+  assert.equal((await send(w)).ok, true)      // the renter can simply try again, even at a limit of 1 a day
+  assert.equal(w.agents.length, 1)
+})
+
+test('no answer from the provider is not a "no": everything is kept, the renter is told the truth, and no second email can go', async () => {
+  const w = world()
+  w.mail.noAnswer = true
+  const out = await send(w)
+  assert.equal(out.ok, false); assert.equal(out.reason, 'unconfirmed')
+  assert.match(out.message, /could not confirm that your message went out/)
+  assert.equal(out.conversation_id, w.convs[0].id)
+  assert.equal(w.convs.length, 1); assert.equal(w.messages.length, 1); assert.equal(w.agents.length, 1)
+  assert.deepEqual(w.sends.map(s => [s.status, s.reason]), [['failed', 'unconfirmed']])
+  // If the email did go out after all, its links must work: the stop link finds the agent...
+  const url = new URL(outsideStopUrl(w.agents[0].id, w.env))
+  const res = { headers: {}, setHeader() {}, end(b) { this.body = b } }
+  await outsideStop({ method: 'POST', query: { oa: url.searchParams.get('oa'), t: url.searchParams.get('t') } }, res, { outside: w.outside, mail: w.mail, env: {LINK_SIGNING_SECRET: ENV.LINK_SIGNING_SECRET} })
+  assert.equal(res.statusCode, 200); assert.match(res.body, /will not email this address again/)
+  // ...and trying again cannot send the agent the same thing twice.
+  const w2 = world()
+  w2.mail.noAnswer = true
+  await send(w2)
+  w2.mail.noAnswer = false
+  const again = await send(w2)
+  assert.equal(again.ok, false); assert.match(again.message, /already written to this agent about this home/)
+  assert.equal(w2.mail.sent.length, 0)
+  // The reply address of that conversation still works.
+  const reply = await receivedBy(w2, w2.convs[0].id, 'agent', { from: 'jane.roe@examplerealty.com' })
+  assert.equal(reply.delivered, true)
+})
+
+test('an email that went out is "sent" even when its provider id could not be written down', async () => {
+  const w = world()
+  w.outside.failSetSend = 1                    // the first write fails, the second works
+  const out = await send(w)
+  assert.equal(out.ok, true); assert.equal(w.mail.sent.length, 1)
+  assert.equal(w.sends[0].status, 'sent'); assert.equal(w.sends[0].provider_email_id, w.mail.sent[0].id)
+  const w2 = world()
+  w2.outside.failSetSend = 5                   // it never works
+  const out2 = await send(w2)
+  assert.equal(out2.ok, true)                  // never "it did not work" after the email left
+  assert.equal(w2.convs.length, 1); assert.equal(w2.mail.sent.length, 1)
+})
+
+test('the card\'s labels are covered by its token: words swapped in after the server made the card are refused', async () => {
+  const w = world()
+  const swapped = await send(w, { tamper: { beds: 'ACTION REQUIRED', area: 'your account is suspended, reply now' } })
+  assert.equal(swapped.ok, false); assert.equal(swapped.reason, 'card')
+  assert.equal((await send(w, { tamper: { price: '$1/mo' } })).reason, 'card')
+  assert.equal((await send(w, { tamper: { kind: 'sale' } })).reason, 'card')
+  assert.equal(w.mail.sent.length, 0); assert.equal(w.convs.length, 0)
+  // The site name is always worked out from the link, never taken from the request.
+  const ok = await send(w, { tamper: { source: 'Your Bank' } })
+  assert.equal(ok.ok, true)
+  assert.equal(w.convs[0].listing_site, 'StreetEasy')
+  assert.ok(!JSON.stringify(w.mail.sent[0]).includes('Your Bank'))
+  assert.equal(w.mail.sent[0].subject, 'New lead from Cuna: 2 bed at Astoria')
+})
+
+test('a card stops working after 7 days', async () => {
+  const w = world()
+  const made = { url: listingUrl(1), source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Astoria', kind: 'rent' }
+  const msg = cardToken(made, w.env, w.now() - 8 * DAY)
+  const r = request(w)
+  const old = await sendFirstContact({ ...r, card: { ...made, msg } }, w.deps())
+  assert.equal(old.ok, false); assert.equal(old.reason, 'card')
+  const fresh = await sendFirstContact({ ...r, card: { ...made, msg: cardToken(made, w.env, w.now() - 6 * DAY) } }, w.deps())
+  assert.equal(fresh.ok, true)
+})
+
+test('the name of the page an address came from is worked out by the server, so a renter cannot plant a label other renters see', async () => {
+  const w = world()
+  const contact = contactFor()
+  const r = request(w, { contact })
+  // The proof does not need to cover source_site: whatever the request says is ignored.
+  const out = await sendFirstContact({ ...r, contact: { ...contact, source_site: 'The Official NYC Agent Registry' } }, w.deps())
+  assert.equal(out.ok, true)
+  assert.equal(w.agents[0].source_site, 'examplerealty.com')
+  assert.equal(w.outside.calls[0].contact.source_site, 'examplerealty.com')
+  // A page link that is not http(s) is refused outright.
+  const bad = { ...contact, source_url: 'javascript:alert(1)' }
+  const r2 = request(w, { n: 2, contact: bad })
+  assert.equal((await sendFirstContact(r2, w.deps())).ok, false)
 })
 
 test('outside Production, or with a test inbox set, mail goes only to the test inbox and is marked a dry run', async () => {
@@ -417,6 +517,13 @@ test('"Don\'t email me again": the link works with every flag off, is permanent,
   const next = await send(w, { userId: R2, n: 9 })
   assert.equal(next.ok, false); assert.equal(next.message, 'This agent has asked not to be contacted through Cuna.')
   assert.equal(w.mail.sent.length, 1)
+
+  // A signed link for an agent Cuna has no row for never says "Done".
+  const ghost = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  const gurl = new URL(outsideStopUrl(ghost, w.env))
+  const none = res()
+  await outsideStop({ method: 'POST', query: { oa: ghost, t: gurl.searchParams.get('t') } }, none, { outside: w.outside, mail: w.mail, env: OFF })
+  assert.equal(none.statusCode, 404); assert.ok(!/will not email this address again/.test(none.body)); assert.match(none.body, /hello@hellocuna\.com/)
 
   // A changed link does nothing.
   const bad = res()
@@ -494,6 +601,116 @@ test('a bounced address is never emailed again; a temporary bounce changes nothi
   // A bounce of an email that was not to an outside agent falls through to stage 1.
   const stage1 = await outcome(w, 'email.bounced', 'em_unknown')
   assert.deepEqual(stage1, { ignored: 'unknown_address' })
+})
+
+test('a bounce or complaint that cannot be recorded is thrown, so the provider delivers it again; it is never answered with "ok"', async () => {
+  const w = world()
+  await send(w)
+  const real = w.outside.recordOutcome
+  w.outside.recordOutcome = async () => { throw new Error('database unreachable') }
+  await assert.rejects(() => outcome(w, 'email.bounced', w.mail.sent[0].id), /database unreachable/)
+  await assert.rejects(() => outcome(w, 'email.complained', w.mail.sent[0].id), /database unreachable/)
+  assert.equal(w.agents[0].status, 'found')
+  // Delivered again once the database is back: recorded.
+  w.outside.recordOutcome = real
+  assert.deepEqual(await outcome(w, 'email.bounced', w.mail.sent[0].id), { outside: true, outcome: 'bounced', paused: false })
+  // The real store treats "57 is not applied" as "not an outside email", and nothing else.
+  const src = readFileSync(fileURLToPath(new URL('../api/_outside-store.js', import.meta.url)), 'utf8')
+  assert.match(src, /PGRST202/)
+})
+
+test('bounces and complaints for outside agents are still recorded after messaging or replies by email were switched off', async () => {
+  for (const off of [{ MESSAGING_ENABLED: '' }, { MESSAGING_REPLY_BY_EMAIL: '' }, { OUTSIDE_MESSAGING_ENABLED: '' }]) {
+    const w = world()
+    await send(w)
+    w.env = { ...w.env, ...off }
+    const hard = await outcome(w, 'email.bounced', w.mail.sent[0].id)
+    assert.deepEqual(hard, { outside: true, outcome: 'bounced', paused: false })
+    assert.equal(w.agents[0].status, 'bounced')
+  }
+  // With replies by email off, nothing else on that route does anything.
+  const w = world()
+  w.env = { ...w.env, MESSAGING_REPLY_BY_EMAIL: '' }
+  assert.deepEqual(await outcome(w, 'email.bounced', 'em_unknown'), { ignored: 'off' })
+})
+
+test('switched off means off: no email goes to an outside agent by any path, and an agent\'s answer is kept, not lost', async () => {
+  const w = world()
+  await send(w)
+  const conv = w.convs[0].id
+  w.t += 20 * MIN
+  await receivedBy(w, conv, 'agent', { from: 'jane.roe@examplerealty.com' })
+  w.t += 20 * MIN
+  const before = w.mail.sent.length
+  // Only the outside flag goes off; messaging and replies by email stay on.
+  w.env = { ...w.env, OUTSIDE_MESSAGING_ENABLED: 'false' }
+  // The renter answers by email: not taken, nothing goes to the agent.
+  const fromRenter = await receivedBy(w, conv, 'renter', { from: 'sam@renter.example', text: 'Saturday works for me.' })
+  assert.equal(fromRenter.rejected, 'off')
+  assert.ok(!w.messages.some(m => m.body === 'Saturday works for me.'))
+  assert.ok(!w.mail.sent.slice(before).some(m => m.to.includes('jane.roe@examplerealty.com')))
+  // From the app: the queue itself says no.
+  w.followUp(conv, 'Are you there?')
+  const q = await queueOutsideNotification({ conversationId: conv, toSide: 'agent' }, { outside: w.outside, mail: w.mail, env: w.env, now: w.now })
+  assert.deepEqual(q, { queued: false, reason: 'off' })
+  const viaRoute = await outsideAction('outside_notify', { messageId: w.messages.at(-1).id }, R1, { outside: w.outside, mail: w.mail, env: w.env, now: w.now })
+  assert.equal(viaRoute.status, 404)
+  assert.ok(!w.mail.sent.slice(before).some(m => m.to.includes('jane.roe@examplerealty.com')))
+  // The agent writes again: kept for the renter, and no email until it is back on.
+  const sentNow = w.mail.sent.length
+  const fromAgent = await receivedBy(w, conv, 'agent', { from: 'jane.roe@examplerealty.com', text: 'Sunday also works.' })
+  assert.equal(fromAgent.delivered, true); assert.equal(fromAgent.queued, false)
+  assert.ok(w.messages.some(m => m.body === 'Sunday also works.'))
+  assert.equal(w.mail.sent.length, sentNow)
+})
+
+test('a follow-up that no email carries is reported, not passed off as sent', async () => {
+  const w = world()
+  await send(w)
+  const conv = w.convs[0].id
+  w.t += 20 * MIN
+  await receivedBy(w, conv, 'agent', { from: 'jane.roe@examplerealty.com' })
+  w.t += 20 * MIN
+  const m1 = w.followUp(conv, 'Great. Saturday at 11?')
+  w.mail.fail = true
+  const failed = await outsideAction('outside_notify', { messageId: m1 }, R1, w.deps())
+  assert.equal(failed.status, 200)
+  assert.deepEqual([failed.json.queued, failed.json.delivered, failed.json.reason], [false, false, 'send_failed'])
+  w.mail.fail = false
+  // Asking again sends it; asking a third time finds nothing left and still says delivered.
+  const retry = await outsideAction('outside_notify', { messageId: m1 }, R1, w.deps())
+  assert.deepEqual([retry.json.queued, retry.json.delivered], [true, true])
+  w.t += 10 * MIN
+  const third = await outsideAction('outside_notify', { messageId: m1 }, R1, w.deps())
+  assert.equal(third.json.delivered, true)
+  // The browser waits for this answer before it calls the message sent.
+  const lib = readFileSync(fileURLToPath(new URL('../src/lib/outside.js', import.meta.url)), 'utf8')
+  const fn = lib.slice(lib.indexOf('export async function sendOutsideMessage'), lib.indexOf('export async function retryOutsideEmail'))
+  assert.match(fn, /await post\('\/api\/messages', \{ action: 'outside_notify'/); assert.match(fn, /notEmailed: !emailed/)
+})
+
+test('limit: 5 emails to outside agents per renter per day counts later emails too, not only first ones', async () => {
+  const w = world()
+  for (let i = 1; i <= 4; i++) assert.equal((await send(w, { n: i, contact: contactFor(`agent${i}.one@firm${i}.com`, 'Agent One') })).ok, true)
+  const conv = w.convs[0].id
+  w.t += 20 * MIN
+  await receivedBy(w, conv, 'agent', { from: 'agent1.one@firm1.com' })
+  w.t += 20 * MIN
+  w.followUp(conv, 'Great, thank you.')
+  const q = await queueOutsideNotification({ conversationId: conv, toSide: 'agent' }, w.deps())
+  assert.equal(q.queued, true)                 // the fifth email of the day
+  const fifth = w.sends.find(s => s.kind === 'followup' && s.to_side === 'agent')
+  // A sixth email is refused, whether it would start a conversation...
+  const sixth = await send(w, { n: 5, contact: contactFor('agent5.one@firm5.com', 'Agent One') })
+  assert.equal(sixth.ok, false); assert.match(sixth.message, /You have reached the limit for today/)
+  // ...or continue one. (A message that joins the email still waiting adds no email, so it is fine.)
+  assert.ok(w.followUp(conv, 'One more thing.'))
+  fifth.status = 'sent'
+  assert.throws(() => w.followUp(conv, 'And another.'), /You have reached the limit for today/)
+  assert.equal(w.mail.sent.filter(m => !m.to.includes('sam@renter.example')).length, 5)
+  // The next New York day it starts again.
+  w.t = Date.parse('2026-12-15T05:30:00Z')
+  assert.ok(w.followUp(conv, 'Good morning.'))
 })
 
 test('a spam complaint puts the address on the do-not-contact list; three complaints pause everything', async () => {

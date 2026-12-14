@@ -313,15 +313,41 @@ Design and status: docs/messaging-web-listings.md.
 - Finding an address is api/_chat-contact.js: web search results only, never
   a page fetch, never a listing portal (LISTING_PORTALS), never a pattern.
   verifyContact() keeps an address only if it is verbatim in a cited passage
-  of a page that names the agent. Don't loosen it to raise the hit rate.
+  that names the agent as adjacent words (first and last name from two
+  different people do not count) and the address is theirs, not a
+  colleague's on the same page (addressBelongsTo()). A wrong "not found"
+  costs a renter one message; a wrong "found" emails a stranger. Don't
+  loosen it to raise the hit rate.
   ai_usage logs feature 'agent_contact' with counts and cost only.
 - Nothing is sent until the renter taps Send on the confirmation card
   (src/components/chat/AgentContact.jsx). The server sends only for a contact
-  it verified itself (the signed proof) on a card it made (the card token).
+  it verified itself (the signed proof) on a card it made (the card token,
+  which covers the link AND the labels that end up in the subject line, and
+  runs out after 7 days). Site names (the listing's and the source page's)
+  are always worked out from the link on the server, never taken from a
+  request.
 - Limits live in the database: outside_begin_send() (one first message per
-  renter per agent per listing link, 5 a day per renter, OUTSIDE_DAILY_CAP
-  site-wide, 3 a week to an agent who has not answered) and
-  outside_send_message() (no second message until the agent replies).
+  renter per agent per listing link, OUTSIDE_DAILY_CAP first messages
+  site-wide, 3 a week to one agent), outside_send_message() (no second
+  message until the agent replies), and in both: 5 emails to outside agents
+  per renter per New York day, first ones and later ones together.
+- Off means off: with outsideOn() false, queueOutsideNotification() queues
+  nothing for either side, and a renter's reply by email is not taken. An
+  agent's reply is still saved (never thrown away) and shows when the
+  feature is back on. The stop link, bounces and complaints keep working
+  with every flag off; api/inbound-email.js lets those two events through
+  even when replies by email are off.
+- A first email the provider REFUSED is undone (outside_abort_send: the
+  conversation goes, the agent's row never does). No answer from the
+  provider (a timeout) is not a refusal: everything is kept, the send is
+  marked failed/unconfirmed and the renter is told so. Don't turn that
+  back into "nothing was sent".
+- A bounce or complaint that cannot be recorded is THROWN in
+  api/inbound-email.js so the provider delivers it again. Never catch it
+  and answer 200.
+- Email is the only way a follow-up reaches an outside agent, so the browser
+  waits for outside_notify and the thread says when no email went out
+  (sendOutsideMessage() in src/lib/outside.js).
 - Do not contact is permanent: an address or a whole domain, stored as a
   hash. The link in every email is answered in api/messages.js BEFORE any
   flag is read, so it works with everything off. Never move that check.
