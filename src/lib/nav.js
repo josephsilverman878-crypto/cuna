@@ -8,7 +8,7 @@
 
 // Set to true when the /what-cuna-does page exists. Until then no link to
 // it is shown anywhere.
-export const WHAT_CUNA_DOES_READY = false
+export const WHAT_CUNA_DOES_READY = true
 
 export const ROUTES = {
   ask: '/ask',
@@ -137,7 +137,7 @@ export function isQuietPath(pathname = '') {
 }
 
 // Pages anyone can open without finishing their profile (src/main.jsx).
-export const PUBLIC_PATHS = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/new-to-ny/classic', '/new-to-ny/results', '/help', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm']
+export const PUBLIC_PATHS = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/new-to-ny/classic', '/new-to-ny/results', '/help', '/what-cuna-does', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm']
 export const PUBLIC_PREFIXES = ['/listing/', '/agent/', '/building/', '/neighborhoods/']
 export function isPublicPath(pathname = '') {
   return PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some(p => pathname.startsWith(p))

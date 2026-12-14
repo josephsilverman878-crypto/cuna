@@ -85,7 +85,7 @@ test('the bottom of the sidebar: Help, and "What can Cuna do?" only once its pag
   const foot = footerItems()
   assert.equal(foot.at(-1).label, 'Help')
   assert.equal(foot.at(-1).path, '/help')
-  assert.equal(WHAT_CUNA_DOES_READY, false)
+  assert.equal(WHAT_CUNA_DOES_READY, true)
   assert.equal(foot.some(i => i.path === ROUTES.whatCunaDoes), WHAT_CUNA_DOES_READY)
 })
 
