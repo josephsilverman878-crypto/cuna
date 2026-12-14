@@ -15,6 +15,7 @@ import {
 import { PHONE_ON, contactShares, myPhone, shareContact } from '../lib/phone'
 import { prettyPhone, shareOptions, shareSelection } from '../lib/phoneShare'
 import { factsLine } from '../lib/listingChips'
+import { statusLabel } from '../lib/listingStatus'
 import '../messaging.css'
 
 const MAX_LENGTH = 4000
@@ -41,8 +42,6 @@ function priceLabel(conv) {
   if (!conv.price || !Number.isFinite(n)) return ''
   return '$' + n.toLocaleString('en-US') + (conv.listing_type === 'sale' ? '' : '/mo')
 }
-
-const STATUS_LABEL = { off_market: 'Off market', in_contract: 'In contract' }
 
 const nameOf = (c) => c.other_name || (c.other_is_poster ? 'Agent' : 'Renter')
 
@@ -314,9 +313,14 @@ function Thread({ conv, userId, onChanged }) {
   const otherLabel = nameOf(conv)
   const price = priceLabel(conv)
   const facts = [price, factsLine(conv), conv.neighborhood].filter(Boolean).join(' · ')
-  const status = STATUS_LABEL[conv.listing_status]
+  // Anything but a live listing gets its status named (the same words as everywhere else).
+  const status = conv.listing_status && conv.listing_status !== 'active' ? statusLabel(conv.listing_status) : ''
   const refusal = [...pending].reverse().find(p => p.status === 'failed')?.error || null
   const left = MAX_LENGTH - text.length
+  // A message on its way belongs to today: give it the "Today" line when
+  // the newest saved message is from an earlier day.
+  const newest = messages?.[messages.length - 1]
+  const pendingNewDay = pending.length > 0 && (!newest || !sameDay(new Date(newest.created_at), new Date()))
 
   const menuItems = [
     PHONE_ON && !conv.closed && { label: 'Share my contact info', icon: Contact, onSelect: () => setSharing(true) },
@@ -360,6 +364,13 @@ function Thread({ conv, userId, onChanged }) {
           </EmptyState>
         </div>
       ) : (
+        <>
+        {failed && (
+          <div className="ms-stale" role="status">
+            <span>Could not check for new messages.</span>
+            <Button variant="text" size="sm" onClick={load}>Try again</Button>
+          </div>
+        )}
         <div className="ms-scroll" role="log" aria-label={'Messages with ' + otherLabel} tabIndex={0}>
           <div className="ms-scroll-inner">
             {!conv.closed && (
@@ -384,15 +395,15 @@ function Thread({ conv, userId, onChanged }) {
               const share = shares[m.id]
               return (
                 <div key={m.id}>
-                  {newDay && <div className="ms-day" role="separator"><span>{dayLabel(m.created_at)}</span></div>}
+                  {newDay && <div className="ms-day">{dayLabel(m.created_at)}</div>}
                   <div className={'ms-bubble-row' + (mine ? ' ms-mine' : '')}>
                     <div className="ms-bubble">
                       <span className="sr-only">{mine ? 'You: ' : otherLabel + ': '}</span>
                       {share ? (
                         <div className="ms-contact">
                           <div className="ms-contact-head"><Contact size={14} aria-hidden="true" /> {mine ? 'You shared your contact info' : otherLabel + ' shared contact info'}</div>
-                          {share.phone && <div>Phone: <a href={'tel:' + share.phone}>{prettyPhone(share.phone)}</a></div>}
-                          {share.email && <div>Email: <a href={'mailto:' + share.email}>{share.email}</a></div>}
+                          {share.phone && <div className="ms-contact-row"><span>Phone:</span> <a href={'tel:' + share.phone}>{prettyPhone(share.phone)}</a></div>}
+                          {share.email && <div className="ms-contact-row"><span>Email:</span> <a href={'mailto:' + share.email}>{share.email}</a></div>}
                         </div>
                       ) : (
                         <div className="ms-body">{m.body}</div>
@@ -408,6 +419,7 @@ function Thread({ conv, userId, onChanged }) {
               )
             })}
 
+            {pendingNewDay && <div className="ms-day">Today</div>}
             {pending.map(p => (
               <div key={p.key} className={'ms-pending' + (p.status === 'failed' ? ' ms-failed' : '')}>
                 <div className="ms-bubble-row ms-mine">
@@ -429,6 +441,7 @@ function Thread({ conv, userId, onChanged }) {
             <div ref={endRef} />
           </div>
         </div>
+        </>
       )}
 
       {conv.closed ? (
@@ -611,12 +624,16 @@ function ReportConversation({ open, conv, onClose, onDone }) {
       setError(messageError(failure, 'Your report could not be sent. Please try again.'))
       return
     }
+    // The report is saved either way. If the block was asked for and did
+    // not go through, say so instead of letting it pass as done.
+    let blockFailed = false
     if (alsoBlock && !conv.blocked_by_me) {
       const blocked = await setBlocked(conv.id, true)
-      if (blocked.error) console.error('Block after report failed:', blocked.error)
+      if (blocked.error) { console.error('Block after report failed:', blocked.error); blockFailed = true }
     }
     setBusy(false)
-    toast.success('Report sent. Cuna will look at it.')
+    if (blockFailed) toast('Report sent. The conversation could not be blocked. Try Block from the menu.', { duration: 7000 })
+    else toast.success(alsoBlock && !conv.blocked_by_me ? 'Report sent and conversation blocked. Cuna will look at it.' : 'Report sent. Cuna will look at it.')
     onDone()
     onClose()
   }
