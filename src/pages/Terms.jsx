@@ -1,43 +1,12 @@
-import { useNavigate, Link } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import LegalPage, { H, P, UL } from '../components/public/LegalPage'
 
-const H = ({ children }) => (
-  <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '19px', margin: '28px 0 10px' }}>{children}</h2>
-)
-const P = ({ children }) => (
-  <p style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--charcoal-soft)', marginBottom: '14px' }}>{children}</p>
-)
-const UL = ({ children }) => (
-  <ul style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--charcoal-soft)', paddingLeft: '20px', marginBottom: '14px' }}>{children}</ul>
-)
-
+// /terms. The layout (reading width, heading sizes, the list of sections,
+// the "Last updated" line) is src/components/public/LegalPage.jsx. This
+// file is the words. A design change never edits them.
 export default function Terms() {
-  const navigate = useNavigate()
-
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
-        padding: '16px 24px', position: 'sticky', top: 0, zIndex: 50,
-        display: 'flex', alignItems: 'center', gap: '16px',
-      }}>
-        <button onClick={() => navigate(-1)} style={{
-          background: 'none', border: 'none', cursor: 'pointer',
-          color: 'var(--warm-gray)', display: 'flex',
-        }}>
-          <ChevronLeft size={24} />
-        </button>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600 }}>
-          Terms of Service
-        </h1>
-      </div>
-
-      <div style={{ maxWidth: '680px', margin: '0 auto', padding: '24px' }}>
-        <div className="card">
-          <p style={{ fontSize: '13px', color: 'var(--warm-gray)', marginBottom: '20px' }}>
-            Last updated: December 8, 2026
-          </p>
-
+          <LegalPage title="Terms of Service" updated="December 8, 2026">
           <P>
             Welcome to Cuna. These Terms of Service ("Terms") govern your access to and use of the
             Cuna website, application, and services (collectively, the "Service"), operated by{' '}
@@ -46,7 +15,7 @@ export default function Terms() {
           </P>
           <P>
             Your use of the Service is also governed by our{' '}
-            <Link to="/privacy" style={{ color: 'var(--terracotta)', fontWeight: 600 }}>Privacy Policy</Link>,
+            <Link to="/privacy">Privacy Policy</Link>,
             which describes how we collect and use your personal information.
           </P>
 
@@ -104,7 +73,7 @@ export default function Terms() {
             <li>All listing information — including rent, fees, photos, availability, and descriptions — is accurate, current, and not misleading;</li>
             <li>
               <strong>You are solely responsible for compliance with all applicable laws</strong>, including but not limited to:
-              <ul style={{ paddingLeft: '20px', marginTop: '6px' }}>
+              <ul>
                 <li>the <strong>NYC FARE Act</strong> (Local Law 119 of 2024), including its fee disclosure requirements and its restrictions on charging tenant-paid broker fees where the broker represents the landlord;</li>
                 <li><strong>fair housing laws</strong> (the federal Fair Housing Act, the New York State Human Rights Law, and the New York City Human Rights Law), including prohibitions on discriminatory advertising and on discrimination based on lawful source of income;</li>
                 <li>New York State real estate licensing law and advertising regulations, if you are a licensed agent or broker, including holding a current licence registered with the New York Department of State, Division of Licensing Services;</li>
@@ -385,8 +354,6 @@ export default function Terms() {
             New York, NY 10013<br />
             <strong>hello@hellocuna.com</strong>
           </P>
-        </div>
-      </div>
-    </div>
+          </LegalPage>
   )
 }

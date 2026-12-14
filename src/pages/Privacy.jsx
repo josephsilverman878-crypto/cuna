@@ -1,15 +1,9 @@
-import { useNavigate, Link } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import LegalPage, { H, P, UL } from '../components/public/LegalPage'
 
-const H = ({ children }) => (
-  <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '19px', margin: '28px 0 10px' }}>{children}</h2>
-)
-const P = ({ children }) => (
-  <p style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--charcoal-soft)', marginBottom: '14px' }}>{children}</p>
-)
-const UL = ({ children }) => (
-  <ul style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--charcoal-soft)', paddingLeft: '20px', marginBottom: '14px' }}>{children}</ul>
-)
+// /privacy. The layout (reading width, heading sizes, the list of sections,
+// the "Last updated" line) is src/components/public/LegalPage.jsx. This
+// file is the words. A design change never edits them.
 
 // Every statement here describes what the app actually does once
 // feature/listing-status and feature/saved-alerts are live (33 and 34 SQL),
@@ -19,32 +13,8 @@ const UL = ({ children }) => (
 // the same change.
 
 export default function Privacy() {
-  const navigate = useNavigate()
-
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
-        padding: '16px 24px', position: 'sticky', top: 0, zIndex: 50,
-        display: 'flex', alignItems: 'center', gap: '16px',
-      }}>
-        <button onClick={() => navigate(-1)} style={{
-          background: 'none', border: 'none', cursor: 'pointer',
-          color: 'var(--warm-gray)', display: 'flex',
-        }}>
-          <ChevronLeft size={24} />
-        </button>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600 }}>
-          Privacy Policy
-        </h1>
-      </div>
-
-      <div style={{ maxWidth: '680px', margin: '0 auto', padding: '24px' }}>
-        <div className="card">
-          <p style={{ fontSize: '13px', color: 'var(--warm-gray)', marginBottom: '20px' }}>
-            Last updated: December 13, 2026
-          </p>
-
+          <LegalPage title="Privacy Policy" updated="December 13, 2026">
           <P>
             This Privacy Policy explains what information Cuna collects when you use the Cuna
             website and services (the "Service"), why we collect it, who sees it, how long we keep
@@ -53,7 +23,7 @@ export default function Privacy() {
           </P>
           <P>
             Your use of the Service is also governed by our{' '}
-            <Link to="/terms" style={{ color: 'var(--terracotta)', fontWeight: 600 }}>Terms of Service</Link>.
+            <Link to="/terms">Terms of Service</Link>.
           </P>
 
           <H>Who we are</H>
@@ -148,7 +118,7 @@ export default function Privacy() {
             <li><strong>With the public.</strong> Listings, their status, open houses and photos can be seen by anyone, with or without an account, including on the quiz results page, on building and neighborhood pages, and in search engines. A verified Poster's agent page is public too: name, photo if any, bio, brokerage, licence type and licence number, and current and past listings on Cuna (Section 8D).</li>
             <li><strong>With your team owner, if you are a Poster on a brokerage team.</strong> The owner of your team can see and update your listings and sees your name and email on the team page. Your leads still go to you. Section 8D.</li>
             <li><strong>With the companies that run the Service for us.</strong> Each sees only what it needs to do its job:
-              <ul style={{ paddingLeft: '20px', marginTop: '6px' }}>
+              <ul>
                 <li><strong>Supabase</strong> — our database, sign-in system and photo storage. It holds all account, listing and activity data and sends password-reset emails.</li>
                 <li><strong>Vercel</strong> — hosts the website, runs the small functions that send tour-request, question and message emails and that receive replies by email, and runs a scheduled job (once a day now, at most twice a day) that prepares and sends saved-listing summary emails and, where switched on, the availability check. It keeps short-lived request logs.</li>
                 <li><strong>Resend</strong> — delivers tour-request, question, message, availability-check, saved-listing and saved-search emails from hello@hellocuna.com or, for messages, from an address at leads.hellocuna.com. Where replies by email are routed through Cuna, Resend also receives the reply you send and passes it to us. It handles the contents of each email in order to deliver it.</li>
@@ -770,8 +740,6 @@ export default function Privacy() {
             New York, NY 10013<br />
             <strong>hello@hellocuna.com</strong>
           </P>
-        </div>
-      </div>
-    </div>
+          </LegalPage>
   )
 }
