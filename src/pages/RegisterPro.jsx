@@ -12,7 +12,7 @@ export default function RegisterPro() {
   // Set when the account needs its email confirmed before it can sign in.
   const [confirmEmail, setConfirmEmail] = useState('')
   const [form, setForm] = useState({
-    name: '', email: '', phone: '', password: '',
+    name: '', email: '', password: '',
     license_name: '', license_number: '', license_type: '', brokerage_name: '',
   })
 
@@ -30,7 +30,7 @@ export default function RegisterPro() {
     setLoading(true)
     try {
       const data = await signUp({
-        name: form.name, email: form.email, phone: form.phone, password: form.password,
+        name: form.name, email: form.email, password: form.password,
         role: 'poster',
         license_name: form.license_name.trim(),
         license_number: form.license_number.trim(),
@@ -77,11 +77,6 @@ export default function RegisterPro() {
               <label className="label">Work email *</label>
               <input type="email" required placeholder="you@yourbrokerage.com"
                 value={form.email} onChange={e => update('email', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Cell phone *</label>
-              <input type="tel" required placeholder="(555) 000-0000"
-                value={form.phone} onChange={e => update('phone', e.target.value)} />
             </div>
             <div>
               <label className="label">Password *</label>
