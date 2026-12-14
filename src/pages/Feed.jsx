@@ -1,296 +1,93 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { attachPosterContacts } from '../lib/posterContacts'
 import { useAuth } from '../context/AuthContext'
-import BottomNav from '../components/BottomNav'
 import SmartSearch from '../components/SmartSearch'
 import AssistantPanel from '../components/AssistantPanel'
 import { logAiAction } from '../lib/aiActions'
 import { CHAT_ENABLED } from '../lib/ai'
 import { takeSearch } from '../lib/chat'
 import RequestTour from '../components/RequestTour'
-import VerifiedBadge from '../components/VerifiedBadge'
 import FairHousingNotice from '../components/FairHousingNotice'
-import NotificationBell from '../components/NotificationBell'
-import MessageButton from '../components/MessageButton'
 import FilterSheet from '../components/FilterSheet'
-import { ListingListSkeleton } from '../components/Skeleton'
 import FeedMap from '../components/FeedMap'
-import { getNextOpenHouses, openHouseDayTag } from '../lib/openHouses'
-import { petsPolicyLabel } from '../lib/petsPolicy'
+import ListingCard from '../components/listing/ListingCard'
+import ActiveFilterChips from '../components/ActiveFilterChips'
+import SortMenu from '../components/SortMenu'
+import { PageHeader, useShell, useMediaQuery } from '../components/shell'
+import {
+  Badge, Button, Celebration, EmptyState, Field, IconButton, ListingListSkeleton, Segmented, Sheet, prefersReducedMotion,
+} from '../components/ui'
+import { getNextOpenHouses } from '../lib/openHouses'
+import { useListingExtras } from '../lib/listingExtras'
 import { getMySwipes, setLiked, setHidden } from '../lib/swipes'
 import {
-  SORTS, DEFAULT_SORT, EMPTY_FILTERS, normalizeFilters, countActiveFilters, describeFilters,
-  searchListings, searchListingPoints, loadSearchState, saveSearchState, filtersForServer,
+  SORTS, DEFAULT_SORT, EMPTY_FILTERS, normalizeFilters, countActiveFilters,
+  searchListings, searchListingPoints, countListings, loadSearchState, saveSearchState, filtersForServer,
+  activeFilterChips, clearFiltersPatch,
 } from '../lib/search'
 import { listNeighborhoods, idsForNames } from '../lib/areas'
 import { createSavedSearch, getSavedSearch } from '../lib/savedSearches'
 import { mapsEnabled } from '../lib/mapbox'
-import { hasConcession, concessionText } from '../lib/netEffective'
-import { LISTING_TYPES, isSale, priceText, propertyTypeLabel } from '../lib/listingTypes'
+import { LISTING_TYPES } from '../lib/listingTypes'
+import { markFirst } from '../lib/firsts'
+import { ROUTES } from '../lib/nav'
 import toast from 'react-hot-toast'
-import {
-  MapPin, BedDouble, Bath, Maximize2, ChevronLeft, ChevronRight, Heart, MoreVertical, EyeOff,
-  SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, X, SearchX, Home as HomeIcon,
-} from 'lucide-react'
-import EmptyState from '../components/EmptyState'
+import { SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, X } from 'lucide-react'
+import '../styles/pages/browse.css'
 
-const FALLBACK_PHOTO = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&q=80'
 const PAGE = 10
+// From this width up the list and the map sit side by side.
+const WIDE_QUERY = '(min-width: 1024px)'
 
-// Module scope on purpose — same reason as Profile.jsx's Toggle. Declared inside
-// Feed() this would be a new component type on every parent render, so every card
-// would unmount and remount whenever the feed list changed, resetting each card's
-// photoIndex and closing any open menu.
-function FeedCard({ listing, liked, onToggleLike, onHide, onRequestTour, onOpen }) {
-  const [photoIndex, setPhotoIndex] = useState(0)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const photos = listing.photos?.length > 0 ? listing.photos : [FALLBACK_PHOTO]
+// Keeping your place. When the renter opens a listing and comes back, the
+// feed is put back exactly as it was (rows, page, scroll position, filters)
+// instead of starting again from the top. Module scope, so it lives as long
+// as the tab does and is gone on a reload.
+//
+// hiddenIds is stored AS ORIGINALLY LOADED and put back unchanged: it is the
+// frozen server-side exclusion list the .range() paging depends on, and it
+// must never be refreshed mid-session (see the note on hiddenIds below).
+const CACHE_MS = 30 * 60 * 1000
+let feedCache = null
 
+function readCache(userId, params) {
+  const c = feedCache
+  if (!c || c.userId !== userId || Date.now() - c.at > CACHE_MS) return null
+  // An address that asks for a particular search (a saved search, a
+  // neighborhood, a search handed over by the chat) always wins.
+  if (params.get('saved') || params.get('hood') || params.get('apply')) return null
+  return c
+}
+
+const pointsKeyOf = (c) => JSON.stringify([c.filters, c.neighborhoodIds, c.area])
+
+// Small drawings for the empty screens. They sit in the round badge of
+// ui/EmptyState, so they take the same props an icon does.
+function HomeArt({ size = 28 }) {
   return (
-    <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-      <div style={{ position: 'relative', height: '280px', overflow: 'hidden', background: 'var(--sand-dark)' }}>
-        <img
-          src={photos[photoIndex]}
-          alt="Listing"
-          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          onError={e => { e.target.src = FALLBACK_PHOTO }}
-        />
-
-        {photos.length > 1 && (
-          <>
-            <button
-              onClick={() => setPhotoIndex(i => Math.max(0, i - 1))}
-              style={{
-                position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)',
-                background: 'rgba(255,255,255,0.85)', border: 'none', borderRadius: '50%',
-                width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                cursor: 'pointer', opacity: photoIndex === 0 ? 0.3 : 1,
-              }}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              onClick={() => setPhotoIndex(i => Math.min(photos.length - 1, i + 1))}
-              style={{
-                position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                background: 'rgba(255,255,255,0.85)', border: 'none', borderRadius: '50%',
-                width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                cursor: 'pointer', opacity: photoIndex === photos.length - 1 ? 0.3 : 1,
-              }}
-            >
-              <ChevronRight size={18} />
-            </button>
-            <div style={{
-              position: 'absolute', bottom: '12px', left: '50%', transform: 'translateX(-50%)',
-              display: 'flex', gap: '6px',
-            }}>
-              {photos.map((_, i) => (
-                <div key={i} style={{
-                  width: i === photoIndex ? '20px' : '6px', height: '6px',
-                  borderRadius: '3px', background: 'white',
-                  opacity: i === photoIndex ? 1 : 0.5,
-                  transition: 'all 0.2s',
-                }} />
-              ))}
-            </div>
-          </>
-        )}
-
-        <div style={{
-          position: 'absolute', top: '16px', right: '16px',
-          background: 'var(--terracotta)', color: 'white',
-          padding: '6px 14px', borderRadius: '20px',
-          fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 600,
-        }}>
-          {priceText(listing)}
-        </div>
-        {isSale(listing) && (
-          <div style={{
-            position: 'absolute', top: '58px', right: '16px',
-            background: 'rgba(255,255,255,0.92)', color: 'var(--charcoal)',
-            padding: '3px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 600,
-          }}>
-            For sale{propertyTypeLabel(listing.property_type) ? ` · ${propertyTypeLabel(listing.property_type)}` : ''}
-          </div>
-        )}
-
-        {listing.next_open_house && (
-          <div style={{
-            position: 'absolute', bottom: '14px', right: '16px',
-            background: 'rgba(255,255,255,0.92)', color: 'var(--charcoal)',
-            padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 600,
-          }}>
-            {openHouseDayTag(listing.next_open_house.starts_at)}
-          </div>
-        )}
-
-        {listing.status === 'in_contract' && (
-          <div style={{
-            position: 'absolute', bottom: '14px', left: '16px',
-            background: 'rgba(44,36,32,0.82)', color: 'white',
-            padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 600,
-          }}>
-            In contract
-          </div>
-        )}
-
-        <button
-          onClick={() => setMenuOpen(o => !o)}
-          aria-label="More options"
-          style={{
-            position: 'absolute', top: '16px', left: '16px',
-            background: 'rgba(255,255,255,0.9)', border: 'none', borderRadius: '50%',
-            width: '34px', height: '34px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'pointer', color: 'var(--charcoal)',
-          }}
-        >
-          <MoreVertical size={18} />
-        </button>
-
-        {menuOpen && (
-          <>
-            {/* Click-away layer, same pattern as the RequestTour backdrop. */}
-            <div
-              onClick={() => setMenuOpen(false)}
-              style={{ position: 'fixed', inset: 0, zIndex: 90 }}
-            />
-            <div style={{
-              position: 'absolute', top: '56px', left: '16px', zIndex: 91,
-              background: 'var(--white)', borderRadius: 'var(--radius-sm)',
-              boxShadow: 'var(--shadow-md)', overflow: 'hidden', minWidth: '170px',
-            }}>
-              <button
-                onClick={() => { setMenuOpen(false); onHide(listing) }}
-                style={{
-                  width: '100%', padding: '12px 14px', background: 'none', border: 'none',
-                  cursor: 'pointer', fontSize: '14px', color: 'var(--charcoal)',
-                  display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left',
-                }}
-              >
-                <EyeOff size={15} />
-                Hide from feed
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-
-      <div style={{ padding: '20px' }}>
-        <div
-          onClick={() => onOpen(listing)}
-          style={{ cursor: 'pointer' }}
-        >
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, lineHeight: 1.2 }}>
-            {listing.address}
-          </h2>
-          <VerifiedBadge listingId={listing.id} size="sm" style={{ marginTop: '6px' }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', color: 'var(--warm-gray)' }}>
-            <MapPin size={13} />
-            <span style={{ fontSize: '13px' }}>
-              {listing.neighborhood ? `${listing.neighborhood}, ` : ''}{listing.city}, {listing.state}
-            </span>
-          </div>
-          {hasConcession(listing) && (
-            <div style={{ marginTop: '6px', fontSize: '13px', color: 'var(--charcoal-soft)' }}>
-              <strong style={{ color: 'var(--like-green)' }}>${Number(listing.net_effective_price).toLocaleString()}/mo net effective</strong>
-              <span style={{ color: 'var(--warm-gray)' }}> · {concessionText(listing)} · ${Number(listing.price).toLocaleString()} gross</span>
-            </div>
-          )}
-        </div>
-
-        <div style={{
-          display: 'flex', gap: '16px', margin: '16px 0', padding: '12px 0',
-          borderTop: '1px solid var(--sand-dark)', borderBottom: '1px solid var(--sand-dark)',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--charcoal-soft)' }}>
-            <BedDouble size={16} />
-            <span style={{ fontSize: '14px', fontWeight: 500 }}>{listing.bedrooms} bed</span>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--charcoal-soft)' }}>
-            <Bath size={16} />
-            <span style={{ fontSize: '14px', fontWeight: 500 }}>{listing.bathrooms} bath</span>
-          </div>
-          {listing.sqft && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--charcoal-soft)' }}>
-              <Maximize2 size={16} />
-              <span style={{ fontSize: '14px', fontWeight: 500 }}>{listing.sqft?.toLocaleString()} sqft</span>
-            </div>
-          )}
-        </div>
-
-        {listing.description && (
-          <p style={{
-            fontSize: '14px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '16px',
-            display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-          }}>
-            {listing.description}
-          </p>
-        )}
-
-        {(petsPolicyLabel(listing.pets_policy) || listing.amenities?.length > 0) && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {petsPolicyLabel(listing.pets_policy) && (
-              <span className="tag">🐾 {petsPolicyLabel(listing.pets_policy)}</span>
-            )}
-            {(listing.amenities || []).slice(0, 4).map(a => (
-              <span key={a} className="tag">{a}</span>
-            ))}
-          </div>
-        )}
-
-        <div style={{ display: 'flex', gap: '10px', marginTop: '16px', alignItems: 'stretch' }}>
-          <button
-            onClick={() => onToggleLike(listing)}
-            aria-label={liked ? 'Unlike' : 'Like'}
-            style={{
-              width: '44px', flexShrink: 0,
-              background: liked ? 'rgba(76,175,125,0.12)' : 'var(--white)',
-              border: `1px solid ${liked ? 'var(--like-green)' : 'var(--sand-dark)'}`,
-              borderRadius: '10px', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              transition: 'all 0.2s',
-            }}
-          >
-            <Heart
-              size={18}
-              fill={liked ? 'var(--like-green)' : 'none'}
-              color={liked ? 'var(--like-green)' : 'var(--warm-gray)'}
-            />
-          </button>
-          <button
-            onClick={() => onOpen(listing)}
-            style={{
-              flex: 1,
-              background: 'none', border: '1px solid var(--sand-dark)', borderRadius: '10px',
-              padding: '10px', fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)',
-              cursor: 'pointer',
-            }}
-          >
-            {isSale(listing) ? 'Details' : 'Details & fees'}
-          </button>
-          {/* Icon only: three worded buttons do not fit a phone-width card. */}
-          <MessageButton
-            listing={listing}
-            label=""
-            iconSize={17}
-            style={{
-              flex: '0 0 44px',
-              background: 'none', border: '1px solid var(--sand-dark)', borderRadius: '10px',
-              padding: '10px 0', fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)',
-              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-            }}
-          />
-          <button
-            onClick={() => onRequestTour(listing)}
-            className="btn-primary"
-            style={{ flex: 1, padding: '10px', fontSize: '13px' }}
-          >
-            Request a tour
-          </button>
-        </div>
-      </div>
-    </div>
+    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className="br-art-fill" d="M4 11 12 4l8 7v9H4z" />
+      <path className="br-art-door" d="M10 20v-5h4v5" />
+      <path d="M17 5v3.4" />
+    </svg>
+  )
+}
+function SearchArt({ size = 28 }) {
+  return (
+    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle className="br-art-fill" cx="10.5" cy="10.5" r="6.5" />
+      <path d="m15.4 15.4 5.1 5.1" />
+      <path d="M7.6 11 10.5 8.4l2.9 2.6v2.6H7.6z" />
+    </svg>
+  )
+}
+function CloudArt({ size = 28 }) {
+  return (
+    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className="br-art-fill" d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.5a4.25 4.25 0 0 1 .5 8.5z" />
+      <path d="M12 9.5v3.5" /><path d="M12 15.6v.1" />
+    </svg>
   )
 }
 
@@ -323,35 +120,53 @@ function criteriaFromPrefs(prefs, neighborhoods) {
 export default function Feed() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const shell = useShell()
+  const wide = useMediaQuery(WIDE_QUERY)
   const [searchParams, setSearchParams] = useSearchParams()
-  const [listings, setListings] = useState([])
-  const [page, setPage] = useState(0)
-  const [hasMore, setHasMore] = useState(false)
-  const [loading, setLoading] = useState(true)
+  // The feed as it was left, when there is one to go back to (see feedCache).
+  const [cached] = useState(() => readCache(user.id, searchParams))
+  const [listings, setListings] = useState(() => cached?.listings || [])
+  const [page, setPage] = useState(() => cached?.page || 0)
+  const [hasMore, setHasMore] = useState(() => cached?.hasMore || false)
+  const [loading, setLoading] = useState(!cached)
+  const [loadError, setLoadError] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [likedIds, setLikedIds] = useState(new Set())
+  const [moreError, setMoreError] = useState(false)
+  const [likedIds, setLikedIds] = useState(() => cached?.likedIds || new Set())
   // Loaded once in init() and then NEVER modified. This is the server-side
   // exclusion list baked into every page query (p_exclude), so it has to stay
   // frozen for the whole session: adding an id mid-session shifts every later
   // row down one, so the next page starts one row late and silently skips a
   // listing. Listings hidden during the session go in sessionHidden and are
   // filtered client-side. Do NOT "fix" this by keeping it in sync with what
-  // the renter hides.
-  const [hiddenIds, setHiddenIds] = useState([])
+  // the renter hides. Coming back from a listing restores the SAME list from
+  // feedCache; it is not read again.
+  const [hiddenIds, setHiddenIds] = useState(() => cached?.hiddenIds || [])
   // Hidden during this session. Filtered out of every incoming page so a listing
   // hidden earlier cannot reappear further down the feed.
-  const [sessionHidden, setSessionHidden] = useState(new Set())
+  const [sessionHidden, setSessionHidden] = useState(() => cached?.sessionHidden || new Set())
   const [tourListing, setTourListing] = useState(null)
 
-  const [criteria, setCriteria] = useState(() => criteriaFromState(null))
-  const [neighborhoods, setNeighborhoods] = useState([])
-  const [points, setPoints] = useState([])
-  const [pointsCount, setPointsCount] = useState(null)
+  const [criteria, setCriteria] = useState(() => {
+    if (!cached) return criteriaFromState(null)
+    // The address says which view: /feed?map=1 is the map, /feed the list.
+    return { ...cached.criteria, view: mapsEnabled() && searchParams.get('map') === '1' ? 'map' : 'list' }
+  })
+  const [neighborhoods, setNeighborhoods] = useState(() => cached?.neighborhoods || [])
+  const [points, setPoints] = useState(() => cached?.points || [])
+  const [pointsCount, setPointsCount] = useState(() => cached?.pointsCount ?? null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
+  const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [ready, setReady] = useState(false)
+  const [ready, setReady] = useState(Boolean(cached))
+  const [party, setParty] = useState(false)
+  // The pin that was pressed, when its home is shown as a small card on the map.
+  const [peekId, setPeekId] = useState(null)
+  // The map is created the first time it is shown and then kept, so its
+  // pan and zoom survive switching to the list and back.
+  const [mapEver, setMapEver] = useState(false)
 
   // setState is async, so a second observer firing before loadingMore lands in
   // state would start a duplicate page fetch. The ref is the real guard.
@@ -363,7 +178,76 @@ export default function Feed() {
   const tourFromAssistant = useRef(null)
   criteriaRef.current = criteria
 
-  useEffect(() => { init() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const pageRef = useRef(null)
+  const headRef = useRef(null)
+  const barRef = useRef(null)
+  const chipsRef = useRef(null)
+  const listRef = useRef(null)
+  const mapApi = useRef(null)
+  const scrollYRef = useRef(cached?.scrollY || 0)   // where the LIST was last scrolled to
+  const pointsKey = useRef(cached?.pointsKey || null)
+  const likePending = useRef(new Set())
+  const wideRef = useRef(wide)
+  wideRef.current = wide
+  const likedRef = useRef(likedIds)
+  likedRef.current = likedIds
+  const hiddenRef = useRef(hiddenIds)
+  hiddenRef.current = hiddenIds
+  const sessionHiddenRef = useRef(sessionHidden)
+  sessionHiddenRef.current = sessionHidden
+  const listingsRef = useRef(listings)
+  listingsRef.current = listings
+  // Everything the cache needs, as of the last render.
+  const snap = useRef(null)
+  snap.current = { listings, page, hasMore, likedIds, hiddenIds, sessionHidden, criteria, neighborhoods, points, pointsCount, ready, loading, loadError }
+
+  useEffect(() => {
+    if (cached) refreshSwipes()
+    else init()
+    return () => {
+      const s = snap.current
+      // Left in the middle of a search: nothing whole to come back to.
+      if (!s.ready || s.loading || s.loadError) { feedCache = null; return }
+      feedCache = {
+        userId: user.id, at: Date.now(), scrollY: scrollYRef.current, pointsKey: pointsKey.current,
+        listings: s.listings, page: s.page, hasMore: s.hasMore, likedIds: s.likedIds,
+        hiddenIds: s.hiddenIds, sessionHidden: s.sessionHidden, criteria: s.criteria,
+        neighborhoods: s.neighborhoods, points: s.points, pointsCount: s.pointsCount,
+      }
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Back from a listing: put the list where it was, before the first paint.
+  useLayoutEffect(() => {
+    if (cached && (wideRef.current || criteriaRef.current.view !== 'map')) window.scrollTo(0, cached.scrollY || 0)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Remember how far down the list is, but only while the list is what is
+  // showing (on a phone the map view scrolls to the top on its own).
+  useEffect(() => {
+    const onScroll = () => {
+      if (wideRef.current || criteriaRef.current.view !== 'map' || !mapsEnabled()) scrollYRef.current = window.scrollY
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // The bar under the header sticks to the top; the map needs its height,
+  // and on a phone the height of everything above it.
+  useEffect(() => {
+    const root = pageRef.current
+    if (!root || typeof ResizeObserver === 'undefined') return
+    const parts = [headRef.current, barRef.current, chipsRef.current].filter(Boolean)
+    const tall = (el) => Math.ceil(el.getBoundingClientRect().height)
+    const measure = () => {
+      if (barRef.current) root.style.setProperty('--br-bar-h', tall(barRef.current) + 'px')
+      root.style.setProperty('--br-head-h', parts.reduce((sum, el) => sum + tall(el), 0) + 'px')
+    }
+    measure()
+    const watcher = new ResizeObserver(measure)
+    parts.forEach(el => watcher.observe(el))
+    return () => watcher.disconnect()
+  }, [])
 
   async function init() {
     setLoading(true)
@@ -417,6 +301,22 @@ export default function Feed() {
     await runSearch(next, hidden)
   }
 
+  // After coming back to a restored feed: the hearts may have changed on the
+  // listing page, so they are read again. hiddenIds is NOT touched. A home
+  // hidden meanwhile is treated like any other hide made this session: it
+  // goes into sessionHidden and is filtered here in the browser.
+  async function refreshSwipes() {
+    const { data, error } = await getMySwipes(user.id, 'listing_id, liked, hidden')
+    if (error || !data) return
+    setLikedIds(new Set(data.filter(s => s.liked).map(s => s.listing_id)))
+    const frozen = new Set(hiddenRef.current)
+    const fresh = data.filter(s => s.hidden && !frozen.has(s.listing_id) && !sessionHiddenRef.current.has(s.listing_id)).map(s => s.listing_id)
+    if (fresh.length === 0) return
+    setSessionHidden(prev => { const next = new Set(prev); fresh.forEach(id => next.add(id)); return next })
+    setListings(prev => prev.filter(l => !fresh.includes(l.id)))
+    setPoints(prev => prev.filter(p => !fresh.includes(p.id)))
+  }
+
   async function fetchPage(pageNum, crit, hidden) {
     const { data, error } = await searchListings({
       filters: crit.filters, neighborhoodIds: crit.neighborhoodIds, area: crit.area, sort: crit.sort,
@@ -424,58 +324,84 @@ export default function Feed() {
     })
     if (error) {
       console.error('Feed fetch failed:', error)
-      toast.error('Could not load listings')
-      return { rows: [], more: false }
+      return { rows: [], more: false, failed: true }
     }
     // hasMore is computed from the RAW row count, before contacts are attached,
     // so it still reflects what the server returned.
     const more = (data || []).length === PAGE
     const withContacts = await attachPosterContacts(data || [])
-    // Next upcoming open house per card, for the "Open house Sat" tag.
+    // Next upcoming open house per card, for the "Open house Sat" chip.
     const nextOpenHouse = await getNextOpenHouses(withContacts.map(l => l.id))
-    return { rows: withContacts.map(l => ({ ...l, next_open_house: nextOpenHouse[l.id] || null })), more }
+    return { rows: withContacts.map(l => ({ ...l, next_open_house: nextOpenHouse[l.id] || null })), more, failed: false }
   }
+
+  // The map shows pins when it is on screen: always beside the list on a
+  // wide screen, and in the map view on a phone.
+  const wantsPoints = (crit) => mapsEnabled() && (wideRef.current || crit.view === 'map')
 
   // A new search from page 0. Later responses to an older search are dropped.
   async function runSearch(crit, hidden) {
     const seq = ++requestSeq.current
     setLoading(true)
+    setLoadError(false)
+    setMoreError(false)
+    setPeekId(null)
+    mapApi.current?.select(null)
     setListings([])
     setPage(0)
     setHasMore(false)
-    const [{ rows, more }, pts] = await Promise.all([
-      fetchPage(0, crit, hidden),
-      crit.view === 'map' ? loadPoints(crit, hidden) : Promise.resolve(null),
-    ])
+    if (wantsPoints(crit)) ensurePoints(crit, hidden)
+    const { rows, more, failed } = await fetchPage(0, crit, hidden)
     if (seq !== requestSeq.current) return
-    setListings(rows.filter(l => !sessionHidden.has(l.id)))
+    setListings(rows.filter(l => !sessionHiddenRef.current.has(l.id)))
     setPage(0)
     setHasMore(more)
-    if (pts) { setPoints(pts.points); setPointsCount(pts.count) }
+    setLoadError(failed)
     setLoading(false)
+    if (failed) return
+    window.scrollTo(0, 0)
   }
 
-  async function loadPoints(crit, hidden) {
+  // Pins for one set of criteria, asked once. An answer for criteria that
+  // have since changed is dropped.
+  async function ensurePoints(crit, hidden) {
+    const key = pointsKeyOf(crit)
+    if (pointsKey.current === key) return
+    pointsKey.current = key
     const { data, error } = await searchListingPoints({
       filters: crit.filters, neighborhoodIds: crit.neighborhoodIds, area: crit.area, exclude: hidden,
     })
-    if (error) { console.error('Map points failed:', error); return { points: [], count: null } }
-    const pts = (data || []).filter(p => !sessionHidden.has(p.id))
-    return { points: pts, count: pts.length }
+    if (pointsKey.current !== key) return
+    if (error) { console.error('Map points failed:', error); setPoints([]); setPointsCount(null); return }
+    const pts = (data || []).filter(p => !sessionHiddenRef.current.has(p.id))
+    setPoints(pts)
+    setPointsCount(pts.length)
   }
 
-  async function loadMore() {
+  async function loadMore({ retry = false } = {}) {
     if (loadingMoreRef.current || loading || !hasMore) return
+    // After a failed page the list waits for "Try again" instead of asking
+    // over and over while the sentinel sits on screen.
+    if (moreError && !retry) return
     loadingMoreRef.current = true
     setLoadingMore(true)
+    setMoreError(false)
 
     const next = page + 1
     const seq = requestSeq.current
-    const { rows, more } = await fetchPage(next, criteriaRef.current, hiddenIds)
+    const { rows, more, failed } = await fetchPage(next, criteriaRef.current, hiddenIds)
     if (seq !== requestSeq.current) { loadingMoreRef.current = false; setLoadingMore(false); return }
 
+    if (failed) {
+      // Nothing moves: the same page is asked for again on "Try again".
+      setMoreError(true)
+      setLoadingMore(false)
+      loadingMoreRef.current = false
+      return
+    }
+
     // `more` is the RAW row count from fetchPage, deliberately not the filtered
-    // length — a page that filters down to 9 would otherwise end the feed early.
+    // length: a page that filters down to 9 would otherwise end the feed early.
     setListings(prev => [...prev, ...rows.filter(l => !sessionHidden.has(l.id))])
     setPage(next)
     setHasMore(more)
@@ -494,14 +420,15 @@ export default function Feed() {
     )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [hasMore, loading, page, criteria, hiddenIds, sessionHidden, listings.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hasMore, loading, page, criteria, hiddenIds, sessionHidden, listings.length, moreError]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every criteria change: new search, and the state is remembered (debounced).
   function applyCriteria(patch, { refetch = true } = {}) {
     const next = { ...criteriaRef.current, ...patch }
+    // "Net effective" means nothing for a sale: fall back to the default order.
+    if (next.filters.listing_type === 'sale' && next.sort === 'net_asc') next.sort = DEFAULT_SORT
     setCriteria(next)
     if (refetch) runSearch(next, hiddenIds)
-    else if (next.view === 'map' && patch.view === 'map') loadPoints(next, hiddenIds).then(p => { setPoints(p.points); setPointsCount(p.count) })
     clearTimeout(persistTimer.current)
     persistTimer.current = setTimeout(() => {
       saveSearchState(user.id, {
@@ -560,6 +487,34 @@ export default function Feed() {
     // and cleared, so the address is only ever /feed or /feed?map=1.
     setSearchParams(mapShowing ? { map: '1' } : {}, { replace: true })
   }, [mapShowing, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The map pane is on screen: beside the list (wide) or instead of it (phone).
+  const mapOnScreen = mapsEnabled() && (wide || mapShowing)
+  useEffect(() => { if (mapOnScreen) setMapEver(true) }, [mapOnScreen])
+  // Pins are fetched when the map comes on screen with criteria it has no
+  // pins for yet (the first time, or after a search made from the list).
+  useEffect(() => {
+    if (ready && mapOnScreen) ensurePoints(criteriaRef.current, hiddenRef.current)
+  }, [ready, mapOnScreen, criteria.filters, criteria.neighborhoodIds, criteria.area]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Phone: List and Map are both kept mounted and swapped with CSS. Going to
+  // the map scrolls to the top; coming back puts the list where it was.
+  const wasMapShowing = useRef(mapShowing)
+  useLayoutEffect(() => {
+    const was = wasMapShowing.current
+    wasMapShowing.current = mapShowing
+    if (wide || !ready) return
+    if (mapShowing) window.scrollTo(0, 0)
+    else if (was) window.scrollTo(0, scrollYRef.current)
+  }, [mapShowing, wide, ready])
+  // A map that was hidden, or whose box changed size, has to be told.
+  useEffect(() => {
+    if (!mapOnScreen) return
+    mapApi.current?.resize()
+    const timer = setTimeout(() => mapApi.current?.resize(), 260)   // after the sidebar has finished sliding
+    return () => clearTimeout(timer)
+  }, [mapOnScreen, wide, shell.collapsed])
+
   // Rent / Buy: part of the filters, so saved searches and the remembered
   // state carry it too.
   function setListingType(listing_type) {
@@ -567,15 +522,22 @@ export default function Feed() {
     applyCriteria({ filters: { ...criteriaRef.current.filters, listing_type } })
   }
 
-  async function toggleLike(listing) {
-    const wasLiked = likedIds.has(listing.id)
+  // The card handlers are the same functions on every render, so a card
+  // (memoised) does not redraw, and lose its photo position, when another
+  // card changes.
+  const toggleLike = useCallback(async (listing) => {
+    if (likePending.current.has(listing.id)) return
+    likePending.current.add(listing.id)
+    const wasLiked = likedRef.current.has(listing.id)
+    const firstEver = !wasLiked && likedRef.current.size === 0
 
-    // `hidden` is deliberately not passed — liking must not disturb a hide.
+    // `hidden` is deliberately not passed: liking must not disturb a hide.
     const { error } = await setLiked(user.id, listing.id, !wasLiked)
+    likePending.current.delete(listing.id)
 
     if (error) {
       console.error('Like failed:', error)
-      toast.error('Could not save that — try again')
+      toast.error('That did not save. Please try again.')
       return
     }
 
@@ -585,256 +547,317 @@ export default function Feed() {
       else next.add(listing.id)
       return next
     })
-  }
+    // The first saved home, once ever for this person on this device.
+    if (firstEver && markFirst(user.id, 'first_save')) {
+      setParty(true)
+      toast.success('Saved. Find it any time under Saved.')
+    }
+  }, [user.id])
 
-  async function hideListing(listing) {
-    // `liked` is deliberately not passed — hiding preserves an existing like,
+  const hideListing = useCallback(async (listing) => {
+    // `liked` is deliberately not passed: hiding preserves an existing like,
     // so un-hiding later restores it to Saved intact.
     const { error } = await setHidden(user.id, listing.id, true)
 
     if (error) {
       console.error('Hide failed:', error)
-      toast.error('Could not hide that — try again')
+      toast.error('That did not work. Please try again.')
       return
     }
 
     setSessionHidden(prev => new Set(prev).add(listing.id))
     setListings(prev => prev.filter(l => l.id !== listing.id))
     setPoints(prev => prev.filter(p => p.id !== listing.id))
-    toast.success('Hidden from your feed')
+    setPeekId(id => (id === listing.id ? null : id))
+    toast.success('Hidden. You can bring it back under Saved.')
+  }, [user.id])
+
+  const openTour = useCallback((listing) => setTourListing(listing), [])
+
+  // Hovering a card lights up its pin, and the other way round. Both go
+  // straight to the map and the DOM: no state, so the list does not redraw.
+  const hoverCard = useCallback((id) => mapApi.current?.highlight(id), [])
+  const cardNode = (id) => {
+    try { return listRef.current?.querySelector(`[data-listing-id="${CSS.escape(String(id))}"]`) || null } catch { return null }
+  }
+  const hoverPin = useCallback((id) => {
+    listRef.current?.querySelectorAll('.ls-card.is-highlighted').forEach(el => el.classList.remove('is-highlighted'))
+    if (id) cardNode(id)?.classList.add('is-highlighted')
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // Pressing a pin: beside the list, scroll to its card when that card is
+  // loaded; otherwise (and always on a phone) show the home as a small card
+  // on the map.
+  const selectPin = useCallback((id) => {
+    mapApi.current?.select(id)
+    const node = wideRef.current ? cardNode(id) : null
+    if (node) {
+      setPeekId(null)
+      node.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      node.classList.add('is-highlighted')
+      node.querySelector('.ls-link')?.focus({ preventScroll: true })
+      return
+    }
+    setPeekId(id)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const closePeek = useCallback(() => { setPeekId(null); mapApi.current?.select(null) }, [])
+
+  function openSave() {
+    setSaveName(summary.slice(0, 60))
+    setSaveError('')
+    setSaveOpen(true)
   }
 
   async function saveSearch() {
     const name = saveName.trim()
-    if (!name) { toast.error('Give the search a name'); return }
+    if (!name) { setSaveError('Give the search a name so you can find it later.'); return }
     setSaving(true)
+    setSaveError('')
     const { error } = await createSavedSearch(user.id, {
       name, filters: criteria.filters, neighborhoodIds: criteria.neighborhoodIds, area: criteria.area,
     })
     setSaving(false)
     if (error) {
       console.error('Save search failed:', error)
-      toast.error(error.message || 'Could not save the search')
+      setSaveError(error.message || 'The search did not save. Please try again.')
       return
     }
     setSaveOpen(false)
-    toast.success("Saved. You'll get a bell notification when a new listing matches.")
+    toast.success('Search saved. Cuna will alert you when a new home matches.')
   }
 
+  // The live number on the filter sheet's button. Same search, same frozen
+  // hidden list as the pages of the feed, so the number is the list's own.
+  const countFor = useCallback(({ filters, neighborhoodIds }) => countListings({
+    filters, neighborhoodIds, area: criteriaRef.current.area, exclude: hiddenRef.current,
+  }), [])
+
+  const extras = useListingExtras(listings, { openHouses: false })   // fetchPage already attached the open houses
   const hoodById = useMemo(() => new Map(neighborhoods.map(n => [n.id, n])), [neighborhoods])
-  const selectedNames = criteria.neighborhoodIds.map(id => hoodById.get(id)?.name).filter(Boolean)
+  const chosenHoods = useMemo(
+    () => criteria.neighborhoodIds.map(id => hoodById.get(id)).filter(Boolean).map(n => ({ id: n.id, name: n.name })),
+    [criteria.neighborhoodIds, hoodById],
+  )
+  const chips = useMemo(() => activeFilterChips(criteria.filters, chosenHoods, criteria.area), [criteria.filters, chosenHoods, criteria.area])
   const activeCount = countActiveFilters(criteria.filters, criteria.neighborhoodIds, criteria.area)
-  const sortLabel = SORTS.find(s => s.id === criteria.sort)?.label || 'Newest'
-  const summary = describeFilters(criteria.filters, selectedNames, Boolean(criteria.area))
+  const sale = criteria.filters.listing_type === 'sale'
+  const summary = [sale ? 'Homes for sale' : 'Rentals', ...chips.map(c => c.label)].join(', ')
   const selectedSet = useMemo(() => new Set(criteria.neighborhoodIds), [criteria.neighborhoodIds])
-  const showMap = criteria.view === 'map' && mapsEnabled()
+  const clearAll = () => applyCriteria(clearFiltersPatch(criteria.filters))
+  const sideBySide = wide && mapsEnabled()
 
-  const pill = (active) => ({
-    padding: '8px 12px', borderRadius: '20px', fontSize: '13px', fontWeight: 500,
-    background: active ? 'var(--terracotta)' : 'var(--white)',
-    color: active ? 'white' : 'var(--charcoal-soft)',
-    border: `1px solid ${active ? 'var(--terracotta)' : 'var(--sand-dark)'}`,
-    cursor: 'pointer', transition: 'all 0.2s', display: 'flex', alignItems: 'center', gap: '6px',
-    whiteSpace: 'nowrap',
-  })
+  // The home behind the pressed pin: its full row when the list has it,
+  // otherwise the little the pin knows (no photo, so the card hides its photo).
+  const peek = useMemo(() => {
+    if (!peekId) return null
+    const row = listings.find(l => l.id === peekId)
+    if (row) return { row, full: true }
+    const p = points.find(x => x.id === peekId)
+    if (!p) return null
+    return { row: { id: p.id, address: p.address, price: p.price, bedrooms: p.bedrooms, neighborhood: p.neighborhood, listing_type: criteria.filters.listing_type }, full: false }
+  }, [peekId, listings, points, criteria.filters.listing_type])
 
-  const rentBuyToggle = (
-    <div role="group" aria-label="Rent or buy" style={{ display: 'flex', background: 'var(--sand)', borderRadius: '20px', padding: '3px' }}>
-      {LISTING_TYPES.map(t => {
-        const on = criteria.filters.listing_type === t.id
-        return (
-          <button key={t.id} onClick={() => setListingType(t.id)} aria-pressed={on} style={{
-            padding: '5px 12px', borderRadius: '17px', fontSize: '13px', fontWeight: 600, border: 'none', cursor: 'pointer',
-            background: on ? 'var(--white)' : 'transparent', color: on ? 'var(--terracotta)' : 'var(--warm-gray)',
-            boxShadow: on ? 'var(--shadow-sm)' : 'none', transition: 'all 0.2s',
-          }}>{t.label}</button>
-        )
-      })}
-    </div>
-  )
-  const filterAndMap = (
-    <>
-      <button onClick={() => setFiltersOpen(true)} style={pill(activeCount > 0)} aria-label="Filters">
-        <SlidersHorizontal size={14} />
-        Filters{activeCount > 0 ? ` · ${activeCount}` : ''}
-      </button>
-      {mapsEnabled() && (
-        <button
-          onClick={() => setView(criteria.view === 'map' ? 'list' : 'map')}
-          style={pill(criteria.view === 'map')}
-          aria-label={criteria.view === 'map' ? 'Show list' : 'Show map'}
-        >
-          {criteria.view === 'map' ? <List size={14} /> : <MapIcon size={14} />}
-          {criteria.view === 'map' ? 'List' : 'Map'}
-        </button>
-      )}
-    </>
-  )
+  // pointsCount is null until the pins have been read (or when they could
+  // not be). After that the number is the pins on the map right now.
+  const mapNote = typeof pointsCount !== 'number' ? null
+    : points.length === 0 ? 'No homes on the map yet'
+      : points.length === 1 ? '1 home on the map' : `${points.length} homes on the map`
+
+  const pageClass = ['br-page', sideBySide && 'br-wide', shell.fab && 'br-has-fab'].filter(Boolean).join(' ')
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '90px' }}>
-      <div className="bar-center" style={{
-        '--bar-max': '520px',
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
-        padding: '12px 16px', position: 'sticky', top: 0, zIndex: 50,
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, color: 'var(--terracotta)' }}>
-            cuna
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {rentBuyToggle}
-            <NotificationBell />
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
-          {filterAndMap}
-        </div>
+    <div ref={pageRef} className={pageClass} data-view={mapShowing ? 'map' : 'list'}>
+      <div ref={headRef}>
+        <PageHeader
+          title="Browse" back={false} large sticky={false}
+          right={(
+            <Segmented
+              label="Rent or buy" size="sm" value={criteria.filters.listing_type} onChange={setListingType}
+              options={LISTING_TYPES.map(t => ({ value: t.id, label: t.label }))}
+            />
+          )}
+        />
+      </div>
+      {/* A direct child of the page, so it stays stuck to the top all the way down the list. */}
+      <div ref={barRef} className="br-bar">
+        <Button variant="secondary" size="sm" icon={SlidersHorizontal} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
+          Filters
+          {activeCount > 0 && <Badge tone="brand" className="br-bar-count"><span aria-hidden="true">{activeCount}</span><span className="sr-only">, {activeCount} on</span></Badge>}
+        </Button>
+        <SortMenu
+          value={criteria.sort} listingType={criteria.filters.listing_type} align="start" className="br-sort"
+          onChange={(sort) => applyCriteria({ sort })}
+        />
+        {ready && activeCount > 0 && (
+          wide
+            ? <Button variant="text" size="sm" icon={BookmarkPlus} className="br-bar-end" onClick={openSave}>Save search</Button>
+            : <IconButton label="Save this search" icon={BookmarkPlus} className="br-bar-end" onClick={openSave} />
+        )}
+      </div>
+      <div ref={chipsRef}>
         {ready && (
-          <div className="scroll-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', overflowX: 'auto', fontSize: '12px', color: 'var(--warm-gray)' }}>
-            <span style={{ whiteSpace: 'nowrap' }}>{sortLabel}</span>
-            <span>·</span>
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>{summary}</span>
-            {activeCount > 0 && (
-              <>
-                <button onClick={() => { setSaveName(summary.slice(0, 60)); setSaveOpen(true) }} style={{ ...pill(false), padding: '5px 10px', fontSize: '12px' }} aria-label="Save this search">
-                  <BookmarkPlus size={13} /> Save search
-                </button>
-                <button onClick={() => applyCriteria({ filters: { ...EMPTY_FILTERS }, neighborhoodIds: [], area: null })} style={{ ...pill(false), padding: '5px 10px', fontSize: '12px' }} aria-label="Clear all filters">
-                  <X size={13} /> Clear
-                </button>
-              </>
-            )}
-          </div>
+          <ActiveFilterChips
+            className="br-chips" chips={chips}
+            onRemove={(patch) => applyCriteria(patch)} onClear={clearAll}
+          />
         )}
       </div>
 
-      <div style={{ maxWidth: '520px', margin: '0 auto', padding: '16px 16px 20px' }}>
-        {ready && !CHAT_ENABLED && (
-          <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next)} />
-        )}
-        {ready && !CHAT_ENABLED && (
-          <AssistantPanel
-            user={user}
-            onSavedListing={(id) => setLikedIds(prev => new Set(prev).add(id))}
-            onRequestTour={(l) => { tourFromAssistant.current = l.id; setTourListing(l) }}
-          />
-        )}
-        {showMap && (
-          <div style={{ marginBottom: '16px' }}>
+      <div className="br-split">
+        <section className="br-list" aria-label={sale ? 'Homes for sale' : 'Homes for rent'}>
+          {ready && !CHAT_ENABLED && (
+            <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next)} />
+          )}
+          {ready && !CHAT_ENABLED && (
+            <AssistantPanel
+              user={user}
+              onSavedListing={(id) => setLikedIds(prev => new Set(prev).add(id))}
+              onRequestTour={(l) => { tourFromAssistant.current = l.id; setTourListing(l) }}
+            />
+          )}
+
+          {loading ? (
+            <ListingListSkeleton layout="grid" count={sideBySide ? 4 : 3} />
+          ) : loadError ? (
+            <EmptyState icon={CloudArt} tone="alert" title="Homes did not load" text="Check your connection and try again. Your filters are still here.">
+              <Button variant="secondary" onClick={() => runSearch(criteriaRef.current, hiddenIds)}>Try again</Button>
+            </EmptyState>
+          ) : listings.length === 0 ? (
+            <EmptyState
+              icon={activeCount > 0 ? SearchArt : HomeArt}
+              title={activeCount > 0 ? 'No homes match these filters yet' : sale ? 'No homes for sale yet' : 'No rentals yet'}
+              text={activeCount > 0
+                ? 'Try a wider price range or more neighborhoods. Or save this search and Cuna will tell you when a new home matches.'
+                : 'New homes are on their way. In the meantime, get to know the neighborhoods.'}
+            >
+              {activeCount > 0 ? (
+                <>
+                  <Button variant="secondary" onClick={openSave}>Save this search</Button>
+                  <Button onClick={clearAll}>Clear filters</Button>
+                </>
+              ) : (
+                <>
+                  {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
+                  <Button onClick={() => navigate(ROUTES.neighborhoods)}>Explore neighborhoods</Button>
+                </>
+              )}
+            </EmptyState>
+          ) : (
+            <>
+              <div ref={listRef} className="ls-grid br-cards">
+                {listings.map((listing, i) => (
+                  <ListingCard
+                    key={listing.id}
+                    listing={listing}
+                    saved={likedIds.has(listing.id)}
+                    eager={i === 0}
+                    headingLevel={2}
+                    onToggleSave={toggleLike}
+                    onHide={hideListing}
+                    onRequestTour={openTour}
+                    onHover={sideBySide ? hoverCard : undefined}
+                    extras={extras[listing.id]}
+                  />
+                ))}
+              </div>
+
+              <div ref={sentinelRef} className="br-sentinel" aria-hidden="true" />
+
+              {loadingMore && <ListingListSkeleton layout="grid" count={1} />}
+
+              {moreError && !loadingMore && (
+                <div className="br-more" role="alert">
+                  <p>More homes did not load.</p>
+                  <Button variant="secondary" size="sm" onClick={() => loadMore({ retry: true })}>Try again</Button>
+                </div>
+              )}
+
+              {!hasMore && !loadingMore && (
+                <p className="br-end">
+                  {activeCount > 0
+                    ? 'That is every home that matches. Save this search and Cuna will tell you when a new one does.'
+                    : 'You have seen every home for now. New ones arrive every day.'}
+                </p>
+              )}
+
+              <FairHousingNotice compact />
+            </>
+          )}
+        </section>
+
+        {mapsEnabled() && (mapEver || mapOnScreen) && (
+          <aside className="br-map" aria-label="Map">
             <FeedMap
+              ref={mapApi}
+              className="br-map-box"
               points={points}
               selectedIds={selectedSet}
               onToggleArea={toggleArea}
               area={criteria.area}
               onAreaChange={polygon => applyCriteria({ area: polygon })}
               onClear={clearAreas}
-              onOpenListing={id => navigate('/listing/' + id)}
-            />
-            <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '8px 2px 0' }}>
-              {pointsCount === null ? 'Pins show every listing that matches your filters.'
-                : pointsCount === 0 ? 'No listings with a map location match yet.'
-                : `${pointsCount} listing${pointsCount === 1 ? '' : 's'} on the map · tap a pin to open it`}
-            </p>
-          </div>
-        )}
-
-        {loading ? (
-          <ListingListSkeleton />
-        ) : listings.length === 0 ? (
-          <EmptyState
-            icon={activeCount > 0 ? SearchX : HomeIcon}
-            title={activeCount > 0 ? 'No listings match your search' : criteria.filters.listing_type === 'sale' ? 'No homes for sale yet' : 'No rentals available yet'}
-            text={activeCount > 0
-              ? 'Widen the filters, pick more neighborhoods, or save this search and we will tell you when something new matches.'
-              : 'New listings are on their way. In the meantime, get to know the neighborhoods.'}
-          >
-            {activeCount > 0 ? (
-              <>
-                <button className="btn-secondary" onClick={() => { setSaveName(summary.slice(0, 60)); setSaveOpen(true) }}>Save this search</button>
-                <button className="btn-primary" onClick={() => applyCriteria({ filters: { ...EMPTY_FILTERS }, neighborhoodIds: [], area: null })}>Show all listings</button>
-              </>
-            ) : (
-              <>
-                {CHAT_ENABLED && <button className="btn-secondary" onClick={() => navigate('/ask')}>Ask Cuna</button>}
-                <button className="btn-primary" onClick={() => navigate('/neighborhoods')}>Explore neighborhoods</button>
-              </>
-            )}
-          </EmptyState>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {listings.map(listing => (
-              <FeedCard
-                key={listing.id}
-                listing={listing}
-                liked={likedIds.has(listing.id)}
-                onToggleLike={toggleLike}
-                onHide={hideListing}
-                onRequestTour={setTourListing}
-                onOpen={l => navigate('/listing/' + l.id)}
-              />
-            ))}
-
-            <div ref={sentinelRef} style={{ height: '1px' }} />
-
-            {loadingMore && (
-              <div className="center" style={{ padding: '12px 0' }}>
-                <div className="spinner" />
-              </div>
-            )}
-
-            {!hasMore && !loadingMore && (
-              <p style={{
-                textAlign: 'center', fontSize: '13px', color: 'var(--warm-gray)', padding: '8px 0 0',
-              }}>
-                You're all caught up.
-              </p>
-            )}
-
-            <FairHousingNotice compact />
-          </div>
+              onSelectPin={selectPin}
+              onHoverPin={sideBySide ? hoverPin : undefined}
+              quietHint={Boolean(peek)}
+              note={mapNote}
+            >
+              {peek && (
+                <div className={'br-peek' + (peek.full ? '' : ' br-peek-bare')} role="region" aria-label="The home at this pin">
+                  <IconButton label="Close this home" icon={X} size="sm" solid className="br-peek-close" onClick={closePeek} />
+                  <ListingCard
+                    listing={peek.row}
+                    size="compact"
+                    headingLevel={2}
+                    saved={likedIds.has(peek.row.id)}
+                    onToggleSave={peek.full ? toggleLike : undefined}
+                    onRequestTour={peek.full ? openTour : undefined}
+                    showActions={peek.full ? { hide: false } : { save: false, hide: false, message: false, tour: false }}
+                    extras={extras[peek.row.id]}
+                  />
+                </div>
+              )}
+            </FeedMap>
+          </aside>
         )}
       </div>
+
+      {mapsEnabled() && !wide && ready && (
+        <div className="br-viewpill">
+          <Button
+            variant="secondary" icon={mapShowing ? List : MapIcon} className="br-viewpill-btn"
+            aria-label={mapShowing ? 'Show the list' : 'Show the map'}
+            onClick={() => setView(mapShowing ? 'list' : 'map')}
+          >{mapShowing ? 'List' : 'Map'}</Button>
+        </div>
+      )}
 
       <FilterSheet
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
         filters={criteria.filters}
-        sort={criteria.sort}
         neighborhoods={neighborhoods}
         selectedIds={selectedSet}
-        onApply={({ filters, sort, neighborhoodIds }) => applyCriteria({ filters, sort, neighborhoodIds })}
+        countFor={countFor}
+        onApply={({ filters, neighborhoodIds }) => applyCriteria({ filters, neighborhoodIds })}
       />
 
-      {saveOpen && (
-        <>
-          <div onClick={() => setSaveOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(44,36,32,0.45)', zIndex: 200 }} />
-          <div role="dialog" aria-modal="true" aria-label="Save this search" style={{
-            position: 'fixed', left: '16px', right: '16px', top: '50%', transform: 'translateY(-50%)', zIndex: 201,
-            background: 'var(--white)', borderRadius: 'var(--radius)', boxShadow: 'var(--shadow-lg)', padding: '20px',
-            maxWidth: '420px', margin: '0 auto',
-          }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', margin: '0 0 6px' }}>Save this search</h2>
-            <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: '0 0 14px', lineHeight: 1.5 }}>
-              {summary}. You'll get a bell notification whenever a new listing matches.
-            </p>
-            <input
-              value={saveName}
-              onChange={e => setSaveName(e.target.value)}
-              maxLength={80}
-              placeholder="Name this search"
-              aria-label="Search name"
-              onKeyDown={e => { if (e.key === 'Enter') saveSearch() }}
-            />
-            <div style={{ display: 'flex', gap: '10px', marginTop: '14px' }}>
-              <button className="btn-secondary" onClick={() => setSaveOpen(false)} style={{ flex: 1, padding: '12px' }}>Cancel</button>
-              <button className="btn-primary" onClick={saveSearch} disabled={saving} style={{ flex: 1, padding: '12px', opacity: saving ? 0.7 : 1 }}>
-                {saving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </>
-      )}
+      <Sheet
+        open={saveOpen} onClose={() => setSaveOpen(false)} title="Save this search" size="sm" dismissable={!saving}
+        footer={(
+          <>
+            <Button variant="secondary" onClick={() => setSaveOpen(false)} disabled={saving}>Cancel</Button>
+            <Button loading={saving} onClick={saveSearch}>Save search</Button>
+          </>
+        )}
+      >
+        <p className="br-save-text">{summary}. Cuna will send you an alert when a new home matches.</p>
+        <form onSubmit={e => { e.preventDefault(); saveSearch() }}>
+          <Field
+            label="Name" data-autofocus maxLength={80} placeholder="Two beds in Astoria"
+            value={saveName} onChange={e => { setSaveName(e.target.value); if (saveError) setSaveError('') }}
+            error={saveError || undefined}
+          />
+        </form>
+      </Sheet>
 
       {tourListing && (
         <RequestTour
@@ -847,7 +870,7 @@ export default function Feed() {
         />
       )}
 
-      <BottomNav />
+      <Celebration active={party} onDone={() => setParty(false)} />
     </div>
   )
 }
