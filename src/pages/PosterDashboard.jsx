@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import BottomNav from '../components/BottomNav'
@@ -16,6 +16,7 @@ import { Plus, Users, Eye, BedDouble, Bath, Pencil, ShieldCheck, CalendarCheck, 
 import EmptyState from '../components/EmptyState'
 import { statusesFor, statusLabel, isPublicStatus } from '../lib/listingStatus'
 import { priceText, isSale, propertyTypeLabel } from '../lib/listingTypes'
+import { DEST } from '../lib/nav'
 
 export default function PosterDashboard() {
   const { user, profile } = useAuth()
@@ -27,8 +28,24 @@ export default function PosterDashboard() {
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState('listings')
   const [openStats, setOpenStats] = useState(null)
+  // "Listings" in the navigation is /dashboard?tab=listings: the same page,
+  // opened at the list of listings. "Dashboard" (no tab) is the top of it.
+  const [searchParams] = useSearchParams()
+  const wantsListings = searchParams.get('tab') === 'listings'
+  const tabsRow = useRef(null)
+  const hadListings = useRef(false)
 
   useEffect(() => { fetchData() }, [])
+  useEffect(() => {
+    if (loading) return
+    if (wantsListings) {
+      setActiveTab('listings')
+      tabsRow.current?.scrollIntoView({ block: 'start' })
+    } else if (hadListings.current) {
+      window.scrollTo(0, 0)
+    }
+    hadListings.current = wantsListings
+  }, [wantsListings, loading])
 
   async function fetchData() {
     const { data: listingData } = await supabase
@@ -204,9 +221,9 @@ export default function PosterDashboard() {
         ))}
       </div>
 
-      <div style={{ display: 'flex', padding: '20px 24px 0', gap: '8px' }}>
+      <div ref={tabsRow} style={{ display: 'flex', padding: '20px 24px 0', gap: '8px', scrollMarginTop: '8px' }}>
         {[
-          { id: 'listings', label: 'My listings' },
+          { id: 'listings', label: DEST.listings.label },
           { id: 'saves', label: `Saves (${totalSaves})` },
           { id: 'inquiries', label: `Leads (${inquiries.length})` },
         ].map(tab => (

@@ -11,6 +11,7 @@
     "test:growth": "node --test tests/growth-*.test.mjs",
     "test:phone": "node --test tests/phone-*.test.mjs",
     "test:auth": "node --test tests/auth-*.test.mjs",
+    "test:design": "node --test tests/design-*.test.mjs",
     "emails": "node emails/build.mjs",
     "test:tz": "TZ=Asia/Tokyo node --test tests/nyTime.test.mjs && TZ=America/Los_Angeles node --test tests/nyTime.test.mjs && TZ=UTC node --test tests/nyTime.test.mjs"
   },

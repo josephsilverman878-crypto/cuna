@@ -6,7 +6,8 @@ import { useChat } from '../../context/ChatContext'
 import { dateGroup, DATE_GROUPS } from '../../lib/chat'
 
 // The chat list: "New chat", folders, and saved chats grouped by date. A
-// column on a desktop, a drawer on a phone. Rename, move to a folder and
+// drawer on a phone; on a desktop the signed-in list sits in the app shell's
+// sidebar (ChatList below) and a visitor gets this column. Rename, move to a folder and
 // delete (with a confirm) on each chat; create, rename and delete folders.
 // Deleting a folder keeps its chats: they move to no folder.
 
@@ -115,8 +116,12 @@ function FolderSection({ f, items, activeId, onOpen }) {
   )
 }
 
-export default function ChatSidebar({ onPick }) {
-  const { signedIn, saving, chats, folders, chatId, newChat, openChat, addFolder } = useChat()
+// The body of the chat list: the sign-in note or "New folder", the folders,
+// and the chats by date. It is shown in two places: inside ChatSidebar below
+// (the drawer on a phone, the column for a visitor) and inside the app
+// shell's desktop sidebar (src/components/shell/SideNav.jsx).
+export function ChatList({ onPick }) {
+  const { signedIn, saving, chats, folders, chatId, openChat, addFolder } = useChat()
   const navigate = useNavigate()
   const location = useLocation()
   const [adding, setAdding] = useState(false)
@@ -128,41 +133,49 @@ export default function ChatSidebar({ onPick }) {
   }, [chats, folders])
   const open = (id) => { openChat(id); onPick?.() }
 
+  if (!signedIn) {
+    return (
+      <div className="ck-side-note">
+        <p>Sign in to save your chats and sort them into folders. Signed out, a chat is kept in this browser tab only.</p>
+        <button type="button" className="ck-chip ck-chip-strong" onClick={() => navigate('/login?next=' + encodeURIComponent(location.pathname + location.search))}>Sign in to save this chat</button>
+      </div>
+    )
+  }
+  if (saving === 'off') {
+    return <div className="ck-side-note"><p>Saved chats are not switched on yet. You can still chat; this conversation is not kept.</p></div>
+  }
+  return (
+    <>
+      {adding ? (
+        <NameForm max={60} placeholder="Folder name" onCancel={() => setAdding(false)} onSave={async (name) => {
+          const { error } = await addFolder(name)
+          if (error) { console.error('Folder not created:', error); toast.error(error.message || 'Could not create the folder') }
+          setAdding(false)
+        }} />
+      ) : (
+        <button type="button" className="ck-side-link" onClick={() => setAdding(true)}><FolderPlus size={15} aria-hidden="true" /> New folder</button>
+      )}
+
+      <div className="ck-side-scroll">
+        {folders.map(f => <FolderSection key={f.id} f={f} items={chats.filter(c => c.folder_id === f.id)} activeId={chatId} onOpen={open} />)}
+        {DATE_GROUPS.map(g => loose[g].length > 0 && (
+          <div key={g} className="ck-group">
+            <div className="ck-group-label">{g}</div>
+            {loose[g].map(c => <ChatRow key={c.id} c={c} active={c.id === chatId} onOpen={open} />)}
+          </div>
+        ))}
+        {chats.length === 0 && <div className="ck-side-note"><p>Your chats will be listed here.</p></div>}
+      </div>
+    </>
+  )
+}
+
+export default function ChatSidebar({ onPick }) {
+  const { newChat } = useChat()
   return (
     <nav className="ck-sidebar" aria-label="Your chats">
       <button type="button" className="ck-new" onClick={() => { newChat(); onPick?.() }}><Plus size={16} aria-hidden="true" /> New chat</button>
-
-      {!signedIn ? (
-        <div className="ck-side-note">
-          <p>Sign in to save your chats and sort them into folders. Signed out, a chat is kept in this browser tab only.</p>
-          <button type="button" className="ck-chip ck-chip-strong" onClick={() => navigate('/login?next=' + encodeURIComponent(location.pathname + location.search))}>Sign in to save this chat</button>
-        </div>
-      ) : saving === 'off' ? (
-        <div className="ck-side-note"><p>Saved chats are not switched on yet. You can still chat; this conversation is not kept.</p></div>
-      ) : (
-        <>
-          {adding ? (
-            <NameForm max={60} placeholder="Folder name" onCancel={() => setAdding(false)} onSave={async (name) => {
-              const { error } = await addFolder(name)
-              if (error) { console.error('Folder not created:', error); toast.error(error.message || 'Could not create the folder') }
-              setAdding(false)
-            }} />
-          ) : (
-            <button type="button" className="ck-side-link" onClick={() => setAdding(true)}><FolderPlus size={15} aria-hidden="true" /> New folder</button>
-          )}
-
-          <div className="ck-side-scroll">
-            {folders.map(f => <FolderSection key={f.id} f={f} items={chats.filter(c => c.folder_id === f.id)} activeId={chatId} onOpen={open} />)}
-            {DATE_GROUPS.map(g => loose[g].length > 0 && (
-              <div key={g} className="ck-group">
-                <div className="ck-group-label">{g}</div>
-                {loose[g].map(c => <ChatRow key={c.id} c={c} active={c.id === chatId} onOpen={open} />)}
-              </div>
-            ))}
-            {chats.length === 0 && <div className="ck-side-note"><p>Your chats will be listed here.</p></div>}
-          </div>
-        </>
-      )}
+      <ChatList onPick={onPick} />
     </nav>
   )
 }

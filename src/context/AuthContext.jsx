@@ -2,15 +2,22 @@ import { safeNextPath } from '../lib/safeNext'
 import { NEXT_KEY } from '../lib/confirmFlow'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { devPreview } from '../lib/devRole'
 
 const AuthContext = createContext({})
 
+// DEV ONLY: ?as=renter|poster|admin shows the site as a fake person without
+// signing in (src/lib/devRole.js). import.meta.env.DEV is `false` in a
+// production build, so this is always null there and the code is removed.
+const preview = import.meta.env.DEV ? devPreview() : null
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [profile, setProfile] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState(import.meta.env.DEV && preview ? preview.user : null)
+  const [profile, setProfile] = useState(import.meta.env.DEV && preview ? preview.profile : null)
+  const [loading, setLoading] = useState(!(import.meta.env.DEV && preview))
 
   useEffect(() => {
+    if (import.meta.env.DEV && preview) return
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null)
       if (session?.user) fetchProfile(session.user.id)
@@ -27,6 +34,7 @@ export function AuthProvider({ children }) {
   }, [])
 
   async function fetchProfile(userId) {
+    if (import.meta.env.DEV && preview) return
     const { data } = await supabase
       .from('profiles')
       .select('*')
@@ -110,6 +118,7 @@ export function AuthProvider({ children }) {
   }
 
   async function signOut() {
+    if (import.meta.env.DEV && preview) { preview.off(); window.location.assign('/'); return }
     await supabase.auth.signOut()
     setProfile(null)
   }

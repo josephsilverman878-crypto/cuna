@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { BROKERS, demandSections } from '../lib/landingContent'
 import { SiteFooter } from './Landing'
+import { DEST } from '../lib/nav'
 
 // /for-brokers: the pitch to brokers, agents and owners, with live counts
 // of what people have saved searches for. The counts come from
@@ -38,7 +39,7 @@ export default function ForBrokers() {
         <Link to="/" className="ck-logo">cuna</Link>
         <div className="ck-top-nav">
           {user ? (
-            <button className="btn-ghost" onClick={() => navigate(poster ? '/dashboard' : '/feed')}>{poster ? 'Dashboard' : 'Your feed'}</button>
+            <button className="btn-ghost" onClick={() => navigate(poster ? '/dashboard' : '/feed')}>{poster ? DEST.dashboard.label : DEST.browse.label}</button>
           ) : (
             <>
               <button className="btn-ghost" onClick={() => navigate('/login')}>Sign in</button>

@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
 import { X, PenSquare, ArrowUp } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
 import ChatView from './ChatView'
+import { useShell } from '../shell/ShellContext'
 
 // The floating "Ask Cuna" button, on every page that is not itself a chat
 // screen. It opens the same conversation in a side panel (a full-screen
 // sheet on a phone). On a listing page the panel starts with that listing
 // as its context.
-const QUIET = ['/login', '/register', '/forgot-password', '/reset-password', '/auth/callback', '/admin']
-
-// Pages with their own action bar along the bottom: the button sits above it.
-const HIGH = ['/listing/', '/post-listing', '/edit-listing/']
+//
+// Where it may show, and how high it sits, comes from the app shell
+// (src/components/shell/AppShell.jsx, rules in shellMode() in src/lib/nav.js):
+// not on the quiet pages, not where the phone tab bar already has an Ask
+// Cuna tab, and always above the tab bar and a page's own bottom bar
+// (--shell-bottom-h and --page-bar-h, read by .ck-fab in src/styles/chat.css).
 
 export default function AskCunaLauncher() {
   const chat = useChat()
-  const { pathname } = useLocation()
+  const shell = useShell()
   // Back from signing in with the panel open: open it again.
   useEffect(() => {
     try {
@@ -29,11 +31,13 @@ export default function AskCunaLauncher() {
     return () => window.removeEventListener('keydown', onKey)
   }, [chat?.panelOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!chat?.enabled || chat.inline || QUIET.some(p => pathname.startsWith(p))) return null
+  if (!chat?.enabled || chat.inline || shell.quiet) return null
 
   if (!chat.panelOpen) {
+    // The panel can still be opened from a page (the "Ask Cuna" boxes) where the button is not shown.
+    if (!shell.fab) return null
     return (
-      <button type="button" className={'ck-fab' + (HIGH.some(p => pathname.startsWith(p)) ? ' ck-fab-high' : '')} onClick={chat.openPanel} aria-label="Ask Cuna">
+      <button type="button" className="ck-fab" onClick={chat.openPanel} aria-label="Ask Cuna">
         <span className="ck-mark" aria-hidden="true">c</span> Ask Cuna
       </button>
     )
