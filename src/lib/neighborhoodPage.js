@@ -149,7 +149,7 @@ export async function fetchStationsIn(client, geometry) {
 
 export async function fetchListingsIn(client, neighborhoodId) {
   const { data, error } = await client.from('listings')
-    .select('id, address, price, listing_type, property_type, bedrooms, bathrooms, sqft, status, photos, neighborhood')
+    .select('id, address, price, listing_type, property_type, bedrooms, bathrooms, sqft, status, photos, neighborhood, city, created_at')
     .eq('neighborhood_id', neighborhoodId).in('status', ['active', 'in_contract']).order('created_at', { ascending: false }).limit(200)
   if (error) throw error
   return data || []
