@@ -35,6 +35,8 @@
 .pl-nav-list { list-style: none; display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none; margin: 0; padding: 2px; }
 .pl-nav-list::-webkit-scrollbar { display: none; }
 .pl-nav-item {
+  /* Holds the visually hidden labels inside the scrolling strip, or they widen the page on a phone. */
+  position: relative;
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 6px var(--space-3) 6px 6px;
   border-radius: var(--radius-full); border: 1px solid var(--color-border-strong); background: var(--color-surface);
   color: var(--color-text-soft); font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; cursor: pointer;
