@@ -4,6 +4,8 @@ import { CONTACT, SECTIONS } from '../lib/helpContent.js'
 import { Button, Card, Field, EmptyState } from '../components/ui'
 import PublicPage from '../components/public/PublicPage'
 import { Toc } from '../components/public/LegalPage'
+import { Link } from 'react-router-dom'
+import { ROUTES } from '../lib/nav'
 
 // /help: plain-language answers for renters, buyers and posters, and the
 // one address to write to. Static: nothing here reads the database.
@@ -67,6 +69,9 @@ export default function Help() {
             <Mail size={20} aria-hidden="true" />
             <p>Can’t find it here? Write to <a className="pp-link" href={`mailto:${CONTACT}`}>{CONTACT}</a>. A person reads every message.</p>
           </Card>
+          <p className="pp-more">
+            Want the full picture? <Link className="pp-link" to={ROUTES.whatCunaDoes}>What can Cuna do?</Link>
+          </p>
         </div>
       </div>
     </PublicPage>

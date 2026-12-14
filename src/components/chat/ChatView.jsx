@@ -10,6 +10,7 @@ import { ROUTES } from '../../lib/nav'
 import { Button, Card, IconButton, Sheet } from '../ui'
 import UsageRing, { useUsage } from './UsageRing'
 import ChatCard, { CopyButton, Sources, useSignIn } from './ChatCards'
+import ExamplePrompts from './ExamplePrompts'
 
 // Ask Cuna: the conversation itself. Used full-page (home, feed, the guide
 // page) and inside the floating side panel; both show the same chat.
@@ -283,24 +284,30 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
           <Hello className="ck-hello">{hello}</Hello>
           <p className="ck-hello-sub">{helloSub}</p>
           {composer}
-          <h2 className="ck-prompts-label" id={inputId + '-try'}>Try asking</h2>
-          <ul className="ck-prompts" aria-labelledby={inputId + '-try'}>
-            {list.map(s => {
-              const Icon = starterIcon(s)
-              return (
-                <li key={s}>
-                  <Card as="button" variant="outline" padding="sm" interactive className="ck-prompt" onClick={() => pick(s)}>
-                    <span className="ck-prompt-icon" aria-hidden="true"><Icon size={18} /></span>
-                    <span className="ck-prompt-text">{s.replace(/:\n$/, '…')}</span>
-                  </Card>
-                </li>
-              )
-            })}
-          </ul>
-          {/* SLOT: the grouped example prompts (Phase 3.3) and the
-              "What can Cuna do?" link (Phase 3.2: ROUTES.whatCunaDoes, once
-              WHAT_CUNA_DOES_READY is true in src/lib/nav.js) go here, under
-              the starter cards. Nothing is rendered until then. */}
+          {/* A chat about one home, and a page with its own starters
+              (/new-to-ny), keep the short list of starter cards. The general
+              chat shows the grouped example prompts, with the "What can Cuna
+              do?" link under them. */}
+          {starters || context ? (
+            <>
+              <h2 className="ck-prompts-label" id={inputId + '-try'}>Try asking</h2>
+              <ul className="ck-prompts" aria-labelledby={inputId + '-try'}>
+                {list.map(s => {
+                  const Icon = starterIcon(s)
+                  return (
+                    <li key={s}>
+                      <Card as="button" variant="outline" padding="sm" interactive className="ck-prompt" onClick={() => pick(s)}>
+                        <span className="ck-prompt-icon" aria-hidden="true"><Icon size={18} /></span>
+                        <span className="ck-prompt-text">{s.replace(/:\n$/, '…')}</span>
+                      </Card>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          ) : (
+            <ExamplePrompts onPick={pick} role={role} disabled={busy} onNavigate={chat.closePanel} />
+          )}
         </div>
         {aboutSheet}
       </div>
