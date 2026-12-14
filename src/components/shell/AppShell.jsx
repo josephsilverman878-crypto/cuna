@@ -1,0 +1,65 @@
+import { useCallback, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import { useChat } from '../../context/ChatContext'
+import { CHAT_ENABLED } from '../../lib/ai'
+import { MESSAGING_ON } from '../../lib/messaging'
+import { shellMode, pageBarHeight } from '../../lib/nav'
+import { ShellContext, useMediaQuery, DESKTOP_QUERY } from './ShellContext'
+import TabBar from './TabBar'
+import SideNav from './SideNav'
+
+// The app shell: mounted ONCE around the routes (src/main.jsx). A signed-in
+// person gets the tab bar (phone) or the sidebar (desktop) on every page,
+// public pages included, so no page is a dead end. Signed-out visitors and
+// the quiet pages (sign in, sign up, password and email links, "finish your
+// profile") get no shell navigation.
+//
+// It sets --shell-bottom-h, --shell-side-w and --page-bar-h on its wrapper
+// (see src/styles/shell.css) and pads the page so nothing hides under a bar.
+const COLLAPSE_KEY = 'cuna_sidenav_collapsed'
+
+function readCollapsed() {
+  try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false }
+}
+
+export default function AppShell({ children }) {
+  const { user, profile, loading } = useAuth()
+  const chat = useChat()
+  const { pathname } = useLocation()
+  const desktop = useMediaQuery(DESKTOP_QUERY)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const [ownBar, setOwnBar] = useState(null)   // a page's own bottom bar height, when it says so
+
+  const mode = shellMode({
+    user, profile, loading, pathname, desktop,
+    chat: CHAT_ENABLED, messaging: MESSAGING_ON, inlineChat: Boolean(chat?.inline),
+  })
+  const toggle = useCallback(() => {
+    setCollapsed(c => {
+      try { localStorage.setItem(COLLAPSE_KEY, c ? '0' : '1') } catch { /* private mode: not remembered */ }
+      return !c
+    })
+  }, [])
+  const setPageBar = useCallback((px) => setOwnBar(px), [])
+
+  const ctx = useMemo(() => ({
+    chrome: mode.chrome, side: mode.side, tabs: mode.tabs, fab: mode.fab, quiet: mode.quiet,
+    desktop, collapsed: mode.side && collapsed, setPageBar,
+  }), [mode.chrome, mode.side, mode.tabs, mode.fab, mode.quiet, desktop, collapsed, setPageBar])
+
+  const pageBar = ownBar ?? pageBarHeight(pathname)
+  const cls = ['app-shell', mode.side && 'app-shell--side', mode.tabs && 'app-shell--tabs', mode.side && collapsed && 'is-collapsed']
+    .filter(Boolean).join(' ')
+
+  return (
+    <ShellContext.Provider value={ctx}>
+      <div className={cls} style={{ '--page-bar-h': pageBar + 'px' }}>
+        {mode.chrome && <a className="skip-link" href="#main">Skip to the page</a>}
+        {mode.side && <SideNav collapsed={collapsed} onToggle={toggle} />}
+        <div className="app-main" id="main" tabIndex={-1}>{children}</div>
+        {mode.tabs && <TabBar />}
+      </div>
+    </ShellContext.Provider>
+  )
+}

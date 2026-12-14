@@ -8,7 +8,6 @@ import AssistantPanel from '../components/AssistantPanel'
 import { logAiAction } from '../lib/aiActions'
 import { CHAT_ENABLED } from '../lib/ai'
 import { takeSearch } from '../lib/chat'
-import ChatShell from '../components/chat/ChatShell'
 import RequestTour from '../components/RequestTour'
 import VerifiedBadge from '../components/VerifiedBadge'
 import FairHousingNotice from '../components/FairHousingNotice'
@@ -353,9 +352,6 @@ export default function Feed() {
   const [saveName, setSaveName] = useState('')
   const [saving, setSaving] = useState(false)
   const [ready, setReady] = useState(false)
-  // With Ask Cuna on, the feed opens on the chat; "Browse" is the listing
-  // feed with its filters, Rent / Buy and map.
-  const [mode, setMode] = useState(CHAT_ENABLED && searchParams.get('view') !== 'browse' ? 'chat' : 'browse')
 
   // setState is async, so a second observer firing before loadingMore lands in
   // state would start a duplicate page fetch. The ref is the real guard.
@@ -513,7 +509,7 @@ export default function Feed() {
   }
 
   // A search offered in the chat ("Show these listings", "See listings")
-  // arrives as /feed?view=browse&apply=<n> with the criteria stashed for
+  // arrives as /feed?apply=<n> (older links add view=browse) with the criteria stashed for
   // this tab. Only what the card showed is applied.
   const applyKey = searchParams.get('apply')
   useEffect(() => {
@@ -527,7 +523,6 @@ export default function Feed() {
         ...(SORTS.some(x => x.id === s.sort) ? { sort: s.sort } : {}),
       })
     }
-    setMode('browse')
     setSearchParams({}, { replace: true })
   }, [applyKey, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -650,29 +645,6 @@ export default function Feed() {
     </>
   )
 
-  const modeSwitch = (
-    <div className="ck-switch" role="group" aria-label="Ask Cuna or browse listings">
-      <button type="button" aria-pressed={mode === 'chat'} onClick={() => setMode('chat')}>Ask Cuna</button>
-      <button type="button" aria-pressed={mode === 'browse'} onClick={() => setMode('browse')}>Browse</button>
-    </div>
-  )
-
-  if (mode === 'chat') {
-    return (
-      <div className="ck-feed-chat">
-        <div className="ck-feed-head" style={{ background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)', padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: '28px', fontWeight: 600, color: 'var(--terracotta)' }}>cuna</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {modeSwitch}
-            <NotificationBell />
-          </div>
-        </div>
-        <ChatShell />
-        <BottomNav />
-      </div>
-    )
-  }
-
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '90px' }}>
       <div className="bar-center" style={{
@@ -685,17 +657,13 @@ export default function Feed() {
             cuna
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {CHAT_ENABLED ? modeSwitch : rentBuyToggle}
+            {rentBuyToggle}
             <NotificationBell />
-            {!CHAT_ENABLED && filterAndMap}
           </div>
         </div>
-        {CHAT_ENABLED && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
-            {rentBuyToggle}
-            {filterAndMap}
-          </div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', flexWrap: 'wrap' }}>
+          {filterAndMap}
+        </div>
         {ready && (
           <div className="scroll-row" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', overflowX: 'auto', fontSize: '12px', color: 'var(--warm-gray)' }}>
             <span style={{ whiteSpace: 'nowrap' }}>{sortLabel}</span>
@@ -762,7 +730,7 @@ export default function Feed() {
               </>
             ) : (
               <>
-                {CHAT_ENABLED && <button className="btn-secondary" onClick={() => setMode('chat')}>Ask Cuna</button>}
+                {CHAT_ENABLED && <button className="btn-secondary" onClick={() => navigate('/ask')}>Ask Cuna</button>}
                 <button className="btn-primary" onClick={() => navigate('/neighborhoods')}>Explore neighborhoods</button>
               </>
             )}

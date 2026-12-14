@@ -4,6 +4,7 @@ import { Bell } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { MESSAGING_ON, useMessageBell } from '../lib/messaging'
 import { getMyNotifications, getUnreadCount, markAllRead, markRead, timeAgo } from '../lib/notifications'
+import { setAlertsCount } from '../lib/alertsCount'
 
 // Header bell for signed-in users: unread count, newest-first dropdown, each
 // row links to its listing, "Mark all read". Rows come from the notifications
@@ -22,7 +23,7 @@ export default function NotificationBell() {
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    getUnreadCount(user.id).then(({ count }) => { if (!cancelled) setUnread(count) })
+    getUnreadCount(user.id).then(({ count }) => { if (!cancelled) { setUnread(count); setAlertsCount(count) } })
     return () => { cancelled = true }
   }, [user?.id])
 
@@ -43,6 +44,7 @@ export default function NotificationBell() {
     if (error) { console.error('Mark all read failed:', error); return }
     setItems(prev => prev.map(n => ({ ...n, read_at: n.read_at || new Date().toISOString() })))
     setUnread(0)
+    setAlertsCount(0)
   }
 
   async function openItem(n) {
@@ -50,6 +52,7 @@ export default function NotificationBell() {
       markRead(user.id, n.id)
       setItems(prev => prev.map(x => x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x))
       setUnread(c => Math.max(0, c - 1))
+      setAlertsCount(c => c - 1)
     }
     setOpen(false)
     if (n.listing_id) navigate('/listing/' + n.listing_id)
@@ -101,7 +104,7 @@ export default function NotificationBell() {
                 disabled={unread === 0}
                 style={{
                   background: 'none', border: 'none', cursor: unread === 0 ? 'default' : 'pointer',
-                  fontSize: '12px', fontWeight: 600, color: unread === 0 ? 'var(--warm-gray)' : 'var(--terracotta)',
+                  fontSize: '12px', fontWeight: 600, color: unread === 0 ? 'var(--text-muted)' : 'var(--color-primary-text)',
                 }}
               >
                 Mark all read
@@ -151,6 +154,13 @@ export default function NotificationBell() {
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="btn-text btn-sm btn-block"
+              onClick={() => { setOpen(false); navigate('/alerts') }}
+            >
+              See all alerts and saved searches
+            </button>
           </div>
         </>
       )}
