@@ -45,6 +45,7 @@ import ConfirmEmail from './pages/ConfirmEmail'
 import Application from './pages/Application'
 import Inbox from './pages/Inbox'
 import { MESSAGING_ON } from './lib/messaging'
+import InstallPrompt from './components/InstallPrompt'
 
 // True when this browser holds a Supabase sign-in (the auth token key).
 function hasStoredSession() {
@@ -180,6 +181,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <ChatProvider>
           <AppRoutes />
           <AskCunaLauncher />
+          <InstallPrompt />
         </ChatProvider>
       </AuthProvider>
     </BrowserRouter>

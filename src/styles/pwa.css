@@ -1,0 +1,107 @@
+/* Install banner, iPhone "Add to Home Screen" guide and the "New version"
+   notice (src/components/InstallPrompt.jsx). Every class starts with pw-.
+   Colors and fonts come from the variables in src/index.css. */
+
+.pw-card {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  /* Clears the bottom bar (68px) and the Ask Cuna button. */
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 140;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 16px;
+  background: var(--white, #FDFBF8);
+  color: var(--charcoal, #2C2420);
+  border: 1px solid var(--sand-dark, #EDE6D6);
+  border-radius: var(--radius, 16px);
+  box-shadow: var(--shadow-lg, 0 20px 60px rgba(44,36,32,0.18));
+  font-family: var(--font-body, 'DM Sans', system-ui, sans-serif);
+  animation: pw-rise 0.22s ease;
+}
+
+@keyframes pw-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-card { animation: none; }
+}
+
+/* Wider screens: bottom left, away from the Ask Cuna button on the right. */
+@media (min-width: 720px) {
+  .pw-card { left: 24px; right: auto; bottom: 24px; width: 360px; margin: 0; }
+}
+
+.pw-head { display: flex; align-items: flex-start; gap: 12px; padding-right: 28px; }
+
+.pw-mark {
+  flex: none;
+  display: flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px;
+  border-radius: 11px;
+  background: var(--terracotta, #C4714A);
+  color: var(--sand, #F5F0E8);
+  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-size: 28px; font-weight: 600; line-height: 1;
+  padding-bottom: 4px;
+}
+
+.pw-title { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.pw-text { margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--charcoal-soft, #4A3F3A); }
+.pw-note { margin-top: 10px; font-size: 13px; line-height: 1.45; color: var(--warm-gray, #9B8E88); }
+
+.pw-close {
+  position: absolute; top: 6px; right: 6px;
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px;
+  border: 0; border-radius: 50%;
+  background: transparent; color: var(--warm-gray, #9B8E88);
+  cursor: pointer;
+}
+.pw-close:hover { color: var(--charcoal, #2C2420); }
+.pw-close-inline { position: static; flex: none; margin: -8px -8px -8px 0; }
+
+.pw-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+.pw-btn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--terracotta, #C4714A);
+  border-radius: 50px;
+  background: var(--terracotta, #C4714A);
+  color: var(--white, #FDFBF8);
+  font: inherit; font-size: 15px; font-weight: 600;
+  cursor: pointer;
+}
+.pw-btn:hover { background: var(--terracotta-dark, #A85A35); border-color: var(--terracotta-dark, #A85A35); }
+.pw-btn-quiet { background: transparent; border-color: transparent; color: var(--charcoal-soft, #4A3F3A); }
+.pw-btn-quiet:hover { background: var(--sand-dark, #EDE6D6); border-color: transparent; }
+
+.pw-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.pw-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; color: var(--charcoal-soft, #4A3F3A); }
+.pw-steps svg { flex: none; margin-top: 1px; color: var(--terracotta, #C4714A); }
+.pw-steps strong { color: var(--charcoal, #2C2420); font-weight: 600; }
+
+/* The iPhone guide sits a little higher in the stack so it also shows over
+   a settings page when opened from InstallButton. */
+.pw-ios { z-index: 160; }
+
+.pw-update { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.pw-update .pw-title { flex: 1; font-size: 15px; }
+
+/* InstallButton: a plain outlined button unless the page passes its own class. */
+.pw-install-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--terracotta, #C4714A);
+  border-radius: 50px;
+  background: transparent;
+  color: var(--terracotta, #C4714A);
+  font: inherit; font-size: 15px; font-weight: 600;
+  cursor: pointer;
+}
+.pw-install-btn:hover { background: rgba(196,113,74,0.06); }
