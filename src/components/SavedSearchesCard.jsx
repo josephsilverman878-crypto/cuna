@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, Pencil, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -42,6 +42,23 @@ export default function SavedSearchesCard({ userId }) {
     return () => { cancelled = true }
   }, [userId, attempt])
 
+  // Closing the rename form takes its field away; the keyboard goes back to
+  // that row's Rename button instead of being dropped at the top of the page.
+  const listRef = useRef(null)
+  const refocus = useRef(null)
+  function stopEditing() {
+    refocus.current = editing?.id || null
+    setEditing(null)
+  }
+  useEffect(() => {
+    if (editing || !refocus.current) return
+    const id = refocus.current
+    refocus.current = null
+    for (const el of listRef.current?.querySelectorAll('[data-rename]') || []) {
+      if (el.getAttribute('data-rename') === String(id)) { el.focus(); break }
+    }
+  }, [editing])
+
   const nameOf = useMemo(() => new Map(hoods.map(h => [h.id, h.name])), [hoods])
 
   async function rename() {
@@ -52,7 +69,7 @@ export default function SavedSearchesCard({ userId }) {
     setBusy(null)
     if (error) { setEditing(ed => ({ ...ed, error: error.message || 'The name did not save. Please try again.' })); return }
     setRows(prev => prev.map(r => r.id === data.id ? data : r))
-    setEditing(null)
+    stopEditing()
     toast.success('Renamed')
   }
 
@@ -89,7 +106,7 @@ export default function SavedSearchesCard({ userId }) {
           <Button variant="secondary" size="sm" icon={Search} onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
         </div>
       ) : (
-        <ul className="ss-list">
+        <ul className="ss-list" ref={listRef}>
           {rows.map(row => {
             const isEditing = editing?.id === row.id
             return (
@@ -99,11 +116,11 @@ export default function SavedSearchesCard({ userId }) {
                     <Field
                       label="Search name" value={editing.name} maxLength={80} autoFocus error={editing.error}
                       onChange={e => setEditing(ed => ({ ...ed, name: e.target.value, error: undefined }))}
-                      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setEditing(null) } }}
+                      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); stopEditing() } }}
                     />
                     <div className="ss-edit-actions">
                       <Button type="submit" variant="secondary" size="sm" loading={busy === row.id}>Save name</Button>
-                      <Button variant="text" size="sm" onClick={() => setEditing(null)}>Cancel</Button>
+                      <Button variant="text" size="sm" onClick={stopEditing}>Cancel</Button>
                     </div>
                   </form>
                 ) : (
@@ -114,7 +131,7 @@ export default function SavedSearchesCard({ userId }) {
                         <p className="ss-summary">{describe(row, nameOf)}</p>
                       </div>
                       <div className="ss-row-actions">
-                        <IconButton label={`Rename ${row.name}`} icon={Pencil} onClick={() => setEditing({ id: row.id, name: row.name })} />
+                        <IconButton label={`Rename ${row.name}`} icon={Pencil} data-rename={row.id} onClick={() => setEditing({ id: row.id, name: row.name })} />
                         <IconButton label={`Delete ${row.name}`} icon={Trash2} className="ss-delete" disabled={busy === row.id} onClick={() => setDeleting(row)} />
                       </div>
                     </div>

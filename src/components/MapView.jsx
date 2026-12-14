@@ -97,7 +97,7 @@ export default function MapView({
   if (failed) {
     return (
       <div role="img" aria-label="Map unavailable" className={('mv-root mv-failed ' + className).trim()} style={style}>
-        The map is not available on this device. The list still works.
+        The map is not available on this device.
       </div>
     )
   }

@@ -70,7 +70,7 @@
 }
 /* The floating Ask Cuna button sits in the map's corner: lift the map's
    credit line clear of it. */
-.br-wide.br-has-fab .br-map .mapboxgl-ctrl-bottom-right { bottom: calc(var(--control-h) + var(--space-6)); }
+.br-has-fab .br-map .mapboxgl-ctrl-bottom-right { bottom: calc(var(--control-h) + var(--space-6)); }
 
 /* A pressed pin's home, as a small card on the map. */
 .br-peek {

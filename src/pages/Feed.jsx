@@ -187,6 +187,7 @@ export default function Feed() {
   const scrollYRef = useRef(cached?.scrollY || 0)   // where the LIST was last scrolled to
   const pointsKey = useRef(cached?.pointsKey || null)
   const likePending = useRef(new Set())
+  const savingRef = useRef(false)
   const wideRef = useRef(wide)
   wideRef.current = wide
   const likedRef = useRef(likedIds)
@@ -209,7 +210,10 @@ export default function Feed() {
       // Left in the middle of a search: nothing whole to come back to.
       if (!s.ready || s.loading || s.loadError) { feedCache = null; return }
       feedCache = {
-        userId: user.id, at: Date.now(), scrollY: scrollYRef.current, pointsKey: pointsKey.current,
+        userId: user.id, at: Date.now(), scrollY: scrollYRef.current,
+        // Pins still on their way (or that failed) are not remembered as read,
+        // so the map asks for them again on the way back.
+        pointsKey: typeof s.pointsCount === 'number' ? pointsKey.current : null,
         listings: s.listings, page: s.page, hasMore: s.hasMore, likedIds: s.likedIds,
         hiddenIds: s.hiddenIds, sessionHidden: s.sessionHidden, criteria: s.criteria,
         neighborhoods: s.neighborhoods, points: s.points, pointsCount: s.pointsCount,
@@ -372,7 +376,13 @@ export default function Feed() {
       filters: crit.filters, neighborhoodIds: crit.neighborhoodIds, area: crit.area, exclude: hidden,
     })
     if (pointsKey.current !== key) return
-    if (error) { console.error('Map points failed:', error); setPoints([]); setPointsCount(null); return }
+    if (error) {
+      console.error('Map points failed:', error)
+      // Forgotten, so the next time the map comes on screen it asks again.
+      pointsKey.current = null
+      setPoints([]); setPointsCount(null)
+      return
+    }
     const pts = (data || []).filter(p => !sessionHiddenRef.current.has(p.id))
     setPoints(pts)
     setPointsCount(pts.length)
@@ -580,8 +590,11 @@ export default function Feed() {
   const cardNode = (id) => {
     try { return listRef.current?.querySelector(`[data-listing-id="${CSS.escape(String(id))}"]`) || null } catch { return null }
   }
-  const hoverPin = useCallback((id) => {
+  const unlightCards = () => {
     listRef.current?.querySelectorAll('.ls-card.is-highlighted').forEach(el => el.classList.remove('is-highlighted'))
+  }
+  const hoverPin = useCallback((id) => {
+    unlightCards()
     if (id) cardNode(id)?.classList.add('is-highlighted')
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // Pressing a pin: beside the list, scroll to its card when that card is
@@ -592,6 +605,7 @@ export default function Feed() {
     const node = wideRef.current ? cardNode(id) : null
     if (node) {
       setPeekId(null)
+      unlightCards()   // only one card is lit at a time (a touch screen never sends "pointer left")
       node.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
       node.classList.add('is-highlighted')
       node.querySelector('.ls-link')?.focus({ preventScroll: true })
@@ -608,13 +622,18 @@ export default function Feed() {
   }
 
   async function saveSearch() {
+    // Enter in the name field comes straight here, not through the button,
+    // so the button's own "busy" guard does not cover it.
+    if (savingRef.current) return
     const name = saveName.trim()
     if (!name) { setSaveError('Give the search a name so you can find it later.'); return }
+    savingRef.current = true
     setSaving(true)
     setSaveError('')
     const { error } = await createSavedSearch(user.id, {
       name, filters: criteria.filters, neighborhoodIds: criteria.neighborhoodIds, area: criteria.area,
     })
+    savingRef.current = false
     setSaving(false)
     if (error) {
       console.error('Save search failed:', error)
