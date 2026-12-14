@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Mail, Phone, ExternalLink, RefreshCw, Inbox, AlertTriangle, MessageCircle } from 'lucide-react'
-import EmptyState, { IconBadge } from './EmptyState'
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  Mail, Phone, ExternalLink, RefreshCw, Inbox, AlertTriangle, MessageCircle, Home as HomeIcon, CalendarDays, PawPrint,
+  Gauge, Clock, FileText, SlidersHorizontal,
+} from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { MESSAGING_ON, myConversations } from '../lib/messaging'
 import { fetchLeads, setLeadStatus, LEAD_STATUSES, leadStatusLabel, mailtoFor } from '../lib/leads'
 import { documentUrl, documentLabel } from '../lib/applications'
-import { ListingListSkeleton } from './Skeleton'
+import { DEST } from '../lib/nav'
+import { Button, Badge, Card, Chip, Field, EmptyState, ListingListSkeleton } from './ui'
+import '../styles/pages/poster.css'
 
 // Date-only strings ("2026-12-01") must not go through new Date(str), which
 // reads them as UTC midnight and shows the previous day in New York.
@@ -17,17 +21,31 @@ function dateOnly(d) {
   return new Date(y, m - 1, day).toLocaleDateString()
 }
 
+// "Today, 3:40 PM", "Yesterday, 9:05 AM", or "Dec 2, 9:05 AM".
+function whenText(iso) {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((startOf(new Date()) - startOf(d)) / 86400000)
+  if (days === 0) return `Today, ${time}`
+  if (days === 1) return `Yesterday, ${time}`
+  const sameYear = d.getFullYear() === new Date().getFullYear()
+  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' })}, ${time}`
+}
+
 // Every tour request and question on the poster's listings, in one list,
 // with a status the poster sets, filters, and a link back into the email
 // thread. Renter fields are the inquiry's own shared_* snapshot (what the
 // renter chose to share when they sent it), never a live profile read.
 
-const STATUS_COLORS = {
-  new: ['rgba(196,113,74,0.14)', 'var(--terracotta)'],
-  replied: ['rgba(76,175,125,0.15)', 'var(--like-green)'],
-  toured: ['rgba(139,99,85,0.15)', 'var(--clay)'],
-  closed: ['rgba(155,142,136,0.15)', 'var(--warm-gray)'],
-}
+const STATUS_TONE = { new: 'brand', replied: 'success', toured: 'warning', closed: 'neutral' }
+
+const KINDS = [
+  { id: 'all', label: 'Tours and questions' },
+  { id: 'tour', label: 'Tour requests' },
+  { id: 'question', label: 'Questions' },
+]
 
 export default function LeadInbox({ compact = false }) {
   const navigate = useNavigate()
@@ -85,6 +103,16 @@ export default function LeadInbox({ compact = false }) {
     toast.success(`Marked ${leadStatusLabel(next).toLowerCase()}`)
   }
 
+  async function openDocument(path) {
+    try { window.open(await documentUrl(path), '_blank', 'noopener') } catch (err) { toast.error(err.message || 'Could not open the file') }
+  }
+
+  function clearFilters() {
+    setStatus('all')
+    setKind('all')
+    setListingFilter('all')
+  }
+
   const visible = useMemo(() => (leads || []).filter(l =>
     (status === 'all' || (status === 'open' ? l.status !== 'closed' : l.status === status)) &&
     (kind === 'all' || l.kind === kind) &&
@@ -98,183 +126,180 @@ export default function LeadInbox({ compact = false }) {
     return c
   }, [leads])
 
-  const pill = (on) => ({
-    padding: '7px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 500, whiteSpace: 'nowrap',
-    background: on ? 'var(--terracotta)' : 'var(--white)', color: on ? 'white' : 'var(--warm-gray)',
-    border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
-  })
-
-  if (leads === null) return <ListingListSkeleton count={2} photo={false} />
+  if (leads === null) return <ListingListSkeleton count={compact ? 2 : 3} photo={false} />
 
   if (failed) {
     return (
-      <div style={{ textAlign: 'center', padding: '50px 24px', color: 'var(--warm-gray)' }}>
-        <IconBadge icon={AlertTriangle} tone="alert" style={{ marginBottom: '12px' }} />
-        <p style={{ fontWeight: 600, color: 'var(--charcoal)' }}>Could not load your leads.</p>
-        <p style={{ fontSize: '13px', marginTop: '6px' }}>This is a loading problem, not an empty inbox.</p>
-        <button className="btn-secondary" onClick={load} style={{ marginTop: '16px', padding: '10px 20px', fontSize: '14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-          <RefreshCw size={14} /> Try again
-        </button>
-      </div>
+      <EmptyState icon={AlertTriangle} tone="alert" title="We could not load your leads" text="This is a loading problem, not an empty inbox. Your leads are safe." padding="44px 0">
+        <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>
+      </EmptyState>
     )
   }
 
+  const shown = visible.slice(0, compact ? 5 : undefined)
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+    <div className="pd-stack">
       {MESSAGING_ON && conversations.length > 0 && (
-        <button type="button" onClick={() => navigate('/inbox')} className="card" style={{
-          padding: '14px 18px', display: 'flex', alignItems: 'center', gap: '12px', border: 'none', cursor: 'pointer',
-          textAlign: 'left', width: '100%',
-        }}>
-          <MessageCircle size={18} color="var(--terracotta)" aria-hidden="true" />
-          <span style={{ flex: 1, fontSize: '14px', color: 'var(--charcoal)' }}>
+        <Card as="button" padding="sm" interactive className="pd-link-card" onClick={() => navigate(DEST.messages.path)}>
+          <MessageCircle size={18} aria-hidden="true" />
+          <span className="pd-link-card-text">
             <strong>{conversations.length === 1 ? '1 conversation' : `${conversations.length} conversations`}</strong>
             {unreadConversations > 0 ? ` · ${unreadConversations} with a new message` : ''}
           </span>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)' }}>Open messages</span>
-        </button>
+          <Badge tone="brand">Open {DEST.messages.label}</Badge>
+        </Card>
       )}
-      <div className="scroll-row" style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '2px' }}>
-        <button onClick={() => setStatus('open')} style={pill(status === 'open')}>Open ({counts.open})</button>
-        {LEAD_STATUSES.map(s => (
-          <button key={s.id} onClick={() => setStatus(s.id)} style={pill(status === s.id)}>{s.label} ({counts[s.id] || 0})</button>
-        ))}
-        <button onClick={() => setStatus('all')} style={pill(status === 'all')}>All ({counts.all})</button>
-      </div>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-        <select value={kind} onChange={e => setKind(e.target.value)} aria-label="Kind" style={{ padding: '8px 10px', fontSize: '13px', borderRadius: '10px', border: '1px solid var(--sand-dark)', background: 'var(--white)' }}>
-          <option value="all">Tours and questions</option>
-          <option value="tour">Tour requests</option>
-          <option value="question">Questions</option>
-        </select>
-        {Object.keys(addresses).length > 1 && (
-          <select value={listingFilter} onChange={e => setListingFilter(e.target.value)} aria-label="Listing" style={{ padding: '8px 10px', fontSize: '13px', borderRadius: '10px', border: '1px solid var(--sand-dark)', background: 'var(--white)', maxWidth: '100%' }}>
-            <option value="all">All listings</option>
-            {Object.entries(addresses).map(([id, address]) => <option key={id} value={id}>{address}</option>)}
-          </select>
-        )}
-      </div>
+
+      {counts.all > 0 && (
+        <div className="pd-filters">
+          <div className="pd-filter-group" role="group" aria-label="Filter by status">
+            <Chip selected={status === 'open'} onClick={() => setStatus('open')}>Open ({counts.open})</Chip>
+            {LEAD_STATUSES.map(s => (
+              <Chip key={s.id} selected={status === s.id} onClick={() => setStatus(s.id)}>{s.label} ({counts[s.id] || 0})</Chip>
+            ))}
+            <Chip selected={status === 'all'} onClick={() => setStatus('all')}>All ({counts.all})</Chip>
+          </div>
+          <div className="pd-filter-group" role="group" aria-label="Filter by kind">
+            {KINDS.map(k => (
+              <Chip key={k.id} selected={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</Chip>
+            ))}
+          </div>
+          {Object.keys(addresses).length > 1 && (
+            <Field as="select" label="Listing" className="pd-filter-listing" value={listingFilter} onChange={e => setListingFilter(e.target.value)}>
+              <option value="all">All listings</option>
+              {Object.entries(addresses).map(([id, address]) => <option key={id} value={id}>{address}</option>)}
+            </Field>
+          )}
+        </div>
+      )}
 
       {visible.length === 0 ? (
-        counts.all === 0
-          ? <EmptyState icon={Inbox} title="No leads yet" text="Tour requests and questions from renters and buyers land here, and in your email." padding="44px 0" />
-          : <EmptyState icon={Inbox} tone="quiet" text="Nothing matches these filters." padding="44px 0" />
-      ) : visible.slice(0, compact ? 5 : undefined).map(lead => {
-        const [bg, fg] = STATUS_COLORS[lead.status] || STATUS_COLORS.new
-        const address = addresses[lead.listing_id]
-        const mailto = mailtoFor(lead, address)
-        return (
-          <div key={lead.inquiry_id} className="card" style={{ padding: '16px 18px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'flex-start' }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600, fontSize: '15px' }}>{lead.renter_name || 'Renter'}</div>
-                <button type="button" onClick={() => navigate('/listing/' + lead.listing_id)} style={{
-                  background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left',
-                  fontSize: '13px', color: 'var(--warm-gray)', marginTop: '2px',
-                }}>
-                  {address || 'Listing'}
-                </button>
-              </div>
-              <div style={{ display: 'flex', gap: '6px', flexShrink: 0, alignItems: 'center' }}>
-                <span style={{ fontSize: '11px', fontWeight: 600, padding: '4px 9px', borderRadius: '20px', background: 'var(--sand)', color: 'var(--charcoal-soft)' }}>
-                  {lead.kind === 'question' ? 'Question' : lead.tour_type === 'video' ? 'Video tour' : 'In person'}
-                </span>
-                <span style={{ fontSize: '11px', fontWeight: 600, padding: '4px 9px', borderRadius: '20px', background: bg, color: fg }}>
-                  {leadStatusLabel(lead.status)}
-                </span>
-              </div>
-            </div>
+        counts.all === 0 ? (
+          <EmptyState
+            icon={Inbox} title="No leads yet" padding="44px 0"
+            text="When someone taps Request a tour or asks a question on one of your listings, it lands here and in your email, with the details they chose to share. Only active listings can be found, so keep yours up to date."
+          >
+            <Button variant="secondary" icon={HomeIcon} onClick={() => navigate(DEST.listings.path)}>See your listings</Button>
+          </EmptyState>
+        ) : (
+          <EmptyState icon={SlidersHorizontal} tone="quiet" title="Nothing matches these filters" text="Try a different status, or show everything." padding="44px 0">
+            <Button variant="secondary" onClick={clearFilters}>Show all leads</Button>
+          </EmptyState>
+        )
+      ) : (
+        <ul className={'pd-leads' + (compact ? '' : ' pd-leads-grid')}>
+          {shown.map(lead => {
+            const address = addresses[lead.listing_id]
+            const mailto = mailtoFor(lead, address)
+            const conversation = conversationFor(lead)
+            const who = lead.renter_name || 'Renter'
+            const hasShared = lead.shared_move_in_date || typeof lead.shared_has_pets === 'boolean' || lead.shared_credit_score_range
+            const times = lead.preferred_times || []
+            const app = lead.shared_application
+            return (
+              <Card as="li" key={lead.inquiry_id} padding="sm" className="pd-lead">
+                <div className="pd-lead-head">
+                  <div className="pd-lead-who">
+                    <h3 className="pd-lead-name">{who}</h3>
+                    <Link to={'/listing/' + lead.listing_id} className="pd-lead-listing">
+                      <HomeIcon size={13} aria-hidden="true" /> {address || 'Listing'}
+                    </Link>
+                    <div className="pd-lead-when">
+                      <Clock size={11} aria-hidden="true" /> Received {whenText(lead.created_at)}
+                      {lead.status_changed_at ? ` · ${leadStatusLabel(lead.status)} ${new Date(lead.status_changed_at).toLocaleDateString()}` : ''}
+                    </div>
+                  </div>
+                  <div className="pd-badges">
+                    <Badge>{lead.kind === 'question' ? 'Question' : lead.tour_type === 'video' ? 'Video tour' : 'In-person tour'}</Badge>
+                    <Badge tone={STATUS_TONE[lead.status] || 'brand'}>{leadStatusLabel(lead.status)}</Badge>
+                  </div>
+                </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', margin: '10px 0' }}>
-              {lead.renter_email && (
-                <a href={mailto} style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--terracotta)', textDecoration: 'none', fontWeight: 500 }}>
-                  <Mail size={13} /> {lead.renter_email}
-                </a>
-              )}
-              {lead.shared_phone && (
-                <a href={'tel:' + lead.shared_phone} style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--warm-gray)', textDecoration: 'none' }}>
-                  <Phone size={13} /> {lead.shared_phone}
-                </a>
-              )}
-            </div>
-
-            {(lead.shared_move_in_date || typeof lead.shared_has_pets === 'boolean' || lead.shared_credit_score_range) && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
-                {lead.shared_move_in_date && <span className="tag">🗓 Move in {dateOnly(lead.shared_move_in_date)}</span>}
-                {lead.shared_has_pets === true && <span className="tag">🐾 Has pets{lead.shared_pet_details ? ` — ${lead.shared_pet_details}` : ''}</span>}
-                {lead.shared_has_pets === false && <span className="tag">No pets</span>}
-                {lead.shared_credit_score_range && <span className="tag">📊 Credit: {lead.shared_credit_score_range.replace('_', '-')}</span>}
-              </div>
-            )}
-
-            {(lead.preferred_times || []).length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
-                {lead.preferred_times.map((t, i) => <span key={i} className="tag">{t}</span>)}
-              </div>
-            )}
-
-            {lead.message && (
-              <p style={{ fontSize: '13px', color: 'var(--charcoal-soft)', lineHeight: 1.5, background: 'var(--sand)', padding: '10px 12px', borderRadius: '8px', margin: '0 0 10px' }}>
-                {lead.message}
-              </p>
-            )}
-
-            {lead.shared_application && (
-              <div style={{ fontSize: '13px', background: 'rgba(76,175,125,0.08)', border: '1px solid rgba(76,175,125,0.25)', padding: '10px 12px', borderRadius: '8px', margin: '0 0 10px', lineHeight: 1.6 }}>
-                <div style={{ fontWeight: 600, marginBottom: '4px' }}>Rental application (shared by the renter)</div>
-                {lead.shared_application.employer && <div>Work: {lead.shared_application.job_title ? `${lead.shared_application.job_title}, ` : ''}{lead.shared_application.employer}</div>}
-                {lead.shared_application.annual_income != null && <div>Annual income: ${Number(lead.shared_application.annual_income).toLocaleString()}</div>}
-                {lead.shared_application.move_in_date && <div>Move-in: {dateOnly(lead.shared_application.move_in_date)}</div>}
-                {lead.shared_application.current_address && <div>Current address: {lead.shared_application.current_address}</div>}
-                {(lead.shared_application.references || []).length > 0 && (
-                  <div>References: {lead.shared_application.references.map(r => [r.name, r.relationship, r.contact].filter(Boolean).join(' · ')).join('; ')}</div>
-                )}
-                {lead.shared_application.notes && <div>Notes: {lead.shared_application.notes}</div>}
-                {(lead.shared_documents || []).length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-                    {lead.shared_documents.map(p => (
-                      <button key={p} type="button" className="btn-ghost" style={{ fontSize: '12px', padding: '5px 9px' }}
-                        onClick={async () => { try { window.open(await documentUrl(p), '_blank', 'noopener') } catch (err) { toast.error(err.message || 'Could not open the file') } }}>
-                        {documentLabel(p)}
-                      </button>
-                    ))}
+                {(lead.renter_email || lead.shared_phone) && (
+                  <div className="pd-contact">
+                    {lead.renter_email && <a href={mailto}><Mail size={14} aria-hidden="true" /> {lead.renter_email}</a>}
+                    {lead.shared_phone && <a href={'tel:' + lead.shared_phone}><Phone size={14} aria-hidden="true" /> {lead.shared_phone}</a>}
                   </div>
                 )}
-              </div>
-            )}
 
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--charcoal-soft)' }}>
-                Status
-                <select value={lead.status} disabled={busy === lead.inquiry_id} onChange={e => changeStatus(lead, e.target.value)}
-                  aria-label={`Status for ${lead.renter_name || 'lead'}`}
-                  style={{ padding: '7px 9px', borderRadius: '10px', fontSize: '13px', fontWeight: 600, border: '1px solid var(--sand-dark)', background: 'var(--white)', color: 'var(--charcoal)' }}>
-                  {LEAD_STATUSES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-                </select>
-              </label>
-              {conversationFor(lead) && (
-                <button type="button" className="btn-ghost" onClick={() => navigate('/inbox/' + conversationFor(lead).id)}
-                  style={{ fontSize: '12px', padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                  <MessageCircle size={12} /> Open conversation
-                </button>
-              )}
-              {mailto && (
-                <a href={mailto} className="btn-ghost" style={{ fontSize: '12px', padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}>
-                  Reply by email <ExternalLink size={12} />
-                </a>
-              )}
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--warm-gray)', marginTop: '8px' }}>
-              Received {new Date(lead.created_at).toLocaleString()}
-              {lead.status_changed_at ? ` · ${leadStatusLabel(lead.status)} ${new Date(lead.status_changed_at).toLocaleDateString()}` : ''}
-            </div>
-          </div>
-        )
-      })}
+                {hasShared && (
+                  <div>
+                    <div className="pd-block-label">What they shared</div>
+                    <div className="pd-badges">
+                      {lead.shared_move_in_date && <Badge icon={CalendarDays}>Move in {dateOnly(lead.shared_move_in_date)}</Badge>}
+                      {lead.shared_has_pets === true && <Badge icon={PawPrint}>Has pets{lead.shared_pet_details ? `: ${lead.shared_pet_details}` : ''}</Badge>}
+                      {lead.shared_has_pets === false && <Badge icon={PawPrint}>No pets</Badge>}
+                      {lead.shared_credit_score_range && <Badge icon={Gauge}>Credit: {lead.shared_credit_score_range.replace('_', '-')}</Badge>}
+                    </div>
+                  </div>
+                )}
+
+                {times.length > 0 && (
+                  <div>
+                    <div className="pd-block-label">Times that work for a tour</div>
+                    <div className="pd-badges">
+                      {times.map((t, i) => <Badge key={i} tone="brand">{t}</Badge>)}
+                    </div>
+                  </div>
+                )}
+
+                {lead.message && (
+                  <div>
+                    <div className="pd-block-label">Their message</div>
+                    <p className="pd-quote">{lead.message}</p>
+                  </div>
+                )}
+
+                {app && (
+                  <div className="pd-app">
+                    <div className="pd-app-title">Rental application (shared by the renter)</div>
+                    {app.employer && <div>Work: {app.job_title ? `${app.job_title}, ` : ''}{app.employer}</div>}
+                    {app.annual_income != null && <div>Annual income: ${Number(app.annual_income).toLocaleString()}</div>}
+                    {app.move_in_date && <div>Move-in: {dateOnly(app.move_in_date)}</div>}
+                    {app.current_address && <div>Current address: {app.current_address}</div>}
+                    {(app.references || []).length > 0 && (
+                      <div>References: {app.references.map(r => [r.name, r.relationship, r.contact].filter(Boolean).join(' · ')).join('; ')}</div>
+                    )}
+                    {app.notes && <div>Notes: {app.notes}</div>}
+                    {(lead.shared_documents || []).length > 0 && (
+                      <div className="pd-app-docs">
+                        {lead.shared_documents.map(p => (
+                          <Button key={p} variant="secondary" size="sm" icon={FileText} onClick={() => openDocument(p)}>{documentLabel(p)}</Button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="pd-lead-foot">
+                  <label className="pd-select-label">
+                    Status
+                    <select
+                      className="field-input pd-select" value={lead.status} disabled={busy === lead.inquiry_id}
+                      onChange={e => changeStatus(lead, e.target.value)} aria-label={`Status for ${who}`}
+                    >
+                      {LEAD_STATUSES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+                    </select>
+                  </label>
+                  <div className="pd-actions">
+                    {conversation && (
+                      <Button variant="text" size="sm" icon={MessageCircle} onClick={() => navigate('/inbox/' + conversation.id)}>Open conversation</Button>
+                    )}
+                    {mailto && (
+                      <a href={mailto} className="btn-secondary btn-sm">Reply by email <ExternalLink size={14} aria-hidden="true" /></a>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            )
+          })}
+        </ul>
+      )}
       {compact && visible.length > 5 && (
-        <button className="btn-secondary" onClick={() => navigate('/leads')} style={{ alignSelf: 'center', padding: '10px 20px', fontSize: '14px' }}>
-          Open the full inbox ({visible.length})
-        </button>
+        <div className="pd-center">
+          <Button variant="secondary" onClick={() => navigate(DEST.leads.path)}>Open the full inbox ({visible.length})</Button>
+        </div>
       )}
     </div>
   )

@@ -1,0 +1,220 @@
+/* ------------------------------------------------------------------
+   Poster tools: Dashboard, Leads, Team, Demand, Bulk upload and the lead
+   inbox (the pd- family). Tokens only. Imported by those pages.
+   ------------------------------------------------------------------ */
+.pd-page {
+  /* No width tokens exist yet, so the two content widths are named here. */
+  --pd-w: 760px;
+  --pd-w-wide: 1120px;
+  min-height: calc(100dvh - var(--shell-bottom-h, 0px));
+  background: var(--color-bg);
+}
+.pd-body {
+  width: 100%; max-width: var(--pd-w); margin: 0 auto; min-width: 0;
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  display: flex; flex-direction: column; gap: var(--space-5);
+}
+.pd-body-wide { max-width: var(--pd-w-wide); }
+@media (min-width: 860px) { .pd-body { padding: var(--space-6) var(--space-6) var(--space-8); } }
+
+.pd-stack { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.pd-stack-sm { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.pd-h2 { font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: 1.3; color: var(--color-text); }
+.pd-h2-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.pd-h2-icon { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.pd-h2-icon svg { flex-shrink: 0; color: var(--color-primary); }
+.pd-text { font-size: var(--text-sm-plus); line-height: var(--leading-normal); color: var(--text-muted); }
+.pd-note { font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); }
+.pd-tabs { max-width: 100%; }
+@media (max-width: 859px) {
+  .pd-tabs .seg { display: flex; }
+  .pd-tabs .seg-item { flex: 1 1 0; min-width: 0; padding-left: var(--space-1); padding-right: var(--space-1); }
+}
+
+/* ---------- Stat cards ---------- */
+.pd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); list-style: none; }
+@media (min-width: 860px) { .pd-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); } }
+.pd-stat { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.pd-stat-label { font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
+.pd-stat-value { font-family: var(--font-body); font-size: var(--text-2xl); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); font-variant-numeric: tabular-nums; }
+.pd-stat-sub { font-size: var(--text-xs); color: var(--color-primary-text); font-weight: 500; }
+
+/* ---------- Needs attention ---------- */
+.pd-notices { list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.pd-notice {
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: var(--color-surface); border: 1px solid var(--color-border);
+}
+.pd-notice-warm { background: var(--color-tint-strong); border-color: var(--color-primary); }
+.pd-notice-icon { display: inline-flex; flex-shrink: 0; color: var(--color-primary-text); }
+.pd-notice-text { flex: 1 1 180px; min-width: 0; }
+.pd-notice-title { font-size: var(--text-sm-plus); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.pd-notice-sub { font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); }
+.pd-notice-warm .pd-notice-sub { color: var(--color-text-soft); }
+.pd-calm { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm-plus); color: var(--color-success); font-weight: 500; }
+
+/* ---------- "More tools" (phones: the tab bar has no room for these) ---------- */
+.pd-tools { list-style: none; border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface); box-shadow: var(--shadow-sm); }
+.pd-tool {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border); color: var(--color-text); font-size: var(--text-base); font-weight: 500;
+}
+.pd-tools li:last-child .pd-tool { border-bottom: none; }
+.pd-tool:hover { background: var(--color-bg); }
+.pd-tool:focus-visible { outline-offset: -3px; }
+.pd-tool > svg:first-child { color: var(--color-primary); flex-shrink: 0; }
+.pd-tool-label { flex: 1; min-width: 0; }
+.pd-tool-chevron { color: var(--text-muted); flex-shrink: 0; }
+
+/* ---------- Listing management rows ---------- */
+.pd-rows { display: flex; flex-direction: column; gap: var(--space-3); list-style: none; }
+.pd-row { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.pd-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.pd-row-main { flex: 1; min-width: 0; }
+.pd-row-title { display: inline-block; max-width: 100%; font-size: var(--text-md); font-weight: 600; line-height: 1.3; color: var(--color-text); overflow-wrap: anywhere; }
+a.pd-row-title:hover { color: var(--color-primary-text); text-decoration: underline; }
+.pd-row-sub { margin-top: 2px; font-size: var(--text-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+.pd-row-side { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
+.pd-facts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-sm); color: var(--color-text-soft); }
+.pd-facts span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.pd-facts .pd-price { font-size: var(--text-lg); font-weight: 600; color: var(--color-text); font-variant-numeric: tabular-nums; }
+.pd-counts {
+  display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);
+  font-size: var(--text-sm); color: var(--text-muted);
+}
+.pd-counts span { display: inline-flex; align-items: center; gap: 6px; }
+.pd-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.pd-row-extra { min-width: 0; }
+@media (min-width: 860px) {
+  .pd-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-6); align-items: center; }
+  .pd-row > .pd-row-top, .pd-row > .pd-facts { grid-column: 1; }
+  .pd-row > .pd-counts { grid-column: 2; grid-row: 1; border: none; padding: 0; justify-content: flex-end; }
+  .pd-row > .pd-actions { grid-column: 2; grid-row: 2; justify-content: flex-end; }
+  .pd-row > .pd-row-extra { grid-column: 1 / -1; }
+}
+
+/* A saves row: the listing on the left, the count on the right. */
+.pd-save-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.pd-save-count { flex-shrink: 0; text-align: center; }
+.pd-save-count strong { display: block; font-size: var(--text-xl); font-weight: 600; line-height: 1; color: var(--color-primary-text); font-variant-numeric: tabular-nums; }
+.pd-save-count span { font-size: var(--text-xs); color: var(--text-muted); }
+
+/* A native select as a small control with its label beside it (status pickers). */
+.pd-select-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.pd-select.field-input { min-height: var(--control-h-sm); padding-top: 6px; padding-bottom: 6px; font-size: var(--text-sm); font-weight: 600; max-width: 100%; }
+@media (pointer: coarse) { .pd-select.field-input { min-height: var(--control-h); } }
+
+/* ---------- Lead inbox ---------- */
+.pd-filters { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.pd-filter-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); border: none; padding: 0; margin: 0; min-width: 0; }
+.pd-filter-listing { max-width: 360px; }
+.pd-filter-listing .field-input { width: 100%; }
+.pd-leads { display: flex; flex-direction: column; gap: var(--space-3); list-style: none; }
+@media (min-width: 1100px) { .pd-leads-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-4); } }
+.pd-lead { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.pd-lead-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
+.pd-lead-who { min-width: 0; flex: 1 1 160px; }
+.pd-lead-name { font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: 1.3; color: var(--color-text); overflow-wrap: anywhere; }
+.pd-lead-listing { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 24px; font-size: var(--text-sm); color: var(--color-primary-text); font-weight: 500; overflow-wrap: anywhere; }
+.pd-lead-listing:hover { text-decoration: underline; }
+.pd-lead-when { font-size: var(--text-xs); color: var(--text-muted); }
+.pd-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pd-badges .badge { white-space: normal; overflow-wrap: anywhere; }
+.pd-contact { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); }
+.pd-contact a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: var(--text-sm-plus); font-weight: 500; color: var(--color-primary-text); overflow-wrap: anywhere; }
+.pd-contact a:hover { text-decoration: underline; }
+@media (pointer: coarse) { .pd-contact a, .pd-lead-listing { min-height: var(--control-h); } }
+.pd-block-label { font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+.pd-quote { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--color-bg); font-size: var(--text-sm-plus); line-height: var(--leading-normal); color: var(--color-text-soft); overflow-wrap: anywhere; white-space: pre-wrap; }
+.pd-app { padding: var(--space-3); border-radius: var(--radius-sm); background: var(--color-success-bg); font-size: var(--text-sm); line-height: 1.6; color: var(--color-text); overflow-wrap: anywhere; }
+.pd-app-title { font-weight: 600; margin-bottom: var(--space-1); }
+.pd-app-docs { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.pd-lead-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.card.pd-link-card { display: flex; align-items: center; gap: var(--space-3); }
+.pd-link-card > svg { color: var(--color-primary); flex-shrink: 0; }
+.pd-link-card-text { flex: 1; min-width: 0; font-size: var(--text-sm-plus); color: var(--color-text); }
+.pd-center { display: flex; justify-content: center; }
+
+/* ---------- Team ---------- */
+.pd-form-row { display: flex; align-items: flex-start; gap: var(--space-2); flex-wrap: wrap; }
+.pd-form-row > .field { flex: 1 1 220px; min-width: 0; }
+.pd-form-row > .field .field-input { width: 100%; }
+/* The button lines up with the input, under the label's line. */
+.pd-form-row > button { margin-top: calc(var(--text-sm) * 1.5 + 6px); }
+@media (max-width: 479px) {
+  .pd-form-row > .field { flex-basis: 100%; }
+  .pd-form-row > button { margin-top: 0; width: 100%; }
+}
+.pd-members { list-style: none; }
+.pd-member { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
+.pd-members li:last-child .pd-member { border-bottom: none; }
+.pd-member-text { flex: 1; min-width: 0; }
+.pd-member-name { font-size: var(--text-base); font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.pd-member-email { font-size: var(--text-sm); color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* ---------- Tables that turn into stacked cards on a phone ---------- */
+.pd-table-wrap { border-radius: var(--radius-lg); overflow: hidden; background: var(--color-surface); box-shadow: var(--shadow-sm); }
+.pd-table-wrap-outline { box-shadow: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.pd-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm-plus); }
+.pd-table th {
+  padding: var(--space-3) var(--space-4); text-align: left; font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase;
+  color: var(--text-muted); background: var(--color-bg); border-bottom: 1px solid var(--color-border); white-space: nowrap;
+}
+.pd-table td { padding: var(--space-3) var(--space-4); vertical-align: middle; border-bottom: 1px solid var(--color-border); color: var(--color-text-soft); overflow-wrap: anywhere; }
+.pd-table tbody tr:last-child td { border-bottom: none; }
+.pd-table .pd-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pd-table .pd-cell-actions { text-align: right; white-space: nowrap; }
+.pd-table tr.is-bad td { background: var(--color-danger-bg); }
+.pd-cell-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.pd-cell-state.is-ok { color: var(--color-success); }
+.pd-cell-state.is-bad { color: var(--color-danger); }
+.pd-problems { margin: var(--space-1) 0 0 var(--space-4); color: var(--color-text); line-height: var(--leading-normal); font-size: var(--text-sm); text-align: left; }
+@media (max-width: 719px) {
+  .pd-table, .pd-table tbody, .pd-table tr, .pd-table td { display: block; width: 100%; }
+  .pd-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .pd-table tr { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); }
+  .pd-table tr.is-bad { background: var(--color-danger-bg); }
+  .pd-table tbody tr:last-child { border-bottom: none; }
+  .pd-table td { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; border-bottom: none; text-align: right; }
+  .pd-table td::before { content: attr(data-label); flex-shrink: 0; font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); text-align: left; }
+  .pd-table td.pd-cell-main { display: block; text-align: left; padding-bottom: var(--space-2); }
+  .pd-table td.pd-cell-main::before { content: none; }
+  .pd-table td.pd-cell-wide { display: block; text-align: left; }
+  .pd-table td.pd-cell-wide::before { display: block; margin-bottom: 2px; }
+  .pd-table td.pd-cell-actions { justify-content: flex-end; }
+  .pd-table td.pd-cell-actions::before { content: none; }
+}
+
+/* ---------- Demand ---------- */
+.pd-demand { display: grid; gap: var(--space-4); align-items: start; }
+@media (min-width: 860px) { .pd-demand { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
+.pd-bars { list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }
+.pd-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: center; }
+.pd-bar-text { min-width: 0; }
+.pd-bar-label { font-size: var(--text-sm-plus); font-weight: 500; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-bar-sub { font-size: var(--text-xs); color: var(--text-muted); }
+.pd-bar-count { font-size: var(--text-lg); font-weight: 600; color: var(--color-primary-text); font-variant-numeric: tabular-nums; }
+.pd-bar-track { grid-column: 1 / -1; height: 6px; border-radius: var(--radius-full); background: var(--color-surface-sunken); overflow: hidden; }
+.pd-bar-fill { width: var(--pd-bar, 4%); height: 100%; border-radius: var(--radius-full); background: var(--color-primary); }
+
+/* ---------- Bulk upload ---------- */
+.pd-step { display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start; min-width: 0; }
+.pd-step > .pd-table-wrap, .pd-step > .pd-results, .pd-step > .pd-progress, .pd-step > .field-error { align-self: stretch; }
+.pd-step-num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; background: var(--color-tint-strong); color: var(--color-primary-text); font-size: var(--text-sm); font-weight: 600; }
+.pd-file { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-text-soft); overflow-wrap: anywhere; }
+.pd-file svg { flex-shrink: 0; }
+.pd-progress { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-text-soft); overflow-wrap: anywhere; }
+.pd-progress progress { width: 100%; height: 8px; accent-color: var(--color-primary-solid); }
+.pd-results { list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.pd-result { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm-plus); line-height: 1.45; color: var(--color-text-soft); overflow-wrap: anywhere; }
+.pd-result > svg { flex-shrink: 0; margin-top: 3px; }
+.pd-result.is-ok > svg { color: var(--color-success); }
+.pd-result.is-bad > svg { color: var(--color-danger); }
+.pd-result a { font-weight: 600; color: var(--color-primary-text); }
+.pd-result a:hover { text-decoration: underline; }
+.pd-result strong { color: var(--color-text); }
+
+/* Loading shapes for the stat cards. */
+.pd-sk-stat { display: flex; flex-direction: column; gap: var(--space-2); }
