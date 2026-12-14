@@ -10,28 +10,106 @@ prompt expands them.
 
 ## Joseph's sitting
 
-Everything only Joseph can do, in the order to do it. Filled in as items
-come up.
+Everything only Joseph can do, in the order to do it. One sitting; about 40
+minutes plus the Twilio sign-up.
 
-Details and click-by-click steps are filled in at the end of each phase.
+### 1. Resend: make room for leads.hellocuna.com (unblocks replies by email)
 
-1. **Resend: make room for the leads.hellocuna.com domain.** Resend's free plan
-   allows 3 domains and all 3 are used (hellocuna.com, one for another site,
-   and joysliva.com, which shows "Not Started"). Adding a domain showed
-   "Upgrade to add new domains", so replies by email (1.3) wait here. Either
-   upgrade to Pro ($20 a month; Phase 4 needs it anyway, see 1.8), or delete a
-   domain you don't use. Steps: resend.com → Settings → Billing → Upgrade → Pro
-   → enter the card. Then tell Claude "Resend has room" and the domain, DNS
-   records and webhook get set up.
-2. **One test sign-up** (needs a password typed, which is yours): after 1.2 is
-   live, go to hellocuna.com/register, sign up with a new test address, open
-   the "Confirm your email for Cuna" email, tap the button, and check you land
-   signed in.
+Resend's free plan allows 3 domains and all 3 are in use (hellocuna.com,
+one for another site, and joysliva.com, which shows "Not Started"). "Add
+domain" answers "Upgrade to add new domains". Pick one:
+
+- **Upgrade to Pro, $20 a month (recommended; Phase 4 needs it anyway, see
+  "Email volume" below).**
+  1. resend.com → sign in → left side **Settings** → **Billing**.
+  2. Under Transactional (shows Free) press **Upgrade** → **Pro** (50,000
+     emails, $20 a month) → enter the card → confirm.
+  3. Leave "pay-as-you-go" off.
+- Or delete a domain you don't use: **Domains** → the row's **...** →
+  **Remove**. (Claude will not delete it for you.)
+
+Then tell Claude: **"Resend has room"**. Claude then adds the domain in
+Resend, adds the DNS records in GoDaddy (new records on `leads` names only),
+switches receiving on and creates the webhook to
+`https://hellocuna.com/api/inbound-email`.
+
+### 2. Paste the webhook secret (after step 1 and Claude's setup)
+
+1. resend.com → **Webhooks** → open the `inbound-email` webhook → copy the
+   **Signing secret** (starts with `whsec_`).
+2. vercel.com → cuna → **Settings** → **Environment Variables** → **Add
+   Environment Variable** → Type **Secret** → Key `RESEND_WEBHOOK_SECRET` →
+   paste the value → Environments **Production** → **Save**.
+3. Tell Claude: **"webhook secret is in"**. Claude adds the three reply-by-email
+   flags and they go live with the next merge (or one Redeploy, which asks
+   for your authenticator code).
+
+### 3. Twilio, for phone verification (about 20 minutes)
+
+1. twilio.com → **Sign up**. Verify your own email and phone when asked.
+2. Console → **Billing** → **Upgrade** → add a card. Add $20.
+3. Billing → **Manage auto-recharge**: leave it **off**, so the balance is a
+   ceiling.
+4. Console → **Monitor** → **Usage** → **Triggers** → **Create trigger**:
+   "Verify" usage, value $10, recurring monthly, send an email. (An alert, not
+   a hard stop. Cuna's own cap is $5 a day.)
+5. Console → **Verify** → **Services** → **Create new**. Name `Cuna`. Tick
+   SMS, Voice (Call), WhatsApp. Code length 6. Save. Copy the **Service SID**
+   (starts with `VA`).
+6. In that service → **Fraud Guard**: **Enabled**, level **Standard**.
+7. Console → **Verify** → **Settings** → **Geo permissions**: allow the United
+   States and Canada to start.
+8. Console → **Account** → **API keys & tokens** → **Create API key**
+   (Standard). Copy the **SID** (starts with `SK`) and the **Secret** (shown
+   once).
+9. Vercel → cuna → **Settings** → **Environment Variables** → add each as
+   **Secret**, **Production**: `TWILIO_ACCOUNT_SID` (starts with `AC`, on the
+   Console home page), `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`,
+   `TWILIO_API_KEY_SECRET`. No `VITE_` on any of them.
+10. Tell Claude: **"Twilio keys are in"**. Claude adds
+    `PHONE_VERIFY_ENABLED=true` and `VITE_PHONE_VERIFY_ENABLED=true` for
+    Production and they go live with the next merge.
+
+### 4. Phase 1 smoke checklist (one run, hellocuna.com, 8 steps)
+
+Needs you signed in as each test account (two browsers, or one normal window
+and one private window). Answer with a count or yes/no.
+
+1. Signed out → hellocuna.com/register: how many boxes does the form have
+   besides the checkbox? (expect 3: name, email, password). Sign up with a new
+   test address. Does "Confirm your email for Cuna" arrive, and does its
+   button land you signed in? (yes/no, yes/no)
+2. As the poster test account → Dashboard → set "TEST LISTING – please
+   ignore" to **Active**. (It is the only listing; messaging needs an active
+   one.)
+3. As the renter test account → open that listing → **Message** → send 3
+   messages within a minute. After 5 minutes, how many emails did the poster
+   get? (expect 1, holding all 3)
+4. As the poster → Messages → reply. Does the renter see it in the app, and
+   get 1 email "[Name] replied about ..."? (yes/no, yes/no)
+5. Renter → Profile → switch **Email me new messages** off; poster sends one
+   more. Emails to the renter after 5 minutes? (expect 0) Switch it back on.
+6. Renter → the conversation's ⋮ → **Block**; poster tries to send: refused?
+   (yes/no) Unblock. Then ⋮ → **Report**. /admin → Messages: 1 report, and 0
+   lines of message text? (yes/no)
+7. The listing page: is there a "Verified" badge? (yes/no; it shows only if
+   the address was matched and nothing is flagged)
+8. Poster → set the test listing back to **Off-market**.
+
+### Later in the round
+
+- Apple Developer account and App Store steps: see `docs/app-store.md` once
+  Phase 5 is written.
 
 ## Where things stand
 
-- 2026-12-13: round started. Main is 4fb5cfb. Messaging is live (flags on
-  since 2026-12-08), not yet tested signed in. SQL 53, 54, 55 applied.
+- 2026-12-13: round started. Main was 4fb5cfb.
+- 2026-12-13, Phase 1: production is **df05c46**. Merged today: #59 (78aaebe),
+  #63 sign-up without a phone (ebcb25e), #62 phone verification with its flags
+  off (df05c46). Each production deployment was "success" before the next.
+  Live checks after the last one: home 200, `/api/messages` 400 (on),
+  `/api/listing-freshness` 400 (on), `/api/phone` 404 (off, as intended), the
+  live bundle has the new Profile phone field and no "Cell phone *".
 
 ## Checklist
 
@@ -41,13 +119,13 @@ States: todo · doing · done · blocked (see Joseph's sitting).
 |---|---|---|---|
 | 0 | This file, with the prompt | done | |
 | 1.1 | Save the two email templates in Supabase; one test sign-up end to end | done, sign-up test is Joseph's | Both saved 2026-12-13 and read back after a hard reload (7,132 and 6,688 characters; subjects "Confirm your email for Cuna", "Reset your Cuna password"). Old ones are in `cuna-security/supabase-email-templates-2026-12-08/`. A reset email to the renter test account arrived with the new subject and design. The sign-up test needs a typed password: Joseph's sitting. |
-| 1.2 | Sign-up asks only for name, email, password | doing | Database part applied (56, below). Forms in progress. |
+| 1.2 | Sign-up asks only for name, email, password | done | PR #63, live in ebcb25e. Forms have no phone; Profile has an optional Phone field; Privacy says so. Independent review: no blocking defect, three small findings fixed. A real sign-up is step 1 of the smoke checklist. |
 | 1.3 | Replies by email: DNS, Resend receiving, webhook | blocked | Resend's 3-domain limit is reached: Joseph's sitting, item 1. No DNS record added. |
 | 1.4 | `LISTING_FRESHNESS_ENABLED` on for Production | done | Added in Vercel (Production) before the PR 59 merge; deploy 78aaebe picked it up: `/api/listing-freshness` answers 400 (was 404). First emails go out with the daily run at 14:00 UTC, only for active listings (there are none today). |
-| 1.5 | Phone verification (PR 62) merged with flags off | todo | |
+| 1.5 | Phone verification (PR 62) merged with flags off | done, flags wait for Twilio | Brought up to date with main twice (18 conflicts, all "keep both"), the plain Profile phone field shows only while phone verification is off, wording that said "the number you gave when you signed up" changed. Build passes; ai 82, growth 39, phone 15, auth 15. Merged as df05c46. This is the 12th server function: the Hobby limit. Any new route must be folded into an existing one. |
 | 1.6 | Merge PR 59 | done | main 78aaebe, production deployment success. |
-| 1.7 | Messaging tested signed in | todo | |
-| 1.8 | Email volume vs Resend's free plan; Supabase legacy keys note | todo | |
+| 1.7 | Messaging tested signed in | partly; rest is Joseph's (smoke steps 2 to 8) | Your Chrome is signed in to hellocuna.com as the renter test account only, and the one listing is Off-market, so no conversation can be started and nobody can answer as the poster. Checked live as the renter: /inbox loads with its empty state and a next step; "Email me new messages" switches off, stays off after a reload, switches back on (left on). Not checked: three messages as one email, the poster's reply, block and report, the Verified badge. |
+| 1.8 | Email volume vs Resend's free plan; Supabase legacy keys note | done | See "Email volume" and "Supabase keys" below. |
 | 2.1 | One design system: tokens and shared components | todo | |
 | 2.2 | Buttons | todo | |
 | 2.3 | Navigation: tab bar, sidebar, Rent / Buy, unread counts | todo | |
@@ -83,7 +161,7 @@ _(none yet)_
 | `MESSAGING_ENABLED`, `VITE_MESSAGING_ENABLED` | `true` since 2026-12-08 | Messaging |
 | `LISTING_FRESHNESS_ENABLED` | `true` since 2026-12-13 (live from deploy 78aaebe) | The 14-day "Is this still available?" check |
 | `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | not set | Replies by email |
-| `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | not set | Phone verification (needs the Twilio keys) |
+| `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | not set (code is live since df05c46) | Phone verification (needs the Twilio keys) |
 
 ## Database changes
 
@@ -98,16 +176,69 @@ under RLS and grants, not what the live app does through PostgREST.
 | 53, 54, 55 | applied before this round | Do not re-run |
 | `56-signup-no-phone.sql` | APPLIED 2026-12-13. Do not re-run | Approved non-additive change 1. `profiles.phone` may be empty, and the sign-up trigger `handle_new_user()` no longer declines a sign-up without a phone (one condition changed; the rest is the live function, copied). Backup `cuna-security/backups/2026-12-13/` (41 groups, 5 users). Role test 27 of 27, rolled back, no dialog. Verify after apply: phone nullable, guard has no phone, trigger attached, not callable by anon or signed-in users, 5 profiles, 0 empty phones, 1 admin. No existing row touched. Rollback script kept (`56-signup-no-phone-rollback.sql`, not run). |
 
+## Email volume (1.8)
+
+Checked 2026-12-13 against resend.com/pricing and Resend's quota page; the
+volumes are estimates from stated assumptions, not measurements.
+
+- Resend free: 100 emails a day, 3,000 a month, 3 domains, 1 webhook;
+  received emails count too. Pro: $20 a month, 50,000, no daily cap, 10
+  domains.
+- Today (5 accounts, 1 listing): about 2 to 5 emails a day. No upgrade needed
+  for volume.
+- About 100 active users and 20 listings: about 67 a day on average, about
+  130 on a busy day, which hits the 100-a-day cap.
+- About 1,000 active users: about 590 a day. Needs Pro.
+- Outside-agent messaging at its default cap of 50 a day uses half the free
+  plan by itself, and all of it once agents reply.
+- What breaks at the cap: sign-up confirmation emails stop (the worst one),
+  tour-request emails fail after the request is saved, message emails are
+  dropped until the next message.
+- **Answer: upgrade to Pro when outside-agent messaging goes on, or the first
+  day Resend's Usage page shows 50 or more, whichever is first. The domain
+  limit already asks for it now (Joseph's sitting, item 1).**
+- Resend may pause an account above 4% bounces or 0.08% spam complaints, which
+  is stricter than the 5% and 0.3% in the Phase 4 prompt. Phase 4's auto-pause
+  is set at the stricter figures (see Choices).
+
+## Supabase keys (1.8, not done now)
+
+Supabase's docs say the legacy `anon` and `service_role` keys are deprecated
+"in early 2027" (no exact day). Moving means: create the new publishable and
+secret keys in Supabase (old ones keep working side by side), put the new
+values in the same Vercel variables (`VITE_SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`), redeploy, test, and switch the old keys off a
+week later. No library upgrade is needed (supabase-js 2.112 is installed).
+One trap: signed links in emails (freshness Yes/No, unsubscribe, reply-by-email
+addresses) are signed with a key derived from the service key unless
+`LINK_SIGNING_SECRET` is set, so that secret must be pinned to today's derived
+value BEFORE the service key changes, or every link already sent stops
+working. One script (`scripts/split-neighborhood.mjs:63`) needs a one-line
+edit. Target: January 2027, as its own small task.
+
 ## Choices made where the prompt did not say
 
 - 1.2: besides the trigger function, the `phone` column on `profiles` had to
   stop being required (it was NOT NULL). No row was changed.
 - 1.1: tested the reset email on the renter test account; did not open its
   link (that would need a new password typed).
+- 1.3: did not delete the unused Resend domain or upgrade the plan; both are
+  Joseph's. No DNS record was added, because the record values come from
+  Resend once the domain exists there.
+- 1.5: with phone verification off, Profile keeps the plain optional Phone
+  field; with it on, the verified Phone card replaces it.
+- 1.7: did not make the test listing Active from the SQL editor (that would
+  be rewriting existing data); it is step 2 of the smoke checklist.
+- Phase 4 auto-pause will use Resend's own stricter lines (4% bounces, 0.08%
+  complaints) rather than 5% and 0.3%, so Cuna pauses before Resend does.
 
 ## Could not verify
 
-_(none yet)_
+- Phase 1: a real sign-up with the new email and confirm page; any real
+  message between two people on production (batching into one email, the
+  reply, block, report); the Verified badge on a live listing; whether
+  Supabase accepts `{{ if .Data.signup_next }}` in the template (the reset
+  email, which has no such line, arrived fine); Twilio; replies by email.
 
 ## Session notes
 
@@ -116,6 +247,12 @@ _(none yet)_
   56 preflight (read-only), 56 test, 56 apply, 56 verify. Vercel: one new
   Production variable. Supabase: two email templates saved. Resend: opened
   Domains, clicked Add domain, closed the upgrade box; nothing changed.
+- 2026-12-13: on hellocuna.com as the renter test account: switched "Email me
+  new messages" off and back on (a write to that account's setting, left as
+  it was). Sent one password-reset email to the renter test account.
+- Local only: `cuna-security/mock/vite.config.mjs` can now point at a
+  worktree (MOCK_ROOT), and `.claude/launch.json` has two extra preview
+  entries. Neither is committed.
 
 ## The prompt (copied word for word)
 
