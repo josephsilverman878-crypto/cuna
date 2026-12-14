@@ -9,9 +9,12 @@ import { CONFIRM_WORD, DELETE_MESSAGES, cancelMessageEmails, confirmWordOk, dele
 
 // Profile → Delete my account. The card opens a dialog that says plainly what
 // is removed and what stays, and asks for the word DELETE. The work is in
-// src/lib/deleteAccount.js: the person's files first, then the database
-// function delete_my_account() (58-delete-account.sql), then a local sign-out
-// and the landing page. An admin account sees why it cannot be deleted here.
+// src/lib/deleteAccount.js: the database is asked first (no file is touched
+// unless it says this account may go), then the person's files, then the
+// database function delete_my_account() (58-delete-account.sql), then a
+// local sign-out and the landing page. An admin account sees why it cannot
+// be deleted here; `isAdmin` below only decides what the card shows, the
+// database decides what happens.
 
 const small = { fontSize: '13px', color: 'var(--charcoal-soft)', lineHeight: 1.55 }
 const listStyle = { ...small, margin: '6px 0 0', paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }
@@ -20,9 +23,10 @@ const dangerButton = { background: 'var(--pass-red)', boxShadow: 'none' }
 function removedLines(role) {
   const lines = ['Your profile, your sign-in and your phone number']
   if (role === 'poster') {
-    lines.push('Your listings, with their photos, floor plans, history and open houses. Renters who saved them will no longer see them')
-    lines.push('Tour requests and questions you received')
+    lines.push('Your listings come off Cuna. Your name, contact details, descriptions, photos, floor plans and upcoming open houses are removed from them')
+    lines.push('A listing that nobody saved, asked about, wrote to you about, reported or flagged is removed completely')
     lines.push('Your public agent page and your team, if you own one')
+    lines.push('Your notifications')
   } else {
     lines.push('Your saved and hidden homes, saved searches, quiz answers and notifications')
     lines.push('Tour requests and questions you sent')
@@ -33,11 +37,16 @@ function removedLines(role) {
   return lines
 }
 
-const STAYS = [
-  'Messages you sent stay visible to the other person, shown as from Deleted user. The conversation is closed.',
-  'Emails Cuna already sent stay in the inboxes they went to.',
-  'Reports you sent stay as a count, without your name or your note.',
-]
+function staysLines(role) {
+  const lines = ['Messages you sent stay visible to the other person, shown as from Deleted user. The conversation is closed.']
+  if (role === 'poster') {
+    lines.push('Any other listing stays at its own link, off the market (De-listed if it was still live), with its address and history and nothing about you.')
+    lines.push('Tour requests and questions renters sent you stay stored for those renters, no longer linked to you.')
+  }
+  lines.push('Emails Cuna already sent stay in the inboxes they went to. An email about a message you sent in the last few minutes may still arrive.')
+  lines.push('Reports you sent stay as a count, without your name or your note.')
+  return lines
+}
 
 export default function DeleteAccountCard() {
   const { user, profile } = useAuth()
@@ -132,7 +141,7 @@ export default function DeleteAccountCard() {
 
             <div className="label" style={{ margin: '16px 0 0' }}>What stays</div>
             <ul style={listStyle}>
-              {STAYS.map(line => <li key={line}>{line}</li>)}
+              {staysLines(profile?.role).map(line => <li key={line}>{line}</li>)}
             </ul>
 
             <label htmlFor="delete-account-word" className="label" style={{ margin: '18px 0 6px' }}>

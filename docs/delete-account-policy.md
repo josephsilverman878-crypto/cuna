@@ -10,7 +10,9 @@ Nothing here is applied yet. `src/pages/Privacy.jsx` and `src/pages/Terms.jsx`
 are being restyled by another team, so the edits are listed as "find this,
 replace with this". Publish them in the same release that puts the Delete my
 account card on Profile and applies 58, not before: the new wording describes
-behaviour that does not exist until then. Set both "Last updated" dates to the
+behaviour that does not exist until then. Apply 58 BEFORE the card is merged.
+(If the card ever ships first, it refuses safely: it asks the database before
+touching anything and says deletion is not available yet. No file is removed.) Set both "Last updated" dates to the
 release date. The Privacy Policy was reviewed by an attorney; this wording has
 not been, and should be sent for the same review.
 
@@ -41,7 +43,7 @@ Replace with:
 
 Replace with:
 
-> **Tour requests and questions**, including the shared details and any shared application copy: for as long as both accounts exist, because the Poster needs the record of who asked about their listing. When a Renter deletes their account, the requests and questions they sent are deleted. When a Poster deletes their account, the requests and questions sent to them are deleted. The copy already in the Poster's email inbox is theirs and outside our control.
+> **Tour requests and questions**, including the shared details and any shared application copy: for as long as both accounts exist, because the Poster needs the record of who asked about their listing. When a Renter deletes their account, the requests and questions they sent are deleted. When a Poster deletes their account, the requests and questions Renters sent them are no longer linked to the Poster and are no longer shown to anyone; they stay stored as part of each Renter's own record until that Renter deletes their account. The copy already in the Poster's email inbox is theirs and outside our control.
 
 **4. Conversations bullet.** Find:
 
@@ -49,7 +51,7 @@ Replace with:
 
 Replace with:
 
-> **Conversations and messages**: a message you send is delivered to the other person and stays in the conversation for them. If you delete your account, the messages you sent stay visible to the other person, shown as from "Deleted user", with no name and no link to you. The conversation is closed, so nobody can add to it. Your read markers go, and contact details you shared in a conversation are removed from it. A conversation is deleted completely once both people have deleted their accounts, or when we remove the single listing it is about at a Poster's request. Blocking a conversation closes it but does not delete it. Copies in either person's email inbox are theirs and outside our control.
+> **Conversations and messages**: a message you send is delivered to the other person and stays in the conversation for them. If you delete your account, the messages you sent stay visible to the other person, shown as from "Deleted user", with no name and no link to you. The conversation is closed, so nobody can add to it. Your read markers go, and contact details you shared in a conversation are removed from it. A conversation is deleted completely once both people have deleted their accounts, or when we remove the single listing it is about at a Poster's request. Blocking a conversation closes it but does not delete it. When you delete your account we cancel the notification emails that are still waiting to be sent about your messages; an email about a message you sent in the last few minutes may still be delivered. Copies in either person's email inbox are theirs and outside our control.
 
 **5. Listings bullet.** Find:
 
@@ -57,7 +59,7 @@ Replace with:
 
 Replace with:
 
-> **Listings, their status and price history, and their open houses (including cancelled ones)**: for the life of the listing. Posters cannot delete a single listing; a De-listed listing stays stored and viewable at its own link. When a Poster deletes their account, all of their listings are deleted with it. Whenever a listing is deleted, its history, open houses, view counts, tour requests, questions, saves and the notifications about it go with it, so it also leaves the saved lists of Renters who saved it.
+> **Listings, their status and price history, and their open houses (including cancelled ones)**: for the life of the listing. Posters cannot delete a single listing; a De-listed listing stays stored and viewable at its own link. When a Poster deletes their account, every listing of theirs comes off Cuna. A listing that nobody else saved, asked about, wrote about or reported, and that we have not flagged for review, is deleted, with its history, open houses, view counts and any notifications about it. Any other listing is kept so that other people's saves, requests, conversations and reports are not lost: it is taken off the market (marked De-listed if it was still listed), its upcoming open houses are cancelled, and the Poster's name, contact details, description, photos, floor plans and video links are removed from it. What stays is the address, the facts of the home, the price and the status and price history, viewable at the listing's own link. If we remove a listing at a Poster's request, its history, open houses, tour requests, questions, saves and the notifications about it go with it.
 
 **6. Photos bullet.** Find:
 
@@ -71,7 +73,7 @@ Replace with:
 
 > **Phone verification history**: counts, country, result and estimated cost are kept to enforce our limits. When you delete your account these records no longer point to you, and the scrambled fingerprint of your number is removed from them.
 
-> **Ask Cuna usage counts**: counts, model and estimated cost, never what you typed or what Ask Cuna answered. When you delete your account these records no longer point to you.
+> **Ask Cuna usage counts**: counts, model and estimated cost, never what you typed or what Cuna answered. When you delete your account these records no longer point to you.
 
 ### Section 13, "Your rights, and how to use them"
 
@@ -135,7 +137,7 @@ Replace with:
 
 Replace with:
 
-> A single listing cannot be deleted: De-listed is the final state, and every listing remains viewable at its own link with its status, the date it changed, its days on market and its last price change, for as long as your account exists. Deleting your account deletes all of your listings and their history, and a new Poster account needs Cuna's approval again before it can publish;
+> A single listing cannot be deleted: De-listed is the final state, and every listing remains viewable at its own link with its status, the date it changed, its days on market and its last price change, for as long as your account exists. Deleting your account takes all of your listings off Cuna: a listing nobody else saved, asked about, wrote about, reported or flagged is deleted, and any other listing stays at its own link, off the market, with your name, contact details, description and photos removed. A new Poster account needs Cuna's approval again before it can publish;
 
 ---
 
@@ -147,7 +149,7 @@ Replace with:
 
 Replace with:
 
-> Posters cannot delete a single listing: De-listed is the final state, and a listing remains viewable at its own link in every status, marked with its status and the date it changed, until the Poster deletes their account.
+> Posters cannot delete a single listing: De-listed is the final state, and a listing remains viewable at its own link in every status, marked with its status and the date it changed. If the Poster deletes their account, a listing nobody else saved, asked about, wrote about, reported or flagged is deleted; any other listing stays viewable, off the market, without the Poster's name, contact details, description or photos.
 
 ---
 
@@ -167,16 +169,25 @@ What is removed (Renter):
 
 What is removed (Poster):
 - Your profile, your sign-in and your phone number
-- Your listings, with their photos, floor plans, history and open houses. Renters who saved them will no longer see them
-- Tour requests and questions you received
+- Your listings come off Cuna. Your name, contact details, descriptions, photos, floor plans and upcoming open houses are removed from them
+- A listing that nobody saved, asked about, wrote to you about, reported or flagged is removed completely
 - Your public agent page and your team, if you own one
+- Your notifications
 - Your chats with Cuna
 - Contact details you shared in a conversation
 
 What stays:
 - Messages you sent stay visible to the other person, shown as from Deleted user. The conversation is closed.
-- Emails Cuna already sent stay in the inboxes they went to.
+- (Poster only) Any other listing stays at its own link, off the market (De-listed if it was still live), with its address and history and nothing about you.
+- (Poster only) Tour requests and questions renters sent you stay stored for those renters, no longer linked to you.
+- Emails Cuna already sent stay in the inboxes they went to. An email about a message you sent in the last few minutes may still arrive.
 - Reports you sent stay as a count, without your name or your note.
+
+If something goes wrong the dialog says which of these happened: deletion is
+not available right now and nothing was changed; no file could be removed and
+nothing was deleted; some photos or documents were removed but the account is
+still there; or the photos and documents were removed but the account itself
+could not be deleted yet.
 
 Type DELETE to confirm. Buttons: "Keep my account" and "Delete my account".
 

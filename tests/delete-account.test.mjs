@@ -5,8 +5,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  CONFIRM_WORD, DELETE_MESSAGES, FILE_BUCKETS, cancelMessageEmails, clearLocalTraces, confirmWordOk,
-  deleteAccount, deleteErrorMessage, listOwnFiles, removeOwnFiles,
+  CHECK_WORD, CONFIRM_WORD, DELETE_MESSAGES, FILE_BUCKETS, cancelMessageEmails, checkMayDelete, clearLocalTraces,
+  confirmWordOk, deleteAccount, deleteErrorMessage, listOwnFiles, removeOwnFiles,
 } from '../src/lib/deleteAccount.js'
 
 const ME = '11111111-1111-4111-8111-111111111111'
@@ -14,10 +14,15 @@ const OTHER = '22222222-2222-4222-8222-222222222222'
 
 // A Supabase client that keeps files in memory the way the Storage API shows
 // them (one folder per list call, folders have no id) and writes down every
-// call in order.
+// call in order. `check` answers the first call (any word but DELETE) the way
+// the database does for an ordinary account: it refuses with the hint
+// 'confirm'. `rpc` answers the real call.
+const CONFIRM_REFUSAL = { data: null, error: { code: 'P0001', hint: 'confirm', message: 'Type DELETE in capital letters to confirm.' } }
 function fakeSupabase({
   files = {}, removable = () => true, listError = null, removeError = null,
-  rpc = async () => ({ data: { deleted: true, listings_removed: 0, conversations_kept: 0 }, error: null }),
+  check = async () => CONFIRM_REFUSAL,
+  conversations = async () => ({ data: [], error: null }),
+  rpc = async () => ({ data: { deleted: true, listings_removed: 0, listings_kept: 0, conversations_kept: 0 }, error: null }),
   signOut = async () => ({ error: null }), token = 'tok',
 } = {}) {
   const calls = []
@@ -29,7 +34,7 @@ function fakeSupabase({
         return {
           async list(folder, opts = {}) {
             calls.push(`list:${bucket}:${folder}`)
-            if (listError) return { data: null, error: listError }
+            if (listError && (!listError.bucket || listError.bucket === bucket)) return { data: null, error: listError }
             const prefix = folder + '/'
             const seen = new Map()
             for (const path of store[bucket]) {
@@ -53,7 +58,12 @@ function fakeSupabase({
         }
       },
     },
-    async rpc(name, args) { calls.push(`rpc:${name}:${JSON.stringify(args)}`); return rpc(name, args) },
+    async rpc(name, args) {
+      calls.push(`rpc:${name}:${JSON.stringify(args)}`)
+      if (name === 'my_conversations') return conversations()
+      if (name === 'delete_my_account' && args?.confirm !== 'DELETE') return check(name, args)
+      return rpc(name, args)
+    },
     auth: {
       async getSession() { return { data: { session: token ? { access_token: token } : null } } },
       async signOut(opts) { calls.push(`signOut:${opts?.scope || 'global'}`); return signOut(opts) },
@@ -115,8 +125,63 @@ test('no session: nothing is called', async () => {
   assert.deepEqual(db.calls, [])
 })
 
+// ------------------------------------------ the database is asked first
+test('the first call uses a word the database must refuse, never DELETE', () => {
+  assert.notEqual(CHECK_WORD, CONFIRM_WORD)
+  assert.equal(confirmWordOk(CHECK_WORD), false)
+})
+
+test('the function is not there yet (58 not applied): no file is touched', async () => {
+  const missing = { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.delete_my_account(confirm) in the schema cache' } }
+  const db = fakeSupabase({ files: { ...RENTER_FILES, ...POSTER_FILES }, check: async () => missing, rpc: async () => missing })
+  let emails = 0
+  const out = await deleteAccount({ supabase: db, userId: ME, typed: 'DELETE', cancelEmails: async () => { emails++ } })
+  assert.deepEqual({ ok: out.ok, step: out.step, message: out.message, filesRemoved: out.filesRemoved },
+    { ok: false, step: 'check', message: DELETE_MESSAGES.unavailable, filesRemoved: 0 })
+  assert.deepEqual(db.calls, [`rpc:delete_my_account:{"confirm":"${CHECK_WORD}"}`], 'one question, nothing else')
+  assert.equal(emails, 0, 'no email is cancelled either')
+  assert.equal(db.store.applications.size, 3)
+  assert.equal(db.store['listing-photos'].size, 5)
+  assert.doesNotMatch(out.message, /schema cache|function/i)
+})
+
+test('an admin whose profile did not load: the database says so before any file goes', async () => {
+  const db = fakeSupabase({ files: RENTER_FILES, check: async () => ({ data: null, error: { code: 'P0001', hint: 'admin', message: 'x' } }) })
+  const out = await deleteAccount({ supabase: db, userId: ME, typed: 'DELETE', isAdmin: false })
+  assert.deepEqual({ ok: out.ok, step: out.step, message: out.message }, { ok: false, step: 'admin', message: DELETE_MESSAGES.admin })
+  assert.equal(db.calls.length, 1)
+  assert.equal(db.store.applications.size, 3)
+  assert.equal(db.calls.some(c => c.startsWith('signOut')), false)
+})
+
+test('the first call is refused for another reason, fails or answers oddly: nothing is touched', async () => {
+  const cases = [
+    [async () => ({ data: null, error: { code: 'P0001', hint: 'not_signed_in' } }), DELETE_MESSAGES.signedOut],
+    [async () => ({ data: null, error: { code: 'P0001', hint: 'not_found' } }), DELETE_MESSAGES.gone],
+    [async () => ({ data: null, error: { code: 'P0001', hint: 'files_remaining' } }), DELETE_MESSAGES.unavailable],
+    [async () => ({ data: null, error: { code: '42501', message: 'permission denied' } }), DELETE_MESSAGES.unavailable],
+    [async () => { throw new TypeError('Failed to fetch') }, DELETE_MESSAGES.unavailable],
+    [async () => ({ data: { deleted: true }, error: null }), DELETE_MESSAGES.unavailable],
+    [async () => ({ data: null, error: null }), DELETE_MESSAGES.unavailable],
+  ]
+  for (const [check, message] of cases) {
+    const db = fakeSupabase({ files: RENTER_FILES, check })
+    const out = await deleteAccount({ supabase: db, userId: ME, typed: 'DELETE' })
+    assert.equal(out.ok, false)
+    assert.equal(out.step, 'check')
+    assert.equal(out.message, message)
+    assert.equal(db.calls.length, 1)
+    assert.equal(db.store.applications.size, 3)
+  }
+})
+
+test('checkMayDelete says yes only to the confirm refusal', async () => {
+  assert.deepEqual(await checkMayDelete(fakeSupabase()), { ok: true, hint: 'confirm' })
+  assert.equal((await checkMayDelete(fakeSupabase({ check: async () => ({ data: null, error: { hint: 'admin' } }) }))).ok, false)
+})
+
 // ------------------------------------------------------- order of operations
-test('order: emails, then files, then the function, then sign out', async () => {
+test('order: the question, emails, then files, then the function, then sign out', async () => {
   const db = fakeSupabase({ files: { ...RENTER_FILES, ...POSTER_FILES } })
   const order = []
   const local = fakeStorageArea({ 'sb-abc-auth-token': '{}', cuna_newtony_answers: '{}', 'cuna:view-session': 'keep', other: 'keep' })
@@ -133,12 +198,14 @@ test('order: emails, then files, then the function, then sign out', async () => 
 
   const first = kind => db.calls.findIndex(c => c.startsWith(kind))
   const last = kind => db.calls.map(c => c.startsWith(kind)).lastIndexOf(true)
-  assert.equal(first('emails'), 0, 'scheduled emails are cancelled first')
-  assert.ok(last('list:') < first('rpc:'), 'every file call comes before the function')
-  assert.ok(last('remove:') < first('rpc:'))
-  assert.ok(first('rpc:') < first('signOut:'), 'sign out comes last')
-  assert.equal(db.calls.filter(c => c.startsWith('rpc:')).length, 1)
-  assert.equal(db.calls[first('rpc:')], 'rpc:delete_my_account:{"confirm":"DELETE"}')
+  const real = 'rpc:delete_my_account:{"confirm":"DELETE"}'
+  assert.equal(db.calls[0], `rpc:delete_my_account:{"confirm":"${CHECK_WORD}"}`, 'the database is asked before anything else')
+  assert.equal(first('emails'), 1, 'then scheduled emails are cancelled')
+  assert.ok(first('emails') < first('list:'))
+  assert.ok(last('list:') < first(real), 'every file call comes before the function')
+  assert.ok(last('remove:') < first(real))
+  assert.ok(first(real) < first('signOut:'), 'sign out comes last')
+  assert.deepEqual(db.calls.filter(c => c.startsWith('rpc:')), [`rpc:delete_my_account:{"confirm":"${CHECK_WORD}"}`, real])
   assert.equal(db.calls[first('signOut:')], 'signOut:local', 'a local sign-out: the server no longer has the session')
 
   // Only this person's files went.
@@ -153,6 +220,7 @@ test('the typed word is never what is sent: the function always gets DELETE', as
   const db = fakeSupabase()
   await deleteAccount({ supabase: db, userId: ME, typed: '  DELETE ' })
   assert.ok(db.calls.includes('rpc:delete_my_account:{"confirm":"DELETE"}'))
+  assert.equal(db.calls.some(c => c.includes('  DELETE ')), false)
 })
 
 test('no files at all: straight to the function', async () => {
@@ -208,9 +276,41 @@ test('a file cannot be removed: stop before the function, nothing deleted', asyn
   assert.equal(out.ok, false)
   assert.equal(out.step, 'files')
   assert.equal(out.message, DELETE_MESSAGES.files)
-  assert.equal(db.calls.some(c => c.startsWith('rpc:')), false, 'the function is never called')
+  assert.equal(db.calls.includes('rpc:delete_my_account:{"confirm":"DELETE"}'), false, 'the function is never called')
   assert.equal(db.calls.some(c => c.startsWith('signOut')), false)
   assert.equal(db.store['listing-photos'].size, 5)
+})
+
+test('some files went and some would not: the person is not told "nothing was deleted"', async () => {
+  // The first bucket empties, the second refuses.
+  const db = fakeSupabase({ files: { ...RENTER_FILES, ...POSTER_FILES }, removable: bucket => bucket !== 'listing-photos' })
+  const out = await deleteAccount({ supabase: db, userId: ME, typed: 'DELETE' })
+  assert.deepEqual({ ok: out.ok, step: out.step, filesRemoved: out.filesRemoved }, { ok: false, step: 'files', filesRemoved: 2 })
+  assert.equal(out.message, DELETE_MESSAGES.filesPartial)
+  assert.doesNotMatch(out.message, /nothing was deleted/)
+  assert.match(out.message, /your account is still here/)
+  assert.equal(db.calls.includes('rpc:delete_my_account:{"confirm":"DELETE"}'), false, 'the function is never called')
+  assert.equal(db.calls.some(c => c.startsWith('signOut')), false)
+  assert.deepEqual([...db.store.applications], [`${OTHER}/1702-theirs.pdf`], 'the first bucket really is empty')
+})
+
+test('the second bucket cannot even be listed after the first was emptied: same honest message', async () => {
+  const db = fakeSupabase({ files: { ...RENTER_FILES, ...POSTER_FILES }, listError: { bucket: 'listing-photos', message: 'storage is down' } })
+  const out = await deleteAccount({ supabase: db, userId: ME, typed: 'DELETE' })
+  assert.equal(out.step, 'files')
+  assert.equal(out.filesRemoved, 2)
+  assert.equal(out.message, DELETE_MESSAGES.filesPartial)
+})
+
+test('only part of one folder went: same honest message', async () => {
+  const db = fakeSupabase({ files: POSTER_FILES, removable: (b, p) => !p.includes('floorplans') })
+  const out = await deleteAccount({ supabase: db, userId: ME, typed: 'DELETE' })
+  assert.equal(out.filesRemoved, 3)
+  assert.equal(out.message, DELETE_MESSAGES.filesPartial)
+})
+
+test('the database still finds files after some were removed: honest message too', () => {
+  assert.equal(deleteErrorMessage({ code: 'P0001', hint: 'files_remaining' }, { filesRemoved: 4 }), DELETE_MESSAGES.filesPartial)
 })
 
 test('listing or removing errors: stop before the function', async () => {
@@ -218,7 +318,8 @@ test('listing or removing errors: stop before the function', async () => {
     const db = fakeSupabase({ files: RENTER_FILES, ...over })
     const out = await deleteAccount({ supabase: db, userId: ME, typed: 'DELETE' })
     assert.equal(out.step, 'files')
-    assert.equal(db.calls.some(c => c.startsWith('rpc:')), false)
+    assert.equal(out.message, DELETE_MESSAGES.files, 'nothing had been removed, so "nothing was deleted" is true')
+    assert.equal(db.calls.includes('rpc:delete_my_account:{"confirm":"DELETE"}'), false)
   }
 })
 
@@ -256,11 +357,13 @@ test('copy rules: no em dashes, the address to write to, nothing technical', () 
     assert.doesNotMatch(text, /[—–]/, key)
     assert.doesNotMatch(text, /supabase|rpc|sql|storage api|null|undefined/i, key)
   }
-  for (const key of ['admin', 'files', 'failed', 'failedAfterFiles']) assert.match(DELETE_MESSAGES[key], /hello@hellocuna\.com/, key)
+  for (const key of ['admin', 'unavailable', 'files', 'filesPartial', 'failed', 'failedAfterFiles']) assert.match(DELETE_MESSAGES[key], /hello@hellocuna\.com/, key)
   const card = readFileSync(new URL('../src/components/DeleteAccountCard.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(card, /[—–]/)
   assert.match(card, /Messages you sent stay visible to the other person, shown as from Deleted user\./)
   assert.match(card, /This cannot be undone\./)
+  assert.match(card, /De-listed/, 'a poster is told a listing other people used stays, De-listed')
+  assert.doesNotMatch(card, /\b(broker|agent) Cuna\b|Cuna is (a|your) (broker|agent)/i)
   assert.doesNotMatch(card, /Cuna's assistant/)
 })
 
@@ -313,13 +416,39 @@ test('cancelMessageEmails posts emails_off with the session token, and never thr
   assert.equal(sent[0].url, '/api/messages')
   assert.equal(sent[0].init.headers.Authorization, 'Bearer abc')
   assert.deepEqual(JSON.parse(sent[0].init.body), { action: 'emails_off' })
+  assert.equal(sent.length, 1, 'no conversations, nothing more to cancel')
   assert.equal(await cancelMessageEmails({ supabase: fakeSupabase({ token: null }), fetchImpl: async () => ({ ok: true }) }), false)
   assert.equal(await cancelMessageEmails({ supabase: fakeSupabase(), fetchImpl: async () => { throw new Error('offline') } }), false)
+})
+
+test('cancelMessageEmails also stops emails about this person\'s own messages, one conversation at a time', async () => {
+  const convs = [{ id: 'c1' }, { id: 'c2', closed: true }, { id: 'c3', other_deleted: true }, { id: null }, null,
+    ...Array.from({ length: 7 }, (_, i) => ({ id: 'd' + i }))]
+  const sent = []
+  const db = fakeSupabase({ conversations: async () => ({ data: convs, error: null }) })
+  const ok = await cancelMessageEmails({ supabase: db, fetchImpl: async (url, init) => { sent.push(JSON.parse(init.body)); return { ok: true } } })
+  assert.equal(ok, true)
+  assert.deepEqual(sent[0], { action: 'emails_off' })
+  assert.deepEqual(sent.slice(1).map(b => b.action), Array(9).fill('closed'), 'the existing "closed" action, no new one')
+  assert.deepEqual(sent.slice(1).map(b => b.conversationId).sort(), ['c1', 'c2', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6'],
+    'a conversation whose other person is gone has nobody to email')
+})
+
+test('cancelMessageEmails: a conversation list that fails or a refused call is not fatal', async () => {
+  const broken = fakeSupabase({ conversations: async () => { throw new Error('offline') } })
+  assert.equal(await cancelMessageEmails({ supabase: broken, fetchImpl: async () => ({ ok: true }) }), true)
+  const db = fakeSupabase({ conversations: async () => ({ data: [{ id: 'c1' }], error: null }) })
+  const out = await cancelMessageEmails({ supabase: db, fetchImpl: async (url, init) => ({ ok: JSON.parse(init.body).action !== 'closed' }) })
+  assert.equal(out, false)
 })
 
 // ------------------------------------------------------------- the SQL side
 test('the lib and the database function agree on the name, the argument and the word', () => {
   const lib = readFileSync(new URL('../src/lib/deleteAccount.js', import.meta.url), 'utf8')
   assert.match(lib, /rpc\('delete_my_account', \{ confirm: CONFIRM_WORD \}\)/)
+  assert.match(lib, /rpc\('delete_my_account', \{ confirm: CHECK_WORD \}\)/)
+  // The check must come before the first storage call in deleteAccount().
+  const body = lib.slice(lib.indexOf('export async function deleteAccount('))
+  assert.ok(body.indexOf('checkMayDelete(supabase)') > 0 && body.indexOf('checkMayDelete(supabase)') < body.indexOf('removeOwnFiles('))
   assert.deepEqual(FILE_BUCKETS, ['applications', 'listing-photos'])
 })
