@@ -604,8 +604,8 @@ test('rendered with every AI switch off: the page never says AI, and the web and
 test('rendered: "Look beyond Cuna" shows only when src/lib/ai.js says the web search is on', async () => {
   assert.match((await load()).page(false), /Look beyond Cuna/)
   assert.doesNotMatch((await load({ flags: { web: false } })).page(false), /Look beyond Cuna/)
-  // src/lib/ai.js as it is today has no such switch: the card stays hidden, and nothing breaks.
-  assert.doesNotMatch(AI, /export const WEB_SEARCH_ENABLED\b/, 'ai.js now has the switch: this case can go')
+  // A src/lib/ai.js with no such switch (as it is before the integration
+  // edit that adds one): the card stays hidden, and nothing breaks.
   const html = (await load({ noWeb: true })).page(false)
   assert.doesNotMatch(html, /Look beyond Cuna/)
   assert.match(html, /Find a home by describing it/)
