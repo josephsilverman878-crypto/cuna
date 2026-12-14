@@ -90,6 +90,39 @@ shifts down by one, so the next page starts a row late.
 `hasMore` is computed from the raw row count, before client-side filtering, so a
 page that filters down to fewer than 10 rows does not end the feed early.
 
+## ListingCard is the only listing card
+Every list of homes (feed, Saved, Ask Cuna, building, agent, neighborhood,
+quiz results, similar homes) draws src/components/listing/ListingCard.jsx.
+Do not write another inline card. PosterDashboard's management row is not a
+browsing card and stays its own thing.
+
+- The card only shows things. It writes nothing and fetches nothing. The page
+  passes handlers: `onToggleSave` (the page calls setLiked in swipes.js),
+  `onHide` (setHidden), `onRequestTour` (the page opens its ONE RequestTour
+  modal). "Message" is the shared MessageButton. In the chat, Save and Tour
+  handlers still go through the confirmation card.
+- It is declared at module scope and memoised. Pass stable handlers
+  (useCallback), or every card re-renders and loses its photo position.
+- Price is always `priceText()` (a sale never says /mo). The net effective
+  line shows for rentals only.
+- Chips are decided in src/lib/listingChips.js (pure, tested): New, Open
+  house, Price drop, No broker fee, Verified, pets, days on Cuna. Facts about
+  the home only, never about people. Verified comes only from
+  listings_verified(), passed in as `extras.verified`.
+- Extras (next open house, subway lines, verified) are loaded once per page
+  of rows by src/lib/listingExtras.js (`useListingExtras(listings)`), using
+  queries that already exist. A price drop shows only when the row already
+  carries `last_price_change`; cards have no price history without new SQL.
+- Photos: src/components/listing/PhotoCarousel.jsx. Use `mode="static"`
+  inside a row that scrolls sideways (the chat), so two swipes do not fight.
+- Styles are the ls- classes in src/listings.css, tokens only.
+- Filters: `activeFilterChips()`, `clearFiltersPatch()`, `sortOptions()` and
+  `SORTS` are pure and live in src/lib/searchFilters.js; src/lib/search.js
+  re-exports them, so keep importing from '../lib/search'. A chip's `patch`
+  goes straight into the feed's applyCriteria(). `countListings()` takes the
+  feed's frozen `hiddenIds` as `exclude`.
+- Tests: `npm run test:listings`.
+
 ## Verification
 - Freshness check (behind LISTING_FRESHNESS_ENABLED, off in Production):
   api/_freshness.js, run from the existing daily cron in
