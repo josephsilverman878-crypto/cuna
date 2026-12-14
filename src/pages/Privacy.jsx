@@ -42,7 +42,7 @@ export default function Privacy() {
       <div style={{ maxWidth: '680px', margin: '0 auto', padding: '24px' }}>
         <div className="card">
           <p style={{ fontSize: '13px', color: 'var(--warm-gray)', marginBottom: '20px' }}>
-            Last updated: December 8, 2026
+            Last updated: December 13, 2026
           </p>
 
           <P>
@@ -80,7 +80,7 @@ export default function Privacy() {
           <H>2. What we collect, and why</H>
           <P><strong>Information you give us</strong></P>
           <UL>
-            <li><strong>Account details</strong> — your email address, a password, your name, your cell phone number, whether you signed up as a Renter or a Poster, and the time you accepted our Terms and this policy. Your password is stored only in scrambled (hashed) form by our sign-in provider; we never see it. We use these to run your account, sign you in, and reach you about things you have asked us to do.</li>
+            <li><strong>Account details</strong> — your email address, a password, your name, whether you signed up as a Renter or a Poster, and the time you accepted our Terms and this policy. A phone number is optional: sign-up does not ask for one, and you can add, change or remove one in Profile. Your password is stored only in scrambled (hashed) form by our sign-in provider; we never see it. We use these to run your account, sign you in, and reach you about things you have asked us to do.</li>
             <li><strong>Poster licence details</strong> — if you sign up as a Poster: your name as it appears on your New York Department of State real estate licence, your licence number, your licence type (salesperson, broker, or owner without a licence), and your brokerage name if you give one. We use these to check that you may publish listings. Section 6 says who sees them.</li>
             <li><strong>Poster page details</strong> — if you are a Poster, an optional short bio for your public agent page, and, if you listed yourself as an owner, the address of the property you own, which we turn into its tax lot number so an administrator can compare it with public ownership records. Section 8D covers agent pages.</li>
             <li><strong>Renter preferences</strong> — if you are a Renter, you can optionally tell us your budget range, bedrooms, minimum square footage, preferred neighborhoods, target move-in date, whether you have pets and what kind, and your credit score range. We use budget, bedrooms, square footage and neighborhoods to filter your feed when you turn filters on. Move-in date, pets and credit range are used for one thing only: they can be included in a tour request if the matching sharing switch is on (Section 5).</li>
@@ -288,9 +288,10 @@ export default function Privacy() {
           </P>
           <P>
             So that the "Request a tour" and "Ask a question" buttons can work, the listing page
-            loads your name, email address and phone number into the visitor's browser without
-            displaying them. A technically minded visitor could read them there. If you would rather
-            not have a phone number on your account at all, you can remove it on your profile.
+            loads your name, your email address and, if you added one, your phone number into the
+            visitor's browser without displaying them. A technically minded visitor could read them
+            there. A phone number is optional: if you would rather not have one on your account at
+            all, you can remove it in Profile.
           </P>
 
           <H>7. Listing statuses, history and open houses</H>
@@ -600,6 +601,21 @@ export default function Privacy() {
             Department of Health facility list, and recorded sales and asking rents). It describes
             places, not people, and it is not personal information about you.
           </P>
+
+          <H>9A. Phone numbers, verification and sharing your contact details</H>
+          <P>
+            This section applies where phone verification is switched on. A verified phone number
+            is optional. You can browse, save listings, use Ask Cuna and message people without
+            one, and you can remove your number on your profile at any time.
+          </P>
+          <UL>
+            <li><strong>How verification works.</strong> When you press Verify on your profile, we send the number you entered to Twilio, the company that delivers our verification codes, so it can send you a 6-digit code by text message, by a phone call or on WhatsApp. Twilio uses the number to deliver the code and to detect fraud. When you type the code, we ask Twilio whether it is right and, if it is, we record that the number is verified and when. Your email address and password remain how you sign in. Changing your number makes it unverified until you verify the new one.</li>
+            <li><strong>Who sees your number.</strong> Nobody, unless you share it. Your verified number is visible only to you. We do not show other people a badge, a mark or any other sign that your phone is or is not verified.</li>
+            <li><strong>Sharing your contact details in a conversation.</strong> Inside a conversation you can choose "Share my contact info". A card lists exactly what will be sent (your phone number, your email address, or both) and you tick each item yourself. A phone number can be shared only once it is verified. What you share appears in that one conversation, and in the email we send the other person about it, and nowhere else. <strong>It cannot be unsent</strong>: the other person keeps what you shared even if you later change or remove your number. Until you share, the other person sees only your name and your messages.</li>
+            <li><strong>Tour requests.</strong> A tour request includes your phone number only when your phone sharing switch is on and the number is verified. If it is not verified, the number is left out and the form tells you so.</li>
+            <li><strong>What we record.</strong> For each code we record a count, the country of the number, how the code was sent (text, call or WhatsApp), the result (for example sent, verified, wrong code or expired) and an estimate of what it cost. To apply limits we keep a scrambled fingerprint of the number that cannot be turned back into the number. We never store the code, and we do not write your full number into our logs.</li>
+            <li><strong>Limits.</strong> To prevent abuse we limit how many codes can be sent to one number and from one account, how many wrong tries a code allows, and how many accounts one number can be verified on (two). You need a confirmed email address before a code is sent.</li>
+          </UL>
 
           <H>10. Automatic information and browser storage</H>
           <P>

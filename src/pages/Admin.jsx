@@ -8,6 +8,8 @@ import AdminMessageReports from '../components/AdminMessageReports'
 import { MESSAGING_ON } from '../lib/messaging'
 import AdminFlags from '../components/AdminFlags'
 import AdminAi from '../components/AdminAi'
+import AdminPhone from '../components/AdminPhone'
+import { PHONE_ON } from '../lib/phone'
 import { aiFeature } from '../lib/ai'
 import VerificationChecks from '../components/VerificationChecks'
 import toast from 'react-hot-toast'
@@ -22,7 +24,7 @@ export default function Admin() {
   const [approving, setApproving] = useState(null)
   const [tab, setTab] = useState('pending')
 
-  useEffect(() => { if (profile?.is_admin && tab !== 'reports' && tab !== 'flags' && tab !== 'ai' && tab !== 'messages') fetchPosters() }, [profile, tab])
+  useEffect(() => { if (profile?.is_admin && tab !== 'reports' && tab !== 'flags' && tab !== 'ai' && tab !== 'messages' && tab !== 'phone') fetchPosters() }, [profile, tab])
 
   async function fetchPosters() {
     setLoading(true)
@@ -107,7 +109,7 @@ export default function Admin() {
 
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '24px' }}>
         <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
-          {[['pending', 'Pending'], ['verified', 'Verified'], ['reports', 'Reports'], ['flags', 'Flags'], ...(MESSAGING_ON ? [['messages', 'Messages']] : []), ...(aiFeature('admin') ? [['ai', 'AI']] : [])].map(([id, label]) => (
+          {[['pending', 'Pending'], ['verified', 'Verified'], ['reports', 'Reports'], ['flags', 'Flags'], ...(MESSAGING_ON ? [['messages', 'Messages']] : []), ...(PHONE_ON ? [['phone', 'Phone']] : []), ...(aiFeature('admin') ? [['ai', 'AI']] : [])].map(([id, label]) => (
             <button
               key={id}
               onClick={() => setTab(id)}
@@ -123,7 +125,7 @@ export default function Admin() {
           ))}
         </div>
 
-        {tab === 'reports' ? <AdminReports /> : tab === 'messages' ? <AdminMessageReports /> : tab === 'flags' ? <AdminFlags /> : tab === 'ai' ? <AdminAi /> : (<>
+        {tab === 'reports' ? <AdminReports /> : tab === 'messages' ? <AdminMessageReports /> : tab === 'flags' ? <AdminFlags /> : tab === 'ai' ? <AdminAi /> : tab === 'phone' ? <AdminPhone /> : (<>
         <button
           onClick={() => window.open('https://dos.ny.gov/licensing/eaccessny.html', '_blank')}
           style={{
