@@ -110,6 +110,13 @@ and one private window). Answer with a count or yes/no.
   Live checks after the last one: home 200, `/api/messages` 400 (on),
   `/api/listing-freshness` 400 (on), `/api/phone` 404 (off, as intended), the
   live bundle has the new Profile phone field and no "Cell phone *".
+- 2026-12-13/14, Phase 2 step 1: production is **218c0bb** (#64, design
+  foundation and the new navigation). Deployment "success"; home, /feed and
+  /alerts 200; `/api/phone` still 404 (off); the dev-only preview roles are
+  not in the live bundle (0 matches).
+- In progress, not merged: the page-by-page design pass (ten groups on the
+  shared listing card), and four independent builds (outside-agent messaging,
+  installable app, account deletion, iOS wrapper with docs/app-store.md).
 
 ## Checklist
 
@@ -126,9 +133,9 @@ States: todo · doing · done · blocked (see Joseph's sitting).
 | 1.6 | Merge PR 59 | done | main 78aaebe, production deployment success. |
 | 1.7 | Messaging tested signed in | partly; rest is Joseph's (smoke steps 2 to 8) | Your Chrome is signed in to hellocuna.com as the renter test account only, and the one listing is Off-market, so no conversation can be started and nobody can answer as the poster. Checked live as the renter: /inbox loads with its empty state and a next step; "Email me new messages" switches off, stays off after a reload, switches back on (left on). Not checked: three messages as one email, the poster's reply, block and report, the Verified badge. |
 | 1.8 | Email volume vs Resend's free plan; Supabase legacy keys note | done | See "Email volume" and "Supabase keys" below. |
-| 2.1 | One design system: tokens and shared components | todo | |
-| 2.2 | Buttons | todo | |
-| 2.3 | Navigation: tab bar, sidebar, Rent / Buy, unread counts | todo | |
+| 2.1 | One design system: tokens and shared components | foundation done; pages in progress | PR #64, live in 218c0bb. `src/styles/tokens.css`, `components.css`, `src/components/ui/*` (Button, IconButton, Field, Toggle, Segmented, Sheet, ConfirmDialog, Menu, Badge, Chip, Card, Celebration). Two independent reviews, findings fixed. Pages are being moved onto it group by group. |
+| 2.2 | Buttons | component done; pages in progress | One Button (primary, secondary, text, danger) and one labelled IconButton. Each page group swaps its one-off buttons. |
+| 2.3 | Navigation: tab bar, sidebar, Rent / Buy, unread counts | done | Live in 218c0bb. Phone: bottom tab bar (renter: Ask Cuna, Browse, Saved, Messages, Profile; poster: Dashboard, Listings, Messages, Post, Profile). Desktop: collapsible left sidebar with the same places plus Alerts, Leads, Team, Demand, Bulk upload, Help and the chat list. New /alerts page. Unread count on Messages. Checked on the local preview at 375px and desktop as renter, poster, admin and signed out (47 routes, 0 with sideways scroll, no app console errors) and live on hellocuna.com as the renter test account (6 screens, 0 sideways scroll, 0 console errors). |
 | 2.4 | Listings: feed card, list + map, filters, listing page | todo | |
 | 2.5 | Chat: one line of small print, starter cards | todo | |
 | 2.6 | Fun, lightly: copy, small animations, firsts | todo | |
