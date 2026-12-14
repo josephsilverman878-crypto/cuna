@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Landmark } from 'lucide-react'
 import { money } from '../lib/listingTypes'
+import { Button } from './ui'
+import '../styles/pages/listing.css'
 
 // Recorded sales for the building's tax lot, from NYC public records only
 // (DOF Rolling Sales + ACRIS, through /api/recorded-sales). Shown on sale
@@ -9,16 +11,18 @@ import { money } from '../lib/listingTypes'
 export default function RecordedSales({ bbl, propertyType }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!bbl) return
     let cancelled = false
+    setError(false)
     fetch(`/api/recorded-sales?bbl=${encodeURIComponent(bbl)}`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
       .then(d => { if (!cancelled) setData(d) })
       .catch(err => { console.error('Recorded sales failed:', err); if (!cancelled) setError(true) })
     return () => { cancelled = true }
-  }, [bbl])
+  }, [bbl, attempt])
 
   if (!bbl) return null
 
@@ -33,39 +37,40 @@ export default function RecordedSales({ bbl, propertyType }) {
   }
   const asOf = data ? [data.dof_as_of, data.acris_as_of].filter(Boolean).sort().pop() : null
 
+  const day = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+
   return (
-    <div style={{ marginBottom: '20px' }}>
-      <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-        <Landmark size={15} color="var(--terracotta)" /> Recorded sales in this building
-      </p>
+    <div className="ld-block">
+      <h3 className="ld-h3"><Landmark size={15} aria-hidden="true" /> Recorded sales in this building</h3>
       {error ? (
-        <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>Public records could not be loaded right now.</p>
+        <div className="ld-retry" role="alert">
+          <p className="ld-muted">We could not load the city's sales records.</p>
+          <Button variant="text" size="sm" onClick={() => setAttempt(a => a + 1)}>Try again</Button>
+        </div>
       ) : !data ? (
-        <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>Checking NYC records…</p>
+        <div role="status" aria-label="Checking NYC records" className="ld-lines">
+          <div className="skeleton ld-line-sk" /><div className="skeleton ld-line-sk" /><div className="skeleton ld-line-sk" />
+        </div>
       ) : rows.length === 0 ? (
-        <p style={{ fontSize: '13px', color: 'var(--warm-gray)', margin: 0, lineHeight: 1.5 }}>
-          No recorded sales found for this lot in the city's records.
-        </p>
+        <p className="ld-muted">No recorded sales found for this lot in the city's records.</p>
       ) : (
-        <div style={{ border: '1px solid var(--sand-dark)', borderRadius: '10px', overflow: 'hidden' }}>
+        <ul className="ld-table">
           {rows.slice(0, 12).map((s, i) => (
-            <div key={`${s.source}-${s.date}-${s.price}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', padding: '9px 12px', fontSize: '13px', borderTop: i ? '1px solid var(--sand-dark)' : 'none' }}>
-              <span style={{ color: 'var(--charcoal-soft)' }}>
-                {s.date ? new Date(s.date + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : '—'}
-                {s.unit ? <span style={{ color: 'var(--warm-gray)' }}> · unit {s.unit}</span> : null}
+            <li key={`${s.source}-${s.date}-${s.price}-${i}`} className="ld-table-row">
+              <span className="ld-table-main">
+                {s.date ? day(s.date) : 'Date not recorded'}
+                {s.unit ? <span className="ld-table-sub"> · unit {s.unit}</span> : null}
               </span>
-              <span style={{ fontWeight: 600, flexShrink: 0 }}>{money(s.price)}</span>
-            </div>
+              <strong className="ld-table-end">{Number.isFinite(Number(s.price)) ? money(s.price) : 'Price not recorded'}</strong>
+            </li>
           ))}
           {rows.length > 12 && (
-            <div style={{ padding: '8px 12px', fontSize: '12px', color: 'var(--warm-gray)', borderTop: '1px solid var(--sand-dark)' }}>
-              Showing the 12 most recent of {rows.length}.
-            </div>
+            <li className="ld-table-row ld-table-note">Showing the 12 most recent of {rows.length}.</li>
           )}
-        </div>
+        </ul>
       )}
-      <p style={{ fontSize: '11px', color: 'var(--warm-gray)', margin: '8px 0 0', lineHeight: 1.5 }}>
-        Source: NYC Department of Finance (Rolling Sales and ACRIS), via NYC Open Data{asOf ? `, as of ${new Date(asOf + 'T00:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })}` : ''}.
+      <p className="ld-fine">
+        Source: NYC Department of Finance (Rolling Sales and ACRIS), via NYC Open Data{asOf ? `, as of ${day(asOf)}` : ''}.
         Whole-building transfers appear alongside unit sales.
         {propertyType === 'coop' ? ' Co-op sales are share transfers and often are not in these records, so a short or empty list here is normal for a co-op.' : ''}
       </p>

@@ -1,10 +1,17 @@
 import { useState } from 'react'
 import { Play, Box, LayoutTemplate } from 'lucide-react'
+import { Sheet } from './ui'
+import '../styles/pages/listing.css'
 
 // Floor plans (images), a video tour (YouTube/Vimeo) and a 3D tour
-// (Matterport) on the listing page. Nothing is hosted here: videos and 3D
-// tours are embedded from their links, and the embed loads only after a tap
-// so the page stays light.
+// (Matterport). Nothing is hosted here: videos and 3D tours are embedded
+// from their links.
+//
+// The listing page shows these as tabs in its full-screen gallery
+// (src/components/listing/detail/Gallery.jsx), which reuses embedUrl(),
+// mediaKinds() and EmbedFrame from this file. The default export is the
+// same media as a plain block for a page without a gallery: the embed there
+// loads only after a tap, so the page stays light.
 
 export function embedUrl(kind, url) {
   if (!url) return null
@@ -34,56 +41,56 @@ export function embedUrl(kind, url) {
   return null
 }
 
-function Embed({ kind, url, label, icon: Icon }) {
-  const [open, setOpen] = useState(false)
+// What a listing has besides photos: { plans: [url], video: bool, tour: bool }.
+export function mediaKinds({ floorPlans, videoUrl, tour3dUrl } = {}) {
+  const plans = Array.isArray(floorPlans) ? floorPlans.filter(p => typeof p === 'string' && p.trim()) : []
+  return { plans, video: Boolean(embedUrl('video', videoUrl)), tour: Boolean(embedUrl('tour', tour3dUrl)) }
+}
+
+// The player itself, in a 16:9 box. Renders nothing for a link Cuna does
+// not embed.
+export function EmbedFrame({ kind, url, label }) {
   const src = embedUrl(kind, url)
   if (!src) return null
   return (
-    <div style={{ marginBottom: '12px' }}>
-      {open ? (
-        <div style={{ position: 'relative', paddingTop: '56.25%', borderRadius: '12px', overflow: 'hidden', background: 'var(--charcoal)' }}>
-          <iframe
-            src={src}
-            title={label}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; xr-spatial-tracking; fullscreen"
-            allowFullScreen
-            loading="lazy"
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
-          />
-        </div>
-      ) : (
-        <button type="button" onClick={() => setOpen(true)} style={{
-          width: '100%', padding: '14px 16px', borderRadius: '12px', border: '1px solid var(--sand-dark)',
-          background: 'var(--sand)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px',
-          fontSize: '14px', fontWeight: 600, color: 'var(--charcoal)', textAlign: 'left',
-        }}>
-          <span style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--terracotta)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Icon size={16} />
-          </span>
-          <span>{label}<span style={{ display: 'block', fontSize: '12px', fontWeight: 400, color: 'var(--warm-gray)' }}>Tap to load (opens the player on this page)</span></span>
-        </button>
-      )}
+    <div className="ld-embed">
+      <iframe
+        src={src}
+        title={label}
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; xr-spatial-tracking; fullscreen"
+        allowFullScreen
+        loading="lazy"
+      />
     </div>
   )
 }
 
+function Embed({ kind, url, label, icon: Icon }) {
+  const [open, setOpen] = useState(false)
+  if (!embedUrl(kind, url)) return null
+  if (open) return <EmbedFrame kind={kind} url={url} label={label} />
+  return (
+    <button type="button" className="ld-embed-load" onClick={() => setOpen(true)}>
+      <span className="ld-embed-icon" aria-hidden="true"><Icon size={16} /></span>
+      <span>{label}<span className="ld-embed-hint">Tap to load the player on this page</span></span>
+    </button>
+  )
+}
+
 export default function ListingMedia({ floorPlans = [], videoUrl, tour3dUrl }) {
-  const plans = Array.isArray(floorPlans) ? floorPlans.filter(Boolean) : []
+  const { plans, video, tour } = mediaKinds({ floorPlans, videoUrl, tour3dUrl })
   const [plan, setPlan] = useState(null)
-  if (!plans.length && !embedUrl('video', videoUrl) && !embedUrl('tour', tour3dUrl)) return null
+  if (!plans.length && !video && !tour) return null
 
   return (
-    <div style={{ marginBottom: '20px' }}>
+    <div className="ld-block ld-media">
       {plans.length > 0 && (
-        <div style={{ marginBottom: '14px' }}>
-          <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <LayoutTemplate size={15} color="var(--terracotta)" /> Floor plan{plans.length > 1 ? 's' : ''}
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: plans.length > 1 ? 'repeat(2, 1fr)' : '1fr', gap: '8px' }}>
+        <div>
+          <h3 className="ld-h3"><LayoutTemplate size={15} aria-hidden="true" /> Floor plan{plans.length > 1 ? 's' : ''}</h3>
+          <div className={'ld-plans' + (plans.length > 1 ? ' is-two' : '')}>
             {plans.map((url, i) => (
-              <button key={url} type="button" onClick={() => setPlan(url)} aria-label={`Open floor plan ${i + 1}`}
-                style={{ padding: 0, border: '1px solid var(--sand-dark)', borderRadius: '10px', overflow: 'hidden', background: 'var(--white)', cursor: 'zoom-in' }}>
-                <img src={url} alt={`Floor plan ${i + 1}`} loading="lazy" style={{ width: '100%', aspectRatio: '4/3', objectFit: 'contain', display: 'block', background: 'var(--white)' }} />
+              <button key={url} type="button" className="ld-plan" onClick={() => setPlan(url)} aria-label={`Open floor plan ${i + 1}`}>
+                <img src={url} alt={`Floor plan ${i + 1}`} loading="lazy" />
               </button>
             ))}
           </div>
@@ -92,14 +99,9 @@ export default function ListingMedia({ floorPlans = [], videoUrl, tour3dUrl }) {
       <Embed kind="video" url={videoUrl} label="Video tour" icon={Play} />
       <Embed kind="tour" url={tour3dUrl} label="3D walkthrough" icon={Box} />
 
-      {plan && (
-        <div onClick={() => setPlan(null)} role="dialog" aria-label="Floor plan" style={{
-          position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(44,36,32,0.92)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', cursor: 'zoom-out',
-        }}>
-          <img src={plan} alt="Floor plan" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', background: 'white', borderRadius: '8px' }} />
-        </div>
-      )}
+      <Sheet open={Boolean(plan)} onClose={() => setPlan(null)} title="Floor plan" size="lg">
+        {plan && <img className="ld-plan-full" src={plan} alt="Floor plan" />}
+      </Sheet>
     </div>
   )
 }

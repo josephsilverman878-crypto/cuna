@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { aiFeature } from '../lib/ai'
+import '../styles/pages/listing.css'
 
 // The stored write-up on a neighborhood page (AI phase 3). Written once by
 // Cuna's assistant when an admin asks for it, kept in the database, and
@@ -24,17 +25,17 @@ export default function NeighborhoodWriteup({ slug }) {
   if (!on || !w) return null
   const date = w.generated_at ? new Date(w.generated_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }) : null
   return (
-    <section className="card" style={{ padding: '18px 20px' }}>
+    <section className="card card-pad-sm ld-writeup">
       {w.body.split(/\n{2,}/).map((para, i) => (
-        <p key={i} style={{ fontSize: '14px', lineHeight: 1.65, margin: i === 0 ? 0 : '10px 0 0' }}>{para}</p>
+        <p key={i} className="ld-writeup-para">{para}</p>
       ))}
-      <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '12px 0 0' }}>
-        {w.label || "Written by Cuna's AI from public data"}{date ? `, ${date}` : ''}.
+      <p className="ld-fine">
+        {w.label || 'Written by Cuna from public data'}{date ? `, ${date}` : ''}.
       </p>
       {w.sources?.length > 0 && (
-        <details style={{ marginTop: '6px' }}>
-          <summary style={{ fontSize: '12px', color: 'var(--terracotta)', cursor: 'pointer' }}>Sources</summary>
-          <ul style={{ margin: '6px 0 0', paddingLeft: '18px', fontSize: '11px', color: 'var(--warm-gray)', lineHeight: 1.5 }}>
+        <details className="ld-writeup-sources">
+          <summary>Sources</summary>
+          <ul>
             {w.sources.map((s, i) => (
               <li key={i}>{s.label}: {s.source}, {s.as_of}. Area: {s.boundary}.</li>
             ))}
