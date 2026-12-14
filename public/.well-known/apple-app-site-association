@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["TEAMID.com.hellocuna.app"],
+        "components": [
+          { "/": "/api/*", "exclude": true, "comment": "Signed email links (unsubscribe, still-available Yes and No) keep opening in the browser." },
+          { "/": "/*", "comment": "Every other hellocuna.com page opens in the Cuna app when it is installed." }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["TEAMID.com.hellocuna.app"]
+  }
+}
