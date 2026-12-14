@@ -1,13 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { ArrowUp, Square, RotateCcw, X, MapPin } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ArrowUp, Square, RotateCcw, X, MapPin, Search, LogIn, Camera, Receipt, Wallet, ListChecks, PenLine, CalendarCheck,
+  PawPrint, TrainFront, KeyRound, Compass, Map as MapIcon, ClipboardPaste,
+} from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
-import { CHAT_LABEL, CHAT_DISCLAIMER, MAX_INPUT, STARTERS, POSTER_NOTES_STARTER } from '../../lib/chat'
+import { CHAT_SMALL_PRINT, CHAT_FULL_PRINT, CHAT_WAITING, CHAT_RESTING, MAX_INPUT, STARTERS, POSTER_NOTES_STARTER } from '../../lib/chat'
+import { Button, Card, IconButton, Sheet } from '../ui'
 import UsageRing, { useUsage } from './UsageRing'
-import ChatCard, { CopyButton, Sources } from './ChatCards'
+import ChatCard, { CopyButton, Sources, useSignIn } from './ChatCards'
 
 // Ask Cuna: the conversation itself. Used full-page (home, feed, the guide
 // page) and inside the floating side panel; both show the same chat.
+//
+// The person's words sit in a tinted bubble on the right; Cuna answers in
+// plain text on the left, beside its mark. Styles: src/styles/chat.css.
 
 // A small, safe renderer for the assistant's text: paragraphs, "-" and
 // numbered lists, **bold**, and https links. Everything else is plain text;
@@ -53,15 +60,57 @@ function Mark() {
   return <div className="ck-mark" aria-hidden="true">c</div>
 }
 
-function Answer({ m, last, busy, onRetry, onCard }) {
+// The picture on a starter card, chosen from its words (the starters are
+// plain sentences in src/lib/chat.js, and a page can pass its own).
+const STARTER_ICONS = [
+  [/notes/i, ClipboardPaste],
+  [/photo/i, Camera],
+  [/disclose|fees?\b/i, Receipt],
+  [/check one/i, ListChecks],
+  [/draft|description/i, PenLine],
+  [/tour/i, CalendarCheck],
+  [/\b(pets?|cats?|dogs?)\b/i, PawPrint],
+  [/new to new york/i, Compass],
+  [/neighborhoods?|compare/i, MapIcon],
+  [/subway|train|station|near the\b/i, TrainFront],
+  [/for sale|\bbuy\b|co-op/i, KeyRound],
+  [/cost|rent for|budget/i, Wallet],
+]
+function starterIcon(text) {
+  for (const [re, Icon] of STARTER_ICONS) if (re.test(text)) return Icon
+  return Search
+}
+
+function Dots() {
+  return <span className="ck-dots" aria-hidden="true"><i /><i /><i /></span>
+}
+
+// What to do when today's allowance is used up or Ask Cuna is paused.
+function NextSteps({ onSignIn }) {
+  const { signedIn, role, closePanel } = useChat()
+  if (signedIn && role === 'poster') return null
+  return (
+    <div className="ck-actions">
+      {!signedIn && <Button variant="secondary" size="sm" icon={LogIn} onClick={onSignIn}>Sign in for more</Button>}
+      {role !== 'poster' && <Link className="btn-text btn-sm" to="/feed" onClick={closePanel}>Browse homes</Link>}
+    </div>
+  )
+}
+
+function Answer({ m, last, busy, status, onRetry, onCard, onSignIn }) {
   const hasText = m.content.trim().length > 0
   if (m.error) {
+    const limit = m.notice === 'limit'
     return (
       <div className="ck-msg ck-assistant">
         <Mark />
         <div className="ck-body">
-          <div className={'ck-notice' + (m.notice === 'limit' ? ' ck-notice-limit' : '')} role="status">{m.content}</div>
-          {m.notice !== 'limit' && last && <div className="ck-tools"><button type="button" className="ck-icon-btn" onClick={onRetry} aria-label="Try again" title="Try again"><RotateCcw size={15} /></button></div>}
+          <div className={'ck-notice' + (limit ? ' ck-notice-limit' : '')} role="status">
+            <p>{m.content}</p>
+            {limit ? <NextSteps onSignIn={onSignIn} /> : last && (
+              <div className="ck-actions"><Button variant="secondary" size="sm" icon={RotateCcw} onClick={onRetry}>Try again</Button></div>
+            )}
+          </div>
         </div>
       </div>
     )
@@ -70,14 +119,16 @@ function Answer({ m, last, busy, onRetry, onCard }) {
     <div className="ck-msg ck-assistant">
       <Mark />
       <div className="ck-body">
+        <span className="sr-only">Cuna: </span>
         {hasText && <div className="ck-text"><Markdown text={m.content} />{m.streaming && <span className="ck-caret" aria-hidden="true" />}</div>}
         {m.cards.map((card, i) => <div key={i} className="ck-card-slot"><ChatCard card={card} onChange={(patch) => onCard(m.id, i, patch)} /></div>)}
+        {status && <div className="ck-status" role="status"><Dots />{status}</div>}
         {!m.streaming && <Sources items={m.sources} />}
-        {m.stopped && <div className="ck-fine">Stopped.</div>}
+        {m.stopped && <div className="ck-fine ck-after">Stopped. Ask again whenever you like.</div>}
         {!m.streaming && !m.local && hasText && (
           <div className="ck-tools">
             <CopyButton text={m.content} label="Copy the answer" />
-            {last && !busy && <button type="button" className="ck-icon-btn" onClick={onRetry} aria-label="Ask again" title="Ask again"><RotateCcw size={15} /></button>}
+            {last && !busy && <IconButton size="sm" label="Ask again" icon={RotateCcw} onClick={onRetry} />}
           </div>
         )}
       </div>
@@ -85,15 +136,30 @@ function Answer({ m, last, busy, onRetry, onCard }) {
   )
 }
 
+// A saved chat is opening: the shape of a conversation, not a bare spinner.
+function ThreadSkeleton() {
+  return (
+    <div className="ck-sk" role="status">
+      <span className="sr-only">Opening your chat</span>
+      <div className="skeleton ck-sk-bubble" />
+      <div className="ck-sk-lines"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></div>
+      <div className="skeleton ck-sk-bubble ck-sk-short" />
+      <div className="ck-sk-lines"><i className="skeleton" /><i className="skeleton" /></div>
+    </div>
+  )
+}
+
 export default function ChatView({ variant = 'page', starters, greeting, sub, focusOnMount = false }) {
   const chat = useChat()
-  const navigate = useNavigate()
-  const location = useLocation()
+  const signIn = useSignIn()
   const { messages, busy, statusLine, draft, setDraft, send, stop, retry, markCard, listing, role, signedIn, loadingChat, saving } = chat
   const [useListing, setUseListing] = useState(true)
+  const [about, setAbout] = useState(false)
   const scroller = useRef(null)
   const input = useRef(null)
   const pinned = useRef(true)
+  const seenLocal = useRef(null)
+  const inputId = useId()
 
   const usage = useUsage()
   const usedUp = Boolean(usage?.usedUp)
@@ -102,8 +168,11 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
   useEffect(() => { setUseListing(true) }, [listing?.id])
 
   // Stay at the bottom while an answer streams, unless the person scrolled up.
+  // A card the person just asked for (Save, Request a tour) is always shown.
   useLayoutEffect(() => {
     const el = scroller.current
+    const newest = messages[messages.length - 1]
+    if (newest?.local && newest.id !== seenLocal.current) { seenLocal.current = newest.id; pinned.current = true }
     if (el && pinned.current) el.scrollTop = el.scrollHeight
   }, [messages, statusLine])
   function onScroll() {
@@ -111,6 +180,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
     pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
   }
 
+  // The box grows with what is typed, up to a few lines, then scrolls.
   useLayoutEffect(() => {
     const el = input.current
     if (!el) return
@@ -142,37 +212,62 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
       ? 'Paste your notes and Cuna fills the listing form, drafts a description, checks a listing, or answers a posting question.'
       : 'Tell Cuna what you are looking for. It suggests neighborhoods, finds homes on Cuna, and looks on the web when Cuna has no match.')
   const empty = messages.length === 0 && !loadingChat
-  const lastId = messages[messages.length - 1]?.id
-  const waiting = busy && messages[messages.length - 1]?.streaming && !messages[messages.length - 1].content
+  // A card the person closed leaves nothing behind.
+  const shown = messages.filter(m => !(m.local && m.cards.length > 0 && m.cards.every(c => c.dismissed)))
+  const newest = messages[messages.length - 1]
+  const lastId = newest?.id
+  const working = busy && newest?.role === 'assistant' && newest.streaming
+  const status = working ? (statusLine || (!newest.content && newest.cards.length === 0 ? CHAT_WAITING : '')) : ''
+  const Hello = variant === 'panel' ? 'h2' : 'h1'
 
   const composer = (
     <form className="ck-composer" onSubmit={submit}>
+      {usedUp && (
+        <div className="ck-notice ck-notice-limit ck-rest" role="status">
+          <p>{CHAT_RESTING} {role === 'poster' ? 'Everything else on Cuna still works.' : 'You can still browse, save homes and request tours.'}</p>
+          <NextSteps onSignIn={signIn} />
+        </div>
+      )}
       {context && (
         <div className="ck-context">
-          <MapPin size={13} aria-hidden="true" /><span className="ck-clip">About {context.address}</span>
-          <button type="button" onClick={() => setUseListing(false)} aria-label="Stop asking about this listing"><X size={13} /></button>
+          <MapPin size={14} aria-hidden="true" /><span className="ck-clip">About {context.address}</span>
+          <button type="button" className="ck-context-x" onClick={() => setUseListing(false)} aria-label="Stop asking about this home" title="Stop asking about this home"><X size={14} aria-hidden="true" /></button>
         </div>
       )}
       <div className="ck-input">
+        <label className="sr-only" htmlFor={inputId}>Message Cuna</label>
         <textarea
-          ref={input} rows={1} value={draft} maxLength={MAX_INPUT}
+          id={inputId} ref={input} rows={1} value={draft} maxLength={MAX_INPUT}
           onChange={e => setDraft(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }}
           placeholder={context ? 'Ask about this home' : role === 'poster' ? 'Ask, or paste your notes' : 'What are you looking for?'}
-          aria-label="Message Cuna"
+          aria-describedby={inputId + '-print'}
         />
         {busy ? (
-          <button type="button" className="ck-send ck-stop" onClick={stop} aria-label="Stop the answer" title="Stop"><Square size={14} fill="currentColor" /></button>
+          <IconButton label="Stop the answer" className="ck-send ck-stop" onClick={stop}><Square size={14} fill="currentColor" aria-hidden="true" /></IconButton>
         ) : (
-          <button type="submit" className="ck-send" disabled={!draft.trim() || usedUp} aria-label="Send" title={usedUp ? "Today's AI is used up" : 'Send'}><ArrowUp size={18} /></button>
+          <IconButton type="submit" label={usedUp ? 'Send (resting until midnight)' : 'Send'} icon={ArrowUp} className="ck-send" disabled={!draft.trim() || usedUp} />
         )}
       </div>
       <div className="ck-under">
-        <p className="ck-legal"><strong>{CHAT_DISCLAIMER}</strong></p>
+        <p className="ck-legal" id={inputId + '-print'}>{CHAT_SMALL_PRINT}</p>
+        <Button variant="text" size="sm" className="ck-legal-more" aria-haspopup="dialog" aria-label="More about Cuna's answers" onClick={() => setAbout(true)}>More</Button>
         <UsageRing usage={usage} />
       </div>
-      <p className="ck-legal ck-legal-wide">{CHAT_LABEL}</p>
     </form>
+  )
+
+  // The full wording behind the one line of small print.
+  const aboutSheet = (
+    <Sheet
+      open={about} onClose={() => setAbout(false)} title="About Cuna's answers" size="sm"
+      footer={<Button onClick={() => setAbout(false)}>Got it</Button>}
+    >
+      <div className="ck-about">
+        {CHAT_FULL_PRINT.map(line => <p key={line}>{line}</p>)}
+        <p>Nothing is saved, sent or booked until you confirm it yourself.</p>
+      </div>
+    </Sheet>
   )
 
   if (empty) {
@@ -180,15 +275,29 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
       <div className={`ck-view ck-${variant} ck-empty`}>
         <div className="ck-empty-inner">
           <div className="ck-eyebrow">Ask Cuna</div>
-          <h1 className="ck-hello">{hello}</h1>
+          <Hello className="ck-hello">{hello}</Hello>
           <p className="ck-hello-sub">{helloSub}</p>
           {composer}
-          <div className="ck-starters" aria-label="Things to ask">
-            {list.map(s => (
-              <button key={s} type="button" className="ck-starter" onClick={() => pick(s)}>{s.replace(/:\n$/, '…')}</button>
-            ))}
-          </div>
+          <h2 className="ck-prompts-label" id={inputId + '-try'}>Try asking</h2>
+          <ul className="ck-prompts" aria-labelledby={inputId + '-try'}>
+            {list.map(s => {
+              const Icon = starterIcon(s)
+              return (
+                <li key={s}>
+                  <Card as="button" variant="outline" padding="sm" interactive className="ck-prompt" onClick={() => pick(s)}>
+                    <span className="ck-prompt-icon" aria-hidden="true"><Icon size={18} /></span>
+                    <span className="ck-prompt-text">{s.replace(/:\n$/, '…')}</span>
+                  </Card>
+                </li>
+              )
+            })}
+          </ul>
+          {/* SLOT: the grouped example prompts (Phase 3.3) and the
+              "What can Cuna do?" link (Phase 3.2: ROUTES.whatCunaDoes, once
+              WHAT_CUNA_DOES_READY is true in src/lib/nav.js) go here, under
+              the starter cards. Nothing is rendered until then. */}
         </div>
+        {aboutSheet}
       </div>
     )
   }
@@ -196,27 +305,26 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
   return (
     <div className={`ck-view ck-${variant}`}>
       <div className="ck-scroll" ref={scroller} onScroll={onScroll}>
-        <div className="ck-thread" aria-live="polite">
-          {loadingChat && <div className="center" style={{ padding: '40px 0' }}><div className="spinner" /></div>}
-          {messages.map(m => m.role === 'user' ? (
-            <div key={m.id} className="ck-msg ck-user"><div className="ck-bubble">{m.content}</div></div>
+        <div className="ck-thread" aria-live="polite" aria-busy={busy ? 'true' : undefined}>
+          {loadingChat ? <ThreadSkeleton /> : shown.map(m => m.role === 'user' ? (
+            <div key={m.id} className="ck-msg ck-user"><div className="ck-bubble"><span className="sr-only">You: </span>{m.content}</div></div>
           ) : (
-            <Answer key={m.id} m={m} last={m.id === lastId} busy={busy} onRetry={() => retry({ listingId: context?.id })} onCard={markCard} />
+            <Answer
+              key={m.id} m={m} last={m.id === lastId} busy={busy} status={m.id === lastId ? status : ''}
+              onRetry={() => retry({ listingId: context?.id })} onCard={markCard} onSignIn={signIn}
+            />
           ))}
-          {waiting && (
-            <div className="ck-status" role="status"><span className="ck-dots" aria-hidden="true"><i /><i /><i /></span>{statusLine || 'Cuna running command'}</div>
-          )}
-          {busy && !waiting && statusLine && <div className="ck-status" role="status"><span className="ck-dots" aria-hidden="true"><i /><i /><i /></span>{statusLine}</div>}
-          {!signedIn && !busy && messages.length >= 2 && (
+          {!loadingChat && !signedIn && !busy && messages.length >= 2 && (
             <div className="ck-save-hint">
-              This chat is kept in this browser tab only.{' '}
-              <button type="button" onClick={() => navigate('/login?next=' + encodeURIComponent(location.pathname + location.search))}>Sign in to save this chat</button>
+              <span>This chat is kept in this browser tab only.</span>
+              <Button variant="text" size="sm" icon={LogIn} onClick={signIn}>Sign in to save this chat</Button>
             </div>
           )}
-          {signedIn && saving === 'off' && messages.length >= 2 && !busy && <div className="ck-save-hint">Saved chats are not switched on yet, so this chat is not kept.</div>}
+          {!loadingChat && signedIn && saving === 'off' && messages.length >= 2 && !busy && <div className="ck-save-hint"><span>Saved chats are not switched on yet, so this chat is not kept.</span></div>}
         </div>
       </div>
       <div className="ck-dock">{composer}</div>
+      {aboutSheet}
     </div>
   )
 }
