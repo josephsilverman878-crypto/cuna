@@ -289,9 +289,64 @@ One conversation per renter per listing; only a renter can start one.
   not the person that address belongs to, the conversation is blocked or its
   listing is no longer active or in contract. Attachments are dropped and the
   thread gets ATTACHMENT_LINE.
-- Messaging agents of listings found on the web is a design only:
-  docs/messaging-web-listings.md. Not built.
+- Messaging agents of listings found on the web is the next section.
 - Tests: `npm run test:growth`.
+
+## Messaging agents of homes found on the web (behind OUTSIDE_MESSAGING_ENABLED / VITE_OUTSIDE_MESSAGING_ENABLED)
+A renter finds a home on another site through Ask Cuna, taps "Message
+agent" on the web link card, and Cuna emails the agent named there. That
+agent never signed up for Cuna, so every rule here is strict on purpose.
+Design and status: docs/messaging-web-listings.md.
+
+- Off unless outsideOn() (api/_outside.js): the flag AND messaging, replies
+  by email, RESEND_WEBHOOK_SECRET, the chat, web search and the service-role
+  key. Without replies by email it stays off. Don't loosen that.
+- No new route file (Vercel Hobby allows 12; a test counts them). The lookup
+  is POST /api/chat { action: 'agent_contact' }; sending, follow-ups and the
+  stop link are on /api/messages; replies, bounces and complaints come in at
+  /api/inbound-email.
+- Tables (57-outside-messaging.sql): outside_agents, outside_do_not_contact,
+  outside_conversations, outside_messages, outside_sends, outside_state.
+  Separate from stage 1 on purpose; don't merge them into conversations.
+  The browser has SELECT on its own outside_conversations and
+  outside_messages only. Everything else is service-role only.
+- Finding an address is api/_chat-contact.js: web search results only, never
+  a page fetch, never a listing portal (LISTING_PORTALS), never a pattern.
+  verifyContact() keeps an address only if it is verbatim in a cited passage
+  of a page that names the agent. Don't loosen it to raise the hit rate.
+  ai_usage logs feature 'agent_contact' with counts and cost only.
+- Nothing is sent until the renter taps Send on the confirmation card
+  (src/components/chat/AgentContact.jsx). The server sends only for a contact
+  it verified itself (the signed proof) on a card it made (the card token).
+- Limits live in the database: outside_begin_send() (one first message per
+  renter per agent per listing link, 5 a day per renter, OUTSIDE_DAILY_CAP
+  site-wide, 3 a week to an agent who has not answered) and
+  outside_send_message() (no second message until the agent replies).
+- Do not contact is permanent: an address or a whole domain, stored as a
+  hash. The link in every email is answered in api/messages.js BEFORE any
+  flag is read, so it works with everything off. Never move that check.
+- A bounced address is never emailed again. The feature pauses itself above
+  4% bounces or 0.08% complaints over the last 100 sends (20 sends minimum),
+  or at 3 complaints. Only an admin clears the pause, in /admin
+  (admin_outside_resume). Don't add an automatic resume.
+- The email is renderOutsideLeadEmail() in api/_outside.js, built from the
+  saved message read back with the service role. The renter's address is
+  never in it; the agent's address is never shown in the inbox or in an
+  email to the renter. Every value goes through esc().
+- Nothing from another site is stored beyond the listing's link and short
+  labels (beds, area, site name). No description, no photo, no price.
+- Later emails reuse stage 1 batching through the compose/addressFor hooks
+  of queueNotification(). The agent sits in the "poster" seat as
+  'agent:<id>' (batchStore() in api/_outside-store.js).
+- Outside Production mail goes only to INQUIRY_TEST_RECIPIENT.
+  OUTSIDE_DRY_RUN_TO does the same in Production. Dry runs count toward no
+  limit and no rate.
+- /admin shows counts and the pause only (admin_outside_stats). No agent
+  name, no address, no message text. Don't add one that does.
+- Client code: src/lib/outside.js, src/components/chat/AgentContact.jsx,
+  src/components/OutsideThread.jsx, src/components/AdminOutside.jsx.
+- Policy text to merge with it: docs/outside-messaging-policy.md.
+- Tests: `npm run test:outside`.
 
 ## Phone verification and contact sharing (behind PHONE_VERIFY_ENABLED / VITE_PHONE_VERIFY_ENABLED)
 A phone number is optional and private. Email and password stay the login.
