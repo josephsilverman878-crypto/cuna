@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { REPORT_REASONS, fileReport } from '../lib/reports'
 import { Button, Field, IconBadge, Sheet } from './ui'
@@ -16,6 +16,10 @@ export default function ReportListing({ listing, userId, onClose, onDone }) {
   const [done, setDone] = useState(false)
   const [reasonError, setReasonError] = useState(false)
   const [error, setError] = useState(null)
+  // The form and the thank-you share one sheet, so the sheet does not move
+  // focus by itself when one replaces the other. Put it on "Done".
+  const doneRef = useRef(null)
+  useEffect(() => { if (done) doneRef.current?.focus() }, [done])
 
   async function submit() {
     setError(null)
@@ -25,8 +29,14 @@ export default function ReportListing({ listing, userId, onClose, onDone }) {
     setBusy(false)
     if (error) {
       console.error('Report failed:', error)
-      const why = String(error.message || 'The report could not be sent').replace(/[.\s]+$/, '')
-      setError(why + '. Nothing was sent.')
+      const why = String(error.message || '').replace(/[.\s]+$/, '')
+      // A dropped connection or a technical message gets a plain sentence;
+      // the database's own limit messages are already plain.
+      setError(/failed to fetch|networkerror|load failed|network request failed/i.test(why)
+        ? 'We could not reach Cuna. Check your connection and try again. Nothing was sent.'
+        : !why || /violates|row-level|jwt|permission denied|relation|column|syntax|typeerror|pgrst|constraint/i.test(why)
+          ? 'The report could not be sent. Nothing was sent, so you can try again.'
+          : why + '. Nothing was sent.')
       return
     }
     setDone(true)
@@ -37,7 +47,7 @@ export default function ReportListing({ listing, userId, onClose, onDone }) {
     return (
       <Sheet
         open onClose={onClose} title="Report sent" hideTitle size="sm"
-        footer={<Button data-autofocus onClick={onClose}>Done</Button>}
+        footer={<Button ref={doneRef} data-autofocus onClick={onClose}>Done</Button>}
       >
         <div className="ct-done" role="status">
           <IconBadge icon={CheckCircle2} tone="good" />
@@ -63,7 +73,7 @@ export default function ReportListing({ listing, userId, onClose, onDone }) {
           )}
           <div className="ct-foot-row">
             <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
-            <Button loading={busy} onClick={submit}>{busy ? 'Sending…' : error ? 'Try again' : 'Send report'}</Button>
+            <Button loading={busy} onClick={submit}>{busy ? 'Sending…' : error && !/already|tomorrow|later/i.test(error) ? 'Try again' : 'Send report'}</Button>
           </div>
         </div>
       )}

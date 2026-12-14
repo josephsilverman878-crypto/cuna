@@ -33,6 +33,8 @@
 .ct-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .ct-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; border: 0; margin: 0; padding: 0; }
 .ct-group-label { padding: 0; font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+/* A legend is not a flex item, so the group's gap does not reach it. */
+legend.ct-group-label { margin-bottom: var(--space-2); }
 .ct-textarea { resize: vertical; width: 100%; }
 .ct-fine { margin: 0; font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted); }
 

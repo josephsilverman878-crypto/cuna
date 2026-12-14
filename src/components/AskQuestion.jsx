@@ -1,9 +1,25 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { AlertCircle, Check, CheckCircle2, EyeOff, Mail, MessageCircle } from 'lucide-react'
 import { Button, Field, IconBadge, Sheet } from './ui'
 import '../styles/pages/contact.css'
+
+// A failure before anything was saved, in plain words. The database's own
+// limit messages are already plain ("Too many requests in the last hour.
+// Please try again later.") and are shown as they are; a dropped connection
+// or a technical database message gets a plain sentence instead. `retry`
+// says whether pressing the button again right away can help.
+function plainError(err, what) {
+  const raw = String(err?.message || '').replace(/[.\s]+$/, '')
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) {
+    return { text: 'We could not reach Cuna. Check your connection and try again. Nothing was sent.', retry: true }
+  }
+  if (!raw || /violates|row-level|jwt|permission denied|relation|column|syntax|typeerror|pgrst|constraint|could not save/i.test(raw)) {
+    return { text: `${what} could not be sent. Nothing was sent, so you can try again.`, retry: true }
+  }
+  return { text: raw + '. Nothing was sent.', retry: !/later|wait/i.test(raw) }
+}
 
 // "Ask a question" -- the email twin of RequestTour, for any listing status.
 // Stored as an inquiry with kind = 'question' (same table, same RLS). The row
@@ -20,6 +36,10 @@ export default function AskQuestion({ listing, onClose }) {
   const [sent, setSent] = useState(false)
   const [fieldError, setFieldError] = useState(null)
   const [error, setError] = useState(null)
+  // The form and the sent screen share one sheet, so the sheet does not move
+  // focus by itself when one replaces the other. Put it on "Done".
+  const doneRef = useRef(null)
+  useEffect(() => { if (sent) doneRef.current?.focus() }, [sent])
 
   async function submit() {
     setError(null)
@@ -69,8 +89,7 @@ export default function AskQuestion({ listing, onClose }) {
       if (saved) setSent('saved')
       else {
         // Nothing was saved and no email left, so sending again is safe.
-        const why = String(err.message || 'Your question could not be sent').replace(/[.\s]+$/, '')
-        setError({ text: why + '. Nothing was sent, so you can try again.', retry: true })
+        setError(plainError(err, 'Your question'))
       }
     } finally {
       setSending(false)
@@ -87,7 +106,7 @@ export default function AskQuestion({ listing, onClose }) {
         open onClose={onClose} title={emailed ? 'Question sent' : 'Question saved'} hideTitle
         footer={(
           <div className="ct-foot">
-            <div className="ct-foot-row"><Button data-autofocus onClick={onClose}>Done</Button></div>
+            <div className="ct-foot-row"><Button ref={doneRef} data-autofocus onClick={onClose}>Done</Button></div>
           </div>
         )}
       >

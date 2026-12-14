@@ -17,6 +17,22 @@ const TOUR_TYPES = [
   { value: 'video', label: 'Video chat' },
 ]
 
+// A failure before anything was saved, in plain words. The database's own
+// limit messages are already plain ("Too many requests in the last hour.
+// Please try again later.") and are shown as they are; a dropped connection
+// or a technical database message gets a plain sentence instead. `retry`
+// says whether pressing the button again right away can help.
+function plainError(err, what) {
+  const raw = String(err?.message || '').replace(/[.\s]+$/, '')
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) {
+    return { text: 'We could not reach Cuna. Check your connection and try again. Nothing was sent.', retry: true }
+  }
+  if (!raw || /violates|row-level|jwt|permission denied|relation|column|syntax|typeerror|pgrst|constraint|could not save/i.test(raw)) {
+    return { text: `${what} could not be sent. Nothing was sent, so you can try again.`, retry: true }
+  }
+  return { text: raw + '. Nothing was sent.', retry: !/later|wait/i.test(raw) }
+}
+
 // How a chosen time reads on its chip (the same wording the agent gets).
 function timeLabel(t) {
   return new Date(t).toLocaleString('en-US', {
@@ -48,8 +64,14 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   // as an empty value (see updateDraft).
   const [draftBad, setDraftBad] = useState(false)
   const draftRef = useRef(null)
+  const chipsRef = useRef(null)
+  // Set when a time is added or removed, so focus follows (see the effect).
+  const refocus = useRef(false)
+  // False once the form is gone. In Ask Cuna the card closes this form as
+  // soon as the row is saved (onSent), before the email has finished.
+  const mounted = useRef(true)
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const times = [...chosen, ...(draft && !chosen.includes(draft) ? [draft] : [])].slice(0, MAX_TIMES)
-  const timeErrors = [draftBad]
   const [message, setMessage] = useState(() => String(initialMessage || '').slice(0, 500))
   const [renterProfile, setRenterProfile] = useState(null)
   const [loadingProfile, setLoadingProfile] = useState(true)
@@ -139,7 +161,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   // follow the four switches in the profile; show_pets covers both the yes/no
   // and the details. `why` says, in a few words, why a row stays private.
   const rp = renterProfile
-  const off = rp ? 'Switched off in your profile' : 'Not set up in your profile'
+  const off = rp ? 'Switched off in your profile' : profileError ? 'Your settings did not load' : 'Not set up in your profile'
   let moveInText = null
   // A date-only string through new Date() is read as UTC midnight and shows
   // the previous day in New York; build the date from its parts instead.
@@ -185,18 +207,33 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     if (!draft || draftBad || chosen.length >= MAX_TIMES) return
     if (!chosen.includes(draft)) setChosen(prev => [...prev, draft])
     setDraft('')
-    draftRef.current?.focus()
+    refocus.current = true
   }
 
   function removeTime(t) {
+    refocus.current = true
     setChosen(prev => prev.filter(x => x !== t))
   }
+
+  // Adding the third time takes the picker away, and removing a time takes
+  // away the button that was pressed. Either way the keyboard would be left
+  // on nothing, so move it: to the picker when there is one, otherwise to
+  // the last chosen time.
+  useEffect(() => {
+    if (!refocus.current) return
+    refocus.current = false
+    if (draftRef.current) draftRef.current.focus()
+    else {
+      const xs = chipsRef.current?.querySelectorAll('.chip-x')
+      xs?.[xs.length - 1]?.focus()
+    }
+  }, [chosen])
 
   async function submit() {
     setError(null)
     // Refuse to send rather than quietly dropping a half-entered time and
     // telling the agent no times were offered. The message shows on the field.
-    if (timeErrors.some(Boolean)) {
+    if (draftBad) {
       draftRef.current?.focus()
       return
     }
@@ -281,15 +318,16 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
       if (!resp.ok) throw new Error('Your request was saved for the agent, but the email could not be sent')
 
       setSent('sent')
-      // The first tour request ever gets one small celebration.
-      if (markFirst(user.id, 'first_tour')) setParty(true)
+      // The first tour request ever gets one small celebration. Only while
+      // this form is still on screen: marking it after the form has closed
+      // would use up the one celebration with nothing shown.
+      if (mounted.current && markFirst(user.id, 'first_tour')) setParty(true)
     } catch (err) {
       console.error('Tour request failed:', err)
       if (saved) setSent('saved')
       else {
         // Nothing was saved and no email left, so sending again is safe.
-        const why = String(err.message || 'Your request could not be sent').replace(/[.\s]+$/, '')
-        setError({ text: why + '. Nothing was sent, so you can try again.', retry: true })
+        setError(plainError(err, 'Your request'))
       }
     } finally {
       setSending(false)
@@ -444,7 +482,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
             </>
           )}
           {chosen.length > 0 && (
-            <ul className="ct-chips" aria-label="Times you picked">
+            <ul className="ct-chips" aria-label="Times you picked" ref={chipsRef}>
               {chosen.map(t => (
                 <li key={t}>
                   <Chip onRemove={() => removeTime(t)} removeLabel={`Remove ${timeLabel(t)}`}>{timeLabel(t)}</Chip>
