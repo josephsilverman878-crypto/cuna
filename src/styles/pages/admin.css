@@ -16,6 +16,8 @@
 .ad-tabs { display: flex; align-self: flex-start; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .ad-tabs::-webkit-scrollbar { display: none; }
 .ad-tabs .seg-item { flex-shrink: 0; cursor: pointer; }
+/* The row clips what sticks out of it (it scrolls), so the focus ring is drawn inside the tab. */
+.ad-tabs .seg-item:focus-visible { outline-offset: -2px; }
 
 .ad-panel { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .ad-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }

@@ -265,7 +265,8 @@ export default function AdminAi() {
           )}
         </div>
         {health && (
-          <dl className="ad-lines" role="status">
+          <div role="status">
+          <dl className="ad-lines">
             {line('AI switched on (server)', health.ai_enabled ? 'Yes' : 'No', health.ai_enabled)}
             {'key' in health ? (
               <>
@@ -281,6 +282,7 @@ export default function AdminAi() {
               line('Details', health.error === 'unreachable' ? 'The check could not be reached. Try again in a moment.' : 'Sign in as an admin to see them', false)
             )}
           </dl>
+          </div>
         )}
         {test && (
           <div className="ad-result" role="status">

@@ -57,6 +57,8 @@ export default function Admin() {
   const [posters, setPosters] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [loadedTab, setLoadedTab] = useState(null)   // which tab the rows in `posters` belong to
+  const fetchSeq = useRef(0)
   const [approving, setApproving] = useState(null)
   const [revoking, setRevoking] = useState(null)   // the poster the "Revoke?" dialog is about
   const [tab, setTab] = useState('pending')
@@ -67,6 +69,9 @@ export default function Admin() {
   useEffect(() => { if (profile?.is_admin && posterTab) fetchPosters() }, [profile, tab])
 
   async function fetchPosters() {
+    // Only the newest answer counts: a slow answer for the tab the admin
+    // just left must not fill the list under the other tab's buttons.
+    const seq = ++fetchSeq.current
     setLoading(true)
     setLoadFailed(false)
     const { data, error } = await supabase
@@ -75,11 +80,13 @@ export default function Admin() {
       .eq('role', 'poster')
       .eq('verified', tab === 'verified')
       .order('created_at', { ascending: false })
+    if (seq !== fetchSeq.current) return
     if (error) {
       console.error('Admin fetch error:', error)
       setLoadFailed(true)
     }
     setPosters(data || [])
+    setLoadedTab(tab)
     setLoading(false)
   }
 
@@ -172,7 +179,7 @@ export default function Admin() {
                   </a>
                 </div>
 
-                {loading ? (
+                {loading || loadedTab !== tab ? (
                   <PanelLoading />
                 ) : loadFailed ? (
                   <PanelError what="the posters" onRetry={fetchPosters} />
