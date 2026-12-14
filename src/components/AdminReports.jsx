@@ -1,9 +1,73 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
-import EmptyState from './EmptyState'
+import { Check, ExternalLink, CheckCircle2, ClipboardList, AlertTriangle, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { adminListReports, adminResolveReport, reasonLabel } from '../lib/reports'
+import { Button, Card, Field, Segmented, EmptyState, ListingCardSkeleton } from './ui'
+import '../styles/pages/admin.css'
+
+// ---- Pieces every /admin panel shares (Flags, Messages, AI and Phone
+// ---- import them from here). Looks only: no reads, no writes.
+
+// What shows where a value is missing.
+export const MISSING = 'Not given'
+
+// While a list of review cards loads: cards in the same grid.
+export function PanelLoading({ count = 3 }) {
+  return (
+    <div role="status" aria-label="Loading" className="ad-grid">
+      {Array.from({ length: count }, (_, i) => <ListingCardSkeleton key={i} photo={false} />)}
+    </div>
+  )
+}
+
+// A panel that could not load: plain words and a way to try again.
+export function PanelError({ what = 'this', onRetry }) {
+  return (
+    <EmptyState icon={AlertTriangle} tone="alert" title="That did not load"
+      text={`Cuna could not load ${what}. Check your connection, then try again.`}>
+      {onRetry && <Button variant="secondary" icon={RefreshCw} onClick={onRetry}>Try again</Button>}
+    </EmptyState>
+  )
+}
+
+// Open / Resolved, the same switch on three panels.
+export function OpenResolved({ open, onChange, label }) {
+  return (
+    <Segmented label={label} value={open ? 'open' : 'resolved'} onChange={v => onChange(v === 'open')}
+      options={[{ value: 'open', label: 'Open' }, { value: 'resolved', label: 'Resolved' }]} />
+  )
+}
+
+// One line of a card's facts: <dl className="ad-facts"><Fact label="Reason">...</Fact></dl>
+export function Fact({ label, children }) {
+  const missing = children === null || children === undefined || children === ''
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd className={missing ? 'is-missing' : undefined}>{missing ? MISSING : children}</dd>
+    </>
+  )
+}
+
+// "Resolved Jan 3, 10:02 AM: the note"
+export function resolvedText(at, note) {
+  return [at ? new Date(at).toLocaleString() : '', note].filter(Boolean).join(': ')
+}
+
+// The optional note and the Mark resolved button under an open item.
+export function ResolveForm({ value, onChange, onResolve, busy }) {
+  return (
+    <form className="ad-resolve" onSubmit={e => { e.preventDefault(); onResolve() }}>
+      <Field label="Resolution note" optional value={value || ''} maxLength={1000}
+        hint="Only admins see this note."
+        onChange={e => onChange(e.target.value)} />
+      <Button type="submit" variant="secondary" icon={Check} loading={busy} block>
+        {busy ? 'Resolving' : 'Mark resolved'}
+      </Button>
+    </form>
+  )
+}
 
 // /admin → Reports: every listing report, open or resolved, with a resolve
 // button. Reads and writes go through the admin_* functions, which check
@@ -12,82 +76,78 @@ export default function AdminReports() {
   const navigate = useNavigate()
   const [status, setStatus] = useState('open')
   const [rows, setRows] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [note, setNote] = useState({})
   const [busy, setBusy] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     setRows(null)
+    setFailed(false)
     adminListReports(status).then(({ data, error }) => {
       if (cancelled) return
-      if (error) { console.error('Reports failed:', error); toast.error('Could not load reports') }
+      if (error) { console.error('Reports failed:', error); setFailed(true) }
       setRows(data || [])
     })
     return () => { cancelled = true }
-  }, [status])
+  }, [status, attempt])
 
   async function resolve(r) {
     setBusy(r.id)
     const { data, error } = await adminResolveReport(r.id, note[r.id])
     setBusy(null)
-    if (error) { toast.error(error.message || 'Could not resolve'); return }
-    if (!data) { toast.error('Already resolved'); }
+    if (error) { toast.error(error.message || 'Could not resolve that. Try again.'); return }
     setRows(prev => prev.filter(x => x.id !== r.id))
-    toast.success('Resolved')
+    if (!data) toast('Someone already resolved that one')
+    else toast.success('Report resolved')
   }
 
-  const pill = (on) => ({
-    padding: '8px 16px', borderRadius: '20px', fontSize: '13px', fontWeight: 500,
-    background: on ? 'var(--terracotta)' : 'var(--white)', color: on ? 'white' : 'var(--warm-gray)',
-    border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
-  })
-
   return (
-    <div>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-        <button onClick={() => setStatus('open')} style={pill(status === 'open')}>Open</button>
-        <button onClick={() => setStatus('resolved')} style={pill(status === 'resolved')}>Resolved</button>
+    <div className="ad-panel">
+      <div className="ad-toolbar">
+        <OpenResolved label="Which reports" open={status === 'open'} onChange={o => setStatus(o ? 'open' : 'resolved')} />
       </div>
+      <p className="ad-note">
+        Reports people filed on a listing. Open the listing, decide, then mark the report resolved.
+      </p>
       {rows === null ? (
-        <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
+        <PanelLoading />
+      ) : failed ? (
+        <PanelError what="the reports" onRetry={() => setAttempt(n => n + 1)} />
       ) : rows.length === 0 ? (
         status === 'open'
-          ? <EmptyState icon={CheckCircle2} tone="good" text="No open reports." />
-          : <EmptyState icon={ClipboardList} tone="quiet" text="No resolved reports yet." />
+          ? <EmptyState icon={CheckCircle2} tone="good" title="No open reports" text="You are all caught up. Past reports are under Resolved.">
+              <Button variant="secondary" onClick={() => setStatus('resolved')}>See resolved reports</Button>
+            </EmptyState>
+          : <EmptyState icon={ClipboardList} tone="quiet" title="No resolved reports yet" text="A report shows here once you mark it resolved.">
+              <Button variant="secondary" onClick={() => setStatus('open')}>See open reports</Button>
+            </EmptyState>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="ad-grid">
           {rows.map(r => (
-            <div key={r.id} className="card" style={{ padding: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'flex-start' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '16px' }}>{r.address}</div>
-                  <div style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>
-                    Listing {r.listing_status} · poster {r.poster_email || '—'}
-                  </div>
+            <Card key={r.id} padding="sm" className="ad-card">
+              <div className="ad-card-head">
+                <div>
+                  <h2 className="ad-card-title">{r.address}</h2>
+                  <div className="ad-card-sub">Listing {r.listing_status} · poster {r.poster_email || MISSING.toLowerCase()}</div>
                 </div>
-                <button onClick={() => navigate('/listing/' + r.listing_id)} className="btn-ghost" style={{ padding: '6px 8px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                  Open <ExternalLink size={12} />
-                </button>
+                <Button variant="text" size="sm" iconRight={ExternalLink} onClick={() => navigate('/listing/' + r.listing_id)}>
+                  Open<span className="sr-only"> the listing at {r.address}</span>
+                </Button>
               </div>
-              <div style={{ borderTop: '1px solid var(--sand-dark)', marginTop: '12px', paddingTop: '12px', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div><span style={{ color: 'var(--warm-gray)' }}>Reason </span><strong>{reasonLabel(r.reason)}</strong></div>
-                {r.note && <div><span style={{ color: 'var(--warm-gray)' }}>Note </span>{r.note}</div>}
-                <div><span style={{ color: 'var(--warm-gray)' }}>From </span>{r.reporter_email || '—'} · {new Date(r.created_at).toLocaleString()}</div>
-                {r.status === 'resolved' && (
-                  <div><span style={{ color: 'var(--warm-gray)' }}>Resolved </span>{r.resolved_at ? new Date(r.resolved_at).toLocaleString() : ''}{r.resolution_note ? ` — ${r.resolution_note}` : ''}</div>
-                )}
-              </div>
+              <dl className="ad-facts">
+                <Fact label="Reason">{reasonLabel(r.reason)}</Fact>
+                {r.note && <Fact label="Note">{r.note}</Fact>}
+                <Fact label="From">{r.reporter_email}</Fact>
+                <Fact label="Filed">{new Date(r.created_at).toLocaleString()}</Fact>
+                {r.status === 'resolved' && <Fact label="Resolved">{resolvedText(r.resolved_at, r.resolution_note)}</Fact>}
+              </dl>
               {r.status === 'open' && (
-                <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <input placeholder="Resolution note (optional)" value={note[r.id] || ''} maxLength={1000}
-                    onChange={e => setNote(n => ({ ...n, [r.id]: e.target.value }))} style={{ padding: '10px 12px', fontSize: '14px' }} />
-                  <button className="btn-primary" onClick={() => resolve(r)} disabled={busy === r.id}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: busy === r.id ? 0.7 : 1 }}>
-                    <Check size={16} /> {busy === r.id ? 'Resolving…' : 'Mark resolved'}
-                  </button>
-                </div>
+                <ResolveForm value={note[r.id]} busy={busy === r.id}
+                  onChange={v => setNote(n => ({ ...n, [r.id]: v }))} onResolve={() => resolve(r)} />
               )}
-            </div>
+            </Card>
           ))}
         </div>
       )}
