@@ -311,6 +311,23 @@ server-side only. Don't add a third model endpoint.
   fair-housing scan, and every dollar figure of $100 or more must be in a
   tool result, a cited search passage, or the person's own words. One redo,
   then the neutral message. Don't loosen either check to make an answer pass.
+- A request that mixes something Cuna cannot advise on (safety, who lives
+  somewhere, "good area") with something it can search for is never refused:
+  api/_chat-intent.js reads the person's message, the model searches on the
+  rest, and the SERVER adds one fixed line from ADVISORY_LINES
+  (src/lib/chatNotes.js) as a `note` card after the results. The model never
+  writes that line (the scan would stop it). Only a request with nothing
+  searchable in it is declined. Don't move the line into the prompt.
+- A web listing card needs a page that is ONE home: pageKind() in
+  api/_chat-pages.js (unknown means no card). Price, beds, address and dates
+  must stand in that same result's title or cited passages. A list page can
+  only be a `web_browse` card with a server-built label, never a price or an
+  address. Fewer than 2 single homes adds a `streeteasy` card: criteria only,
+  the browser builds the link (src/lib/streetEasyLink.js); nothing is fetched.
+- "Ask if it's still available" and "Found it somewhere else" (`found_home`
+  card, the found_elsewhere tool) ride on the outside-agent flow and its flag.
+  A typed home has no page: its stand-in link (hellocuna.com/found/...) is
+  never drawn as a link.
 - Chat answers are never cached. ai_usage logs feature 'chat' with counts
   and cost only.
 - Saved chats (52-chat.sql): ai_chat_folders, ai_chats, ai_chat_messages,
