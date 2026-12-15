@@ -13,29 +13,12 @@ prompt expands them.
 Everything only Joseph can do, in the order to do it. One sitting; about 40
 minutes plus the Twilio sign-up.
 
-### 1. GoDaddy: press Save on four new DNS records (2 minutes)
+### 1. GoDaddy DNS: DONE 2026-12-15
 
-Resend has room (done by Joseph 2026-12-15). Claude added
-`leads.hellocuna.com` in Resend, switched receiving on, and filled in the four
-records in GoDaddy. GoDaddy asks to verify your identity before saving, so
-the last click is yours.
-
-1. In Chrome, open the GoDaddy tab Claude left open (hellocuna.com → DNS).
-   Under **New Records** there are four filled rows.
-2. Press **Save All Records** → **Continue & Verify** → enter the code
-   GoDaddy sends you.
-3. Tell Claude: **"DNS is saved"**. Claude checks the records from outside and
-   presses Verify in Resend.
-
-If the form is empty (the tab was closed), press **Add New Record** and enter
-these four. All are new names; nothing existing changes. TTL 1 Hour.
-
-| Type | Name | Value | Priority |
-|---|---|---|---|
-| TXT | `resend._domainkey.leads` | copy from Resend → Domains → leads.hellocuna.com (starts `p=MIGfMA0`) | |
-| CNAME | `rsend.leads` | `rsend.forge.rmta.net` | |
-| CNAME | `send.leads` | `send.forge.rmta.net` | |
-| MX | `leads` | `receive.forge.rmta.net` | 10 |
+Joseph saved the four `leads` records. Checked from outside: all four
+resolve, the DKIM key matches Resend's exactly, and the Microsoft 365 records
+(root MX, SPF, autodiscover) are unchanged. Resend shows SPF and MX
+"Verified" and DKIM "Pending" (its own check, can take a few hours).
 
 ### 2. Paste the webhook secret (the webhook exists since 2026-12-15)
 
