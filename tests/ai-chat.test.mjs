@@ -138,7 +138,12 @@ test('the gate releases whole sentences, stops on banned wording, and catches an
 })
 
 test('a web card is kept only when its link came back in this message\'s search results', () => {
-  const results = new Map([[urlKey('https://streeteasy.com/building/x/2a'), 'https://streeteasy.com/building/x/2a'], [urlKey('https://www.zillow.com/b/y/'), 'https://www.zillow.com/b/y/'], [urlKey('https://hellocuna.com/listing/1'), 'https://hellocuna.com/listing/1']])
+  const page = (url, title, passages = []) => [urlKey(url), { url, title, age: '', passages }]
+  const results = new Map([
+    page('https://streeteasy.com/building/x/2a', '10 X Street #2A in Williamsburg | StreetEasy', ['2 bed rental for $3,900 a month']),
+    page('https://www.zillow.com/b/y/', '20 Y Ave, Astoria | Zillow', ['1 bed, $2,800/mo']),
+    page('https://hellocuna.com/listing/1', '1 Test St', ['$3,000']),
+  ])
   const { cards, dropped } = webCards([
     { url: 'https://www.streeteasy.com/building/x/2a/', price: '$3,900/mo', beds: '2 bed', area: 'Williamsburg' },
     { url: 'https://streeteasy.com/building/invented', price: '$3,000', beds: '2 bed', area: 'Astoria' },
@@ -148,7 +153,8 @@ test('a web card is kept only when its link came back in this message\'s search 
     { url: 'https://www.zillow.com/b/y', price: '$2,800', beds: '1 bed', area: 'A safe family-friendly area' },
   ], results)
   assert.equal(cards.length, 1); assert.equal(dropped, 5)
-  assert.deepEqual(cards[0], { url: 'https://streeteasy.com/building/x/2a', source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Williamsburg', kind: 'rent' })
+  const { url, source, price, beds, area, kind } = cards[0]
+  assert.deepEqual({ url, source, price, beds, area, kind }, { url: 'https://streeteasy.com/building/x/2a', source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Williamsburg', kind: 'rent' })
   assert.equal(siteName('https://newyork.craigslist.org/abc'), 'Craigslist')
   assert.equal(siteName('https://www.some-site.nyc/x'), 'some-site.nyc')
 })
@@ -300,12 +306,14 @@ test('an invented dollar figure is redone once, then left out', async () => {
 
 test('web finds: only links from the search results become cards, cited pages are listed, searches are counted', async () => {
   const result = { type: 'web_search_tool_result', tool_use_id: 's1', content: [{ type: 'web_search_result', url: 'https://streeteasy.com/building/a/1', title: 'A' }, { type: 'web_search_result', url: 'https://www.renthop.com/listings/b', title: 'B' }] }
+  // The model's line for the check: cited from the home's own page, never shown.
+  const evidence = { type: 'text', text: '1 A Street #1: $3,900 a month, 2 bed.', citations: [{ type: 'web_search_result_location', url: 'https://streeteasy.com/building/a/1', title: 'A', cited_text: '2 bed for $3,900' }] }
   const client = fakeClient([
     streamOf([
       toolUse('search_cuna_listings', { price_max: 4000, subway_lines: ['L'] }),
     ], { stop: 'tool_use' }),
     streamOf([
-      { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: '2 bedroom near L train under 4000' } }, result,
+      { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: '2 bedroom near L train under 4000' } }, result, evidence,
       toolUse('show_web_listings', { listings: [{ url: 'https://streeteasy.com/building/a/1', price: '$3,900/mo', beds: '2 bed', area: 'Williamsburg' }, { url: 'https://streeteasy.com/building/made-up', price: '$3,500/mo', beds: '2 bed', area: 'Bushwick' }] }, 2),
     ], { stop: 'tool_use', usage: { input_tokens: 4000, output_tokens: 200, server_tool_use: { web_search_requests: 2 } } }),
     streamOf([
@@ -319,9 +327,11 @@ test('web finds: only links from the search results become cards, cited pages ar
   const web = cards.find(c => c.type === 'web')
   assert.deepEqual(web.items.map(i => i.url), ['https://streeteasy.com/building/a/1'])
   assert.equal(web.items[0].source, 'StreetEasy')
-  assert.match(client.calls[2].messages.at(-1).content[0].content, /1 link card is shown.*1 other was not shown/)
+  assert.match(client.calls[2].messages.at(-1).content[0].content, /1 link card is shown.*1 was not shown/)
   assert.deepEqual(events.find(e => e.t === 'sources').items, [{ url: 'https://streeteasy.com/building/a/1', title: 'A' }])
   assert.match(text, /Want an alert when a match is posted on Cuna\?$/)
+  assert.equal(text.includes('1 A Street'), false, 'what is written between a search and show_web_listings is never shown')
+  assert.equal(web.note, "Cuna found these on other sites and can't confirm they're still available.")
   assert.equal(events.some(e => e.t === 'debug'), false, 'no cost figures outside a preview')
   assert.equal(store.finished[0].web_searches, 2); assert.equal(store.finished[0].search_cost_usd, 0.02); assert.equal(store.finished[0].web_search, true)
   assert.equal(client.calls[0].tools.at(-1).name, 'web_search')

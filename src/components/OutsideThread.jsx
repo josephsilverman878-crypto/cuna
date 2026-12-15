@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import {
   NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
 } from '../lib/outside'
+import { isTypedUrl, safeHref } from '../lib/webCards'
 import { Button, ConfirmDialog, EmptyState, IconButton, Menu } from './ui'
 import '../messaging.css'
 
@@ -15,6 +16,7 @@ import '../messaging.css'
 //
 // How it differs from a conversation about a Cuna listing:
 //   - the header links to the listing on the other site, not to a Cuna page
+//     (a home the renter typed in has no page, so its header is not a link)
 //   - until the agent answers, the renter cannot write a second message
 //   - a reply from an address Cuna did not write to is kept back until the
 //     renter taps Show
@@ -125,6 +127,11 @@ export default function OutsideThread({ conv, onChanged }) {
 
   const name = conv.other_name || 'Agent'
   const site = conv.listing_site || 'the web'
+  // A home the person typed in has no site name to give: "another site" is
+  // only the stored stand-in.
+  const typedHome = isTypedUrl(conv.listing_url)
+  const reachOn = typedHome ? 'the site where you found the home' : site
+  const TYPED_TITLE = 'A home you found on another site'
   const ended = conv.delivery_failed || conv.do_not_contact
   const canWrite = !conv.closed && !ended && !conv.waiting
 
@@ -139,14 +146,26 @@ export default function OutsideThread({ conv, onChanged }) {
             items={[{ label: conv.blocked_by_me ? 'Unblock' : 'Block', icon: Ban, onSelect: () => (conv.blocked_by_me ? changeBlock(false) : setAskBlock(true)) }]}
           />
         </div>
-        <a href={conv.listing_url} target="_blank" rel="noopener noreferrer nofollow" className="ms-listing">
-          <span className="ms-thumb ms-thumb-sm"><Globe size={16} aria-hidden="true" /></span>
-          <span className="ms-listing-text">
-            <span className="ms-listing-addr">{conv.address}</span>
-            <span className="ms-listing-facts">On {site}<span className="sr-only"> (opens in a new tab)</span></span>
-          </span>
-          <ExternalLink size={16} aria-hidden="true" className="ms-listing-go" />
-        </a>
+        {/* A home the person typed in has no page: the stand-in address the
+            server keeps for it is never drawn as a link. */}
+        {isTypedUrl(conv.listing_url) || !safeHref(conv.listing_url) ? (
+          <div className="ms-listing ms-listing-plain">
+            <span className="ms-thumb ms-thumb-sm"><Globe size={16} aria-hidden="true" /></span>
+            <span className="ms-listing-text">
+              <span className="ms-listing-addr">{conv.address}</span>
+              {conv.address !== TYPED_TITLE && <span className="ms-listing-facts">{TYPED_TITLE}</span>}
+            </span>
+          </div>
+        ) : (
+          <a href={conv.listing_url} target="_blank" rel="noopener noreferrer nofollow" className="ms-listing">
+            <span className="ms-thumb ms-thumb-sm"><Globe size={16} aria-hidden="true" /></span>
+            <span className="ms-listing-text">
+              <span className="ms-listing-addr">{conv.address}</span>
+              <span className="ms-listing-facts">On {site}<span className="sr-only"> (opens in a new tab)</span></span>
+            </span>
+            <ExternalLink size={16} aria-hidden="true" className="ms-listing-go" />
+          </a>
+        )}
       </header>
 
       <div className="ms-scroll" role="log" aria-label={'Messages with ' + name} tabIndex={0}>
@@ -217,13 +236,13 @@ export default function OutsideThread({ conv, onChanged }) {
           ) : <span>This conversation is closed.</span>}
         </div>
       ) : conv.delivery_failed ? (
-        <div className="ms-closed">That address did not work, so the agent did not get your message. You can still reach them on {site}.</div>
+        <div className="ms-closed">That address did not work, so the agent did not get your message. You can still reach them on {reachOn}.</div>
       ) : conv.do_not_contact ? (
         <div className="ms-closed">This agent has asked not to be contacted through Cuna.</div>
       ) : conv.waiting ? (
         <div className="ms-closed">
           {conv.send_unconfirmed
-            ? 'Cuna could not confirm that this message went out. If the agent answers, the reply shows up here. You can also reach them on ' + site + '.'
+            ? 'Cuna could not confirm that this message went out. If the agent answers, the reply shows up here. You can also reach them on ' + reachOn + '.'
             : 'Sent. Waiting for an answer. You can write again once the agent replies.'}
         </div>
       ) : null}

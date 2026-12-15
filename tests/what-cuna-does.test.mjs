@@ -9,8 +9,9 @@ import {
   isAudience, showsPrompt, showsLink, promptLabel, fillsOnly, tryPlan,
 } from '../src/lib/capabilities.js'
 import {
-  PROMPT_GROUPS, FILL_FROM_NOTES, PROMPTS_LABEL, MORE_LINK, groupsFor, defaultGroup, tabForKey, promptLabel as chipLabel,
+  PROMPT_GROUPS, FILL_FROM_NOTES, PROMPTS_LABEL, MORE_LINK, groupsFor, defaultGroup, tabForKey, promptLabel as chipLabel, cardLabel,
 } from '../src/lib/examplePrompts.js'
+import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from '../src/lib/chatNotes.js'
 import { ROUTES, DEST, WHAT_CUNA_DOES_READY, isPublicPath } from '../src/lib/nav.js'
 import { scanDescription } from '../src/lib/fairHousing.js'
 
@@ -41,7 +42,7 @@ const capabilityWords = [
   // The two links the page writes itself, in its header.
   'Open Cuna', 'Finish your profile',
 ].filter(Boolean)
-const promptWords = [PROMPTS_LABEL, MORE_LINK.label, ...PROMPT_GROUPS.flatMap(g => [g.label, ...g.prompts.map(p => p.text)])]
+const promptWords = [PROMPTS_LABEL, MORE_LINK.label, ...PROMPT_GROUPS.flatMap(g => [g.label, ...g.prompts.flatMap(p => [p.text, p.label].filter(Boolean))])]
 const words = [...capabilityWords, ...promptWords]
 
 // A page is real when src/main.jsx has a route for it. The page's own
@@ -51,7 +52,7 @@ const routes = new Set([...MAIN.matchAll(/path="([^"]+)"/g)].map(m => m[1]))
 const MOUNTED = routes.has(PAGE.path)
 
 const ALL_ON = { AI_ENABLED: true, CHAT_ENABLED: true, MESSAGING_ON: true }
-const ALL_NEEDS = { maps: true, posterTools: true, webSearch: true }
+const ALL_NEEDS = { maps: true, posterTools: true, webSearch: true, outsideMessaging: true }
 // '/feed?map=1' is the page '/feed'.
 const pathOf = (to) => to.split('?')[0]
 
@@ -352,7 +353,8 @@ test('role-aware: a poster starts on the agents group; nobody else is shown it',
   // The chat gives a poster no tour or alert tool, so that group is not theirs.
   assert.ok(!groupsFor('poster').some(g => g.id === 'tours'))
   assert.ok(PROMPT_GROUPS.find(g => g.id === 'tours').prompts.every(p => p.seeker))
-  // Nothing offers to write to an agent: the chat has no tool for it.
+  // Nothing offers to write to an agent by itself: the chat has no tool that
+  // sends. (found_elsewhere only draws a card the person has to confirm.)
   assert.doesNotMatch(TOOLS, /name: '(send_message|message_agent|start_conversation)'/)
   for (const p of PROMPT_GROUPS.flatMap(g => g.prompts)) assert.doesNotMatch(p.text, /\bmessage\b/i, p.text)
   for (const role of ['renter', 'visitor', undefined]) {
@@ -363,6 +365,67 @@ test('role-aware: a poster starts on the agents group; nobody else is shown it',
   // A poster has no save or alert tools in the chat, so those prompts are left out.
   assert.ok(!groupsFor('poster').flatMap(g => g.prompts).some(p => p.seeker))
   assert.ok(groupsFor('renter').flatMap(g => g.prompts).some(p => p.seeker))
+})
+
+test('"Found a place somewhere else?" is the exact sentence, and shows only while outside messaging is on', () => {
+  const LINE = 'Found a place somewhere else? Tell Cuna the address and it will reach the agent for you.'
+  assert.equal(FOUND_ELSEWHERE_LINE, LINE)
+  // The "What can Cuna do?" card.
+  const item = items.find(i => i.id === 'elsewhere')
+  assert.equal(item.text, LINE)
+  assert.equal(item.prompt, FOUND_ELSEWHERE_STARTER)
+  assert.equal(item.flag, 'CHAT_ENABLED')
+  assert.equal(item.needs, 'outsideMessaging')
+  const shown = (flags, needs) => capabilityGroups('renter', flags, needs).flatMap(g => g.items.map(i => i.id)).includes('elsewhere')
+  assert.equal(shown(ALL_ON, ALL_NEEDS), true)
+  assert.equal(shown(ALL_ON, { ...ALL_NEEDS, outsideMessaging: false }), false)
+  assert.equal(shown(ALL_ON, { maps: true, posterTools: true, webSearch: true }), false)
+  assert.equal(shown({ ...ALL_ON, CHAT_ENABLED: false }, ALL_NEEDS), false)
+  // The page works the condition out from the real switch, with the chat.
+  assert.match(PAGE_SRC, /import \{ OUTSIDE_ON \} from '\.\.\/lib\/outside'/)
+  assert.match(PAGE_SRC, /outsideMessaging: CHAT_ENABLED && OUTSIDE_ON === true/)
+  assert.match(read('src/lib/outside.js'), /export const OUTSIDE_ON = MESSAGING_ON && REPLY_BY_EMAIL_ON && import\.meta\.env\.VITE_OUTSIDE_MESSAGING_ENABLED === 'true'/)
+  // It is a renter's card: a poster is never offered the prompt.
+  const renters = GROUPS.find(g => g.audience === 'renter')
+  assert.ok(renters.items.includes(item))
+  assert.equal(showsPrompt(item, renters, { role: 'poster', chatOn: true }), false)
+  assert.equal(showsPrompt(item, renters, { role: 'visitor', chatOn: true }), true)
+
+  // The starter prompt in the empty chat.
+  const all = (role, opts) => groupsFor(role, opts).flatMap(g => g.prompts)
+  const has = (role, opts) => all(role, opts).some(p => p.label === LINE)
+  assert.equal(has('renter'), false)
+  assert.equal(has('visitor', {}), false)
+  assert.equal(has('renter', { outside: false }), false)
+  assert.equal(has('renter', { outside: 'true' }), false, 'only exactly true counts')
+  assert.equal(has('renter', { outside: true }), true)
+  assert.equal(has('visitor', { outside: true }), true)
+  assert.equal(has('poster', { outside: true }), false)
+  const prompt = all('renter', { outside: true }).find(p => p.label === LINE)
+  assert.equal(prompt.text, FOUND_ELSEWHERE_STARTER)
+  assert.equal(cardLabel(prompt), LINE)
+  assert.equal(cardLabel({ text: FILL_FROM_NOTES }), 'Fill a listing from my notes…')
+  assert.equal(fillsOnly(prompt.text), false)
+  // Every group still holds three or four, with the switch on or off.
+  for (const role of ['poster', 'renter', 'visitor']) for (const outside of [true, false]) {
+    for (const g of groupsFor(role, { outside })) assert.ok(g.prompts.length >= 3 && g.prompts.length <= 4, `${role} ${outside}: ${g.label}`)
+  }
+  // Only this prompt depends on the switch, and the chat hands it the real one.
+  assert.deepEqual(PROMPT_GROUPS.flatMap(g => g.prompts).filter(p => p.outside).map(p => p.label), [LINE])
+  assert.match(PROMPTS_SRC, /import \{ OUTSIDE_ON \} from '\.\.\/\.\.\/lib\/outside'/)
+  assert.match(PROMPTS_SRC, /const OUTSIDE = \{ outside: OUTSIDE_ON === true \}/)
+  assert.match(PROMPTS_SRC, /groupsFor\(role, OUTSIDE\)/)
+  assert.match(PROMPTS_SRC, /defaultGroup\(role, OUTSIDE\)/)
+  // The server offers the tool under the same condition.
+  assert.match(TOOLS, /name: 'found_elsewhere'/)
+})
+
+test('rendered: the "Found a place somewhere else?" card is gone while outside messaging is off', async () => {
+  const LINE = /Found a place somewhere else\? Tell Cuna the address and it will reach the agent for you\./
+  assert.match((await load()).page(false), LINE)
+  assert.doesNotMatch((await load({ flags: { outside: false } })).page(false), LINE)
+  assert.doesNotMatch((await load({ flags: { chat: false } })).page(false), LINE)
+  assert.doesNotMatch((await load({ auth: POSTER })).page(true).match(/<button type="button" class="wcd-try">.*?<\/button>/gs).join(''), /another site/)
 })
 
 test('the prompts match what the chat really has', () => {
@@ -475,6 +538,7 @@ const STUBS = {
     export const aiFeature = () => f.ai && f.posterFeature`,
   'lib/mapbox': `export const mapsEnabled = () => globalThis.__wcd.flags.maps`,
   'lib/messaging': `export const MESSAGING_ON = globalThis.__wcd.flags.messaging`,
+  'lib/outside': `export const OUTSIDE_ON = globalThis.__wcd.flags.outside`,
   'lib/nav': `export * from ${JSON.stringify(fileURLToPath(new URL('../src/lib/nav.js', import.meta.url)))}
     export const WHAT_CUNA_DOES_READY = true`,
   'components/chat/UsageRing': `export const useUsage = () => globalThis.__wcd.usage`,
@@ -525,7 +589,7 @@ async function load({ auth = { user: null, profile: null }, chat = true, flags =
   if (!bundles) bundles = { dir: mkdtempSync(join(tmpdir(), 'wcd-')), files: {} }
   const key = noWeb ? 'noweb' : 'web'
   bundles.files[key] ||= await bundle(noWeb)
-  const f = { ai: true, chat: true, messaging: true, maps: true, posterFeature: true, web: true, ...flags }
+  const f = { ai: true, chat: true, messaging: true, maps: true, posterFeature: true, web: true, outside: true, ...flags }
   globalThis.__wcd = {
     auth, usage, flags: f,
     chat: chat ? { enabled: f.ai && f.chat, busy: false, chatId: null, messages: [], send() {}, setDraft() {}, newChat() {}, closePanel() {} } : null,

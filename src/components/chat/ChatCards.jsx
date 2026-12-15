@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Heart, CalendarCheck, ExternalLink, Search, BellPlus, Copy, Check, ClipboardPaste, ListChecks, LogIn, Globe, FileText } from 'lucide-react'
+import { Heart, CalendarCheck, ExternalLink, Search, BellPlus, Copy, Check, ClipboardPaste, ListChecks, LogIn, Globe, FileText, LayoutList, MapPinned } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
@@ -13,6 +13,10 @@ import { logAiAction } from '../../lib/aiActions'
 import { markFirst } from '../../lib/firsts'
 import { useListingExtras } from '../../lib/listingExtras'
 import { WEB_LABEL, WEB_WARNING, stashSearch } from '../../lib/chat'
+import { FOUND_ELSEWHERE_OFF, STREETEASY_LABEL, WEB_AVAILABILITY } from '../../lib/chatNotes'
+import { OUTSIDE_ON } from '../../lib/outside'
+import { streetEasySearch } from '../../lib/streetEasyLink'
+import { isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts } from '../../lib/webCards'
 import { Badge, Button, Celebration, IconButton } from '../ui'
 import ListingCard from '../listing/ListingCard'
 import { SubwayRoutes } from '../listing/ListingChips'
@@ -148,33 +152,141 @@ function NeighborhoodCards({ card }) {
 }
 
 // ---------------------------------------------------------------- web finds
-// A link to another site, and nothing more. It looks different from a Cuna
-// home on purpose (dashed edge, no photo, "From the web"), and it NEVER
-// gets the Verified badge, Message or Request a tour: Cuna has not checked
-// it and has no agent to pass a request to.
+// A link to ONE home on another site, and nothing more. It looks different
+// from a Cuna home on purpose (dashed edge, no photo, "From the web"), and
+// it NEVER gets the Verified badge or Request a tour: Cuna has not checked
+// it. The server only makes one of these from a page that is a single home,
+// with details that are on that same page (api/_chat-check.js).
+//
+// Each card says what its source states about dates, or "Date not shown",
+// and the line under the group says Cuna cannot confirm any of them is
+// still available.
 function WebCards({ card }) {
+  const items = (card.items || []).filter(w => safeHref(w.url))
+  if (items.length === 0) return null
   return (
     <div>
       <div className="ls-row ck-row" role="group" aria-label="Homes found on the web">
-        {card.items.map(w => (
+        {items.map(w => (
           <article key={w.url} className="ck-web">
             <Badge icon={Globe} className="ck-web-badge">From the web</Badge>
             <h3 className="ck-web-site">{w.source}</h3>
             {w.price && <div className="ck-web-price">{w.price}</div>}
-            <div className="ck-meta">{[w.beds, w.area].filter(Boolean).join(' · ') || (w.kind === 'sale' ? 'For sale' : 'For rent')}</div>
-            <a className="btn-secondary btn-sm ck-web-link" href={w.url} target="_blank" rel="noopener noreferrer nofollow">
+            <div className="ck-meta">{webFacts(w)}</div>
+            <div className={'ck-web-date' + (webDateShown(w) ? '' : ' ck-web-nodate')}>{webDateLine(w)}</div>
+            <a className="btn-secondary btn-sm ck-web-link" href={safeHref(w.url)} target="_blank" rel="noopener noreferrer nofollow">
               View on {w.source} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
             </a>
-            {/* "Message agent" for a home found on the web. It renders nothing
-                unless outside messaging is on, the card carries the server's
-                token and the person is not a poster; the empty footer then
-                takes no room (.ck-web-foot:empty in src/styles/chat.css). */}
+            {/* "Message agent" and "Ask if it's still available" for a home
+                found on the web: one flow, one way to send. It renders
+                nothing unless outside messaging is on, the card carries the
+                server's token and the person is not a poster; the empty
+                footer then takes no room (.ck-web-foot:empty in
+                src/styles/chat.css). */}
             <div className="ck-web-foot"><AgentContact web={w} /></div>
           </article>
         ))}
       </div>
-      <p className="ck-warning">{WEB_LABEL} {WEB_WARNING}</p>
+      <div className="ck-warning">
+        {/* Under every group of web cards, a chat saved before the server sent the line included. */}
+        <p className="ck-warning-lead">{(typeof card.note === 'string' && card.note.trim()) || WEB_AVAILABILITY}</p>
+        <p>{WEB_LABEL} {WEB_WARNING}</p>
+      </div>
     </div>
+  )
+}
+
+// A page of MANY homes on another site (a search or a neighborhood page).
+// Never a home: no price, no address, no "Message agent". Just a labelled
+// way out, with the label written by the server.
+function BrowseCards({ card }) {
+  const items = (card.items || []).filter(b => safeHref(b.url) && b.label)
+  if (items.length === 0) return null
+  return (
+    <div className="ck-browse" role="group" aria-label="Pages of homes on other sites">
+      <p className="ck-fine">Pages with many homes on other sites. Not one home, and not checked by Cuna.</p>
+      <ul className="ck-browse-list">
+        {items.map(b => (
+          <li key={b.url}>
+            <a className="ck-browse-link" href={safeHref(b.url)} target="_blank" rel="noopener noreferrer nofollow">
+              <LayoutList size={16} aria-hidden="true" />
+              <span className="ck-browse-label">{b.label}</span>
+              <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- one quiet line
+// The one line the server adds when a request mixed something Cuna cannot
+// advise on with something it can search for. Fixed words from
+// src/lib/chatNotes.js, shown as they are, after the results. Plain text:
+// not an error, not a warning.
+function NoteLine({ card }) {
+  const text = typeof card.text === 'string' ? card.text.trim() : ''
+  return text ? <p className="ck-note">{text}</p> : null
+}
+
+// ---------------------------------------------------------------- found elsewhere
+// A home the person found on another site and told Cuna about. The card
+// shows what they typed and one button, which runs the same flow as
+// "Message agent": look for the agent's public contact, show the
+// confirmation card, send only on their tap. `has_link: false` means the
+// item's address is a stand-in, not a page, so no link is drawn.
+function FoundHomeCard({ card }) {
+  const { role } = useChat()
+  const item = card.item
+  // With outside messaging off (or no token on the card) there is nothing
+  // this card could do, so it is not drawn: the page never promises it.
+  if (!item || role === 'poster' || !item.msg) return null
+  // The server made the card but this build cannot act on it (the browser's
+  // switch is off): say so in one line, so Cuna's words do not point at a
+  // button that is not there.
+  if (!OUTSIDE_ON) return <p className="ck-note">{FOUND_ELSEWHERE_OFF}</p>
+  const lines = typedLines(item.typed)
+  const pageUrl = card.has_link === true && !isTypedUrl(item.url) ? safeHref(item.url) : ''
+  return (
+    <Panel icon={MapPinned} title="A home you found somewhere else">
+      {lines.length > 0 && (
+        <dl className="ck-fill">
+          {lines.map(l => <div key={l.label}><dt>{l.label}</dt><dd>{l.value}</dd></div>)}
+        </dl>
+      )}
+      <p className="ck-fine ck-after">This is what you told Cuna. Cuna has not opened the other site or checked the home. Nothing is sent until you see the message and tap Send.</p>
+      <div className="ck-actions">
+        <AgentContact web={item} typed linked={Boolean(pageUrl)} />
+        {pageUrl && (
+          <a className="btn-text btn-sm" href={pageUrl} target="_blank" rel="noopener noreferrer nofollow">
+            View on {item.source || 'the other site'} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
+      </div>
+    </Panel>
+  )
+}
+
+// ---------------------------------------------------------------- StreetEasy
+// The last resort, when there were few or no single homes to show. It is a
+// link and nothing else: it opens StreetEasy in the person's own browser
+// with their criteria in the address (src/lib/streetEasyLink.js). Cuna
+// fetches nothing from StreetEasy.
+function StreetEasyCard({ card }) {
+  const { role } = useChat()
+  if (role === 'poster') return null
+  const search = streetEasySearch(card.criteria)
+  return (
+    <Panel icon={Search} title="Want to look further?">
+      <p>Run the same search on StreetEasy: {search.summary}.{search.widened ? ' StreetEasy searches one area at a time, so this link covers the wider area.' : ''}</p>
+      <div className="ck-actions">
+        <a className="btn-secondary btn-sm" href={search.url} target="_blank" rel="noopener noreferrer">
+          {STREETEASY_LABEL} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      </div>
+      <p className="ck-fine ck-after">It opens StreetEasy in your browser. Cuna does not read or copy anything from StreetEasy.</p>
+    </Panel>
   )
 }
 
@@ -375,6 +487,10 @@ export default function ChatCard({ card, onChange }) {
   if (card.type === 'listings') return <ListingCards card={card} />
   if (card.type === 'neighborhoods') return <NeighborhoodCards card={card} />
   if (card.type === 'web') return <WebCards card={card} />
+  if (card.type === 'web_browse') return <BrowseCards card={card} />
+  if (card.type === 'note') return <NoteLine card={card} />
+  if (card.type === 'found_home') return <FoundHomeCard card={card} />
+  if (card.type === 'streeteasy') return <StreetEasyCard card={card} />
   if (card.type === 'search') return <SearchCard card={card} />
   if (card.type === 'action') return <ActionCard card={card} onChange={onChange} />
   if (card.type === 'fill') return <FillCard card={card} />

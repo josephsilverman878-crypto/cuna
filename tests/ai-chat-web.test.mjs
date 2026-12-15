@@ -1,0 +1,435 @@
+// Ask Cuna and homes found on the web: a card links to that one home and
+// nothing else, its details come from the page it links to, and Cuna is
+// straight about availability. Pure checks and the loop with a stand-in
+// model: no network, no cost.
+//   node --test tests/ai-chat-web.test.mjs
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { pageKind, hasStreetAddress, buildingPage } from '../api/_chat-pages.js'
+import { webCards, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
+import { runTool, toolsFor, lastResortCard, contextNote } from '../api/_chat-tools.js'
+import { runChat, CHAT_RULES } from '../api/_chat.js'
+import { STREETEASY_LABEL } from '../src/lib/chatNotes.js'
+
+// ---------------------------------------------------------------- one home, or many
+const HOMES = [
+  ['https://www.zumper.com/apartments-for-rent/56412345/3-bedroom-financial-district-new-york-ny', '233 Broadway #12A, New York, NY 10038 - 3 Bed Apartment for Rent | Zumper'],
+  ['https://www.apartments.com/the-eugene-new-york-ny/9w2k1xp/', 'The Eugene - 435 W 31st St New York, NY | Apartments.com'],
+  ['https://www.renthop.com/listings/broadway/12a/18223344', 'Broadway, Apt 12A - 3BR in Financial District | RentHop'],
+  ['https://www.trulia.com/p/ny/new-york/233-broadway-12a-new-york-ny-10038--2089123456', '233 Broadway #12A, New York, NY 10038 | Trulia'],
+  ['https://www.realtor.com/realestateandhomes-detail/233-Broadway-Apt-12A_New-York_NY_10038_M12345-67890', '233 Broadway Apt 12A, New York, NY 10038 | realtor.com'],
+  ['https://www.redfin.com/NY/New-York/233-Broadway-10279/unit-12A/home/174512345', '233 Broadway Unit 12A, New York, NY 10279 | Redfin'],
+  ['https://hotpads.com/233-broadway-new-york-ny-10279-1abc2de/12a/pad', '233 Broadway #12A, New York, NY 10279 | HotPads'],
+  ['https://www.homes.com/property/233-broadway-new-york-ny-unit-12a/abc123xyz/', '233 Broadway Unit 12A | Homes.com'],
+  ['https://newyork.craigslist.org/mnh/apa/d/new-york-sunny-bed-in-fidi/7812345678.html', '$5,895 / 3br - Sunny 3 bed in FiDi'],
+  ['https://www.padmapper.com/apartments/56412345p/3-bedroom-apartment-at-233-broadway', '3 Bedroom Apartment at 233 Broadway, New York, NY 10279'],
+  ['https://www.compass.com/listing/233-broadway-unit-12a-manhattan-ny-10279/1234567890123456789/', '233 Broadway, Unit 12A, Manhattan, NY 10279 | Compass'],
+  ['https://www.corcoran.com/listing/for-rent/233-broadway-12a-manhattan-ny-10279/22891234/regionId/1', '233 Broadway #12A | Corcoran'],
+  ['https://www.elliman.com/newyorkcity/233-broadway-manhattan-ny-10279-abc1234', '233 Broadway 12A, New York, NY | Douglas Elliman'],
+  ['https://www.bhsusa.com/manhattan/financial-district/233-broadway/rental/22345678', '233 Broadway 12A | Brown Harris Stevens'],
+  ['https://www.sothebysrealty.com/eng/rentals/detail/180-l-1234-abcd/233-broadway-12a-new-york-ny-10279', '233 Broadway 12A, New York, NY'],
+  ['https://www.nestseekers.com/Rentals/1234567/233-broadway-12a', '233 Broadway 12A | Nest Seekers'],
+  ['https://streeteasy.com/building/the-woolworth-tower-residences/12a', '233 Broadway #12A in Financial District | StreetEasy'],
+  ['https://www.zillow.com/homedetails/233-Broadway-APT-12A-New-York-NY-10279/2067123456_zpid/', '233 Broadway APT 12A, New York, NY 10279 | Zillow'],
+  // a brokerage Cuna has never heard of: the title gives a street address
+  ['https://www.smallbrokerage.nyc/listings/233-broadway-12a', '233 Broadway #12A | Small Brokerage NYC'],
+  ['https://www.smallbrokerage.nyc/listing/88123', 'Sunny three bedroom with elevator | Small Brokerage'],
+]
+const LISTS = [
+  // the page from the report: one home's details, a link to 828 others
+  ['https://www.zumper.com/apartments-for-rent/new-york-ny/financial-district/3-beds', '3 Bedroom Apartments for Rent in Financial District, New York, NY - 828 Rentals | Zumper'],
+  ['https://www.zumper.com/apartments-for-rent/new-york-ny', 'Apartments for Rent in New York, NY - 12,345 Rentals | Zumper'],
+  ['https://www.apartments.com/new-york-ny/3-bedrooms/', '3 Bedroom Apartments for Rent in New York NY | Apartments.com'],
+  ['https://www.apartments.com/new-york-ny/studios/', 'Studio Apartments for Rent in New York NY'],
+  ['https://www.renthop.com/apartments-for-rent/new-york-ny/financial-district', 'Financial District Apartments for Rent | RentHop'],
+  ['https://www.renthop.com/search/nyc?bedrooms%5B%5D=3&max_price=6000', 'NYC Apartments | RentHop'],
+  ['https://www.trulia.com/for_rent/New_York,NY/3p_beds/', 'New York, NY Apartments For Rent | Trulia'],
+  ['https://www.realtor.com/apartments/New-York_NY/beds-3', 'Apartments for Rent in New York, NY'],
+  ['https://www.redfin.com/city/30749/NY/New-York/apartments-for-rent', 'New York, NY Apartments for Rent | Redfin'],
+  ['https://hotpads.com/financial-district-new-york-ny/apartments-for-rent', 'Financial District Apartments for Rent'],
+  ['https://www.homes.com/new-york-ny/financial-district-neighborhood/apartments-for-rent/', 'Financial District Apartments for Rent'],
+  ['https://newyork.craigslist.org/search/mnh/apa?min_bedrooms=3', 'new york apartments / housing for rent - craigslist'],
+  ['https://www.compass.com/for-rent/financial-district-manhattan-ny/', 'Financial District Apartments for Rent | Compass'],
+  ['https://www.corcoran.com/search/for-rent/location/financial-district-ny-17175/regionId/1', 'Financial District Rentals | Corcoran'],
+  ['https://www.elliman.com/newyorkcity/rentals', 'New York City Rentals | Douglas Elliman'],
+  ['https://www.sothebysrealty.com/eng/rentals/new-york-ny-usa', 'New York Rentals'],
+  ['https://www.nestseekers.com/Rentals/manhattan', 'Manhattan Rentals | Nest Seekers'],
+  ['https://streeteasy.com/for-rent/financial-district/beds:3', 'Financial District 3 Bedroom Rentals | StreetEasy'],
+  ['https://www.zillow.com/new-york-ny/rentals/', 'Rental Listings in New York NY - 14,220 Rentals | Zillow'],
+  ['https://www.rent.com/new-york/new-york-apartments', 'Apartments for Rent in New York, NY - 5,410 Rentals | Rent.com'],
+  ['https://www.apartmentlist.com/ny/new-york', '100 Best Apartments in New York, NY'],
+  ['https://www.padmapper.com/apartments/new-york-ny/financial-district', 'Financial District Apartments for Rent'],
+  ['https://www.brownstoner.com/real-estate/rentals/', 'Brooklyn Apartments for Rent | Brownstoner'],
+  ['https://www.smallbrokerage.nyc/rentals', 'Our Rentals | Small Brokerage NYC'],
+  ['https://www.smallbrokerage.nyc/search?beds=3&max_price=6000', 'Search'],
+  // a home-shaped link whose title counts homes is still a list
+  ['https://www.compass.com/building/the-dakota/123/', 'Homes for Sale in Manhattan - 45 Homes for Sale | Compass'],
+]
+const UNKNOWN = [
+  ['https://www.smallbrokerage.nyc/', 'Small Brokerage NYC'],
+  ['https://www.smallbrokerage.nyc/about-us/story', 'Our story'],
+  ['https://www.nytimes.com/2026/12/01/realestate/renting.html', 'What $5,000 rents in New York'],
+  ['javascript:alert(1)', 'x'], ['not a link', ''],
+]
+
+test('pageKind: one home on each of the sites New Yorkers land on', () => {
+  for (const [url, title] of HOMES) assert.equal(pageKind(url, title), 'home', url)
+})
+test('pageKind: searches, categories and neighborhood pages are lists', () => {
+  for (const [url, title] of LISTS) assert.equal(pageKind(url, title), 'list', url)
+})
+test('pageKind: when it cannot tell, the answer is unknown', () => {
+  for (const [url, title] of UNKNOWN) assert.equal(pageKind(url, title), 'unknown', url)
+  assert.equal(pageKind('https://www.zumper.com/some/new/shape', 'Something'), 'unknown')
+})
+test('a street address is told apart from a count of homes or of bedrooms', () => {
+  for (const t of ['53 Park Pl #4E', '350 W 42nd St', '1 Central Park West', '123 Broadway', '45-10 Court Square W', '250 West 50th Street Apartments']) assert.equal(hasStreetAddress(t), true, t)
+  for (const t of ['3 bed 2 bath on Wall St', '828 Rentals', '5 things to know about Park Ave', 'Apartments for Rent in New York']) assert.equal(hasStreetAddress(t), false, t)
+})
+
+// ---------------------------------------------------------------- cards
+const HOME = 'https://www.zumper.com/apartments-for-rent/56412345/3-bedroom-financial-district-new-york-ny'
+const LIST = 'https://www.zumper.com/apartments-for-rent/new-york-ny/financial-district/3-beds'
+const BROKER = 'https://www.examplerealty.com/listings/233-broadway-12a'
+function found(...pages) {
+  const results = new Map()
+  for (const p of pages) {
+    rememberResult(results, { type: 'web_search_result', url: p.url, title: p.title, page_age: p.age || null })
+    for (const cited_text of p.cited || []) rememberCitation(results, { type: 'web_search_result_location', url: p.url, title: p.title, cited_text })
+  }
+  return results
+}
+const HOME_PAGE = { url: HOME, title: '233 Broadway #12A, New York, NY 10038 - 3 Bed Apartment for Rent | Zumper', cited: ['$5,895 per month. 3 beds, 2 baths. Listed December 3, 2026. Available January 1, 2027.'] }
+const LIST_PAGE = { url: LIST, title: '3 Bedroom Apartments for Rent in Financial District, New York, NY - 828 Rentals | Zumper', cited: ['233 Broadway #12A $5,895 3 beds'] }
+const ITEM = { url: HOME, price: '$5,895/mo', beds: '3 bed, 2 bath', address: '233 Broadway #12A', area: 'Financial District', kind: 'rent', listed: 'Listed December 3, 2026', available: 'January 1, 2027' }
+
+test('the report: a home\'s details on a link to a page of 828 rentals never becomes a listing card', () => {
+  const r = webCards([{ ...ITEM, url: LIST }], found(LIST_PAGE))
+  assert.equal(r.cards.length, 0)
+  assert.equal(r.dropped, 1); assert.equal(r.reasons.list, 1)
+  // the same home on its own page is a card
+  const ok = webCards([ITEM], found(HOME_PAGE, LIST_PAGE))
+  assert.equal(ok.cards.length, 1); assert.equal(ok.cards[0].url, HOME)
+  // a page the rules cannot place is not a card either
+  const odd = found({ url: 'https://www.zumper.com/some/new/shape', title: 'Something', cited: ['$5,895 3 beds'] })
+  assert.equal(webCards([{ url: 'https://www.zumper.com/some/new/shape', price: '$5,895' }], odd).cards.length, 0)
+})
+
+test('a list page may be a "Browse" link: site and a label built by the server, no price, no address', () => {
+  const r = webCards([], found(LIST_PAGE, HOME_PAGE), { browse: [{ url: LIST, beds: 3, area: 'Manhattan', kind: 'rent' }, { url: HOME, beds: 3 }, { url: 'https://www.zumper.com/invented' }], personText: 'three bed in Manhattan with elevator' })
+  assert.deepEqual(r.browse, [{ url: LIST, source: 'Zumper', label: 'Browse 3-bedrooms in Manhattan on Zumper', kind: 'rent' }])
+  assert.equal(r.dropped, 2, 'a home page and an invented link are not Browse links')
+  assert.doesNotMatch(JSON.stringify(r.browse), /\$|Broadway|5,895/)
+  // an area the person did not ask for and the page does not name is left out
+  const other = webCards([], found(LIST_PAGE), { browse: [{ url: LIST, beds: 0, area: 'Tribeca' }], personText: 'studio' })
+  assert.equal(other.browse[0].label, 'Browse studios on Zumper')
+  assert.equal(browseLabel({ beds: null, area: '', kind: 'sale', source: 'Compass' }), 'Browse homes for sale on Compass')
+  assert.equal(browseLabel({ beds: null, area: 'Brooklyn', kind: 'rent', source: 'RentHop' }), 'Browse rentals in Brooklyn on RentHop')
+})
+
+test('the details on a card come from the page it links to, or the card is dropped', () => {
+  const pages = () => found(HOME_PAGE, { url: BROKER, title: '233 Broadway #12A | Example Realty', cited: ['Three bedroom, two bath. $5,895 per month.'] }, { url: 'https://www.renthop.com/listings/broadway/9b/18223344', title: 'Broadway, Apt 9B | RentHop', cited: ['2 beds for $4,100'] })
+  const kept = webCards([ITEM], pages()).cards[0]
+  assert.equal(kept.price, '$5,895/mo'); assert.equal(kept.beds, '3 bed, 2 bath'); assert.equal(kept.address, '233 Broadway #12A')
+  assert.equal(kept.area, 'Financial District', 'the area stands in the page\'s own address')
+  // a price that is only on ANOTHER page of the same search
+  assert.equal(webCards([{ ...ITEM, price: '$4,100/mo' }], pages()).reasons.unchecked, 1)
+  // bedrooms the page does not state
+  assert.equal(webCards([{ ...ITEM, beds: '4 bed' }], pages()).cards.length, 0)
+  // an address the page does not state
+  assert.equal(webCards([{ ...ITEM, address: '15 Park Row #3C' }], pages()).cards.length, 0)
+  // a page with no cited passage and no price in its title: nothing to check against
+  assert.equal(webCards([ITEM], found({ ...HOME_PAGE, cited: [] })).cards.length, 0)
+  // an area and a bath count the page does not give are left blank, not invented
+  const thin = webCards([{ ...ITEM, url: 'https://www.renthop.com/listings/broadway/9b/18223344', price: '$4,100', beds: '2 bed, 2 bath', address: '', area: 'Tribeca' }], pages()).cards[0]
+  assert.equal(thin.area, ''); assert.equal(thin.beds, '2 bed')
+})
+
+test('each card shows the date its source states, and says so when there is none', () => {
+  const card = webCards([ITEM], found(HOME_PAGE)).cards[0]
+  assert.equal(card.listed, 'Listed December 3, 2026')
+  assert.equal(card.available, 'Available January 1, 2027')
+  assert.equal(card.date_line, 'Listed December 3, 2026 · Available January 1, 2027')
+  assert.equal(card.date_shown, true)
+  // dates the page does not state are not shown
+  const guessed = webCards([{ ...ITEM, listed: 'Listed November 20, 2026', available: 'now' }], found(HOME_PAGE)).cards[0]
+  assert.equal(guessed.listed, ''); assert.equal(guessed.available, '')
+  assert.equal(guessed.date_line, DATE_NOT_SHOWN); assert.equal(guessed.date_shown, false)
+  assert.equal(DATE_NOT_SHOWN, 'Date not shown')
+  // the search result's own page date counts, and is labelled as the page's
+  const aged = webCards([{ ...ITEM, listed: '', available: '' }], found({ ...HOME_PAGE, age: 'November 28, 2026' })).cards[0]
+  assert.equal(aged.page_date, 'November 28, 2026'); assert.equal(aged.date_line, 'Page dated November 28, 2026'); assert.equal(aged.date_shown, true)
+  // "now" and "2 days ago" are kept only when the page says so
+  const soon = found({ ...HOME_PAGE, cited: ['$5,895. 3 beds. Updated 2 days ago. Available now.'] })
+  const now = webCards([{ ...ITEM, listed: 'Updated 2 days ago', available: 'Available now' }], soon).cards[0]
+  assert.equal(now.date_line, 'Updated 2 days ago · Available now')
+})
+
+test('the same home on a portal and on its brokerage\'s own site: the brokerage\'s page is the card', () => {
+  const pages = found(HOME_PAGE, { url: BROKER, title: '233 Broadway #12A | Example Realty', cited: ['3 bed, 2 bath. $5,895 per month.'] })
+  const r = webCards([ITEM, { ...ITEM, url: BROKER, listed: '', available: '' }], pages)
+  assert.deepEqual(r.cards.map(c => c.url), [BROKER])
+  assert.equal(r.cards[0].portal, false)
+  assert.equal(webCards([ITEM], pages).cards[0].portal, true)
+})
+
+test('show_web_listings: the group carries the availability line; a list page comes back as its own card', async () => {
+  const ctx = { env: {}, role: 'renter', webSearch: true, webResults: found(HOME_PAGE, LIST_PAGE), personText: 'three bed downtown Manhattan' }
+  const r = await runTool(ctx, 'show_web_listings', { listings: [ITEM, { ...ITEM, url: LIST }], browse: [{ url: LIST, beds: 3, area: 'Manhattan' }] })
+  assert.deepEqual(r.cards.map(c => c.type), ['web', 'web_browse'])
+  assert.equal(r.cards[0].note, WEB_AVAILABILITY)
+  assert.equal(WEB_AVAILABILITY, "Cuna found these on other sites and can't confirm they're still available.")
+  assert.equal(r.cards[0].items.length, 1)
+  assert.equal(r.cards[1].items[0].label, 'Browse 3-bedrooms in Manhattan on Zumper')
+  // the model is told how many were left out and why, never their details
+  assert.match(r.text, /1 link card is shown/)
+  assert.match(r.text, /1 was not shown \(1 linked to a page of many homes/)
+  assert.match(r.text, /Cuna cannot confirm any of these is still available/)
+  assert.match(contextNote(r.cards), /Cuna cannot confirm they are still available/)
+  const none = await runTool({ ...ctx, turn: undefined }, 'show_web_listings', { listings: [{ ...ITEM, url: LIST }] })
+  assert.equal(none.cards.length, 0)
+  assert.match(none.text, /No listing card was shown/)
+  assert.doesNotMatch(none.text, /5,895|Broadway/)
+})
+
+// ---------------------------------------------------------------- the rules the model reads
+test('the rules: one home per card, the brokerage\'s own page first, plain talk about availability, nothing fetched', () => {
+  assert.doesNotMatch(CHAT_RULES, /A card may link to the results page/)
+  assert.match(CHAT_RULES, /One card is ONE home and links to that home's own page/)
+  assert.match(CHAT_RULES, /Prefer the listing brokerage's own page for a home over a portal's copy/)
+  assert.match(CHAT_RULES, /you cannot open a page, and Cuna never reads StreetEasy or Zillow pages/)
+  assert.match(CHAT_RULES, /Cuna cannot know whether a home found on the web is still available/)
+  assert.match(CHAT_RULES, /the person can ask the agent/)
+  assert.doesNotMatch(CHAT_RULES, /—/)
+  // No page-fetch tool anywhere, and StreetEasy is never a search target of its own.
+  const tools = toolsFor({ role: 'renter', webSearch: true, outside: true })
+  assert.equal(tools.some(t => /fetch/.test(t.type || '') || /fetch/.test(t.name)), false)
+  assert.equal(tools.filter(t => t.type).length, 1)
+  for (const file of ['api/_chat.js', 'api/_chat-tools.js', 'api/_chat-check.js', 'api/_chat-pages.js', 'api/_chat-intent.js', 'api/_chat-contact.js']) {
+    const src = readFileSync(new URL('../' + file, import.meta.url), 'utf8')
+    assert.doesNotMatch(src, /web_fetch|fetch\(\s*['"`]https?:\/\/(?:www\.)?(?:streeteasy|zillow)/, file)
+  }
+})
+
+// ---------------------------------------------------------------- the loop
+function streamOf(content, { stop = 'end_turn' } = {}) {
+  const usage = { input_tokens: 900, output_tokens: 150 }
+  const events = [{ type: 'message_start', message: { model: 'claude-sonnet-5-5', usage: { input_tokens: 900, output_tokens: 0 } } }]
+  content.forEach((b, index) => {
+    if (b.type === 'text') {
+      events.push({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } })
+      for (const c of b.citations || []) events.push({ type: 'content_block_delta', index, delta: { type: 'citations_delta', citation: c } })
+      events.push({ type: 'content_block_delta', index, delta: { type: 'text_delta', text: b.text } })
+    } else events.push({ type: 'content_block_start', index, content_block: b })
+    events.push({ type: 'content_block_stop', index })
+  })
+  events.push({ type: 'message_delta', delta: { stop_reason: stop }, usage: { output_tokens: 150 } })
+  return { abort() {}, async *[Symbol.asyncIterator]() { for (const e of events) yield e }, async finalMessage() { return { content, stop_reason: stop, usage, model: 'claude-sonnet-5-5' } } }
+}
+const fakeStore = () => ({ async takeSlot() { return { ok: true, id: 1 } }, async finish() {}, async spent() { return { actor: 0, global: 0 } } })
+const id = (n) => `00000000-0000-4000-8000-00000000000${n}`
+const ROW = (n) => ({ id: id(n), address: `${n} Test St`, neighborhood: 'Astoria', neighborhood_id: 'h-as', listing_type: 'rent', property_type: 'apartment', price: 3000, net_effective_price: null, bedrooms: 3, bathrooms: 1, sqft: 800, amenities: [], pets_policy: 'none', available_date: '2026-12-01', months_free: 0, lease_term_months: 12, photos: [], created_at: '2026-12-01' })
+function fakeDb(rows) {
+  const q = (list) => ({ eq() { return q(list) }, order() { return q(list) }, async limit() { return { data: list, error: null } }, async maybeSingle() { return { data: list[0] || null, error: null } } })
+  return { from: () => ({ select: () => q(rows) }) }
+}
+const HOOD = (hid, name) => ({ id: hid, slug: name.toLowerCase().replace(/ /g, '-'), name, borough: 'Manhattan', center: [-74, 40.7], lines: ['2'], ref: null, refArea: null, listings: { rent: { count: 0, median: null, prices: [] }, sale: { count: 0, median: null, prices: [] } } })
+const CITY = { hoods: [HOOD('h-fd', 'Financial District'), HOOD('h-as', 'Astoria')], stations: [], asOf: '2026-12-01' }
+async function chat(queue, message, { rows = [], env = { AI_WEB_SEARCH_ENABLED: 'true' }, role = 'renter' } = {}) {
+  const calls = []
+  const client = { calls, beta: { messages: { stream(p) { calls.push(p); const s = queue.shift(); if (!s) throw new Error('no reply queued'); return s } } } }
+  const events = []
+  const ctx = { client, store: fakeStore(), env, actor: { kind: 'user', key: 'u:x', userId: 'u1' }, role, requestId: 'r1', db: fakeDb(rows), city: CITY }
+  await runChat(ctx, { messages: [{ role: 'user', content: message }] }, e => events.push(e))
+  const text = events.reduce((t, e) => (e.t === 'reset' ? '' : e.t === 'text' ? t + e.d : t), '')
+  return { client, events, text, cards: events.filter(e => e.t === 'card').map(e => e.card) }
+}
+const toolUse = (name, input, n = 1) => ({ type: 'tool_use', id: 'toolu_' + n, name, input })
+const SEARCH = { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: '3 bedroom apartment for rent financial district elevator listing' } }
+const RESULTS = { type: 'web_search_tool_result', tool_use_id: 's1', content: [
+  { type: 'web_search_result', url: HOME, title: HOME_PAGE.title, page_age: 'December 3, 2026', encrypted_content: 'x' },
+  { type: 'web_search_result', url: LIST, title: LIST_PAGE.title, page_age: null, encrypted_content: 'x' },
+] }
+const cite = (url, title, cited_text) => ({ type: 'web_search_result_location', url, title, cited_text, encrypted_index: 'x' })
+
+test('a web search turn: the home page becomes the card, the list page a Browse link, and the model\'s lines for the check are never shown', async () => {
+  const { cards, text, client, events } = await chat([
+    streamOf([toolUse('search_cuna_listings', { beds_min: 3, neighborhoods: ['Financial District'], amenities: ['Elevator'] })], { stop: 'tool_use' }),
+    streamOf([
+      SEARCH, RESULTS,
+      { type: 'text', text: '233 Broadway #12A: $5,895 a month, 3 bed, 2 bath, listed December 3, 2026.', citations: [cite(HOME, HOME_PAGE.title, '$5,895 per month. 3 beds, 2 baths. Listed December 3, 2026.')] },
+      { type: 'text', text: ' Zumper also lists 828 rentals with one at $5,895.', citations: [cite(LIST, LIST_PAGE.title, '233 Broadway #12A $5,895 3 beds')] },
+      toolUse('show_web_listings', { listings: [{ ...ITEM, available: '' }, { ...ITEM, url: LIST }], browse: [{ url: LIST, beds: 3, area: 'Financial District' }] }, 2),
+    ], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'Cuna has no listing that matches right now. I found one on the web and put it on a card below.' }]),
+  ], 'three bed with elevator in the Financial District')
+  const web = cards.find(c => c.type === 'web')
+  assert.deepEqual(web.items.map(i => i.url), [HOME])
+  assert.equal(web.items[0].listed, 'Listed December 3, 2026')
+  assert.equal(web.items[0].page_date, 'December 3, 2026')
+  assert.equal(web.note, WEB_AVAILABILITY)
+  assert.equal(cards.find(c => c.type === 'web_browse').items[0].label, 'Browse 3-bedrooms in Financial District on Zumper')
+  assert.equal(text, 'Cuna has no listing that matches right now. I found one on the web and put it on a card below.')
+  assert.doesNotMatch(text, /233 Broadway|828/)
+  assert.equal(events.filter(e => e.t === 'text').some(e => /233 Broadway/.test(e.d)), false)
+  assert.match(client.calls[2].messages.at(-1).content[0].content, /1 link card is shown/)
+  // Item 6: one single home in all, so the last resort is offered, with the criteria only
+  const se = cards.find(c => c.type === 'streeteasy')
+  assert.deepEqual(se, { type: 'streeteasy', label: STREETEASY_LABEL, criteria: { kind: null, beds_min: 3, price_min: null, price_max: null, areas: ['Financial District'], other_areas: [] } })
+  assert.doesNotMatch(JSON.stringify(se), /https?:/)
+})
+
+test('after a search with no card call, what the model wrote is the answer and is shown', async () => {
+  const { text, cards } = await chat([
+    streamOf([SEARCH, RESULTS, { type: 'text', text: 'I did not find homes to link to.' }]),
+  ], 'what is a guarantor')
+  assert.equal(text, 'I did not find homes to link to.')
+  assert.equal(cards.some(c => c.type === 'streeteasy'), false, 'not a search for homes: no last resort')
+})
+
+test('"Search this on StreetEasy": offered when fewer than two single homes were found, never when there are enough', async () => {
+  const none = await chat([
+    streamOf([toolUse('search_cuna_listings', { beds_min: 2, price_max: 4000, listing_type: 'rent', neighborhoods: ['Astoria', 'Downtown'] })], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'Cuna has no listing that matches right now.' }]),
+  ], '2 bed rental under $4,000 in Astoria or downtown', { env: {} })
+  assert.deepEqual(none.cards.find(c => c.type === 'streeteasy').criteria, { kind: 'rent', beds_min: 2, price_min: null, price_max: 4000, areas: ['Astoria'], other_areas: ['Downtown'] })
+  assert.equal(none.cards.at(-1).type, 'streeteasy', 'it comes last')
+  assert.match(none.events.at(-1).context, /Search this on StreetEasy/)
+  const enough = await chat([
+    streamOf([toolUse('search_cuna_listings', { beds_min: 3 })], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'Two homes fit.' }]),
+  ], '3 bed', { rows: [ROW(1), ROW(2)], env: {} })
+  assert.equal(enough.cards.some(c => c.type === 'streeteasy'), false)
+  const chatOnly = await chat([streamOf([{ type: 'text', text: 'Tell me your budget.' }])], 'hi', { env: {} })
+  assert.equal(chatOnly.cards.length, 0)
+  // the criteria fall back to what plain rules read from the message; posters never get it
+  assert.deepEqual(lastResortCard({ role: 'renter', lastUserText: 'studio to buy under 600k', turn: { asked: true, cuna: 0, web: 1, criteria: null } }).criteria,
+    { kind: 'sale', beds_min: 0, price_min: null, price_max: 600000, areas: [], other_areas: [] })
+  assert.equal(lastResortCard({ role: 'poster', lastUserText: 'x', turn: { asked: true, cuna: 0, web: 0, criteria: null } }), null)
+  assert.equal(lastResortCard({ role: 'renter', lastUserText: 'x', turn: { asked: true, cuna: 1, web: 1, criteria: null } }), null)
+})
+
+test('how Cuna checks its own listings is worded from the switch, and never overstated', async () => {
+  const on = await chat([streamOf([{ type: 'text', text: 'ok' }])], 'how do you know it is available?', { env: { LISTING_FRESHNESS_ENABLED: 'true' } })
+  assert.match(on.client.calls[0].system[1].text, /every 14 days Cuna asks the person who posted an active listing whether it is still available\. If they do not answer within 4 days, the listing is taken off the market\. That is a check with the poster, not a guarantee\./)
+  const off = await chat([streamOf([{ type: 'text', text: 'ok' }])], 'how do you know it is available?', { env: {} })
+  assert.match(off.client.calls[0].system[1].text, /Cuna runs no availability check of its own right now, so do not claim one/)
+  assert.doesNotMatch(off.client.calls[0].system[1].text, /14 days/)
+})
+
+// ---------------------------------------------------------------- found in review
+const SMALL = 'https://www.smithrealtynyc.com'
+// On a site Cuna does not know, an address somewhere in the title is not
+// enough: these are lists, agents, posts and marketplaces.
+const NOT_A_HOME = [
+  [SMALL + '/rentals/tribeca', 'Tribeca apartments | Smith Realty, 250 West 57th Street'],
+  [SMALL + '/rentals/page/2', 'Rentals - Smith Realty, 55 Water Street'],
+  [SMALL + '/agents/jane-doe', 'Jane Doe, 123 Broadway office'],
+  [SMALL + '/blog/best-buildings', 'Living at 100 Broadway: a guide'],
+  [SMALL + '/search-results/financial-district', 'Featured: 100 Broadway #12A'],
+  [SMALL + '/available-apartments', 'Available now: 100 Broadway St'],
+  [SMALL + '/nyc/financial-district-apartments', '100 Broadway and 3 more in FiDi'],
+  ['https://www.nybits.com/apartments/financial_district_rentals.html', 'Financial District Apartments, 100 Broadway and more'],
+  ['https://www.facebook.com/marketplace/nyc/propertyrentals', 'Marketplace: 3 bed at 100 Broadway'],
+  ['https://www.reddit.com/r/NYCapartments/comments/abc/3br_at_100_broadway_5895/', '3BR at 100 Broadway $5,895'],
+  [SMALL + '/tribeca-lofts', 'Tribeca Lofts - 5 Minute Walk to Subway'],
+  [SMALL + '/tribeca-lofts', 'Luxury Rentals 24 Hour Doorman Plaza'],
+  [SMALL + '/tribeca-lofts', 'Rentals | Call 212 555 0100 | 55 Water Street'],
+  [SMALL + '/tribeca-lofts', 'Homes near 14 St Union Sq'],
+  [SMALL + '/our-building', 'Welcome | Smith Realty, 250 West 57th Street'],
+  ['https://www.corcoran.com/nyc-real-estate/for-rent/search/financial-district/22345678', 'Financial District | Corcoran'],
+  // the page from the report, with its title rewritten to read like one home
+  ['https://www.zumper.com/apartments-for-rent/new-york-ny/financial-district/3-beds', '$5,895 3 Bed at 100 Broadway, New York, NY 10038'],
+]
+// Single homes the first rules dropped.
+const MORE_HOMES = [
+  [SMALL + '/listings/88213', 'Sunny 3BR Elevator Loft'],
+  [SMALL + '/listings/88213-100-broadway-12a', '100 Broadway #12A | Apartments for Rent in FiDi | Smith Realty'],
+  [SMALL + '/listings/100-broadway-12a?utm_source=google&page=1', '100 Broadway #12A | Smith Realty'],
+  [SMALL + '/properties/100-broadway-12a?type=rental', '100 Broadway #12A | Smith Realty'],
+  [SMALL + '/100-broadway-12a', 'Sunny loft at 100 Broadway #12A | Smith Realty'],
+  ['https://www.apartments.com/100-broadway-new-york-ny/9w2k1xp/', '100 Broadway - 3 Apartments for Rent | Apartments.com'],
+  ['https://www.renthop.com/listings/100-broadway/12a/18123456', '100 Broadway, Apt 12A - 3 Bedroom Apartments for Rent in Financial District'],
+  ['https://www.redfin.com/NY/New-York/100-Broadway-10005/unit-12A/home/45123456', '100 Broadway #12A | 3 Rentals nearby'],
+]
+
+test('review: on a site Cuna does not know, a list, an agent page or a post is never "one home", whatever address its title holds', () => {
+  for (const [url, title] of NOT_A_HOME) assert.notEqual(pageKind(url, title), 'home', url + ' | ' + title)
+  for (const [url, title] of MORE_HOMES) assert.equal(pageKind(url, title), 'home', url + ' | ' + title)
+  // /listings/<n> alone, with a title that says nothing about a home, stays out
+  assert.notEqual(pageKind(SMALL + '/listings/88213', 'Smith Realty'), 'home')
+  assert.notEqual(pageKind(SMALL + '/rentals/2', 'Rentals'), 'home')
+  for (const t of ['Tribeca Lofts - 5 Minute Walk to Subway', 'Luxury Rentals 24 Hour Doorman Plaza', '3 blocks to Union Sq', '42 photos of Park Ave']) assert.equal(hasStreetAddress(t), false, t)
+  for (const t of ['55 Water Street', '100 Broadway #12A', '1 Hanover Sq', '8 Spruce St']) assert.equal(hasStreetAddress(t), true, t)
+})
+
+test('review: end to end, a small brokerage\'s list page with one home\'s details in a cited passage makes no listing card', () => {
+  const url = SMALL + '/rentals/tribeca'
+  const pages = found({ url, title: 'Tribeca apartments | Smith Realty, 250 West 57th Street', cited: ['3 bed on Broadway 10038 $5,895/mo. 2 bed on Duane St $4,900.'] })
+  const r = webCards([{ url, price: '$5,895/mo', beds: '3 bed', area: 'Tribeca' }], pages, { browse: [{ url, beds: 3 }] })
+  assert.equal(r.cards.length, 0); assert.equal(r.reasons.list, 1)
+  assert.equal(r.browse.length, 1, 'it may still be a Browse link')
+  const nybits = 'https://www.nybits.com/apartments/financial_district_rentals.html'
+  assert.equal(webCards([{ url: nybits, price: '$5,895', address: '100 Broadway' }], found({ url: nybits, title: 'Financial District Apartments, 100 Broadway and more', cited: ['100 Broadway $5,895'] })).cards.length, 0)
+})
+
+test('review: a date is shown only as the page states it, never put together from words in different places', () => {
+  const page = (cited) => found({ ...HOME_PAGE, cited: [cited] })
+  const card = (item, cited) => webCards([{ ...ITEM, listed: '', available: '', ...item }], page(cited)).cards[0]
+  // month, day and year picked from three places; "now" from "Apply now"
+  const a = card({ listed: 'Listed December 3, 2026', available: 'now' }, '$5,895 3 bed 2 bath. Apply now. Built 2026 renovation. Open house December weekend. Posted 12 days ago.')
+  assert.equal(a.listed, ''); assert.equal(a.available, ''); assert.equal(a.date_line, DATE_NOT_SHOWN)
+  // the "2" of "2 bath" is not "2 days ago"
+  assert.equal(card({ listed: 'Updated 2 days ago' }, '$5,895 3 bed 2 bath. Posted 12 days ago.').listed, '')
+  // a real date on the page that is another kind of date (an open house) is not a listing date
+  assert.equal(card({ listed: 'Listed December 3, 2026' }, '$5,895 3 bed. Open house December 3, 2026.').listed, '')
+  // "Posted" on the page does not become "Updated" on the card
+  assert.equal(card({ listed: 'Updated 12 days ago' }, '$5,895 3 bed. Posted 12 days ago.').listed, '')
+  // what the page does state is kept, in the page's own form
+  assert.equal(card({ listed: 'Posted 12 days ago' }, '$5,895 3 bed. Posted 12 days ago.').listed, 'Posted 12 days ago')
+  assert.equal(card({ listed: 'Listed Dec 3, 2026' }, '$5,895 3 bed. Listed on December 3rd, 2026.').listed, 'Listed Dec 3, 2026')
+  assert.equal(card({ available: 'Available now' }, '$5,895 3 bed. Available now.').available, 'Available now')
+  assert.equal(card({ available: 'immediately' }, '$5,895 3 bed. Available immediately.').available, 'Available immediately')
+  assert.equal(card({ available: 'January 1, 2027' }, '$5,895 3 bed. Move in January 1, 2027.').available, 'Available January 1, 2027')
+  assert.equal(card({ available: 'January 1, 2027' }, '$5,895 3 bed. Listed January 1, 2027.').available, '')
+})
+
+test('review: an address stands only when its number and street are together on the page; a price is a dollar amount the page states', () => {
+  assert.equal(addressStands('350 W 42nd St', '$4,350 2 bed, 42 photos'), false)
+  assert.equal(addressStands('350 W 42nd St', 'Jane Roe has closed 350 deals in 42 neighborhoods'), false)
+  assert.equal(addressStands('350 W 42nd St', 'a loft at 350 West 42nd Street, 12B'), true)
+  assert.equal(addressStands('350 West 42nd Street Apt 12B', 'listing 350 w 42nd st 12b'), true)
+  assert.equal(addressStands('45-10 Court Square W', '45-10 Court Sq West #3'), true)
+  assert.equal(addressStands('233 Broadway #12A', '$233 fee. Broadway views'), false)
+  assert.equal(addressStands('Broadway', '233 Broadway'), false)
+  const compass = 'https://www.compass.com/listing/loft-manhattan-ny/1234567890123456789/'
+  const thin = found({ url: compass, title: 'Loft | Compass', cited: ['$4,350 2 bed, 42 photos'] })
+  assert.equal(webCards([{ url: compass, price: '$4,350', beds: '2 bed', address: '350 W 42nd St' }], thin).cards.length, 0)
+  assert.equal(webCards([{ url: compass, price: '$4,350', beds: '2 bed' }], thin).cards.length, 1)
+  // a number on the page that is not a price
+  const views = found({ url: compass, title: 'Loft | Compass', cited: ['3 bed, 5,895 views this week. Rent $7,200.'] })
+  assert.equal(webCards([{ url: compass, price: '$5,895', beds: '3 bed' }], views).cards.length, 0)
+  assert.equal(webCards([{ url: compass, price: '$7,200', beds: '3 bed' }], views).cards.length, 1)
+})
+
+test('review: a Browse label takes only a borough or a neighborhood Cuna knows; one building\'s page does not pair a price with another home\'s size', () => {
+  const said = 'Appt in nyc three bed safe area chic elevator downtown Manhattan, Broadway at five thousand'
+  const label = (area, areas) => webCards([], found(LIST_PAGE), { browse: [{ url: LIST, beds: 3, area }], personText: said, areas }).browse[0].label
+  assert.equal(label('chic elevator downtown'), 'Browse 3-bedrooms on Zumper')
+  assert.equal(label('hattan'), 'Browse 3-bedrooms on Zumper')
+  assert.equal(label('Broadway at five thousand'), 'Browse 3-bedrooms on Zumper')
+  assert.equal(label('manhattan'), 'Browse 3-bedrooms in Manhattan on Zumper')
+  assert.equal(label('financial district', ['Financial District']), 'Browse 3-bedrooms in Financial District on Zumper', 'named in the page title')
+  assert.equal(label('Astoria', ['Astoria']), 'Browse 3-bedrooms on Zumper', 'neither typed nor in the title')
+  // a building page
+  const building = 'https://streeteasy.com/building/19-dutch'
+  assert.equal(buildingPage(building), true)
+  assert.equal(buildingPage('https://streeteasy.com/building/19-dutch/12a'), false)
+  const many = found({ url: building, title: '19 Dutch | StreetEasy', cited: ['Studio $3,900. 1 bed $4,800. 3 bed $9,500.'] })
+  const mixedUp = webCards([{ url: building, price: '$3,900', beds: '3 bed' }], many).cards[0]
+  assert.equal(mixedUp.price, '$3,900'); assert.equal(mixedUp.beds, '', 'the size could be another home\'s, so it is left off')
+  const apart = found({ url: building, title: '19 Dutch | StreetEasy', cited: ['Studio $3,900.', '3 bed $9,500.'] })
+  assert.equal(webCards([{ url: building, price: '$9,500', beds: '3 bed' }], apart).cards[0].beds, '3 bed')
+  assert.equal(webCards([{ url: building, price: '$3,900', beds: '3 bed' }], apart).cards[0].beds, '')
+})

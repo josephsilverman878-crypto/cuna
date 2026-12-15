@@ -23,13 +23,25 @@
 //
 // Nothing is stored here. The contact goes back to the browser with a
 // signed proof; an agent row is written only when the renter taps Send.
+//
+// Two more ways in, both on the same path, limits and confirmation card:
+//   - "Ask if it's still available" on a web link card: the request carries
+//     intent 'availability' and the answer carries `draft`, the question the
+//     confirmation card opens with. The person can edit it; nothing is sent
+//     until they tap Send.
+//   - "Found it somewhere else?": a card made by the chat's found_elsewhere
+//     tool from what the person typed (card.typed: an address, or an agent's
+//     name and brokerage). When they named the agent and the firm, the first
+//     search is skipped; when they gave an address, the first search is for
+//     that address. The other site's page is never fetched.
 import { MODELS, LIMIT_MESSAGES, estimateCost, searchCost } from './_ai-config.js'
 import { loadCity } from './_ai-city.js'
 import { matchNeighborhoods, toFilters } from './_ai-search.js'
 import { dollarAmounts, urlKey } from './_chat-check.js'
 import {
-  LISTING_PORTALS, checkCardToken, cleanCard, makeProof, outsideLimits, outsideNo, outsideOn, sourceSiteOf, verifyContact,
+  LISTING_PORTALS, checkCardToken, cleanCard, isTypedUrl, makeProof, nameTokens, outsideLimits, outsideNo, outsideOn, sourceSiteOf, verifyContact,
 } from './_outside.js'
+import { ASK_AVAILABLE_MESSAGE } from '../src/lib/chatNotes.js'
 
 // The fast model: this is a lookup, not a write-up. Kept here because the
 // lookup is its only user; prices and model names stay in _ai-config.js.
@@ -123,9 +135,9 @@ export async function alertFromWebCard(card, ctx) {
 }
 
 // ctx: { env, client, store, outside, actor, role, requestId, signal?, city?, now? }
-// -> { ok: true, contact: { name, brokerage, email, source_url, source_site }, proof, expires_at, reused? }
+// -> { ok: true, contact: { name, brokerage, email, source_url, source_site }, proof, expires_at, reused?, draft? }
 //  | { ok: false, reason, message, conversation_id?, alert? }
-export async function findAgentContact(ctx, rawCard) {
+export async function findAgentContact(ctx, rawCard, { intent = '' } = {}) {
   const env = ctx.env || process.env
   const now = ctx.now || (() => Date.now())
   if (!outsideOn(env)) return outsideNo('off')
@@ -139,9 +151,10 @@ export async function findAgentContact(ctx, rawCard) {
 
   const found = (contact, reused) => {
     const { proof, expiresAt } = makeProof({ userId, contact, cardUrl: card.url }, env, now())
-    return { ok: true, contact, proof, expires_at: expiresAt, ...(reused ? { reused: true } : {}) }
+    return { ok: true, contact, proof, expires_at: expiresAt, ...(reused ? { reused: true } : {}), ...(intent === 'availability' ? { draft: ASK_AVAILABLE_MESSAGE } : {}) }
   }
-  const none = async (reason) => outsideNo(reason, { alert: await alertFromWebCard(card, ctx) })
+  const typed = card.typed || null
+  const none = async (reason) => outsideNo(reason, typed ? {} : { alert: await alertFromWebCard(card, ctx) })
 
   // The cheap checks first, so no search is paid for when the answer is no.
   let pre
@@ -173,12 +186,27 @@ export async function findAgentContact(ctx, rawCard) {
   let verdict = { ok: false, why: 'no_name' }
   try {
     const home = [card.beds, card.area, card.price].filter(Boolean).join(', ')
-    const who = await search(ctx, {
-      system: WHO_SYSTEM, maxUses: 1,
-      user: `The home: ${home || 'a home'}, listed on ${card.source}.\nIts page: ${card.url}`,
-    }, seen, usage)
-    const name = line(who.text, 'NAME')
-    const brokerage = line(who.text, 'BROKERAGE')
+    let who = { text: '', stop: 'end_turn' }
+    let name = ''
+    let brokerage = ''
+    if (typed?.agent && typed.brokerage) {
+      // The person named the agent and the firm: no search for who it is.
+      name = typed.agent; brokerage = typed.brokerage
+    } else {
+      who = await search(ctx, {
+        system: WHO_SYSTEM, maxUses: 1,
+        user: isTypedUrl(card.url)
+          ? `The home: ${typed.address}, New York City${card.beds ? ', ' + card.beds : ''}, ${card.kind === 'sale' ? 'for sale' : 'for rent'}.`
+          : `The home: ${home || 'a home'}, listed on ${card.source}.\nIts page: ${card.url}`,
+      }, seen, usage)
+      name = line(who.text, 'NAME')
+      brokerage = line(who.text, 'BROKERAGE')
+      // The person named an agent: the search must name the same one.
+      if (typed?.agent && name) {
+        const a = nameTokens(typed.agent); const b = nameTokens(name)
+        if (a.length < 2 || b.length < 2 || a[0] !== b[0] || a[a.length - 1] !== b[b.length - 1]) name = ''
+      }
+    }
     if (who.stop === 'refusal') { status = 'refused' }
     else if (name) {
       const contact = await search(ctx, {
@@ -186,7 +214,7 @@ export async function findAgentContact(ctx, rawCard) {
         user: `The agent: ${name}${brokerage ? ', ' + brokerage : ''}, New York.`,
       }, seen, usage)
       if (contact.stop === 'refusal') status = 'refused'
-      else verdict = verifyContact({ claim: { name, brokerage, email: line(contact.text, 'EMAIL') }, citations: seen.citations, results: seen.results, cardUrl: card.url })
+      else verdict = verifyContact({ claim: { name, brokerage, email: line(contact.text, 'EMAIL') }, citations: seen.citations, results: seen.results, cardUrl: card.url, typed })
     }
   } catch (err) {
     status = 'error'

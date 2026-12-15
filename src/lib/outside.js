@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { MESSAGING_ON, REPLY_BY_EMAIL_ON, messageError } from './messaging'
+import { isTypedUrl } from './webCards'
 
 // Messages to agents of homes found on the web (57-outside-messaging.sql).
 // A renter finds a home on another site through Ask Cuna and asks Cuna to
@@ -48,8 +49,12 @@ async function post(path, payload) {
 // Looks for the agent's published email address. Sends nothing.
 // -> { ok: true, contact: { name, brokerage, email, source_url, source_site }, proof, expires_at }
 //  | { ok: false, reason, message, conversation_id?, alert? }
-export function findAgentContact(card) {
-  return post('/api/chat', { action: 'agent_contact', card })
+//
+// intent 'availability' ("Ask if it's still available") is the same lookup
+// with the same limits; a found contact then also carries `draft`, the
+// question the confirmation card opens with. There is no second way to send.
+export function findAgentContact(card, { intent = '' } = {}) {
+  return post('/api/chat', { action: 'agent_contact', card, ...(intent === 'availability' ? { intent } : {}) })
 }
 
 // The renter tapped Send on the confirmation card.
@@ -81,6 +86,8 @@ function tellServer(payload) {
 // Never the agent's email address.
 export function outsideLabel(c) {
   const what = [c.beds, c.area].filter(Boolean).join(' · ')
+  // A home the person typed in has no page: the label is what they typed.
+  if (isTypedUrl(c.listing_url)) return what || 'A home you found on another site'
   return (what ? what + ', on ' : 'Found on ') + (c.listing_site || 'the web')
 }
 export async function myOutsideConversations() {

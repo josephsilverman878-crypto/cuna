@@ -11,6 +11,8 @@
 //   point is "Ask Cuna".
 // - Nothing about who lives anywhere or who a home suits (fair housing).
 //
+import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from './chatNotes.js'
+
 // One item:
 //   id      a stable key
 //   icon    a key from ICONS in the page
@@ -69,7 +71,10 @@ export function pageCopy({ aiOn = false, chatOn = false } = {}) {
 //                (AI_WEB_SEARCH_ENABLED) and the browser cannot see it, so
 //                this is true only once src/lib/ai.js exports
 //                WEB_SEARCH_ENABLED as true. Until then the card is hidden.
-export const NEEDS = ['maps', 'posterTools', 'webSearch']
+//   outsideMessaging  Cuna can pass a message to an agent on another site:
+//                the chat is on and so is OUTSIDE_ON (src/lib/outside.js).
+//                Off, the card that promises it is hidden.
+export const NEEDS = ['maps', 'posterTools', 'webSearch', 'outsideMessaging']
 
 export const GROUPS = [
   {
@@ -92,6 +97,16 @@ export const GROUPS = [
         title: 'Look beyond Cuna',
         text: 'When Cuna has no match, it can look on the web and show what it finds as link cards.',
         prompt: 'Studio under $2,400 in Inwood, and look on the web if Cuna has none',
+      },
+      {
+        // api/_chat-tools.js: found_elsewhere (offered only when outside
+        // messaging is on), then the "Find the agent" card and the same
+        // confirmation card as "Message agent" (AgentContact.jsx). The
+        // sentence is the owner's, word for word (src/lib/chatNotes.js).
+        id: 'elsewhere', icon: 'send', flag: 'CHAT_ENABLED', needs: 'outsideMessaging',
+        title: 'Bring a home from another site',
+        text: FOUND_ELSEWHERE_LINE,
+        prompt: FOUND_ELSEWHERE_STARTER,
       },
       {
         // api/_chat-tools.js: neighborhood_facts with criteria.

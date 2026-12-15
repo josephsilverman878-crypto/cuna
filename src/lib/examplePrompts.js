@@ -22,8 +22,16 @@
 // box instead of sending, because the person has to add to it
 // (ChatView.pick() follows the same rule).
 //
+// A prompt marked `outside` needs messages to agents on other sites (the
+// found_elsewhere tool, behind OUTSIDE_ON in src/lib/outside.js). It is
+// left out unless groupsFor() is told that switch is on, because with it
+// off Cuna cannot do this. Such a prompt may carry a `label`: the words on
+// the card, when they differ from the `text` that is sent.
+//
 // The older flat lists (STARTERS in src/lib/chat.js) are still used where
 // the chat opens about one listing and on /new-to-ny.
+
+import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from './chatNotes.js'
 
 export const FILL_FROM_NOTES = 'Fill a listing from my notes:\n'
 
@@ -56,13 +64,15 @@ export const PROMPT_GROUPS = [
   },
   {
     // propose_action: a tour request and a saved search are cards the
-    // person confirms. The chat has no tool that writes a message to an
-    // agent, so this group does not offer one.
+    // person confirms. found_elsewhere (only with outside messaging on):
+    // the person names a home they found on another site, and a card they
+    // confirm reaches its agent. Nothing here sends by itself.
     id: 'tours', label: 'Tours and alerts', icon: 'calendar',
     prompts: [
       { text: 'Show me 2 beds in Bushwick and help me request a tour', seeker: true },
       { text: 'Tell me when a 1 bed under $3,200 in Astoria is posted', seeker: true },
       { text: 'Save a search for studios under $2,500 in Harlem', seeker: true },
+      { text: FOUND_ELSEWHERE_STARTER, label: FOUND_ELSEWHERE_LINE, seeker: true, outside: true },
     ],
   },
   {
@@ -81,18 +91,20 @@ export const MORE_LINK = { to: '/what-cuna-does', label: 'What can Cuna do?' }
 
 // The groups one person sees, in order: four each. A poster gets their
 // own group first, then the three search groups. Everyone else gets the
-// three search groups and "Tours and alerts".
-export function groupsFor(role) {
+// three search groups and "Tours and alerts". `outside` is the browser's
+// outside-messaging switch (OUTSIDE_ON); a prompt that needs it is left
+// out unless it is exactly true.
+export function groupsFor(role, { outside = false } = {}) {
   const poster = role === 'poster'
   const list = PROMPT_GROUPS
     .filter(g => poster || !g.poster)
-    .map(g => ({ ...g, prompts: g.prompts.filter(p => !(poster && p.seeker)) }))
+    .map(g => ({ ...g, prompts: g.prompts.filter(p => !(poster && p.seeker) && !(p.outside && outside !== true)) }))
     .filter(g => g.prompts.length > 0)
   return poster ? [...list.filter(g => g.poster), ...list.filter(g => !g.poster)] : list
 }
 
-export function defaultGroup(role) {
-  return groupsFor(role)[0]?.id || null
+export function defaultGroup(role, opts) {
+  return groupsFor(role, opts)[0]?.id || null
 }
 
 // The tabs are one row: Left and Right move along it and wrap, Home and
@@ -110,4 +122,8 @@ export function tabForKey(key, index, count) {
 // "Fill a listing from my notes:\n" reads "Fill a listing from my notes…".
 export function promptLabel(text) {
   return String(text || '').replace(/:\n$/, '…')
+}
+// The words on a prompt's card: its own label when it has one.
+export function cardLabel(prompt) {
+  return prompt?.label || promptLabel(prompt?.text)
 }

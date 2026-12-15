@@ -440,7 +440,7 @@ test('the alert offer is built from the card\'s own few words, or is absent', as
 
 // ---------------------------------------------------------------- the chat side
 test('web link cards carry the token only when the feature is on and the person is not a poster', async () => {
-  const webResults = new Map([[urlKey(LISTING), LISTING]])
+  const webResults = new Map([[urlKey(LISTING), { url: LISTING, title: '12 Example Street #3A, Astoria | StreetEasy', age: '', passages: ['2 bed rental, $3,900 per month'] }]])
   const input = { listings: [{ url: LISTING, price: '$3,900/mo', beds: '2 bed', area: 'Astoria', kind: 'rent' }] }
   const on = await runTool({ env: ENV, role: 'renter', webSearch: true, webResults }, 'show_web_listings', input)
   assert.equal(checkCardToken(on.cards[0].items[0], ENV), true)
@@ -450,7 +450,7 @@ test('web link cards carry the token only when the feature is on and the person 
   const off = await runTool({ env: { ...ENV, OUTSIDE_MESSAGING_ENABLED: 'false' }, role: 'renter', webSearch: true, webResults }, 'show_web_listings', input)
   assert.equal('msg' in off.cards[0].items[0], false)
   assert.doesNotMatch(off.text, /Message agent/)
-  assert.deepEqual(Object.keys(off.cards[0].items[0]).sort(), ['area', 'beds', 'kind', 'price', 'source', 'url'])
+  assert.deepEqual(Object.keys(off.cards[0].items[0]).sort(), ['address', 'area', 'available', 'beds', 'date_line', 'date_shown', 'kind', 'listed', 'page_date', 'portal', 'price', 'source', 'url'])
   const poster = await runTool({ env: ENV, role: 'poster', webSearch: true, webResults }, 'show_web_listings', input)
   assert.equal('msg' in poster.cards[0].items[0], false)
 })

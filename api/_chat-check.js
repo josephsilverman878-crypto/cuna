@@ -5,11 +5,17 @@
 //   SentenceGate    releases streamed text one sentence at a time, after the
 //                   fair-housing scan and the dollar-figure check
 //   webCards        a web link card is kept only if its URL came back in
-//                   this message's search results
+//                   this message's search results, the page is one home
+//                   (api/_chat-pages.js), and its details stand in that
+//                   page's own title or cited passages
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
 // (api/_outside.js imports this file too. Neither uses the other while
 // loading, only inside functions, so the circle is harmless.)
-import { outsideOn } from './_outside.js'
+import { outsideOn, isPortalHost, hostOf } from './_outside.js'
+import { pageKind, buildingPage } from './_chat-pages.js'
+import { WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../src/lib/chatNotes.js'
+
+export { WEB_AVAILABILITY, DATE_NOT_SHOWN }
 
 // ------------------------------------------------------------- history
 export const MAX_MESSAGE_CHARS = 4000
@@ -231,26 +237,255 @@ function basic(v, max) {
   return String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 }
 
-// items: what the model asked to show. results: Map(urlKey -> url) of what
-// this message's searches actually returned. A card is kept only when its
-// URL is one of those results, it is not a Cuna page, it states a price,
-// and its few words pass the fair-housing scan. The card's link is the
-// search result's own URL, never the model's spelling of it.
-//   -> { cards: [{ url, source, price, beds, area, kind }], dropped: number }
-export function webCards(items, results) {
-  const cards = []
+// ------------------------------------------------------------- what a page says
+// What the server can read of a web search result: its address, its title,
+// the date the search gives for the page, and the passages the answer cites
+// from it. The page's own content arrives encrypted and is never read, and no
+// page is ever fetched. `results` is a Map(urlKey -> page) that lives for one
+// message.
+//   page: { url, title, age, passages: [text] }
+const pageOf = (v) => (typeof v === 'string' ? { url: v, title: '', age: '', passages: [] } : v || null)
+
+export function rememberResult(results, r) {
+  const key = urlKey(r?.url)
+  if (!key) return
+  const old = pageOf(results.get(key))
+  results.set(key, {
+    url: old?.url || String(r.url).slice(0, 600),
+    title: old?.title || basic(r.title, 200),
+    age: old?.age || basic(r.page_age, 40),
+    passages: old?.passages || [],
+  })
+}
+// A cited passage belongs to the page it was cited from, and only to a page
+// this message's searches returned.
+export function rememberCitation(results, c) {
+  const key = urlKey(c?.url)
+  const page = key ? pageOf(results.get(key)) : null
+  const text = basic(c?.cited_text, 600)
+  if (!page || !text) return
+  if (typeof results.get(key) === 'string') results.set(key, page)
+  if (!page.passages.includes(text) && page.passages.length < 12) page.passages.push(text)
+}
+export function pageEvidence(page) {
+  const p = pageOf(page)
+  return p ? [p.title, ...(p.passages || [])].filter(Boolean).join(' \n ') : ''
+}
+
+const WORD_NUMBERS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 }
+// The bedroom counts a text states: "3 bed", "3BR", "three-bedroom", "studio" (0).
+export function bedCounts(text) {
+  const out = new Set()
+  const t = String(text || '').toLowerCase()
+  for (const m of t.matchAll(/(\d{1,2})\s*-?\s*(?:bed(?:room)?s?|br|bd|bdrm)s?\b/g)) out.add(Number(m[1]))
+  for (const m of t.matchAll(/\b(one|two|three|four|five|six)[- ]?(?:bed(?:room)?s?|br)\b/g)) out.add(WORD_NUMBERS[m[1]])
+  if (/\bstudio\b/.test(t)) out.add(0)
+  return out
+}
+const bathCount = (text) => { const m = /(\d(?:\.\d)?)\s*-?\s*(?:ba(?:th)?(?:room)?s?)\b/i.exec(String(text || '')); return m ? m[1] : null }
+const tokensOf = (text) => String(text || '').toLowerCase().match(/[a-z]+|\d+/g) || []
+
+const DIRECTIONS = new Set(['n', 's', 'e', 'w', 'north', 'south', 'east', 'west', 'apt', 'unit', 'the'])
+// A street address stands in a text when the text holds its house number
+// with the first word of its street name right after it (a direction word
+// may sit between): "350 W 42nd St" needs "350" and then "42". The two
+// numbers turning up apart ("$4,350 ... 42 photos") is not the address, and
+// a number that is part of a dollar amount is never a house number.
+export function addressStands(address, text) {
+  const parts = tokensOf(address)
+  const at = parts.findIndex(p => /^\d+$/.test(p))
+  const number = parts[at]
+  const street = at < 0 ? null : parts.slice(at + 1).find(p => !DIRECTIONS.has(p) && !/^(?:st|nd|rd|th)$/.test(p))
+  if (!number || !street) return false
+  const seq = tokensOf(String(text || '').replace(/\$\s?\d[\d,]*(?:\.\d+)?\s?(?:k|m)?\b/gi, ' usd ').replace(/(\d),(?=\d{3}\b)/g, '$1'))
+  for (let i = 0; i < seq.length; i++) {
+    if (seq[i] !== number) continue
+    let j = i + 1
+    while (j < seq.length && j <= i + 2 && DIRECTIONS.has(seq[j]) && seq[j] !== street) j++
+    if (seq[j] === street) return true
+  }
+  return false
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const DATE_LEAD = new Set(['listed', 'updated', 'posted', 'added', 'published', 'available', 'availability', 'on', 'as', 'of', 'since', 'the', 'date', 'last', 'from', 'starting', 'move', 'in'])
+const DATE_WORDS = new Set(['now', 'immediately', 'today', 'yesterday', 'ago', 'day', 'days', 'week', 'weeks', 'month', 'months', 'hour', 'hours'])
+const DATE_LABELS = {
+  listed: new Set(['listed', 'updated', 'posted', 'added', 'published']),
+  available: new Set(['available', 'availability', 'vacant', 'move']),
+}
+// One passage as the words a date is matched on: numbers plain, a month by
+// its first three letters, and "3rd", "of", "the", "on" taken out.
+const dateTokens = (text) => tokensOf(text)
+  .filter(t => !/^(?:st|nd|rd|th|of|the|on|as|in|date)$/.test(t))
+  .map(t => (/^\d+$/.test(t) ? String(Number(t)) : (t.length >= 3 && MONTHS.find(m => t.startsWith(m)) && !DATE_WORDS.has(t)) ? 'm:' + MONTHS.find(m => t.startsWith(m)) : t))
+// A date as the source states it ("Listed December 3, 2026", "2 days ago",
+// "now"). Kept only when the page says it: the date's own words stand
+// TOGETHER, in order, in the title or in one cited passage, right after the
+// page's own word for what the date is (listed, updated, posted for a
+// listing date; available, move in for an availability date). Words picked
+// from different parts of a page do not make a date.
+//   which: 'listed' | 'available'    passages: [text]
+function statedDate(raw, passages, which) {
+  const s = basic(raw, 40)
+  if (!s || !scanAssistantOutput(s).ok) return ''
+  let lead = tokensOf(s)
+  const labels = DATE_LABELS[which]
+  // The label the model used, if any: "Updated 2 days ago" needs "updated".
+  const used = lead.find(t => labels.has(t))
+  while (lead.length && DATE_LEAD.has(lead[0])) lead = lead.slice(1)
+  const parts = dateTokens(lead.join(' '))
+  if (!parts.length || parts.length > 6) return ''
+  if (!parts.every(t => /^\d+$/.test(t) || t.startsWith('m:') || DATE_WORDS.has(t))) return ''
+  const wanted = which === 'listed' && used ? new Set([used]) : labels
+  for (const passage of passages) {
+    const seq = dateTokens(passage)
+    for (let i = 0; i + parts.length <= seq.length; i++) {
+      if (!parts.every((t, k) => seq[i + k] === t)) continue
+      // the page's own label, within three words before the date
+      if (seq.slice(Math.max(0, i - 3), i).some(t => wanted.has(t))) return s
+    }
+  }
+  return ''
+}
+export function evidenceTokens(text) {
+  const set = new Set()
+  for (const t of tokensOf(text)) {
+    set.add(/^\d+$/.test(t) ? String(Number(t)) : t)
+    const m = MONTHS.find(x => t.startsWith(x))
+    if (m) set.add('m:' + m)
+  }
+  return set
+}
+
+const isCunaPage = (url) => /(^|\.)hellocuna\.com$/i.test(new URL(url).hostname)
+
+// The label of a "Browse ..." link to a list page. Built here from a
+// bedroom count, an area and the site's name: never a price, never an
+// address, never the model's own sentence.
+export function browseLabel({ beds, area, kind, source }) {
+  const what = beds === 0 ? 'studios' : Number.isInteger(beds) && beds > 0 ? `${beds}-bedrooms` : kind === 'sale' ? 'homes for sale' : 'rentals'
+  return `Browse ${what}${area ? ' in ' + area : ''} on ${source}`
+}
+
+// items: what the model asked to show. results: Map(urlKey -> page) of what
+// this message's searches actually returned. A listing card is kept only
+// when ALL of these hold:
+//   - its URL is one of those results, and not a Cuna page
+//   - that page is ONE home (pageKind 'home'): never a search, a list or a
+//     neighborhood page, and never a page the rules cannot place
+//   - its price stands in THAT result's own title or in a passage cited from
+//     THAT page in this message; so do its bedrooms and its street address
+//     when given. An area that does not stand there is left blank, and so is
+//     a date.
+//   - its few words pass the fair-housing scan
+// The card's link is the search result's own URL, never the model's spelling
+// of it. When the same home is on a portal and on a brokerage's own site,
+// the brokerage's page is the one kept.
+// A list page may be shown through `browse` instead, as a plainly labelled
+// link with no price and no address.
+//   -> { cards: [{ url, source, price, beds, area, kind, ... }],
+//        browse: [{ url, source, label, kind }], dropped, reasons }
+const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'The Bronx', 'Bronx', 'Staten Island', 'New York City', 'NYC']
+export function webCards(items, results, { browse = [], personText = '', areas = [] } = {}) {
+  let cards = []
   const seen = new Set()
   let dropped = 0
+  const reasons = { link: 0, list: 0, unchecked: 0, wording: 0 }
+  const drop = (why) => { dropped++; reasons[why]++ }
   for (const it of Array.isArray(items) ? items.slice(0, 12) : []) {
     const key = urlKey(it?.url)
-    const url = key ? results.get(key) : null
-    const price = basic(it?.price, 40), beds = basic(it?.beds, 30), area = basic(it?.area, 60)
-    const ok = url && !seen.has(key) && !/(^|\.)hellocuna\.com$/i.test(new URL(url).hostname) &&
-      /\$\s?\d/.test(price) && scanAssistantOutput([price, beds, area].join(' . ')).ok
-    if (!ok) { dropped++; continue }
+    const page = key ? pageOf(results.get(key)) : null
+    const url = page?.url
+    const price = basic(it?.price, 40)
+    let beds = basic(it?.beds, 30), area = basic(it?.area, 60)
+    const address = basic(it?.address, 80)
+    if (!url || seen.has(key) || isCunaPage(url) || !/\$\s?\d/.test(price)) { drop('link'); continue }
+    if (!scanAssistantOutput([price, beds, area, address].join(' . ')).ok) { drop('wording'); continue }
+    if (pageKind(url, page.title) !== 'home') { drop('list'); continue }
+
+    // The page's own words: its title and the passages cited from it. The
+    // page's address counts too, for the street and the area only.
+    const evidence = pageEvidence(page)
+    // The price must be a dollar amount the page states. Another number on
+    // the page ("5,895 views") is not a price. Only when the page's words
+    // carry no dollar sign at all is a bare number accepted.
+    const stated = dollarAmounts(evidence)
+    const numbers = stated.length ? new Set(stated.map(d => d.value)) : knownNumbers(evidence)
+    const amounts = dollarAmounts(price)
+    if (!amounts.length || !amounts.every(d => numbers.has(d.value))) { drop('unchecked'); continue }
+    let path = ''
+    try { path = decodeURIComponent(new URL(url).pathname) } catch { path = '' }
+    const withPath = evidence + ' \n ' + path.replace(/[-_/+.]/g, ' ')
+    const loose = evidenceTokens(withPath)
+    if (beds) {
+      const asked = [...bedCounts(beds)]
+      if (asked.length === 0) beds = ''
+      else if (!asked.every(n => bedCounts(evidence).has(n))) { drop('unchecked'); continue }
+      else {
+        const baths = bathCount(beds)
+        if (baths && !new RegExp('(?:^|[^\\d.])' + baths.replace('.', '\\.') + '\\s*-?\\s*ba', 'i').test(evidence)) {
+          beds = asked[0] === 0 ? 'Studio' : `${asked[0]} bed`
+        }
+        // One building's page may list several homes. There the size is
+        // shown only when one passage (or the title) gives it together with
+        // this price; otherwise it could be another home's.
+        if (buildingPage(url)) {
+          const together = [page.title, ...(page.passages || [])].some(p => {
+            const here = dollarAmounts(p).map(d => d.value)
+            return amounts.every(d => here.includes(d.value)) && asked.every(n => bedCounts(p).has(n)) && dollarAmounts(p).length === amounts.length
+          })
+          if (!together) beds = ''
+        }
+      }
+    }
+    if (address && !addressStands(address, withPath)) { drop('unchecked'); continue }
+    if (area && !tokensOf(area).filter(t => t.length >= 3).every(t => loose.has(t))) area = ''
+    const said = [page.title, ...(page.passages || [])].filter(Boolean)
+    const listed = statedDate(it?.listed, said, 'listed')
+    const availableRaw = statedDate(it?.available, said, 'available')
+    const available = availableRaw ? 'Available ' + availableRaw.replace(/^available\s*/i, '') : ''
+    const pageDate = basic(page.age, 40)
     seen.add(key)
-    cards.push({ url, source: siteName(url), price, beds, area, kind: it?.kind === 'sale' ? 'sale' : 'rent' })
-    if (cards.length >= 6) break
+    cards.push({
+      url, source: siteName(url), price, beds, area, kind: it?.kind === 'sale' ? 'sale' : 'rent',
+      address, listed, available, page_date: pageDate,
+      date_line: [listed, available].filter(Boolean).join(' · ') || (pageDate ? 'Page dated ' + pageDate : DATE_NOT_SHOWN),
+      date_shown: !!(listed || available || pageDate),
+      portal: isPortalHost(hostOf(url)),
+    })
   }
-  return { cards, dropped }
+  // The same home twice: keep the brokerage's own page over a portal's copy.
+  const same = (a, b) => dollarAmounts(a.price)[0]?.value === dollarAmounts(b.price)[0]?.value &&
+    a.kind === b.kind && [...bedCounts(a.beds)].join() === [...bedCounts(b.beds)].join() &&
+    !!a.address && !!b.address && tokensOf(a.address).slice(0, 3).join(' ') === tokensOf(b.address).slice(0, 3).join(' ')
+  cards = cards.filter((c, i) => {
+    const twin = cards.findIndex((o, j) => j !== i && same(c, o) && (c.portal && !o.portal ? true : c.portal === o.portal && j < i))
+    if (twin >= 0) { dropped++; reasons.link++; return false }
+    return true
+  }).slice(0, 6)
+
+  const links = []
+  const sites = new Set()
+  for (const it of Array.isArray(browse) ? browse.slice(0, 8) : []) {
+    const key = urlKey(it?.url)
+    const page = key ? pageOf(results.get(key)) : null
+    if (!page?.url || isCunaPage(page.url) || pageKind(page.url, page.title) !== 'list') { drop(page?.url ? 'list' : 'link'); continue }
+    const source = siteName(page.url)
+    if (sites.has(source)) continue
+    const beds = Number.isInteger(it?.beds) && it.beds >= 0 && it.beds <= 6 ? it.beds : null
+    let area = basic(it?.area, 40)
+    // An area is used only if it is a borough or a neighborhood Cuna knows,
+    // as a whole word in what the person wrote or in the page's title. Any
+    // other words the model puts there are left out.
+    const where = ' ' + (String(personText || '') + ' \n ' + page.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' '
+    const plainName = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+    const place = [...BOROUGHS, ...(Array.isArray(areas) ? areas : [])].find(n => plainName(n) && plainName(n) === plainName(area))
+    area = place && where.includes(' ' + plainName(place) + ' ') && scanAssistantOutput(place).ok ? place : ''
+    const kind = it?.kind === 'sale' ? 'sale' : 'rent'
+    sites.add(source)
+    links.push({ url: page.url, source, label: browseLabel({ beds, area, kind, source }), kind })
+    if (links.length >= 3) break
+  }
+  return { cards, browse: links, dropped, reasons }
 }
