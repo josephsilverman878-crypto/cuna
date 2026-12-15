@@ -490,7 +490,7 @@ test('a price the page does not state is nowhere: not on the card, not in the fa
   assert.deepEqual(out.cards[0].items.map(i => i.url), [HOME, CORCORAN])
   assert.match(out.text, /2 link cards are shown/)
   assert.match(out.text, /1 of these shows a price\. 1 shows no price and says "See the price on \[site\]" instead \(Corcoran\)/)
-  assert.match(out.text, /Cuna has not confirmed it fits the budget the person gave/)
+  assert.match(out.text, /Cuna has not confirmed it fits any budget the person gave/)
   assert.match(out.text, /Never state or guess a price for it/)
   // counts for web_stats, and both cards count as single homes
   assert.equal(ctx.webStats.homes, 2); assert.equal(ctx.webStats.no_price, 1); assert.equal(ctx.webStats.asked, 2)
@@ -583,7 +583,7 @@ test('the model is told: a price may be left out, never guessed; only homes that
   assert.match(CHAT_RULES, /never state or guess a price for it, in a card or in your text/)
   assert.match(CHAT_RULES, /Choose only homes that fit what the person asked/)
   assert.match(CHAT_RULES, /Never choose a page that says the home is rented, leased, sold, in contract, off market or no longer available/)
-  assert.match(CHAT_RULES, /for those the price is on the other site and may be over their budget/)
+  assert.match(CHAT_RULES, /for those the price is on the other site, and if the person gave a budget, they may be over it/)
   assert.doesNotMatch(tool.description, /[—–]/)
 })
 
@@ -601,8 +601,84 @@ test('a web search turn with no price on the page: the card says where the price
   assert.equal(web.items.length, 1); assert.equal(web.items[0].price, ''); assert.equal(web.items[0].price_on_site, true)
   assert.doesNotMatch(JSON.stringify(cards), /6,?750/)
   assert.doesNotMatch(text, /6,?750/)
-  assert.match(client.calls[1].messages.at(-1).content[0].content, /0 of these show a price\. 1 shows no price/)
+  assert.match(client.calls[1].messages.at(-1).content[0].content, /This card shows no price and says "See the price on \[site\]" instead \(Corcoran\)/)
   const stats = events.find(e => e.t === 'web_stats')
   assert.equal(stats.homes, 1); assert.equal(stats.no_price, 1)
   assert.doesNotMatch(events.at(-1).context || '', /6,?750/)
+})
+
+// ---- review fixes ----
+test('review: a house number, a unit or a ZIP code in a title never confirms a price', () => {
+  const url = 'https://www.corcoran.com/listing/for-rent/2500-main-st-4200-brooklyn-ny-11201/22334455/regionId/1'
+  const page = { url, title: '2500 Main St #4200, Brooklyn, NY 11201 | Corcoran', cited: [] }
+  for (const price of ['$2,500/mo', '$4,200/mo', '$11,201/mo']) {
+    const c = webCards([{ url, price }], found(page)).cards[0]
+    assert.equal(c.price, '', price); assert.equal(c.price_on_site, true)
+    assert.doesNotMatch(JSON.stringify(c), /\$/)
+  }
+  // a number the page words as a price, with no dollar sign, still counts
+  const worded = webCards([{ url, price: '$3,900/mo' }], found({ ...page, cited: ['2 bed, rent 3,900 per month'] })).cards[0]
+  assert.equal(worded.price, '$3,900/mo')
+  assert.equal(webCards([{ url, price: '$3,900/mo' }], found({ ...page, cited: ['Rent: 3,900. 2 bed.'] })).cards[0].price, '$3,900/mo')
+})
+
+test('review: a price cannot ride onto a card inside its address, size or area', () => {
+  const r = webCards([{ url: CORCORAN, address: '88 Greenwich Street #1201 - $2,950/mo' }], found(CORCORAN_PAGE))
+  assert.equal(r.cards.length, 0); assert.equal(r.reasons.unchecked, 1)
+  const page = { ...CORCORAN_PAGE, title: '88 Greenwich Street #1201, 2 Bed, Financial District | Corcoran' }
+  const c = webCards([{ url: CORCORAN, price: '$2,950', address: '88 Greenwich Street #1201', beds: '2 bed for $2,950 a month', area: 'Financial District $2,950' }], found(page)).cards[0]
+  assert.equal(c.price, ''); assert.equal(c.beds, '2 bed'); assert.equal(c.area, '')
+  assert.doesNotMatch(JSON.stringify(c), /2,?950|\$/)
+})
+
+test('review: one building\'s page is not a card without a confirmed price', () => {
+  const pages = [
+    { url: 'https://www.corcoran.com/building/financial-district/20-pine-street-1234', title: '20 Pine Street - The Collection | Corcoran', cited: [] },
+    { url: 'https://www.compass.com/building/20-pine-street-manhattan-ny/123456', title: '20 Pine Street | Compass', cited: [] },
+    { url: 'https://streeteasy.com/building/233-broadway', title: '233 Broadway in Tribeca | StreetEasy', cited: ['Unit 12A rented'] },
+  ]
+  for (const p of pages) {
+    assert.equal(buildingPage(p.url), true, p.url)
+    const r = webCards([{ url: p.url, beds: '2 bed' }], found(p))
+    assert.equal(r.cards.length, 0, p.url)
+  }
+  // one unit's page on StreetEasy is not a building's page
+  assert.equal(buildingPage('https://streeteasy.com/building/20-pine-street-new_york/1234'), false)
+})
+
+test('review: two units of one building are two homes; one home spelled two ways on two sites is one', () => {
+  assert.equal(titleAddress('225 Rector Place 10M, New York, NY 10280 | Corcoran'), '225 Rector Place 10M')
+  assert.equal(titleAddress('233 Broadway - 12A'), '233 Broadway 12A')
+  assert.equal(titleAddress('45-10 Court Square W #9C'), '45-10 Court Square W #9C')
+  assert.equal(titleAddress('123 Main St 2BR apartment'), '123 Main St')
+  assert.equal(titleAddress('123 Main St, Brooklyn, NY 11201'), '123 Main St')
+  assert.equal(titleAddress('10 Rooms Available Park Ave'), '')
+  const u1 = 'https://www.corcoran.com/listing/for-rent/233-broadway-12a-manhattan-ny-10279/301/regionId/1'
+  const u2 = 'https://www.corcoran.com/listing/for-rent/233-broadway-30b-manhattan-ny-10279/302/regionId/1'
+  // the titles give no unit: two links on one site are still two listings
+  const r = webCards([{ url: u1 }, { url: u2 }], found({ url: u1, title: '233 Broadway | Corcoran', cited: [] }, { url: u2, title: '233 Broadway | Corcoran', cited: [] }))
+  assert.equal(r.cards.length, 2); assert.equal(r.reasons.link, 0)
+  // the same home on two sites, spelled two ways
+  const compass = 'https://www.compass.com/listing/53-park-place-unit-4e-manhattan-ny-10007/1234567890123456789/'
+  const cor = 'https://www.corcoran.com/listing/for-rent/53-park-pl-4e-manhattan-ny-10007/303/regionId/1'
+  const same = webCards([{ url: cor }, { url: compass }], found({ url: cor, title: '53 Park Pl #4E | Corcoran', cited: [] }, { url: compass, title: '53 Park Place Unit 4E | Compass', cited: [] }))
+  assert.equal(same.cards.length, 1); assert.equal(same.cards[0].url, cor)
+  // a different unit on the other site stays
+  const other = webCards([{ url: cor }, { url: compass }], found({ url: cor, title: '53 Park Pl #4E | Corcoran', cited: [] }, { url: compass, title: '53 Park Place Unit 5F | Compass', cited: [] }))
+  assert.equal(other.cards.length, 2)
+})
+
+test('review: more ways a page says a home is gone, and what is still not one', () => {
+  for (const p of ['In-contract', 'This apartment was rented in October 2026.', 'This home was sold on Nov 3, 2026.', '(Unavailable)', 'Lease Signed', 'Sale pending', 'This listing is no longer active', 'Status: Closed', 'In contract with a buyer', 'No longer on market', 'This unit is not currently available']) assert.equal(saysGone(p), true, p)
+  for (const p of ['It was rented for $3,000 in 2021.', 'The retail space is leased to a cafe.', 'View sold and rented listings', 'Sold out of 40 units, 2 remain', 'Price unavailable', 'Pets not available', 'for rent', 'leasehold']) assert.equal(saysGone(p), false, p)
+})
+
+test('review: the note back to the model does not invent an "other" card or a budget', async () => {
+  const ctx = { webResults: found(CORCORAN_PAGE, CORCORAN_2_PAGE), env: {}, role: 'renter', webSearch: true, personText: 'studio in fidi' }
+  const one = await runTool(ctx, 'show_web_listings', { listings: [{ url: CORCORAN }] })
+  assert.doesNotMatch(one.text, /0 of these|for the other|the budget the person gave|  /)
+  assert.match(one.text, /say that the price is on the other site, and, only if the person gave a budget, that it may be over it/)
+  const two = await runTool({ ...ctx, turn: undefined, webStats: undefined }, 'show_web_listings', { listings: [{ url: CORCORAN }, { url: CORCORAN_2 }] })
+  assert.match(two.text, /None of these shows a price: each shows no price/)
+  assert.doesNotMatch(contextNote(one.cards), /  /)
 })

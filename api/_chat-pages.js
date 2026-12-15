@@ -17,7 +17,7 @@
 
 // ---------------------------------------------------------------- titles
 const STREET = '(?:st|street|ave|avenue|av|blvd|boulevard|rd|road|pl|place|dr|drive|ct|court|ln|lane|ter|terrace|pkwy|parkway|sq|square|way|row|plaza|slip|concourse|tpke|turnpike|hwy|highway|expy|loop|mews|alley|crescent|oval|circle|cir)'
-const NOT_STREET_WORDS = '(?!(?:bed|beds|bedroom|bedrooms|bath|baths|br|bd|ba|apartments?|homes?|rentals?|listings?|results?|houses?|condos?|units?|properties|for|in|on|near|to|and|or|the|of|minute|minutes|min|mins|hour|hours|hr|hrs|block|blocks|step|steps|mile|miles|photos?|days?|weeks?|months?|years?|call)\\b)'
+const NOT_STREET_WORDS = '(?!(?:bed|beds|bedroom|bedrooms|bath|baths|br|bd|ba|apartments?|homes?|rentals?|listings?|results?|houses?|condos?|units?|properties|for|in|on|near|to|and|or|the|of|minute|minutes|min|mins|hour|hours|hr|hrs|block|blocks|step|steps|mile|miles|photos?|days?|weeks?|months?|years?|call|rooms?|family|guide|available)\\b)'
 // "53 Park Pl", "350 W 42nd St", "1 Central Park West", "123 Broadway",
 // "45-10 Court Square W", "88 Greenwich Street #1201"
 const STREET_ADDRESS = new RegExp(
@@ -43,27 +43,49 @@ function titleNamesHome(title, lastSegment) {
 }
 
 // The street address a page's title OPENS with, in the title's own words,
-// with its unit when one follows ("233 Broadway #12A", "53 Park Pl Unit 4E").
-// '' when the title does not open with one: an address further along may be
-// an office's, or one home on a list.
+// with its unit when one follows ("233 Broadway #12A", "53 Park Pl Unit 4E",
+// "225 Rector Place 10M", "233 Broadway - 12A", "45-10 Court Square W #9C").
+// A unit with no "#" or "Unit" before it counts only when it holds a letter
+// AND a digit and is not a size ("2BR"). '' when the title does not open
+// with an address: one further along may be an office's, or one home on a
+// list.
+const NOT_A_UNIT = /^\d+(?:br|bd|ba|bed|beds|bath|baths|bdrm|rd|st|nd|th)$/i
 export function titleAddress(title) {
   const t = String(title || '').trim()
   const m = STREET_ADDRESS.exec(t)
   if (!m || m.index !== 0) return ''
-  const unit = /^,?\s*(?:#\s?[a-z0-9-]{1,6}|(?:apt|apartment|unit|ph|penthouse)\.?\s+#?(?=[a-z0-9-]*\d)[a-z0-9-]{1,6})(?![a-z0-9])/i.exec(t.slice(m[0].length))
-  return (m[0].replace(/\.$/, '') + (unit ? ' ' + unit[0].replace(/^,?\s*/, '') : '')).replace(/\s+/g, ' ').trim()
+  let rest = t.slice(m[0].length)
+  const dir = /^\s+(?:n|s|e|w|north|south|east|west)\b\.?(?=\s*(?:[,#|-]|$))/i.exec(rest)
+  if (dir) rest = rest.slice(dir[0].length)
+  const marked = /^,?\s*(?:#\s?[a-z0-9-]{1,6}|(?:apt|apartment|unit|ph|penthouse)\.?\s+#?(?=[a-z0-9-]*\d)[a-z0-9-]{1,6})(?![a-z0-9])/i.exec(rest)
+  const bare = marked ? null : /^(?:,\s*|\s+-\s+|\s+)((?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{2,6})(?![a-z0-9])/i.exec(rest)
+  const unit = marked ? marked[0].replace(/^,?\s*/, '') : bare && !NOT_A_UNIT.test(bare[1]) ? bare[1] : ''
+  return (m[0].replace(/\.$/, '') + (dir ? dir[0].replace(/\.$/, '') : '') + (unit ? ' ' + unit : '')).replace(/\s+/g, ' ').trim()
 }
 
 // Does a page say its home is gone? "Rented", "Leased", "Sold", "In
 // contract", "Off market", "No longer available", read from the words the
 // server can see. History ("last sold in 2019", "was rented for") and
 // neighbours ("sold homes nearby") are not the home's own status.
-const GONE = new RegExp(
-  '(?<!\\b(?:last|previously|formerly|was|were|be|being|never|not|if|once|until|when|get|gets)\\s)' +
-  '\\b(?:rented|leased|sold|off[- ](?:the[- ])?market|no longer (?:available|on the market|listed)|(?:in|under) contract|contract signed|delisted)\\b' +
-  '(?!\\s+(?:by|as|with|nearby|homes|listings|prices?|comps|comparables|data|history|furnished|unfurnished|separately|together|out\\s+to)\\b)', 'i')
+// "Was rented for $3,000" is a past price (history); "was rented on Dec 1"
+// is the home's status and counts.
+const NOT_BEFORE = '(?<!\\b(?:last|previously|formerly|be|being|never|not|if|once|until|when|get|gets)\\s)'
+const GONE_WORD = new RegExp(NOT_BEFORE +
+  '\\b(?:rented|leased|sold|delisted)\\b' +
+  '(?!\\s+(?:by|as|with|to|nearby|homes|listings|prices?|comps|comparables|data|history|furnished|unfurnished|separately|together|out\\s+(?:to|of)|(?:and|or|&)\\s+(?:rented|leased|sold))\\b)', 'gi')
+const GONE_STATUS = new RegExp(NOT_BEFORE +
+  '\\b(?:off[- ](?:the[- ])?market|no longer (?:available|active|on (?:the )?market|listed|for (?:rent|sale))|(?:in|under)[- ]contract|contract signed|leases? (?:signed|out)|(?:sale|application|offer|contract) pending|status:?\\s*(?:pending|closed|unavailable)' +
+  '|(?:home|apartment|apt|unit|listing|property|residence|rental) (?:is )?(?:currently )?(?:unavailable|not (?:currently )?available)|not currently available)\\b' +
+  '|[(\\[]\\s*(?:unavailable|pending|closed)\\s*[)\\]]', 'i')
 export function saysGone(text) {
-  return GONE.test(String(text || ''))
+  const t = String(text || '')
+  if (GONE_STATUS.test(t)) return true
+  for (const m of t.matchAll(GONE_WORD)) {
+    const past = /\b(?:was|were)\s$/i.test(t.slice(0, m.index))
+    if (past && /^\s+for\b/i.test(t.slice(m.index + m[0].length))) continue
+    return true
+  }
+  return false
 }
 
 // A count of homes: "828 Rentals", "1,204 Apartments", "45 Homes for Sale",
@@ -250,11 +272,14 @@ function parse(raw) {
 }
 
 // A page for one BUILDING, where several homes of different sizes and prices
-// may be listed together.
+// may be listed together. On Corcoran and Compass a building's page has more
+// than one piece after /building/ (on StreetEasy that shape is one unit).
+const DEEP_BUILDING_SITES = ['corcoran.com', 'compass.com']
 export function buildingPage(url) {
   const u = parse(url)
   if (!u) return false
   if (u.host === 'apartments.com' || u.host.endsWith('.apartments.com')) return true
+  if (DEEP_BUILDING_SITES.some(d => u.host === d || u.host.endsWith('.' + d)) && /^\/buildings?\/.+/.test(u.path)) return true
   return /^\/(?:building|buildings|apartment-buildings|b|community)\/[^/]+$/.test(u.path) || /\/building$/.test(u.path)
 }
 

@@ -324,3 +324,8 @@ cap, everyone together gets roughly 300 to 500 web-search messages a day.
   without a price). Cards with a price come first; six at most. `web_stats`
   counts `no_price`. Known trade-off: such a home may be over budget, and
   the model is told to say so.
+  Review fixes: one building's page is never a card without a price; a
+  house number, unit or ZIP code in a title no longer counts as a price (a
+  bare number counts only when worded as one, "3,900/mo"); a price inside
+  the address, size or area is refused; two price-less cards are the same
+  home only across two sites with the same number, street and unit.

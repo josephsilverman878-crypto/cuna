@@ -152,13 +152,10 @@ test('a web card is kept only when its link came back in this message\'s search 
     { url: 'javascript:alert(1)', price: '$1', beds: '', area: '' },
     { url: 'https://www.zillow.com/b/y', price: '$2,800', beds: '1 bed', area: 'A safe family-friendly area' },
   ], results)
-  // The Zillow page with "call" for a price keeps a card, with no price on
-  // it: its address is the one its own title opens with. (Its second entry
-  // is then a repeat.)
-  assert.equal(cards.length, 2); assert.equal(dropped, 4)
-  assert.equal(cards[1].url, 'https://www.zillow.com/b/y/'); assert.equal(cards[1].price, ''); assert.equal(cards[1].price_on_site, true)
-  assert.equal(cards[1].address, '20 Y Ave')
-  assert.doesNotMatch(JSON.stringify(cards[1]), /call|2,?800/)
+  // The Zillow page is one BUILDING's page: with "call" for a price it is
+  // not a card (a building is many homes; only a confirmed price ties a card
+  // to one of them).
+  assert.equal(cards.length, 1); assert.equal(dropped, 5)
   const { url, source, price, beds, area, kind } = cards[0]
   assert.deepEqual({ url, source, price, beds, area, kind }, { url: 'https://streeteasy.com/building/x/2a', source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Williamsburg', kind: 'rent' })
   assert.equal(siteName('https://newyork.craigslist.org/abc'), 'Craigslist')
