@@ -336,3 +336,17 @@ test('a mixed request with nothing to show and an answer that fails the check is
   const whole = await chat([streamOf([{ type: 'text', text: '' }], { stop: 'refusal' })], 'is Astoria safe?')
   assert.equal(whole.text, CHAT_FALLBACK)
 })
+
+test('the model\'s own "I can\'t rate" line is recognised, so the server\'s line is the only one', async () => {
+  const { OWN_ADVISORY } = await import('../api/_chat.js')
+  for (const s of [
+    "I can't rate areas or say who lives in them, but I can filter by price.",
+    ' I cannot describe who lives there, but I can compare prices.',
+    "That's not something I can advise on.",
+  ]) assert.ok(OWN_ADVISORY.test(s), s)
+  for (const s of [
+    "I can't find a Cuna listing for that yet.",
+    'I can filter by doorman building.',
+    "I didn't find individual web homes.",
+  ]) assert.ok(!OWN_ADVISORY.test(s), s)
+})
