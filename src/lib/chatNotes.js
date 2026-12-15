@@ -24,6 +24,9 @@ export const ADVISORY_ORDER = ['safety', 'people', 'suits', 'schools', 'area']
 export const WEB_AVAILABILITY = "Cuna found these on other sites and can't confirm they're still available."
 // On a web link card whose source gives no date.
 export const DATE_NOT_SHOWN = 'Date not shown'
+// On a web link card whose price Cuna could not confirm from the page's own
+// title or cited passages: no price is shown, only where to see it.
+export const PRICE_ON_SITE = (site) => 'See the price on ' + (String(site || '').trim() || 'the other site')
 
 // "Ask if it's still available" on a web link card: the message the
 // confirmation card opens with. The person can edit it; nothing is sent

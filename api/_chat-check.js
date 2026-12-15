@@ -7,15 +7,17 @@
 //   webCards        a web link card is kept only if its URL came back in
 //                   this message's search results, the page is one home
 //                   (api/_chat-pages.js), and its details stand in that
-//                   page's own title or cited passages
+//                   page's own title or cited passages. A price that does
+//                   not stand there is never shown: the card says "See the
+//                   price on [site]" instead
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
 // (api/_outside.js imports this file too. Neither uses the other while
 // loading, only inside functions, so the circle is harmless.)
 import { outsideOn, isPortalHost, hostOf } from './_outside.js'
-import { pageKind, buildingPage } from './_chat-pages.js'
-import { WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../src/lib/chatNotes.js'
+import { pageKind, buildingPage, titleAddress, saysGone } from './_chat-pages.js'
+import { WEB_AVAILABILITY, DATE_NOT_SHOWN, PRICE_ON_SITE } from '../src/lib/chatNotes.js'
 
-export { WEB_AVAILABILITY, DATE_NOT_SHOWN }
+export { WEB_AVAILABILITY, DATE_NOT_SHOWN, PRICE_ON_SITE }
 
 // ------------------------------------------------------------- history
 export const MAX_MESSAGE_CHARS = 4000
@@ -287,6 +289,7 @@ export function bedCounts(text) {
 const bathCount = (text) => { const m = /(\d(?:\.\d)?)\s*-?\s*(?:ba(?:th)?(?:room)?s?)\b/i.exec(String(text || '')); return m ? m[1] : null }
 const tokensOf = (text) => String(text || '').toLowerCase().match(/[a-z]+|\d+/g) || []
 
+const STREET_TYPES = ['street', 'ave', 'avenue', 'av', 'blvd', 'boulevard', 'road', 'pl', 'place', 'dr', 'drive', 'ct', 'court', 'ln', 'lane', 'ter', 'terrace', 'pkwy', 'parkway', 'sq', 'square', 'way', 'row', 'plaza']
 const DIRECTIONS = new Set(['n', 's', 'e', 'w', 'north', 'south', 'east', 'west', 'apt', 'unit', 'the'])
 // A street address stands in a text when the text holds its house number
 // with the first word of its street name right after it (a direction word
@@ -360,6 +363,26 @@ export function evidenceTokens(text) {
   return set
 }
 
+// The numbers a text gives AS A PRICE without a dollar sign: "3,900/mo",
+// "4200 per month", "Rent: 3,900", "asking 1.2M". A house number, a unit or
+// a ZIP code in a title is not one.
+function wordedPrices(text) {
+  const out = new Set()
+  const add = (raw, unitRaw) => {
+    const n = Number(String(raw).replace(/,/g, ''))
+    if (!Number.isFinite(n)) return
+    const unit = (unitRaw || '').toLowerCase()
+    out.add(Math.round(unit === 'k' || unit === 'thousand' ? n * 1000 : unit === 'm' || unit === 'million' ? n * 1_000_000 : n))
+  }
+  const t = String(text || '')
+  for (const m of t.matchAll(/(\d[\d,]*(?:\.\d+)?)\s?(k|thousand)?\s?(?:\/\s?(?:mo|month)\b|(?:per|a|each)\s+month\b|monthly\b|usd\b|dollars\b)/gi)) add(m[1], m[2])
+  for (const m of t.matchAll(/\b(?:rent|price|priced at|asking|listed (?:at|for)|offered (?:at|for))\b:?\s+(?:is\s+|of\s+)?(\d[\d,]*(?:\.\d+)?)\s?(k|m|million|thousand)?\b/gi)) add(m[1], m[2])
+  return out
+}
+// Words that make a label read as a price. A card's size, area and address
+// never carry one: the price has its own place, and is checked there.
+const PRICE_WORDS = /\$|\d\s?\/\s?mo\b|\b(?:per month|a month|monthly|usd|dollars?)\b/i
+
 const isCunaPage = (url) => /(^|\.)hellocuna\.com$/i.test(new URL(url).hostname)
 
 // The label of a "Browse ..." link to a list page. Built here from a
@@ -376,46 +399,71 @@ export function browseLabel({ beds, area, kind, source }) {
 //   - its URL is one of those results, and not a Cuna page
 //   - that page is ONE home (pageKind 'home'): never a search, a list or a
 //     neighborhood page, and never a page the rules cannot place
-//   - its price stands in THAT result's own title or in a passage cited from
-//     THAT page in this message; so do its bedrooms and its street address
-//     when given. An area that does not stand there is left blank, and so is
-//     a date.
+//   - that page does not say the home is rented, leased, sold, in contract
+//     or off the market
+//   - its bedrooms and its street address, when given, stand in THAT
+//     result's own title or in a passage cited from THAT page in this
+//     message. An area that does not stand there is left blank, and so is a
+//     date.
 //   - its few words pass the fair-housing scan
+// The price is shown only when it stands there too (a card with a confirmed
+// price). When it does not, or none was given, the card is kept WITHOUT a
+// price (price '', price_on_site true: the app prints "See the price on
+// [site]"), but only when a street address stands on the page, given by the
+// model or read from the opening of the page's own title. With no confirmed
+// price and no such address there is nothing to tell the home by, and the
+// card is dropped. The unconfirmed figure is thrown away here: it is not on
+// the card under any name. On a card without a price, bedrooms that do not
+// stand on the page are left blank.
+// Cards with a confirmed price come first; six cards at most.
 // The card's link is the search result's own URL, never the model's spelling
 // of it. When the same home is on a portal and on a brokerage's own site,
-// the brokerage's page is the one kept.
+// the brokerage's page is the one kept, unless only the portal's copy has a
+// confirmed price.
 // A list page may be shown through `browse` instead, as a plainly labelled
 // link with no price and no address.
-//   -> { cards: [{ url, source, price, beds, area, kind, ... }],
+//   -> { cards: [{ url, source, price, beds, area, kind, ..., price_on_site? }],
 //        browse: [{ url, source, label, kind }], dropped, reasons }
 const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'The Bronx', 'Bronx', 'Staten Island', 'New York City', 'NYC']
 export function webCards(items, results, { browse = [], personText = '', areas = [] } = {}) {
   let cards = []
   const seen = new Set()
   let dropped = 0
-  const reasons = { link: 0, list: 0, unchecked: 0, wording: 0 }
+  const reasons = { link: 0, list: 0, unchecked: 0, wording: 0, gone: 0 }
   const drop = (why) => { dropped++; reasons[why]++ }
   for (const it of Array.isArray(items) ? items.slice(0, 12) : []) {
     const key = urlKey(it?.url)
     const page = key ? pageOf(results.get(key)) : null
     const url = page?.url
-    const price = basic(it?.price, 40)
+    const given = basic(it?.price, 40)
     let beds = basic(it?.beds, 30), area = basic(it?.area, 60)
-    const address = basic(it?.address, 80)
-    if (!url || seen.has(key) || isCunaPage(url) || !/\$\s?\d/.test(price)) { drop('link'); continue }
-    if (!scanAssistantOutput([price, beds, area, address].join(' . ')).ok) { drop('wording'); continue }
+    let address = basic(it?.address, 80)
+    if (!url || seen.has(key) || isCunaPage(url)) { drop('link'); continue }
+    if (!scanAssistantOutput([given, beds, area, address].join(' . ')).ok) { drop('wording'); continue }
     if (pageKind(url, page.title) !== 'home') { drop('list'); continue }
+    // A price belongs in `price` only. In the size it is cut back to the
+    // plain count, in the area it is left out, and an address that carries
+    // one is not an address.
+    if (PRICE_WORDS.test(beds)) { const n = [...bedCounts(beds)][0]; beds = n === undefined ? '' : n === 0 ? 'Studio' : `${n} bed` }
+    if (PRICE_WORDS.test(area)) area = ''
+    if (PRICE_WORDS.test(address)) { drop('unchecked'); continue }
+    // A page that says its home is gone. One building's page speaks for
+    // several homes, so there only its title counts.
+    if (saysGone(buildingPage(url) ? page.title : pageEvidence(page))) { drop('gone'); continue }
 
     // The page's own words: its title and the passages cited from it. The
     // page's address counts too, for the street and the area only.
     const evidence = pageEvidence(page)
     // The price must be a dollar amount the page states. Another number on
     // the page ("5,895 views") is not a price. Only when the page's words
-    // carry no dollar sign at all is a bare number accepted.
+    // carry no dollar sign at all is a bare number accepted, and then only
+    // one the page words as a price ("3,900/mo", "Rent: 3,900"): never a
+    // house number, a unit or a ZIP code from the title.
     const stated = dollarAmounts(evidence)
-    const numbers = stated.length ? new Set(stated.map(d => d.value)) : knownNumbers(evidence)
-    const amounts = dollarAmounts(price)
-    if (!amounts.length || !amounts.every(d => numbers.has(d.value))) { drop('unchecked'); continue }
+    const numbers = stated.length ? new Set(stated.map(d => d.value)) : wordedPrices(evidence)
+    // A price that does not stand there is not shown and not kept.
+    const amounts = dollarAmounts(given)
+    const price = /\$\s?\d/.test(given) && amounts.length && amounts.every(d => numbers.has(d.value)) ? given : ''
     let path = ''
     try { path = decodeURIComponent(new URL(url).pathname) } catch { path = '' }
     const withPath = evidence + ' \n ' + path.replace(/[-_/+.]/g, ' ')
@@ -423,8 +471,10 @@ export function webCards(items, results, { browse = [], personText = '', areas =
     if (beds) {
       const asked = [...bedCounts(beds)]
       if (asked.length === 0) beds = ''
-      else if (!asked.every(n => bedCounts(evidence).has(n))) { drop('unchecked'); continue }
-      else {
+      else if (!asked.every(n => bedCounts(evidence).has(n))) {
+        if (price) { drop('unchecked'); continue }
+        beds = ''
+      } else {
         const baths = bathCount(beds)
         if (baths && !new RegExp('(?:^|[^\\d.])' + baths.replace('.', '\\.') + '\\s*-?\\s*ba', 'i').test(evidence)) {
           beds = asked[0] === 0 ? 'Studio' : `${asked[0]} bed`
@@ -432,7 +482,8 @@ export function webCards(items, results, { browse = [], personText = '', areas =
         // One building's page may list several homes. There the size is
         // shown only when one passage (or the title) gives it together with
         // this price; otherwise it could be another home's.
-        if (buildingPage(url)) {
+        if (buildingPage(url) && !price) beds = ''
+        else if (buildingPage(url)) {
           const together = [page.title, ...(page.passages || [])].some(p => {
             const here = dollarAmounts(p).map(d => d.value)
             return amounts.every(d => here.includes(d.value)) && asked.every(n => bedCounts(p).has(n)) && dollarAmounts(p).length === amounts.length
@@ -442,6 +493,17 @@ export function webCards(items, results, { browse = [], personText = '', areas =
       }
     }
     if (address && !addressStands(address, withPath)) { drop('unchecked'); continue }
+    // One building's page is many homes. Without a confirmed price there is
+    // nothing that ties a card to one of them, so it is not a card (it may
+    // still be a Browse link).
+    if (!price && buildingPage(url)) { drop('unchecked'); continue }
+    if (!price && !address) {
+      // No price to show and no address given: the address the page's own
+      // title opens with, or nothing.
+      const fromTitle = basic(titleAddress(page.title), 80)
+      if (!fromTitle || !scanAssistantOutput(fromTitle).ok) { drop('unchecked'); continue }
+      address = fromTitle
+    }
     if (area && !tokensOf(area).filter(t => t.length >= 3).every(t => loose.has(t))) area = ''
     const said = [page.title, ...(page.passages || [])].filter(Boolean)
     const listed = statedDate(it?.listed, said, 'listed')
@@ -455,17 +517,48 @@ export function webCards(items, results, { browse = [], personText = '', areas =
       date_line: [listed, available].filter(Boolean).join(' · ') || (pageDate ? 'Page dated ' + pageDate : DATE_NOT_SHOWN),
       date_shown: !!(listed || available || pageDate),
       portal: isPortalHost(hostOf(url)),
+      ...(price ? {} : { price_on_site: true }),
     })
   }
   // The same home twice: keep the brokerage's own page over a portal's copy.
-  const same = (a, b) => dollarAmounts(a.price)[0]?.value === dollarAmounts(b.price)[0]?.value &&
-    a.kind === b.kind && [...bedCounts(a.beds)].join() === [...bedCounts(b.beds)].join() &&
-    !!a.address && !!b.address && tokensOf(a.address).slice(0, 3).join(' ') === tokensOf(b.address).slice(0, 3).join(' ')
+  // Two cards with a price are the same home when price, size and the start
+  // of the address agree. When either has no price, an empty price proves
+  // nothing: they are the same home only when they are on two DIFFERENT
+  // sites (two links on one site are two listings) and the house number, the
+  // street and the unit all agree ("53 Park Pl #4E" is "53 Park Place Unit
+  // 4E"), and the sizes do when both state one.
+  const bedsKey = (c) => [...bedCounts(c.beds)].join()
+  const UNIT_NOISE = new Set([...DIRECTIONS, 'st', 'nd', 'rd', 'th', 'ph', 'penthouse', 'apartment', 'floor', 'fl', ...STREET_TYPES])
+  const homeKey = (address) => {
+    const parts = tokensOf(address)
+    const at = parts.findIndex(p => /^\d+$/.test(p))
+    if (at < 0) return ''
+    const rest = parts.slice(at + 1)
+    const s = rest.findIndex(p => !DIRECTIONS.has(p) && !/^(?:st|nd|rd|th)$/.test(p))
+    if (s < 0) return ''
+    return [parts[at], rest[s], rest.slice(s + 1).filter(p => !UNIT_NOISE.has(p)).join('')].join(' ')
+  }
+  const same = (a, b) => {
+    if (a.kind !== b.kind || !a.address || !b.address) return false
+    if (a.price && b.price) {
+      return dollarAmounts(a.price)[0]?.value === dollarAmounts(b.price)[0]?.value && bedsKey(a) === bedsKey(b) &&
+        tokensOf(a.address).slice(0, 3).join(' ') === tokensOf(b.address).slice(0, 3).join(' ')
+    }
+    if (hostOf(a.url) === hostOf(b.url)) return false
+    const ka = homeKey(a.address)
+    return !!ka && ka === homeKey(b.address) && (!a.beds || !b.beds || bedsKey(a) === bedsKey(b))
+  }
+  // Of two, the one kept: a confirmed price first (so a portal's copy WITH
+  // its price is kept over the brokerage's page without one), then the
+  // brokerage's own page, then the one asked for first.
+  const rank = (c) => (c.price ? 0 : 2) + (c.portal ? 1 : 0)
   cards = cards.filter((c, i) => {
-    const twin = cards.findIndex((o, j) => j !== i && same(c, o) && (c.portal && !o.portal ? true : c.portal === o.portal && j < i))
+    const twin = cards.findIndex((o, j) => j !== i && same(c, o) && (rank(o) < rank(c) || (rank(o) === rank(c) && j < i)))
     if (twin >= 0) { dropped++; reasons.link++; return false }
     return true
-  }).slice(0, 6)
+  })
+  // Confirmed prices first, each group in the order asked.
+  cards = [...cards.filter(c => c.price), ...cards.filter(c => !c.price)].slice(0, 6)
 
   const links = []
   const sites = new Set()

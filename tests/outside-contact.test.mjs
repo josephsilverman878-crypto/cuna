@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   LISTING_PORTALS, addressBelongsTo, addressProblem, cardToken, checkCardToken, checkProof, emailsIn, isPortalHost, makeProof, namesAgent, nameTokens,
-  outsideLimits, outsideOn, verifyContact,
+  outsideLimits, outsideOn, outsideSubject, renderOutsideLeadEmail, verifyContact,
 } from '../api/_outside.js'
 import { AGENT_CONTACT, alertFromWebCard, findAgentContact } from '../api/_chat-contact.js'
 import { runTool } from '../api/_chat-tools.js'
@@ -227,6 +227,30 @@ test('a brokerage name is shown only when the pages hold it; the address used is
 })
 
 // ---------------------------------------------------------------- card token and proof
+test('a card with no price is signed and checked like any other, and a price cannot be added to it afterwards', () => {
+  const card = { url: 'https://www.corcoran.com/listing/for-rent/88-greenwich-street-1201-manhattan-ny-10006/22891234/regionId/1', source: 'Corcoran', price: '', beds: '', area: '', kind: 'rent', address: '88 Greenwich Street #1201', price_on_site: true }
+  const msg = cardToken(card, ENV, NOW)
+  assert.match(msg, /^[0-9a-z]+\.[0-9a-f]{24}$/)
+  assert.equal(checkCardToken({ ...card, msg }, ENV, NOW), true)
+  // as the browser sends it back: a missing price is an empty one
+  const { price, price_on_site, ...bare } = card
+  assert.equal(checkCardToken({ ...bare, msg }, ENV, NOW), true)
+  assert.equal(checkCardToken({ ...bare, price: null, msg }, ENV, NOW), true)
+  assert.equal(cardToken(bare, ENV, NOW), msg)
+  // a price typed into the request breaks it, and so does another home's link
+  assert.equal(checkCardToken({ ...card, price: '$3,000/mo', msg }, ENV, NOW), false)
+  assert.equal(checkCardToken({ ...card, beds: '2 bed', msg }, ENV, NOW), false)
+  assert.equal(checkCardToken({ ...card, url: LISTING, msg }, ENV, NOW), false)
+  // not the token of the same card with a price
+  assert.notEqual(cardToken({ ...card, price: '$3,000/mo' }, ENV, NOW), msg)
+  // the email to the agent never carried a price: its subject and body read the same
+  assert.equal(outsideSubject({ url: card.url, site: 'Corcoran', beds: '', area: '' }), 'New lead from Cuna: Home at your listing on Corcoran')
+  assert.equal(outsideSubject({ url: card.url, site: 'Corcoran', beds: '2 bed', area: 'Financial District' }), 'New lead from Cuna: 2 bed at Financial District')
+  const lead = renderOutsideLeadEmail({ renterName: 'Riley Renter', messages: [{ body: 'Hi, is it still available?', created_at: new Date(NOW).toISOString() }], listing: { url: card.url, site: 'Corcoran', beds: '', area: '' }, stopUrl: 'https://hellocuna.com/stop' })
+  assert.match(lead.text, /View the listing on Corcoran: https:\/\/www\.corcoran\.com\/listing\/for-rent\/88-greenwich-street-1201/)
+  assert.doesNotMatch(lead.subject + lead.text + lead.html, /\$|undefined|null|See the price/)
+})
+
 test('a card token covers the card\'s link and its labels, and runs out after 7 days', () => {
   const card = { url: LISTING, source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Astoria', kind: 'rent' }
   const msg = cardToken(card, ENV, NOW)

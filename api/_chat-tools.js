@@ -19,7 +19,7 @@ import { listingFacts } from './_ai-listing-qa.js'
 import { HELP_TEXT } from './_ai-help.js'
 import { fillNotes } from './_ai-fill.js'
 import { draft } from './_ai-draft.js'
-import { webCards, WEB_AVAILABILITY, urlKey, siteName, bedCounts, addressStands, pageEvidence } from './_chat-check.js'
+import { webCards, WEB_AVAILABILITY, PRICE_ON_SITE, urlKey, siteName, bedCounts, addressStands, pageEvidence } from './_chat-check.js'
 import { pageKind, hasStreetAddress, knownListingSite } from './_chat-pages.js'
 import { readIntent } from './_chat-intent.js'
 import { cardToken, outsideOn, typedHomeUrl, isTypedUrl, nameTokens, TYPED_SITE } from './_outside.js'
@@ -105,7 +105,7 @@ const PROPOSE_ACTION = {
 
 const SHOW_WEB_LISTINGS = {
   name: 'show_web_listings',
-  description: 'Show homes you found with web_search as link cards. Call it after searching, with only homes that appeared in the search results of this message. One card is ONE home and links to that home\'s own page: never a search page, a page of results or a neighborhood page. Cuna checks every card against the page it links to and drops it unless the price (and the bedrooms and street address, when you give them) stand in that search result\'s title or in a passage you cited from that same page. So first write one plain line per home with its address, price, bedrooms and any date, exactly as its page gives them (the person does not see those lines), then call this. When the same home is on a listing portal and on the brokerage\'s own site, use the brokerage\'s page. If all you have for a site is a page of many homes, put it under `browse`: it is shown as a "Browse ... on [site]" link with no price or address. Do not describe these homes in your reply beyond a sentence: the cards carry the details and the link.',
+  description: 'Show homes you found with web_search as link cards. Call it after searching, with only homes that appeared in the search results of this message. One card is ONE home and links to that home\'s own page: never a search page, a page of results or a neighborhood page. Cuna checks every card against the page it links to: the bedrooms and street address you give must stand in that search result\'s title or in a passage you cited from that same page. A price is shown only when it stands there too. A home whose price you cannot show that way may still be a card: leave `price` out and give its street address. That card shows no price, only "See the price on [site]", and it is dropped when no street address stands on the page. First write one plain line per home with its address, price, bedrooms and any date, exactly as its page gives them (the person does not see those lines), then call this. Choose only homes that fit what the person asked as far as the search result shows, and never a page that says rented, leased, sold, in contract, off market or no longer available. When the same home is on a listing portal and on the brokerage\'s own site, use the brokerage\'s page. If all you have for a site is a page of many homes, put it under `browse`: it is shown as a "Browse ... on [site]" link with no price or address. Do not describe these homes in your reply beyond a sentence: the cards carry the details and the link.',
   input_schema: {
     type: 'object',
     properties: {
@@ -115,15 +115,15 @@ const SHOW_WEB_LISTINGS = {
           type: 'object',
           properties: {
             url: { type: 'string', description: 'The search result\'s URL for this one home, copied exactly.' },
-            price: { type: 'string', description: 'As that page states it, for example "$3,900/mo".' },
+            price: { type: 'string', description: 'As that page states it, for example "$3,900/mo". Leave out when the title and the passage you cite from that page do not state it: never guess one. A price that does not stand on the page is not shown.' },
             beds: { type: 'string', description: 'As that page states it, for example "2 bed, 1 bath".' },
-            address: { type: 'string', description: 'The street address as that page states it, for example "53 Park Pl #4E". Leave out if the page gives none.' },
+            address: { type: 'string', description: 'The street address as that page states it, for example "53 Park Pl #4E". Leave out if the page gives none. Needed for a card with no price.' },
             area: { type: 'string', description: 'Neighborhood or area as that page states it.' },
             kind: { type: 'string', enum: ['rent', 'sale'] },
             listed: { type: 'string', description: 'The date that page says it was listed or last updated, as it states it: "Listed December 3, 2026", "Updated 2 days ago". Leave out if the page gives none. Never guess. It is shown only when the passage you cite from that page holds the same words together ("Listed December 3, 2026").' },
             available: { type: 'string', description: 'When that page says the home is available, as it states it: "January 1, 2027", "now". Leave out if the page gives none. It is shown only when the passage you cite holds the same words together ("Available January 1, 2027", "Available now").' },
           },
-          required: ['url', 'price'],
+          required: ['url'],
           additionalProperties: false,
         },
       },
@@ -440,12 +440,18 @@ function showWebListings(ctx, input) {
   const turn = turnOf(ctx)
   turn.asked = true
   const { cards, browse, dropped, reasons } = webCards(input.listings, ctx.webResults, { browse: input.browse, personText: ctx.personText || ctx.lastUserText || '', areas: (ctx.city?.hoods || []).map(h => h.name) })
+  // A card without a price is still one home on its own page, so it counts
+  // here like any other (lastResortCard).
   turn.web += cards.length
+  const unpriced = cards.filter(c => !c.price)
+  const priced = cards.length - unpriced.length
+  const one = unpriced.length === 1
   // Counts only, for the web_stats event: how many cards were asked for,
-  // how many stood, and why the rest did not.
-  const st = ctx.webStats || (ctx.webStats = { asked: 0, homes: 0, browse: 0, dropped: 0, reasons: {} })
+  // how many stood (and how many of those show no price), and why the rest
+  // did not.
+  const st = ctx.webStats || (ctx.webStats = { asked: 0, homes: 0, no_price: 0, browse: 0, dropped: 0, reasons: {} })
   st.asked += Array.isArray(input.listings) ? input.listings.length : 0
-  st.homes += cards.length; st.browse += browse.length; st.dropped += dropped
+  st.homes += cards.length; st.no_price = (st.no_price || 0) + unpriced.length; st.browse += browse.length; st.dropped += dropped
   for (const [k, v] of Object.entries(reasons || {})) st.reasons[k] = (st.reasons[k] || 0) + v
   // With messaging to outside agents on, each card carries a signature over
   // its own link and labels. "Message agent" works only for a card that has
@@ -459,8 +465,9 @@ function showWebListings(ctx, input) {
   // Why cards were left out, as counts only: never their details.
   const why = []
   if (reasons.list) why.push(`${reasons.list} linked to a page of many homes or a page Cuna could not tell was one home`)
-  if (reasons.unchecked) why.push(`${reasons.unchecked} had a price, bedrooms or address that is not in that page's own title or a passage cited from it`)
-  if (reasons.link) why.push(`${reasons.link} had a link that is not in this message's search results, no price, or repeated another card`)
+  if (reasons.unchecked) why.push(`${reasons.unchecked} had bedrooms or an address that is not in that page's own title or a passage cited from it, or had neither a price nor a street address that stands there`)
+  if (reasons.gone) why.push(`${reasons.gone} linked to a page that says the home is rented, leased, sold, in contract or off the market`)
+  if (reasons.link) why.push(`${reasons.link} had a link that is not in this message's search results, or repeated another card`)
   if (reasons.wording) why.push(`${reasons.wording} used wording that is not allowed`)
   const left = dropped ? `${dropped} ${dropped === 1 ? 'was' : 'were'} not shown (${why.join('; ')}). ` : ''
   const browseText = browse.length ? `${browse.length} "Browse" link${browse.length === 1 ? ' is' : 's are'} shown for pages of many homes (${browse.map(b => b.source).join(', ')}), with no price or address. ` : ''
@@ -474,7 +481,17 @@ function showWebListings(ctx, input) {
   }
   return {
     text: `${cards.length} link card${cards.length === 1 ? ' is' : 's are'} shown, marked "Found on the web, not verified by Cuna." and "${WEB_AVAILABILITY}": ` +
-      cards.map(c => `${c.price}, ${[c.beds, c.address || c.area].filter(Boolean).join(', ')} on ${c.source} (${c.date_line})`).join(' | ') + '. ' +
+      cards.map(c => `${[c.price || 'no price shown', c.beds, c.address || c.area].filter(Boolean).join(', ')} on ${c.source} (${c.date_line})`).join(' | ') + '. ' +
+      (unpriced.length
+        ? (priced === 0
+          ? `${cards.length === 1 ? 'This card shows' : 'None of these shows a price: each shows'} no price and says "${PRICE_ON_SITE('[site]')}" instead`
+          : `${priced} of these ${priced === 1 ? 'shows' : 'show'} a price. ${unpriced.length} ${one ? 'shows' : 'show'} no price and ${one ? 'says' : 'say'} "${PRICE_ON_SITE('[site]')}" instead`) +
+          ` (${[...new Set(unpriced.map(c => c.source))].join(', ')}): Cuna could not confirm ${one ? 'its price' : 'their prices'}, so Cuna has not confirmed ${one ? 'it fits' : 'they fit'} any budget the person gave. Never state or guess a price for ${one ? 'it' : 'them'}. In your one sentence, say ` +
+          (priced === 0
+            ? `that the price is on the other site`
+            : `how many cards show a price and that for the ${one ? 'other' : 'others'} the price is on the other site`) +
+          `, and, only if the person gave a budget, that ${one ? 'it' : 'they'} may be over it. `
+        : '') +
       (left ? left + `Write as if only the ${cards.length} shown exist${cards.length === 1 ? 's' : ''}: do not mention the others or their prices. ` : '') + browseText +
       'Cuna cannot confirm any of these is still available; each card shows the date its page states, or "Date not shown". ' +
       (outside
@@ -659,7 +676,7 @@ export function contextNote(cards) {
   for (const c of cards) {
     if (c.type === 'listings') out.push('Cuna listing cards shown: ' + c.items.map((l, i) => `(${i + 1}) ${l.address}, ${l.neighborhood || 'no neighborhood'}, ${money(l.price)}${l.listing_type === 'sale' ? '' : '/mo'}, ${l.bedrooms} bed, id ${l.id}`).join(' | '))
     else if (c.type === 'neighborhoods') out.push('Neighborhood cards shown: ' + c.items.map(n => `${n.name} (${n.figures.map(f => f.label + ' ' + f.value).join('; ') || 'no price figure'})`).join(' | '))
-    else if (c.type === 'web') out.push('Web link cards shown (not Cuna listings; cannot be saved or toured; Cuna cannot confirm they are still available): ' + c.items.map(w => `${w.price} ${w.beds} ${w.address || w.area} on ${w.source} (${w.date_line || 'Date not shown'})`).join(' | '))
+    else if (c.type === 'web') out.push('Web link cards shown (not Cuna listings; cannot be saved or toured; Cuna cannot confirm they are still available): ' + c.items.map(w => `${[w.price || 'no price shown (Cuna could not confirm it; the card says "' + PRICE_ON_SITE(w.source) + '")', w.beds, w.address || w.area].filter(Boolean).join(' ')} on ${w.source} (${w.date_line || 'Date not shown'})`).join(' | '))
     else if (c.type === 'web_browse') out.push('Browse links shown to pages of many homes on: ' + c.items.map(b => b.source).join(', ') + '.')
     else if (c.type === 'found_home') out.push(`A "Find the agent" card was shown for a home the person found elsewhere (${c.item.typed.address || c.item.typed.agent}). Nothing is looked up or sent unless they tap it and then tap Send.`)
     else if (c.type === 'streeteasy') out.push('A "Search this on StreetEasy" button was shown (a link only; Cuna reads nothing from StreetEasy).')
