@@ -228,6 +228,8 @@
 .ck-web-badge { margin-bottom: var(--space-1); background: var(--color-surface); border: 1px solid var(--color-border-strong); }
 .ck-web-site { max-width: 100%; font-family: var(--font-body); font-size: var(--text-base); font-weight: 600; line-height: 1.3; color: var(--color-text); overflow-wrap: anywhere; }
 .ck-web-price { font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight); color: var(--color-text); }
+/* "See the price on [site]": where the price would be, and quieter than one. */
+.ck-web-onsite { max-width: 100%; font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-normal); color: var(--text-muted); overflow-wrap: anywhere; }
 .ck-web-link { margin-top: auto; max-width: 100%; white-space: normal; }
 .ck-web .ck-meta { margin-bottom: 0; }
 /* What the source says about dates, or "Date not shown" (quieter still). */

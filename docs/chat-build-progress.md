@@ -313,3 +313,14 @@ cap, everyone together gets roughly 300 to 500 web-search messages a day.
   for Production (separate entries from the Preview ones). The merge of #46
   did not trigger a Vercel build on its own; the production deployment of
   `main` was created by hand from the Deployments page.
+- 2026-12-15 — Web link cards without a price (branch
+  `feature/web-card-price-on-site`, not merged). A single-home page whose
+  price is not in its own title or cited passages used to be dropped. It is
+  now a card with no price that says "See the price on [site]"
+  (`PRICE_ON_SITE` in src/lib/chatNotes.js; the card carries `price: ''` and
+  `price_on_site: true`), as long as a street address stands on the page. The
+  unconfirmed figure is thrown away in webCards(). A page that says rented,
+  leased, sold, in contract or off market is dropped (reason `gone`, with or
+  without a price). Cards with a price come first; six at most. `web_stats`
+  counts `no_price`. Known trade-off: such a home may be over budget, and
+  the model is told to say so.

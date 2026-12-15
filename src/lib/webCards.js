@@ -1,4 +1,4 @@
-import { ASK_AVAILABLE_MESSAGE, DATE_NOT_SHOWN } from './chatNotes.js'
+import { ASK_AVAILABLE_MESSAGE, DATE_NOT_SHOWN, PRICE_ON_SITE } from './chatNotes.js'
 
 // Small pure rules for the cards Ask Cuna shows about homes on other sites
 // (src/components/chat/ChatCards.jsx and AgentContact.jsx). No React, no
@@ -41,6 +41,21 @@ export function webDateLine(item) {
 }
 export function webDateShown(item) {
   return webDateLine(item) !== DATE_NOT_SHOWN
+}
+
+// The price line of a web link card, where the price goes.
+//   a price the server confirmed    { text: '$3,900/mo', onSite: false }
+//   a card the server marked as     { text: 'See the price on Corcoran', onSite: true }
+//   having no confirmed price       (drawn quieter than a price)
+//   anything else                   null: no line (a card saved before this
+//                                   existed always carries its price)
+// The browser never makes up a price and never reads one from anywhere but
+// the card's own `price`.
+export function webPriceLine(item) {
+  const price = typeof item?.price === 'string' ? item.price.trim() : ''
+  if (price) return { text: price, onSite: false }
+  if (item?.price_on_site === true) return { text: PRICE_ON_SITE(typeof item.source === 'string' ? item.source : ''), onSite: true }
+  return null
 }
 
 // The line under the price: beds, then the street address when the page

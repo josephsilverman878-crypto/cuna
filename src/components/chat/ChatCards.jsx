@@ -16,7 +16,7 @@ import { WEB_LABEL, WEB_WARNING, stashSearch } from '../../lib/chat'
 import { FOUND_ELSEWHERE_OFF, STREETEASY_LABEL, WEB_AVAILABILITY } from '../../lib/chatNotes'
 import { OUTSIDE_ON } from '../../lib/outside'
 import { streetEasySearch } from '../../lib/streetEasyLink'
-import { isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts } from '../../lib/webCards'
+import { isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webPriceLine } from '../../lib/webCards'
 import { Badge, Button, Celebration, IconButton } from '../ui'
 import ListingCard from '../listing/ListingCard'
 import { SubwayRoutes } from '../listing/ListingChips'
@@ -167,11 +167,14 @@ function WebCards({ card }) {
   return (
     <div>
       <div className="ls-row ck-row" role="group" aria-label="Homes found on the web">
-        {items.map(w => (
+        {items.map(w => {
+          // A confirmed price, or "See the price on [site]" in its place.
+          const price = webPriceLine(w)
+          return (
           <article key={w.url} className="ck-web">
             <Badge icon={Globe} className="ck-web-badge">From the web</Badge>
             <h3 className="ck-web-site">{w.source}</h3>
-            {w.price && <div className="ck-web-price">{w.price}</div>}
+            {price && <div className={price.onSite ? 'ck-web-onsite' : 'ck-web-price'}>{price.text}</div>}
             <div className="ck-meta">{webFacts(w)}</div>
             <div className={'ck-web-date' + (webDateShown(w) ? '' : ' ck-web-nodate')}>{webDateLine(w)}</div>
             <a className="btn-secondary btn-sm ck-web-link" href={safeHref(w.url)} target="_blank" rel="noopener noreferrer nofollow">
@@ -185,7 +188,8 @@ function WebCards({ card }) {
                 src/styles/chat.css). */}
             <div className="ck-web-foot"><AgentContact web={w} /></div>
           </article>
-        ))}
+          )
+        })}
       </div>
       <div className="ck-warning">
         {/* Under every group of web cards, a chat saved before the server sent the line included. */}

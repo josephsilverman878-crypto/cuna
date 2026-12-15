@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path'
 import {
   ADVISORY_LINES, WEB_AVAILABILITY, DATE_NOT_SHOWN, ASK_AVAILABLE_LABEL, ASK_AVAILABLE_MESSAGE, STREETEASY_LABEL,
 } from '../src/lib/chatNotes.js'
-import { TYPED_PREFIX, firstMessage, isStockMessage, isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts } from '../src/lib/webCards.js'
+import { TYPED_PREFIX, firstMessage, isStockMessage, isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webPriceLine } from '../src/lib/webCards.js'
+import { PRICE_ON_SITE } from '../src/lib/chatNotes.js'
 import { streetEasyUrl } from '../src/lib/streetEasyLink.js'
 import { scanDescription } from '../src/lib/fairHousing.js'
 import { isTypedUrl as serverIsTypedUrl } from '../api/_outside.js'
@@ -182,6 +183,55 @@ test('a web card: one home, one link to that home, what the source says about da
   // Still nothing a Cuna home has: no photo, no Verified, no tour, no save.
   assert.doesNotMatch(html, /<img|Verified<|Request a tour|Save this home/)
   assert.match(html, /From the web/)
+})
+
+// A home whose price Cuna could not confirm: no price, and where to see it.
+const NO_PRICE = {
+  url: 'https://www.corcoran.com/listing/for-rent/88-greenwich-street-1201-manhattan-ny-10006/22891234/regionId/1',
+  source: 'Corcoran', price: '', beds: '', area: '', kind: 'rent', address: '88 Greenwich Street #1201',
+  listed: '', available: '', page_date: '', date_line: 'Date not shown', date_shown: false, portal: false,
+  price_on_site: true, msg: 'k3f.0123456789abcdef01234567',
+}
+test('the price line: a confirmed price, "See the price on [site]" for a card marked so, nothing for anything else', () => {
+  assert.equal(PRICE_ON_SITE('Corcoran'), 'See the price on Corcoran')
+  assert.equal(PRICE_ON_SITE(''), 'See the price on the other site')
+  assert.deepEqual(webPriceLine(HOME), { text: '$5,895/mo', onSite: false })
+  assert.deepEqual(webPriceLine(NO_PRICE), { text: 'See the price on Corcoran', onSite: true })
+  // a price always wins over the mark, and the mark must be the server's own true
+  assert.deepEqual(webPriceLine({ ...NO_PRICE, price: '$4,000' }), { text: '$4,000', onSite: false })
+  assert.equal(webPriceLine({ ...NO_PRICE, price_on_site: 'yes' }), null)
+  // a card saved before this existed: its price as before, or no line at all
+  assert.deepEqual(webPriceLine({ url: HOME.url, source: 'Zumper', price: '$5,895/mo', beds: '3 bed', kind: 'rent' }), { text: '$5,895/mo', onSite: false })
+  for (const none of [{}, null, undefined, { price: '' }, { price: '  ' }, { price: 4000 }, TYPED.item]) assert.equal(webPriceLine(none), null)
+  assert.equal(webFacts(NO_PRICE), '88 Greenwich Street #1201')
+  const found = scanDescription(PRICE_ON_SITE('Corcoran'))
+  assert.equal(found.blocked.length + found.flagged.length, 0)
+})
+
+test('a web card with no confirmed price: "See the price on [site]" where the price would be, quieter, and the same link button', async () => {
+  const html = await render({ type: 'web', note: WEB_AVAILABILITY, items: [HOME, NO_PRICE] }, { outside: false })
+  assert.equal(count(html, /<article class="ck-web">/g), 2)
+  assert.equal(count(html, /<div class="ck-web-price">\$5,895\/mo<\/div>/g), 1)
+  assert.equal(count(html, /<div class="ck-web-onsite">See the price on Corcoran<\/div>/g), 1)
+  assert.equal(count(html, /class="ck-web-price"/g), 1, 'the line without a price is not drawn as a price')
+  // In the price's place: after the site's name, before the facts.
+  assert.match(text(html), /Corcoran See the price on Corcoran 88 Greenwich Street #1201 Date not shown View on Corcoran/)
+  assert.doesNotMatch(text(html).split('From the web').at(-1).split('View on Corcoran')[0], /\$/)
+  // The link button is the same one.
+  assert.deepEqual(hrefs(html), [HOME.url, NO_PRICE.url])
+  assert.equal(count(html, /<a class="btn-secondary btn-sm ck-web-link" href="[^"]+" target="_blank" rel="noopener noreferrer nofollow">/g), 2)
+  // "Ask if it's still available" and "Message agent" are there as on any signed card.
+  const on = await render({ type: 'web', items: [NO_PRICE] })
+  assert.deepEqual([...on.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Message agent', "Ask if it's still available"])
+  // Quieter than a price, from tokens, and it wraps on a narrow phone.
+  const rule = /\.ck-web-onsite \{([^}]*)\}/.exec(CSS)[1]
+  assert.match(rule, /font-size: var\(--text-sm\)/); assert.match(rule, /color: var\(--text-muted\)/); assert.match(rule, /overflow-wrap: anywhere/); assert.match(rule, /max-width: 100%/)
+  assert.match(/\.ck-web-price \{([^}]*)\}/.exec(CSS)[1], /font-size: var\(--text-lg\)/)
+  assert.match(/\.ck-web \{([^}]*)\}/.exec(CSS)[1], /min\(240px, 78vw\)/, 'a card is never wider than a 375px screen')
+  // An old saved card (a price, no mark) is drawn as it always was.
+  const old = await render({ type: 'web', items: [{ url: HOME.url, source: 'Zumper', price: '$5,895/mo', beds: '3 bed', area: 'Financial District', kind: 'rent' }] }, { outside: false })
+  assert.match(old, /<div class="ck-web-price">\$5,895\/mo<\/div>/)
+  assert.doesNotMatch(old, /See the price/)
 })
 
 test('under the web cards: Cuna cannot confirm they are still available', async () => {

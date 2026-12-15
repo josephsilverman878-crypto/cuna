@@ -42,6 +42,30 @@ function titleNamesHome(title, lastSegment) {
   return !!number && String(lastSegment || '').split(/[^a-z0-9]+/i).includes(number)
 }
 
+// The street address a page's title OPENS with, in the title's own words,
+// with its unit when one follows ("233 Broadway #12A", "53 Park Pl Unit 4E").
+// '' when the title does not open with one: an address further along may be
+// an office's, or one home on a list.
+export function titleAddress(title) {
+  const t = String(title || '').trim()
+  const m = STREET_ADDRESS.exec(t)
+  if (!m || m.index !== 0) return ''
+  const unit = /^,?\s*(?:#\s?[a-z0-9-]{1,6}|(?:apt|apartment|unit|ph|penthouse)\.?\s+#?(?=[a-z0-9-]*\d)[a-z0-9-]{1,6})(?![a-z0-9])/i.exec(t.slice(m[0].length))
+  return (m[0].replace(/\.$/, '') + (unit ? ' ' + unit[0].replace(/^,?\s*/, '') : '')).replace(/\s+/g, ' ').trim()
+}
+
+// Does a page say its home is gone? "Rented", "Leased", "Sold", "In
+// contract", "Off market", "No longer available", read from the words the
+// server can see. History ("last sold in 2019", "was rented for") and
+// neighbours ("sold homes nearby") are not the home's own status.
+const GONE = new RegExp(
+  '(?<!\\b(?:last|previously|formerly|was|were|be|being|never|not|if|once|until|when|get|gets)\\s)' +
+  '\\b(?:rented|leased|sold|off[- ](?:the[- ])?market|no longer (?:available|on the market|listed)|(?:in|under) contract|contract signed|delisted)\\b' +
+  '(?!\\s+(?:by|as|with|nearby|homes|listings|prices?|comps|comparables|data|history|furnished|unfurnished|separately|together|out\\s+to)\\b)', 'i')
+export function saysGone(text) {
+  return GONE.test(String(text || ''))
+}
+
 // A count of homes: "828 Rentals", "1,204 Apartments", "45 Homes for Sale",
 // "312 results". Not "250 West 50th Street Apartments" (an address).
 const COUNT = new RegExp(
