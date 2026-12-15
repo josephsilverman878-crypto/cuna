@@ -20,23 +20,11 @@ resolve, the DKIM key matches Resend's exactly, and the Microsoft 365 records
 (root MX, SPF, autodiscover) are unchanged. Resend shows SPF and MX
 "Verified" and DKIM "Pending" (its own check, can take a few hours).
 
-### 2. Resend API key: swap in a Full access key (3 minutes)
+### 2. Resend key and webhook secret: DONE 2026-12-15
 
-The webhook secret is in Vercel and `leads.hellocuna.com` is Verified in
-Resend (both 2026-12-15). One thing still blocks replies by email: every API
-key in Resend is "Sending access". Such a key can send, but Cuna also has to
-READ each reply that arrives (and cancel a queued email), and a sending-only
-key is refused for that. Switched on as things are, a reply sent by email
-would be dropped without anyone being told. So the flags stay off.
-
-1. resend.com → **API keys** → **Create API key** → Name `Cuna server` →
-   Permission **Full access** → **Add** → copy the key (shown once).
-2. vercel.com → cuna → **Settings** → **Environment Variables** → find
-   `RESEND_API_KEY` → **...** → **Edit** → paste the new key over the old one
-   → **Save** (Vercel may ask for your authenticator code). Dismiss Redeploy.
-3. Leave the other keys alone ("Supabase Auth" sends the sign-up emails).
-4. Tell Claude: **"Resend key is swapped"**. Claude adds the three
-   reply-by-email flags, deploys with a merge and tests on your test accounts.
+Joseph pasted `RESEND_WEBHOOK_SECRET` and swapped `RESEND_API_KEY` for a Full
+access key ("Cuna server"). Claude added `MESSAGING_INBOUND_DOMAIN`,
+`MESSAGING_REPLY_BY_EMAIL` and `VITE_MESSAGING_REPLY_BY_EMAIL`.
 
 ### 3. Twilio: DONE 2026-12-15
 
@@ -242,7 +230,7 @@ only the renter screens were opened (test account).
 |---|---|---|
 | `MESSAGING_ENABLED`, `VITE_MESSAGING_ENABLED` | `true` since 2026-12-08 | Messaging |
 | `LISTING_FRESHNESS_ENABLED` | `true` since 2026-12-13 (live from deploy 78aaebe) | The 14-day "Is this still available?" check |
-| `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | not set | Replies by email |
+| `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN` (`leads.hellocuna.com`), `RESEND_WEBHOOK_SECRET` | set 2026-12-15; live from the deploy that follows | Replies by email. Needs a Full access `RESEND_API_KEY` (swapped 2026-12-15) |
 | `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | `true`, added 2026-12-15; live from the deploy that follows | Phone verification. Twilio keys added by Joseph 2026-12-15 |
 | `OUTSIDE_MESSAGING_ENABLED`, `VITE_OUTSIDE_MESSAGING_ENABLED` | not set (code is live since 630607c) | Messaging agents of listings found on the web. Needs 57 applied and replies by email working first. Settings with defaults: see `api/_outside.js` |
 | `VITE_ACCOUNT_DELETE_ENABLED` | not set (code is live since 630607c) | Profile → "Delete my account" and the matching policy wording. Needs 58 applied first |
