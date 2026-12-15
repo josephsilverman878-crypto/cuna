@@ -125,7 +125,11 @@ function pickArea(names) {
     const a = streetEasyArea(n)
     if (a) found.push(a); else unknown += 1
   }
-  const places = found.filter(a => a.slug !== 'nyc')
+  let places = found.filter(a => a.slug !== 'nyc')
+  // "Park Slope, Brooklyn": the borough only says where Park Slope is. A
+  // borough named beside one of its own neighborhoods does not widen the link.
+  const exact = places.filter(a => a.exact && a.slug !== a.borough)
+  if (exact.length) places = places.filter(a => !(a.exact && a.slug === a.borough && exact.some(e => e.borough === a.slug)))
   if (places.length === 0) return { slug: 'nyc', narrowed: false, widened: unknown > 0 }
   const slugs = [...new Set(places.map(a => a.slug))]
   if (slugs.length === 1) return { slug: slugs[0], narrowed: true, widened: unknown > 0 || !places.every(a => a.exact) }
@@ -144,6 +148,9 @@ function bedsOf(c) {
   const raw = c.beds ?? c.beds_min ?? c.bedsMin
   if (raw === null || raw === undefined || raw === '') return null
   if (typeof raw === 'string' && /^studio$/i.test(raw.trim())) return 0
+  // A number, or a string of digits. Anything else (true, [], ' ') is not a
+  // bedroom count, whatever Number() would make of it.
+  if (typeof raw !== 'number' && !(typeof raw === 'string' && /^\d{1,2}$/.test(raw.trim()))) return null
   const n = Number(raw)
   return Number.isInteger(n) && n >= 0 && n <= 10 ? n : null
 }

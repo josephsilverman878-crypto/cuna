@@ -12,7 +12,7 @@ import { scanAssistantOutput } from '../src/lib/fairHousing.js'
 // (api/_outside.js imports this file too. Neither uses the other while
 // loading, only inside functions, so the circle is harmless.)
 import { outsideOn, isPortalHost, hostOf } from './_outside.js'
-import { pageKind } from './_chat-pages.js'
+import { pageKind, buildingPage } from './_chat-pages.js'
 import { WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../src/lib/chatNotes.js'
 
 export { WEB_AVAILABILITY, DATE_NOT_SHOWN }
@@ -286,33 +286,67 @@ const bathCount = (text) => { const m = /(\d(?:\.\d)?)\s*-?\s*(?:ba(?:th)?(?:roo
 const tokensOf = (text) => String(text || '').toLowerCase().match(/[a-z]+|\d+/g) || []
 
 const DIRECTIONS = new Set(['n', 's', 'e', 'w', 'north', 'south', 'east', 'west', 'apt', 'unit', 'the'])
-// A street address stands in a text when its house number and the first word
-// of its street name both do ("350 W 42nd St" needs 350 and 42).
-export function addressStands(address, tokens) {
+// A street address stands in a text when the text holds its house number
+// with the first word of its street name right after it (a direction word
+// may sit between): "350 W 42nd St" needs "350" and then "42". The two
+// numbers turning up apart ("$4,350 ... 42 photos") is not the address, and
+// a number that is part of a dollar amount is never a house number.
+export function addressStands(address, text) {
   const parts = tokensOf(address)
-  const number = parts.find(p => /^\d+$/.test(p))
-  const street = parts.slice(parts.indexOf(number) + 1).find(p => !DIRECTIONS.has(p) && !/^(?:st|nd|rd|th)$/.test(p))
-  return !!number && !!street && tokens.has(number) && tokens.has(street)
+  const at = parts.findIndex(p => /^\d+$/.test(p))
+  const number = parts[at]
+  const street = at < 0 ? null : parts.slice(at + 1).find(p => !DIRECTIONS.has(p) && !/^(?:st|nd|rd|th)$/.test(p))
+  if (!number || !street) return false
+  const seq = tokensOf(String(text || '').replace(/\$\s?\d[\d,]*(?:\.\d+)?\s?(?:k|m)?\b/gi, ' usd ').replace(/(\d),(?=\d{3}\b)/g, '$1'))
+  for (let i = 0; i < seq.length; i++) {
+    if (seq[i] !== number) continue
+    let j = i + 1
+    while (j < seq.length && j <= i + 2 && DIRECTIONS.has(seq[j]) && seq[j] !== street) j++
+    if (seq[j] === street) return true
+  }
+  return false
 }
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-const DATE_FILLER = new Set(['listed', 'updated', 'posted', 'available', 'availability', 'on', 'as', 'of', 'since', 'the', 'date', 'last', 'from', 'starting', 'st', 'nd', 'rd', 'th', 'move', 'in'])
+const DATE_LEAD = new Set(['listed', 'updated', 'posted', 'added', 'published', 'available', 'availability', 'on', 'as', 'of', 'since', 'the', 'date', 'last', 'from', 'starting', 'move', 'in'])
 const DATE_WORDS = new Set(['now', 'immediately', 'today', 'yesterday', 'ago', 'day', 'days', 'week', 'weeks', 'month', 'months', 'hour', 'hours'])
+const DATE_LABELS = {
+  listed: new Set(['listed', 'updated', 'posted', 'added', 'published']),
+  available: new Set(['available', 'availability', 'vacant', 'move']),
+}
+// One passage as the words a date is matched on: numbers plain, a month by
+// its first three letters, and "3rd", "of", "the", "on" taken out.
+const dateTokens = (text) => tokensOf(text)
+  .filter(t => !/^(?:st|nd|rd|th|of|the|on|as|in|date)$/.test(t))
+  .map(t => (/^\d+$/.test(t) ? String(Number(t)) : (t.length >= 3 && MONTHS.find(m => t.startsWith(m)) && !DATE_WORDS.has(t)) ? 'm:' + MONTHS.find(m => t.startsWith(m)) : t))
 // A date as the source states it ("Listed December 3, 2026", "2 days ago",
-// "now"). Kept only when every part of it stands in the page's own words.
-function statedDate(raw, evidenceTokens) {
+// "now"). Kept only when the page says it: the date's own words stand
+// TOGETHER, in order, in the title or in one cited passage, right after the
+// page's own word for what the date is (listed, updated, posted for a
+// listing date; available, move in for an availability date). Words picked
+// from different parts of a page do not make a date.
+//   which: 'listed' | 'available'    passages: [text]
+function statedDate(raw, passages, which) {
   const s = basic(raw, 40)
   if (!s || !scanAssistantOutput(s).ok) return ''
-  const parts = tokensOf(s).filter(t => !DATE_FILLER.has(t))
-  if (!parts.length) return ''
-  const month = (t) => MONTHS.find(m => t.startsWith(m) && t.length >= 3)
-  if (!parts.some(t => /^\d+$/.test(t) || month(t) || DATE_WORDS.has(t))) return ''
-  for (const t of parts) {
-    if (/^\d+$/.test(t)) { if (!evidenceTokens.has(String(Number(t)))) return '' }
-    else if (month(t) && !DATE_WORDS.has(t)) { if (!evidenceTokens.has('m:' + month(t))) return '' }
-    else if (!evidenceTokens.has(t)) return ''
+  let lead = tokensOf(s)
+  const labels = DATE_LABELS[which]
+  // The label the model used, if any: "Updated 2 days ago" needs "updated".
+  const used = lead.find(t => labels.has(t))
+  while (lead.length && DATE_LEAD.has(lead[0])) lead = lead.slice(1)
+  const parts = dateTokens(lead.join(' '))
+  if (!parts.length || parts.length > 6) return ''
+  if (!parts.every(t => /^\d+$/.test(t) || t.startsWith('m:') || DATE_WORDS.has(t))) return ''
+  const wanted = which === 'listed' && used ? new Set([used]) : labels
+  for (const passage of passages) {
+    const seq = dateTokens(passage)
+    for (let i = 0; i + parts.length <= seq.length; i++) {
+      if (!parts.every((t, k) => seq[i + k] === t)) continue
+      // the page's own label, within three words before the date
+      if (seq.slice(Math.max(0, i - 3), i).some(t => wanted.has(t))) return s
+    }
   }
-  return s
+  return ''
 }
 export function evidenceTokens(text) {
   const set = new Set()
@@ -352,7 +386,8 @@ export function browseLabel({ beds, area, kind, source }) {
 // link with no price and no address.
 //   -> { cards: [{ url, source, price, beds, area, kind, ... }],
 //        browse: [{ url, source, label, kind }], dropped, reasons }
-export function webCards(items, results, { browse = [], personText = '' } = {}) {
+const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'The Bronx', 'Bronx', 'Staten Island', 'New York City', 'NYC']
+export function webCards(items, results, { browse = [], personText = '', areas = [] } = {}) {
   let cards = []
   const seen = new Set()
   let dropped = 0
@@ -372,12 +407,17 @@ export function webCards(items, results, { browse = [], personText = '' } = {}) 
     // The page's own words: its title and the passages cited from it. The
     // page's address counts too, for the street and the area only.
     const evidence = pageEvidence(page)
-    const numbers = knownNumbers(evidence)
+    // The price must be a dollar amount the page states. Another number on
+    // the page ("5,895 views") is not a price. Only when the page's words
+    // carry no dollar sign at all is a bare number accepted.
+    const stated = dollarAmounts(evidence)
+    const numbers = stated.length ? new Set(stated.map(d => d.value)) : knownNumbers(evidence)
     const amounts = dollarAmounts(price)
     if (!amounts.length || !amounts.every(d => numbers.has(d.value))) { drop('unchecked'); continue }
     let path = ''
     try { path = decodeURIComponent(new URL(url).pathname) } catch { path = '' }
-    const loose = evidenceTokens(evidence + ' ' + path.replace(/[-_/+.]/g, ' '))
+    const withPath = evidence + ' \n ' + path.replace(/[-_/+.]/g, ' ')
+    const loose = evidenceTokens(withPath)
     if (beds) {
       const asked = [...bedCounts(beds)]
       if (asked.length === 0) beds = ''
@@ -387,13 +427,23 @@ export function webCards(items, results, { browse = [], personText = '' } = {}) 
         if (baths && !new RegExp('(?:^|[^\\d.])' + baths.replace('.', '\\.') + '\\s*-?\\s*ba', 'i').test(evidence)) {
           beds = asked[0] === 0 ? 'Studio' : `${asked[0]} bed`
         }
+        // One building's page may list several homes. There the size is
+        // shown only when one passage (or the title) gives it together with
+        // this price; otherwise it could be another home's.
+        if (buildingPage(url)) {
+          const together = [page.title, ...(page.passages || [])].some(p => {
+            const here = dollarAmounts(p).map(d => d.value)
+            return amounts.every(d => here.includes(d.value)) && asked.every(n => bedCounts(p).has(n)) && dollarAmounts(p).length === amounts.length
+          })
+          if (!together) beds = ''
+        }
       }
     }
-    if (address && !addressStands(address, loose)) { drop('unchecked'); continue }
+    if (address && !addressStands(address, withPath)) { drop('unchecked'); continue }
     if (area && !tokensOf(area).filter(t => t.length >= 3).every(t => loose.has(t))) area = ''
-    const strict = evidenceTokens(evidence)
-    const listed = statedDate(it?.listed, strict)
-    const availableRaw = statedDate(it?.available, strict)
+    const said = [page.title, ...(page.passages || [])].filter(Boolean)
+    const listed = statedDate(it?.listed, said, 'listed')
+    const availableRaw = statedDate(it?.available, said, 'available')
     const available = availableRaw ? 'Available ' + availableRaw.replace(/^available\s*/i, '') : ''
     const pageDate = basic(page.age, 40)
     seen.add(key)
@@ -425,9 +475,13 @@ export function webCards(items, results, { browse = [], personText = '' } = {}) 
     if (sites.has(source)) continue
     const beds = Number.isInteger(it?.beds) && it.beds >= 0 && it.beds <= 6 ? it.beds : null
     let area = basic(it?.area, 40)
-    // An area is used only if the person wrote it or the page's title has it.
-    const where = (String(personText || '') + ' \n ' + page.title).toLowerCase()
-    if (area && (!/^[a-z .'-]+$/i.test(area) || !where.includes(area.toLowerCase()) || !scanAssistantOutput(area).ok)) area = ''
+    // An area is used only if it is a borough or a neighborhood Cuna knows,
+    // as a whole word in what the person wrote or in the page's title. Any
+    // other words the model puts there are left out.
+    const where = ' ' + (String(personText || '') + ' \n ' + page.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' '
+    const plainName = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+    const place = [...BOROUGHS, ...(Array.isArray(areas) ? areas : [])].find(n => plainName(n) && plainName(n) === plainName(area))
+    area = place && where.includes(' ' + plainName(place) + ' ') && scanAssistantOutput(place).ok ? place : ''
     const kind = it?.kind === 'sale' ? 'sale' : 'rent'
     sites.add(source)
     links.push({ url: page.url, source, label: browseLabel({ beds, area, kind, source }), kind })

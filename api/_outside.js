@@ -39,7 +39,7 @@
 import { COMPANY_FOOTER, baseUrl, esc, isUuid, safeEqual, sign } from './_links.js'
 import { inboundDomain, messageTime, replyByEmailOn } from './_messaging.js'
 import { chatEnabled, webSearchEnabled } from './_ai-config.js'
-import { siteName, urlKey, addressStands, evidenceTokens } from './_chat-check.js'
+import { siteName, urlKey, addressStands } from './_chat-check.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
 
 export function outsideOn(env = process.env) {
@@ -345,7 +345,7 @@ function tiedByWhatWasTyped({ typed, tokens, email, contactText, known, cites })
     // One page: the street address and the agent's name, together.
     for (const [key, page] of known) {
       const text = [page?.title || '', ...cites.filter(c => c.key === key).map(c => c.title + ' \n ' + c.text)].join(' \n ')
-      if (addressStands(address, evidenceTokens(text)) && namesAgent(text.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' '), tokens)) return true
+      if (addressStands(address, text) && namesAgent(text.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' '), tokens)) return true
     }
   }
   const agent = nameTokens(typed.agent)

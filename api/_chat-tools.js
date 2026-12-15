@@ -19,7 +19,7 @@ import { listingFacts } from './_ai-listing-qa.js'
 import { HELP_TEXT } from './_ai-help.js'
 import { fillNotes } from './_ai-fill.js'
 import { draft } from './_ai-draft.js'
-import { webCards, WEB_AVAILABILITY, urlKey, siteName, bedCounts, addressStands, evidenceTokens, pageEvidence } from './_chat-check.js'
+import { webCards, WEB_AVAILABILITY, urlKey, siteName, bedCounts, addressStands, pageEvidence } from './_chat-check.js'
 import { pageKind, hasStreetAddress, knownListingSite } from './_chat-pages.js'
 import { readIntent } from './_chat-intent.js'
 import { cardToken, outsideOn, typedHomeUrl, isTypedUrl, nameTokens, TYPED_SITE } from './_outside.js'
@@ -120,8 +120,8 @@ const SHOW_WEB_LISTINGS = {
             address: { type: 'string', description: 'The street address as that page states it, for example "53 Park Pl #4E". Leave out if the page gives none.' },
             area: { type: 'string', description: 'Neighborhood or area as that page states it.' },
             kind: { type: 'string', enum: ['rent', 'sale'] },
-            listed: { type: 'string', description: 'The date that page says it was listed or last updated, as it states it: "Listed December 3, 2026", "Updated 2 days ago". Leave out if the page gives none. Never guess.' },
-            available: { type: 'string', description: 'When that page says the home is available, as it states it: "January 1, 2027", "now". Leave out if the page gives none.' },
+            listed: { type: 'string', description: 'The date that page says it was listed or last updated, as it states it: "Listed December 3, 2026", "Updated 2 days ago". Leave out if the page gives none. Never guess. It is shown only when the passage you cite from that page holds the same words together ("Listed December 3, 2026").' },
+            available: { type: 'string', description: 'When that page says the home is available, as it states it: "January 1, 2027", "now". Leave out if the page gives none. It is shown only when the passage you cite holds the same words together ("Available January 1, 2027", "Available now").' },
           },
           required: ['url', 'price'],
           additionalProperties: false,
@@ -135,7 +135,7 @@ const SHOW_WEB_LISTINGS = {
           properties: {
             url: { type: 'string', description: 'The search result\'s URL, copied exactly.' },
             beds: { type: 'integer', description: 'The bedroom count the person asked for; 0 for a studio. Leave out if they gave none.' },
-            area: { type: 'string', description: 'The borough or neighborhood the person asked for, in their words.' },
+            area: { type: 'string', description: 'The borough or the neighborhood the person asked for, by its name only ("Manhattan", "Astoria"). Anything else is left off the label.' },
             kind: { type: 'string', enum: ['rent', 'sale'] },
           },
           required: ['url'],
@@ -262,6 +262,7 @@ function cardPhotos(photos) {
 // neighborhoods. Lines widen to the neighborhoods with a station on them.
 async function readCriteria(ctx, input) {
   const city = ctx.city || await loadCity(ctx.env)
+  ctx.city = city   // kept for this message: the Browse label checks an area against it
   const filters = toFilters({ ...input, amenities: input.amenities || [], pets: input.pets || [] })
   const { matched, unmatched } = matchNeighborhoods(names(input.neighborhoods), city.hoods)
   const lines = names(input.subway_lines).map(s => s.toUpperCase().replace(/\s*(TRAIN|LINE)$/, '').trim()).filter(s => /^[A-Z0-9]{1,3}$/.test(s))
@@ -438,7 +439,7 @@ async function proposeAction(ctx, input) {
 function showWebListings(ctx, input) {
   const turn = turnOf(ctx)
   turn.asked = true
-  const { cards, browse, dropped, reasons } = webCards(input.listings, ctx.webResults, { browse: input.browse, personText: ctx.personText || ctx.lastUserText || '' })
+  const { cards, browse, dropped, reasons } = webCards(input.listings, ctx.webResults, { browse: input.browse, personText: ctx.personText || ctx.lastUserText || '', areas: (ctx.city?.hoods || []).map(h => h.name) })
   turn.web += cards.length
   // With messaging to outside agents on, each card carries a signature over
   // its own link and labels. "Message agent" works only for a card that has
@@ -510,8 +511,9 @@ function foundElsewhere(ctx, input) {
     if (page && typeof page === 'object' && address && pageKind(page.url, page.title) === 'home') {
       let path = ''
       try { path = decodeURIComponent(new URL(page.url).pathname) } catch { path = '' }
-      if (addressStands(address, evidenceTokens(pageEvidence(page) + ' ' + path.replace(/[-_/+.]/g, ' ')))) url = page.url
-    } else if (pasted && knownListingSite(pasted) && siteName(pasted) !== 'hellocuna.com') {
+      if (addressStands(address, pageEvidence(page) + ' \n ' + path.replace(/[-_/+.]/g, ' '))) url = page.url
+    } else if (pasted && knownListingSite(pasted) && siteName(pasted) !== 'hellocuna.com' && pageKind(pasted.replace(/[.,;!?]+$/, ''), '') === 'home') {
+      // only the page of ONE home: a pasted search or neighborhood page is not the home's link
       url = pasted.replace(/[.,;!?]+$/, '').slice(0, 600)
     }
   }

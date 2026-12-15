@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { BellPlus, Check, HelpCircle, ExternalLink, Mail, Search, Send } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
@@ -48,6 +48,8 @@ export default function AgentContact({ web, typed = false, linked = true }) {
   const [sentId, setSentId] = useState(null)
   const [dryRun, setDryRun] = useState(false)
   const [intent, setIntent] = useState('')
+  // The button pressed last, read when a lookup that is already running comes back.
+  const latestIntent = useRef('')
 
   if (!OUTSIDE_ON || !web?.msg || !web?.url) return null
   if (chat?.role === 'poster' || (user && profile && profile.role !== 'renter')) return null
@@ -67,15 +69,22 @@ export default function AgentContact({ web, typed = false, linked = true }) {
       return
     }
     setOpen(true)
+    if (phase === 'sent') return
     setIntent(why)
-    if (phase === 'sent' || phase === 'finding') return
+    latestIntent.current = why
+    // A lookup is already running: it fills in the message for the button
+    // pressed last when it comes back.
+    if (phase === 'finding') return
     // Already found: the other button only swaps the opening message, and
     // only while the person has not written their own.
     if (phase === 'found') { setText(t => (isStockMessage(t, web) ? firstMessage(web, { intent: why }) : t)); return }
     setPhase('finding'); setError('')
     const out = await findAgentContact(web, { intent: why })
     setResult(out)
-    if (out.ok) { setText(t => (isStockMessage(t, web) ? firstMessage(web, { intent: why, draft: out.draft }) : t)); setPhase('found'); return }
+    if (out.ok) {
+      const now = latestIntent.current
+      setText(t => (isStockMessage(t, web) ? firstMessage(web, { intent: now, draft: now === why ? out.draft : '' }) : t)); setPhase('found'); return
+    }
     setPhase(out.reason === 'not_found' || out.reason === 'do_not_contact' ? 'none' : 'no')
   }
 

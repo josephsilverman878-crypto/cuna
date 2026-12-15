@@ -50,19 +50,36 @@ const NOT_A_TOPIC = [
   /\bhigh school\b|\bschool district\s*\d*\b|\bdistrict \d+\b/g,
   /\bfamily (?:room|size[d]?|member|owned)\b/g,
   /\bsingle[- ]family\b|\b(?:two|2|three|3|multi)[- ]family\b/g,
+  // A thing, a person or a deal being "safe" or "sketchy" is not a question
+  // about an area.
+  /\bsafe (?:from|or (?:a |is it a )?scam|entrance|entry|elevator|stairs?|wiring)\b/g,
+  /\b(?:fire escape|entrance|entry|elevator|(?:tap |drinking )?water|listing|site|website|web site|app|link|deposit|cuna|stairs?|stairwell|wiring|balcony|roof(?: deck)?|ad|landlord|broker|payment) (?:is |are |looks? |seems? )?(?:safe|legit)\b/g,
+  /\b(?:sketchy|sketch|shady|dodgy|scary|dangerous) (?:landlord|broker|agent|super|listing|site|website|deal|ad|guy|man|person|email|text|message|lease|contract|backyard|yard|garden|patio|expensive|pricey)\b/g,
+  /\bshady (?:side|street|block|trees?|spot)\b/g,
+  /\bfor (?:safety|security)\b|\bsafety features?\b|\bsecurity features?\b/g,
+  /\bcriminal (?:record|background|history|check)\b|\bbackground checks?\b|\bdomestic violence\b/g,
+  /\barea rugs?\b/g,
+  /\bfor (?:people|someone|anyone|those) (?:who|that) work(?:s|ing)? from home\b/g,
 ]
 
-const AREA = '(?:area|areas|neighbou?rhoods?|nabe|nabes|hood|part of (?:town|the city|manhattan|brooklyn|queens|the bronx)|parts? of (?:town|the city)|side of town|block|blocks|location|locations|place to live|places to live|community|communities|streets?|surroundings|vicinity|zip ?codes?)'
+const AREA = '(?:area|areas|neighbou?rhoods?|nabe|nabes|hood|parts? of (?!(?:the |this |that |my |your )?(?:building|apartment|apt|unit|house|home|lease|deal|rent|listing|floor|kitchen|day|week|month|year)\\b)(?:the )?[a-z]+|side of town|block|blocks|location|locations|place to live|places to live|community|communities|streets?|surroundings|vicinity|zip ?codes?)'
+const TRAIT = '(?:white|black|asian|hispanic|latino|latina|latinx|jewish|muslim|christian|catholic|chinese|korean|indian|russian|polish|italian|irish|dominican|puerto rican|mexican|arab|african|caribbean|hasidic|orthodox|kosher|religious|secular|gay|lgbt\\w*|english[- ]speaking|spanish[- ]speaking|immigrant|foreign|homeless|low[- ]income|rich|wealthy|poor)'
 const PEOPLE = '(?:famil(?:y|ies)|kids?|children|child|bab(?:y|ies)|toddlers?|students?|singles?|couples?|seniors?|retirees?|women|woman|girls?|men|guys?|people|folks|professionals?|parents?|moms?|dads?|newcomers?|immigrants?|expats?)'
 
 // Each topic, as the ways people really ask for it.
 const TOPICS = {
   safety: [
-    /\b(?:safe|safer|safest|safely|saf(?:e)?ty|saftey|unsafe|dangerous|danger|sketchy|sketch|shady|dodgy|scary|ghetto|seedy)\b/,
-    /\b(?:crime|crimes|criminal|criminals|violent|violence|muggings?|robber(?:y|ies)|burglar(?:y|ies)|break[- ]ins?|shootings?|gangs?|drug dealers?)\b/,
+    /\b(?:safe|safer|safest|safely|saf(?:e)?ty|saftey|unsafe|dangerous|sketchy|sketch|dodgy|ghetto|seedy)\b/,
+    /\b(?:crime|crimes|muggings?|mugged|robbed|jumped|robber(?:y|ies)|burglar(?:y|ies)|break[- ]ins?|shootings?|gangs?|drug dealers?)\b/,
     /\b(?:low|high|no|less|least|lowest)[- ]crime\b/,
-    new RegExp(`\\b(?:rough|bad|secure|sketchy|dicey|iffy)\\s+${AREA}\\b`),
-    /\b(?:walk(?:ing)?|out|home) (?:alone )?(?:at|late at) night\b/,
+    new RegExp(`\\b(?:rough|bad|secure|sketchy|dicey|iffy|shady|scary|violent)\\s+${AREA}\\b`),
+    new RegExp(`\\b${AREA} (?:is |are |seems? |looks? )?(?:shady|scary|violent|rough)\\b`),
+    /\bwalk(?:ing)? (?:home |around |back )?(?:alone )?(?:at|late at) night\b/,
+    new RegExp(`\\b${AREA} (?:should i|i should|we should|to|i need to|you would) avoid\\b`),
+    /\bin the hood\b/,
+    /\b(?:ok|okay|fine|alright|all right) to (?:live|walk|be|go out)(?: \w+)? alone\b/,
+    // Spanish, for the most common way it is asked
+    /\b(?:segur[oa]s?|seguridad|peligros[oa]s?)\b/,
   ],
   people: [
     /\bwho (?:lives|live|is living|are the people)\b/,
@@ -72,13 +89,19 @@ const TOPICS = {
     /\b(?:white|black|asian|hispanic|latino|jewish|muslim|chinese|korean|russian|polish|italian|gay|hasidic|orthodox)\s+(?:area|areas|neighbou?rhoods?|community|communities|part)\b/,
     /\bpeople like me\b|\bmy (?:kind|own kind) of people\b|\bmy own (?:people|community)\b/,
     /\b(?:young professionals?|hipsters?|yuppies?|gentrif\w+|up[- ]and[- ]coming|diversity|diverse (?:area|areas|neighbou?rhoods?|community|communities|crowd|population|people)|college crowd)\b/,
+    new RegExp(`\\b${TRAIT}\\s+(?:people|persons|famil(?:y|ies)|neighbou?rs|residents|tenants|neighbou?rhoods?|areas?|community|communities|part|crowd|folks)\\b`),
+    /\b(?:too many|not too many|many|no|without|fewer|lots of|full of) (?:immigrants|foreigners|homeless|old people|students|kids next door)\b/,
+    /\bno (?:section 8|voucher) (?:neighbou?rs|tenants|people|residents)\b|\bthe projects\b/,
+    /\bno (?:kids|children) (?:in|allowed|around|nearby|next door|upstairs)\b|\badults?[- ]only\b/,
+    /\bpeople (?:of )?my (?:own )?age\b|\bmy age group\b/,
+    /\b(?:lots of|many|full of|plenty of|other|with) (?:young|old|older|elderly|single|rich|wealthy|poor) (?:people|famil(?:y|ies)|professionals|folks|couples|crowd)\b/,
   ],
   suits: [
     /\b(?:family|kid|kids|child|children|baby|student|senior|women|woman|female|lgbt\w*|gay|singles?)[- ]friendly\b/,
     /\bfamily[- ]oriented\b/,
-    new RegExp(`\\b(?:good|great|best|better|perfect|ideal|nice|right|suitable|ok|okay|fine) (?:for|with) (?:a |an |my |our |young |single |new |small |big |growing )*${PEOPLE}\\b`),
+    new RegExp(`\\b(?:(?:good|great|best|better|perfect|ideal|nice|right|suitable|ok|okay|fine) for|(?:good|great|best|perfect|ideal) with) (?:a |an |my |our |young |single |new |small |big |growing )*${PEOPLE}\\b`),
     new RegExp(`\\b(?:rais(?:e|ing)|bring(?:ing)? up|start(?:ing)?) (?:a |my |our )?(?:famil(?:y|ies)|kids?|children)\\b`),
-    new RegExp(`\\bwhere (?:do |are )?(?:the |most |all the )?${PEOPLE} (?:live|go|move|stay)\\b`),
+    new RegExp(`\\bwhere (?:do |are )?(?:the |most |all the )?(?:[a-z-]+ )?${PEOPLE} (?:live|go|move|stay)\\b`),
   ],
   schools: [
     /\b(?:good|great|best|better|top|top[- ]rated|excellent|bad|worst|decent|strong|highly[- ]rated|well[- ]rated|high[- ]performing|ranked)\s+(?:public |private |charter |elementary |middle |high |local |nearby )*schools?\b/,
@@ -87,7 +110,7 @@ const TOPICS = {
     /\bhow (?:good|bad) (?:are|is) the schools?\b/,
   ],
   area: [
-    new RegExp(`\\b(?:good|nice|nicer|nicest|best|better|great|decent|respectable|desirable|prestigious|exclusive|classy|bad|worst|wholesome|reputable)\\s+(?:and \\w+ )?${AREA}\\b`),
+    new RegExp(`\\b(?:good|nice|nicer|nicest|best|better|great|decent|respectable|desirable|prestigious|exclusive|classy|bad|worst|wholesome|reputable|upscale|clean|trendy|fancy|posh)(?:,? (?:and )?[a-z]+){0,2},?\\s+${AREA}\\b`),
     new RegExp(`\\b${AREA} (?:is|are) (?:good|nice|bad|decent|ok|okay|great|respectable|desirable)\\b`),
     new RegExp(`\\bis (?:it|this|that|[a-z' ]{3,30}) an? (?:good|nice|bad|decent|great|ok|okay) (?:area|neighbou?rhood|place to live|location)\\b`),
   ],
@@ -97,7 +120,7 @@ const TOPICS = {
 // something the person stated. That is an ordinary request, so an area topic
 // that is followed by "for" and a stated criterion (not a group of people)
 // is not counted.
-const BY_CRITERION = new RegExp(`\\b(?:good|nice|best|better|great|decent)\\s+${AREA}\\s+for\\s+(?!(?:a |an |my |our |young |single |new |small |the )*${PEOPLE}\\b)`)
+const BY_CRITERION = new RegExp(`\\b(?:good|nice|best|better|great|decent)\\s+${AREA}\\s+for\\s+(?!(?:a |an |my |our |young |single |new |small |the )*(?:[a-z-]+ )?${PEOPLE}\\b)`, 'g')
 
 // What Cuna can search on. An area's name alone is deliberately not here.
 const SEARCHABLE = [
@@ -106,6 +129,7 @@ const SEARCHABLE = [
   /\$\s?\d|\b\d{1,3}(?:,\d{3})+\b|\b\d+(?:\.\d)?\s?k\b|\b\d{4,7}\b|\bbudget\b|\b(?:under|below|max|up to|less than|no more than|at most)\s+\$?\d/,
   /\b(?:rent|rents|renting|rented|lease|leasing|buy|buying|purchase|purchasing|for sale|own|owning|move|moving|relocat\w+)\b/,
   /\b(?:elevators?|elevater|elavator|lift|doorm[ae]n|concierge|laundry|washer|dryer|w\/d|dishwasher|gym|fitness|pool|roof(?:top| deck)?|balcon(?:y|ies)|terrace|patio|outdoor space|backyard|yard|garden|parking|garage|storage|bike room|pets?|dogs?|cats?|furnished|unfurnished|a\/?c|central air|air condition\w*|hardwood|renovated|new construction|new building|pre-?war|post-?war|high ceilings?|ceilings?|views?|sunny|bright|light|quiet|spacious|large|big|small|cheap|affordable|luxury|luxurious|chic|modern|stylish|trendy|charming|cozy|no[- ]fee|floor|ground floor|top floor|sq\.? ?ft|square f(?:ee|oo)t|bath(?:room)?s?|kitchen|closets?|in[- ]unit|utilities|heat included|short[- ]term|long[- ]term|month[- ]to[- ]month)\b/,
+  /\b(?:cuartos?|habitaci[oó]n(?:es)?|rec[aá]maras?|apartamentos?|departamentos?|renta|alquiler)\b/,
   /\b(?:subway|train|trains|station|stations|transit|commute|commuting|bus|ferry|path train|lirr|metro[- ]north|express stop|\d{1,2} ?min(?:ute)?s?|walk(?:ing)? distance|walk to|blocks? (?:from|to)|(?:the )?[a-gjlmnqrswz1-7] (?:train|line))\b/,
 ]
 
@@ -146,14 +170,15 @@ export function readCriteria(text) {
 export function readIntent(text) {
   let t = normalize(text)
   for (const re of NOT_A_TOPIC) t = t.replace(re, ' ')
-  const byCriterion = BY_CRITERION.test(t)
+  // Each "good area for <a stated criterion>" is taken out on its own, so one
+  // of them does not switch off another area question in the same message.
+  const withoutCriterion = t.replace(BY_CRITERION, ' ')
   const topics = []
   let rest = t
   for (const name of ADVISORY_ORDER) {
     let hit = false
     for (const re of TOPICS[name]) {
-      if (!re.test(t)) continue
-      if (name === 'area' && byCriterion) continue
+      if (!re.test(name === 'area' ? withoutCriterion : t)) continue
       hit = true
       rest = rest.replace(new RegExp(re.source, 'g'), ' ')
     }
@@ -175,7 +200,7 @@ export function readIntent(text) {
 // the advisory line itself.
 export function intentNote(intent) {
   if (intent.kind === 'mixed') {
-    return 'Note from Cuna\'s server for this message only: part of this request is something Cuna does not advise on (rating an area or its schools, or who lives in or suits a place). Do not refuse and do not open with what you cannot do. Help with everything else they asked for: search on the size, price, area, building features and transit they gave, and lead with the results. Do not mention the part you are leaving out, and do not repeat their wording for it: Cuna\'s app adds one line about it under your answer. Never rate, rank or describe any place or its people.'
+    return 'Note from Cuna\'s server for this message only: part of this request is something Cuna does not advise on (rating an area or its schools, or who lives in or suits a place). Do not refuse and do not open with what you cannot do. Help with everything else they asked for: search on the size, price, area, building features and transit they gave, and lead with the results. Do not mention the part you are leaving out, and do not repeat their wording for it: Cuna\'s app adds one line about it under your answer. Never rate, rank or describe any place or its people. If the message is really about something else (a building feature, a landlord or a broker, an application or a background check, how to pay a deposit, a listing\'s details), just help with that and answer the question they asked.'
   }
   if (intent.kind === 'whole') {
     return 'Note from Cuna\'s server for this message only: this message may be asking only for something Cuna does not advise on (rating an area or its schools, or who lives in or suits a place). If so, do not rate or describe anything and do not repeat their wording. Say in one friendly sentence that this is one you cannot advise on, then offer what you can do: search by price, size, commute, transit and amenities, or compare areas on prices and subway lines. If the message is really about something else (how to pay a deposit, a building feature, a listing\'s details), just help with that.'

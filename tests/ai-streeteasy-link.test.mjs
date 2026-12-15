@@ -68,7 +68,18 @@ test('several areas: the one place, else the borough they share, else the whole 
   assert.equal(u({ areas: ['Park Slope', 'Gowanus', 'Carroll Gardens'], beds: 2 }), 'https://streeteasy.com/for-rent/brooklyn/beds%3E=2')
   assert.equal(u({ areas: ['Astoria', 'Williamsburg'] }), 'https://streeteasy.com/for-rent/nyc')
   assert.equal(u({ areas: ['Astoria'], other_areas: ['Downtown'] }), 'https://streeteasy.com/for-rent/nyc')
-  assert.equal(u({ areas: ['Chelsea'], other_areas: ['Manhattan'] }), 'https://streeteasy.com/for-rent/manhattan')
+  // A borough named beside one of its own neighborhoods only says where it is.
+  assert.equal(u({ areas: ['Chelsea'], other_areas: ['Manhattan'] }), 'https://streeteasy.com/for-rent/chelsea')
+  assert.equal(u({ areas: ['Park Slope'], borough: 'Brooklyn' }), 'https://streeteasy.com/for-rent/park-slope')
+  assert.equal(u({ neighborhood: 'Bed-Stuy', borough: 'Brooklyn' }), 'https://streeteasy.com/for-rent/bedford-stuyvesant')
+  assert.equal(u({ areas: ['Park Slope', 'Brooklyn'] }), 'https://streeteasy.com/for-rent/park-slope')
+  assert.equal(streetEasySearch({ areas: ['Park Slope'], borough: 'Brooklyn' }).widened, false)
+  // Another borough, or a part of the borough with no single name, still widens.
+  assert.equal(u({ areas: ['Park Slope', 'Queens'] }), 'https://streeteasy.com/for-rent/nyc')
+  assert.equal(u({ areas: ['Chelsea', 'Harlem'] }), 'https://streeteasy.com/for-rent/manhattan')
+  // Only a number or digits is a bedroom count.
+  for (const beds of [' ', [], true, false, {}, '2.5', 'two']) assert.equal(u({ beds }), 'https://streeteasy.com/for-rent/nyc', JSON.stringify(beds))
+  assert.equal(u({ beds: '2' }), 'https://streeteasy.com/for-rent/nyc/beds%3E=2')
   assert.equal(u({ areas: ['Astoria'], other_areas: ['NYC'] }), 'https://streeteasy.com/for-rent/astoria')
   // The other spellings a caller may use.
   assert.equal(u({ neighborhood: 'Bushwick' }), 'https://streeteasy.com/for-rent/bushwick')

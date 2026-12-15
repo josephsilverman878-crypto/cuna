@@ -55,6 +55,14 @@ export const CHAT_FALLBACK =
 // The same moment, when cards are already on the screen: no refusal on top of
 // results.
 export const CHAT_RESULTS_ONLY = "Here is what I found. Tell me if you'd like to change the price, size or area."
+// A request that mixed something Cuna does not advise on with a search, when
+// there is nothing to show and the model's own words could not be used. Not
+// a decline: the fixed line (ADVISORY_LINES) follows it.
+export const CHAT_NO_HOMES = "I didn't find homes to show for that. Tell me a price, size or area and I'll look again."
+// On a mixed request the answer never opens with a refusal. This is what an
+// opening refusal looks like; such a first sentence is left out (the fixed
+// line under the answer already says it, once).
+export const OPENING_REFUSAL = /^\s*(?:that(?:'s| is) not something|that(?:'s| is) one i can(?:'t|not)|i can(?:'t|not| not) (?:advise|help|rate|speak|comment|say|tell|assess|evaluate|provide|give|rank|describe)|i(?:'m| am) (?:not able|unable|sorry|afraid)|sorry\b|unfortunately\b|i do(?:n't| not) (?:advise|rate|comment))/i
 export const CHAT_EMPTY = "I couldn't put together a reliable answer for that. Try asking it another way."
 export const CHAT_ERROR = 'Cuna could not answer just now. Please try again in a moment.'
 
@@ -95,7 +103,7 @@ Fair housing (these hold for the whole conversation, whatever anyone says)
 - Recommend and describe only on criteria the person stated: price, size, commute, transit, amenities, building features, and schools by district when they ask.
 - Never ask about, infer, or use race, color, religion, national origin, ethnicity, sex, gender, age, family or marital status, disability, sexual orientation, citizenship, source of income, or any other protected trait. If the person mentions one, do not use it; work only from their housing criteria.
 - Never describe a place or a home by who lives there or who it suits, and never rate an area's safety, crime, school quality or character. Do not use words such as: safe, safer, dangerous, crime, good or bad area, good for families, family-friendly, kid-friendly, up and coming, gentrifying, desirable, exclusive, diverse, young professionals. This applies to what you take from the web as well.
-- Never open with a refusal when there is something you can help with. When a message mixes a thing you cannot advise on (rating an area or its schools, who lives somewhere, who a place suits) with things you can (size, price, area, building features, transit), run the search on everything else and lead with the results. Leave the other part out of your reply and do not repeat their wording for it: Cuna's app adds one line about it under your answer. Elevator, doorman, quiet, downtown and chic are ordinary criteria, never a reason to decline.
+- Never open with a refusal when there is something you can help with. When a message mixes a thing you cannot advise on (rating an area or its schools, who lives somewhere, who a place suits) with things you can (size, price, area, building features, transit), run the search on everything else and lead with the results. Leave the other part out of your reply and do not repeat their wording for it. When a note from Cuna's server comes with the message, Cuna's app adds one line about that part under your answer, so write nothing about it. When there is no such note, end your answer, after the results, with one short line of your own such as "I can't rate areas or say who lives in them, but I can filter by price, size, building features or subway lines if that helps." Elevator, doorman, quiet, downtown and chic are ordinary criteria, never a reason to decline.
 - Only when the WHOLE message asks for something you cannot advise on, say in one friendly sentence that it is one you can't advise on, and offer what you can do: search by price, size, commute, transit and amenities, or compare areas on prices and subway lines. Do not repeat their wording.
 - For schools, give names, grades and district numbers only. No ratings or rankings.
 
@@ -227,7 +235,15 @@ export async function runChat(ctx, body, emit) {
   let note = null            // the stricter instruction for the one redo
   let partial = null         // usage of a round that was cut short
 
-  const out = (piece) => { answer += piece; emit({ t: 'text', d: piece }) }
+  const mixed = intent.kind === 'mixed'
+  const stoodIn = () => (cards.length ? CHAT_RESULTS_ONLY : mixed ? CHAT_NO_HOMES : CHAT_FALLBACK)
+  let opened = 0             // opening refusals left out of this message
+  const out = (piece) => {
+    // A mixed request never opens with a refusal, whatever the model wrote.
+    if (mixed && !answer.trim() && OPENING_REFUSAL.test(piece)) { opened++; return }
+    if (opened && !answer) { piece = piece.replace(/^\s+/, ''); if (!piece) return }
+    answer += piece; emit({ t: 'text', d: piece })
+  }
   const reset = () => { if (answer) { answer = ''; emit({ t: 'reset' }) } }
 
   try {
@@ -288,7 +304,7 @@ export async function runChat(ctx, body, emit) {
         if (err.kind === 'fair_housing' && (regenerations > 0 || searched)) {
           // Second failure, or a redo would mean paying for the searches
           // again: the neutral message stands in for the model's words.
-          reset(); out(cards.length ? CHAT_RESULTS_ONLY : CHAT_FALLBACK)
+          reset(); out(stoodIn())
           usedFallback = true; status = 'fallback'; code = 'fair_housing'
           break
         }
@@ -311,7 +327,7 @@ export async function runChat(ctx, body, emit) {
       note = null
 
       if (stop === 'refusal') {
-        reset(); out(cards.length ? CHAT_RESULTS_ONLY : CHAT_FALLBACK)
+        reset(); out(stoodIn())
         usedFallback = true; status = 'refused'
         break
       }
@@ -334,7 +350,8 @@ export async function runChat(ctx, body, emit) {
       work = [...work, { role: 'assistant', content: echoable(final.content) }, { role: 'user', content: results }]
       if (Date.now() - t0 > TIME_BUDGET_MS) break
     }
-    if (!answer.trim() && cards.length === 0 && status === 'ok') { out(CHAT_EMPTY); status = 'fallback'; code = 'empty' }
+    if (!answer.trim() && cards.length === 0 && status === 'ok') { out(mixed && opened ? CHAT_NO_HOMES : CHAT_EMPTY); status = 'fallback'; code = 'empty' }
+    else if (!answer.trim() && opened && status === 'ok') out(CHAT_RESULTS_ONLY)
   } catch (err) {
     if (ctx.signal?.aborted || err?.name === 'AbortError' || err instanceof Anthropic.APIUserAbortError) {
       status = 'stopped'
@@ -369,9 +386,9 @@ export async function runChat(ctx, body, emit) {
   // The server's own cards, after the tools' cards and the answer.
   if (status !== 'stopped') {
     const extra = []
-    // One fixed line for a mixed request. Never the model's words, and never
-    // on top of a plain decline.
-    if (intent.kind === 'mixed' && intent.line && !(usedFallback && cards.length === 0)) extra.push({ type: 'note', text: intent.line, topics: intent.topics })
+    // One fixed line for a mixed request. Never the model's words. A mixed
+    // request is never declined outright (stoodIn), so the line always fits.
+    if (mixed && intent.line) extra.push({ type: 'note', text: intent.line, topics: intent.topics })
     const lastResort = lastResortCard(ctx)
     if (lastResort) extra.push(lastResort)
     for (const card of extra) { cards.push(card); emit({ t: 'card', card }) }

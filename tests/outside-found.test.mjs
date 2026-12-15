@@ -294,3 +294,27 @@ test('"Ask if it\'s still available" is the same lookup with a question to start
   const route = readFileSync(new URL('../api/chat.js', import.meta.url), 'utf8')
   assert.match(route, /findAgentContact\(ctx, req\.body\.card, \{ intent: req\.body\.intent === 'availability' \? 'availability' : '' \}\)/)
 })
+
+// ---------------------------------------------------------------- found in review
+test('review: a pasted search page is not the home\'s link, and a search result for another home is not used for a typed address', async () => {
+  const list = 'https://www.zillow.com/new-york-ny/rentals/'
+  const a = (await tool({ address: '350 West 42nd Street Apt 12B', url: list }, { personText: SAID + ' ' + list })).cards[0]
+  assert.equal(isTypedUrl(a.item.url), true); assert.equal(a.has_link, false); assert.equal(a.item.source, TYPED_SITE)
+  // a search result whose page only holds the two numbers apart
+  const other = 'https://www.compass.com/listing/loft-manhattan-ny/1234567890123456789/'
+  const webResults = new Map([[urlKey(other), { url: other, title: 'Loft | Compass', age: '', passages: ['$4,350 2 bed, 42 photos'] }]])
+  const b = (await tool({ address: '350 West 42nd Street Apt 12B', url: other }, { webResults })).cards[0]
+  assert.equal(isTypedUrl(b.item.url), true); assert.equal(b.has_link, false)
+})
+
+test('review: an agent is not tied to a typed address by two numbers that happen to be on their page', () => {
+  const page = 'https://www.bigfirm.com/people/jane-roe'
+  const cite = { url: page, title: 'Jane Roe | Big Firm', cited_text: 'Jane Roe has closed 350 deals in 42 neighborhoods. jane.roe@bigfirm.com' }
+  const results = new Map([[urlKey(page), { url: page, title: 'Jane Roe | Big Firm' }]])
+  const typed = { address: '350 W 42nd St', agent: '', brokerage: '' }
+  const base = { claim: { name: 'Jane Roe', brokerage: 'Big Firm', email: 'jane.roe@bigfirm.com' }, citations: [cite], results, cardUrl: typedHomeUrl(typed, ENV), typed }
+  assert.equal(verifyContact(base).ok, false)
+  // the same agent on a page that really holds the address is accepted
+  const real = { ...cite, cited_text: '350 West 42nd Street #12B, listed by Jane Roe. jane.roe@bigfirm.com' }
+  assert.equal(verifyContact({ ...base, citations: [real] }).ok, true)
+})

@@ -127,6 +127,11 @@ export default function OutsideThread({ conv, onChanged }) {
 
   const name = conv.other_name || 'Agent'
   const site = conv.listing_site || 'the web'
+  // A home the person typed in has no site name to give: "another site" is
+  // only the stored stand-in.
+  const typedHome = isTypedUrl(conv.listing_url)
+  const reachOn = typedHome ? 'the site where you found the home' : site
+  const TYPED_TITLE = 'A home you found on another site'
   const ended = conv.delivery_failed || conv.do_not_contact
   const canWrite = !conv.closed && !ended && !conv.waiting
 
@@ -148,7 +153,7 @@ export default function OutsideThread({ conv, onChanged }) {
             <span className="ms-thumb ms-thumb-sm"><Globe size={16} aria-hidden="true" /></span>
             <span className="ms-listing-text">
               <span className="ms-listing-addr">{conv.address}</span>
-              <span className="ms-listing-facts">A home you found on another site</span>
+              {conv.address !== TYPED_TITLE && <span className="ms-listing-facts">{TYPED_TITLE}</span>}
             </span>
           </div>
         ) : (
@@ -231,13 +236,13 @@ export default function OutsideThread({ conv, onChanged }) {
           ) : <span>This conversation is closed.</span>}
         </div>
       ) : conv.delivery_failed ? (
-        <div className="ms-closed">That address did not work, so the agent did not get your message. You can still reach them on {site}.</div>
+        <div className="ms-closed">That address did not work, so the agent did not get your message. You can still reach them on {reachOn}.</div>
       ) : conv.do_not_contact ? (
         <div className="ms-closed">This agent has asked not to be contacted through Cuna.</div>
       ) : conv.waiting ? (
         <div className="ms-closed">
           {conv.send_unconfirmed
-            ? 'Cuna could not confirm that this message went out. If the agent answers, the reply shows up here. You can also reach them on ' + site + '.'
+            ? 'Cuna could not confirm that this message went out. If the agent answers, the reply shows up here. You can also reach them on ' + reachOn + '.'
             : 'Sent. Waiting for an answer. You can write again once the agent replies.'}
         </div>
       ) : null}

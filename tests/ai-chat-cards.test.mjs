@@ -191,9 +191,9 @@ test('under the web cards: Cuna cannot confirm they are still available', async 
   // After the row of cards, with the standing warning.
   assert.ok(html.indexOf('ck-warning-lead') > html.lastIndexOf('</article>'))
   assert.match(text(html), /still available\. Found on the web, not verified by Cuna\. Confirm a home is real and available/)
-  // A chat saved before the server sent the line: the warning alone, no empty line.
+  // A chat saved before the server sent the line still gets it: the rule is "under web cards".
   const old = await render({ type: 'web', items: [{ url: HOME.url, source: 'Zumper', price: '$5,895/mo', beds: '3 bed', area: 'Financial District', kind: 'rent' }] }, { outside: false })
-  assert.doesNotMatch(old, /ck-warning-lead/)
+  assert.equal(count(old, /Cuna found these on other sites and can&#x27;t confirm they&#x27;re still available\./g), 1)
   assert.match(old, /not verified by Cuna/)
   // And such a card has no date to show, so it says that.
   assert.match(old, /Date not shown/)
@@ -226,6 +226,9 @@ test('one flow, one way to send: the availability button is the same lookup with
   assert.match(CONTACT_SRC, /if \(!OUTSIDE_ON \|\| !web\?\.msg \|\| !web\?\.url\) return null/)
   assert.match(CONTACT_SRC, /onClick=\{\(\) => start\('availability'\)\}>\{ASK_AVAILABLE_LABEL\}/)
   assert.match(CONTACT_SRC, /findAgentContact\(web, \{ intent: why \}\)/)
+  // A second button pressed while the lookup runs decides the opening message.
+  assert.match(CONTACT_SRC, /latestIntent\.current = why\s+\/\/[^\n]*\n[^\n]*\n\s+if \(phase === 'finding'\) return/)
+  assert.match(CONTACT_SRC, /firstMessage\(web, \{ intent: now, draft: now === why \? out\.draft : '' \}\)/)
   // The card goes back to the server whole, and the send is the old one.
   assert.match(CONTACT_SRC, /sendOutsideFirst\(\{ card: web, found: result, message: body \}\)/)
   // The lookup: the same action, `intent` added only for this button.
@@ -315,8 +318,10 @@ test('a home found elsewhere: what the person typed, one "Find the agent" button
   assert.doesNotMatch(some, /Address/)
 })
 
-test('a home found elsewhere: gone when Cuna cannot do it (switch off, no token, a poster)', async () => {
-  assert.equal(await render(TYPED, { outside: false }), '')
+test('a home found elsewhere: gone when Cuna cannot do it (no token, a poster); with the browser switch off, one plain line and no button', async () => {
+  const off = await render(TYPED, { outside: false })
+  assert.equal(off, '<p class="ck-note">Cuna can&#x27;t reach agents on other sites yet.</p>')
+  assert.equal(await render({ ...TYPED, item: { ...TYPED.item, msg: undefined } }, { outside: false }), '')
   assert.equal(await render({ ...TYPED, item: { ...TYPED.item, msg: undefined } }), '')
   assert.equal(await render(TYPED, { auth: POSTER }), '')
   assert.equal(await render({ type: 'found_home', has_link: false }), '')
@@ -348,6 +353,12 @@ test('a home found elsewhere WITH a real page (a pasted link) may link to it; a 
   // The inbox: such a conversation's header is not a link.
   assert.match(THREAD_SRC, /isTypedUrl\(conv\.listing_url\) \|\| !safeHref\(conv\.listing_url\) \? \(\s*<div className="ms-listing ms-listing-plain">/)
   assert.equal(count(THREAD_SRC, /href=\{conv\.listing_url\}/g), 1)
+  // Its notices never say "reach them on another site" (the stored stand-in name).
+  assert.match(THREAD_SRC, /const reachOn = typedHome \? 'the site where you found the home' : site/)
+  assert.equal(count(THREAD_SRC, /reach them on \{site\}|reach them on ' \+ site/g), 0)
+  assert.equal(count(THREAD_SRC, /reach them on \{reachOn\}|reach them on ' \+ reachOn/g), 2)
+  // And its header does not print the same sentence twice when only an agent was typed.
+  assert.match(THREAD_SRC, /conv\.address !== TYPED_TITLE && <span className="ms-listing-facts">/)
 })
 
 test('a home found elsewhere: the opening message names the typed address, and nothing the person did not type', () => {

@@ -16,8 +16,8 @@
 // leaves a card out.
 
 // ---------------------------------------------------------------- titles
-const STREET = '(?:st|street|ave|avenue|av|blvd|boulevard|rd|road|pl|place|dr|drive|ct|court|ln|lane|ter|terrace|pkwy|parkway|sq|square|way|row|plaza|walk|slip|concourse|tpke|turnpike|hwy|highway|expy|loop|mews|alley|crescent|oval|circle|cir)'
-const NOT_STREET_WORDS = '(?!(?:bed|beds|bedroom|bedrooms|bath|baths|br|bd|ba|apartments?|homes?|rentals?|listings?|results?|houses?|condos?|units?|properties|for|in|on|near|to|and|or|the|of)\\b)'
+const STREET = '(?:st|street|ave|avenue|av|blvd|boulevard|rd|road|pl|place|dr|drive|ct|court|ln|lane|ter|terrace|pkwy|parkway|sq|square|way|row|plaza|slip|concourse|tpke|turnpike|hwy|highway|expy|loop|mews|alley|crescent|oval|circle|cir)'
+const NOT_STREET_WORDS = '(?!(?:bed|beds|bedroom|bedrooms|bath|baths|br|bd|ba|apartments?|homes?|rentals?|listings?|results?|houses?|condos?|units?|properties|for|in|on|near|to|and|or|the|of|minute|minutes|min|mins|hour|hours|hr|hrs|block|blocks|step|steps|mile|miles|photos?|days?|weeks?|months?|years?|call)\\b)'
 // "53 Park Pl", "350 W 42nd St", "1 Central Park West", "123 Broadway",
 // "45-10 Court Square W", "88 Greenwich Street #1201"
 const STREET_ADDRESS = new RegExp(
@@ -28,10 +28,24 @@ export function hasStreetAddress(text) {
   return STREET_ADDRESS.test(String(text || ''))
 }
 
+// Does a page's title name ONE home by its street address? An address
+// somewhere in a title is not enough: a brokerage puts its office address
+// there, a list page names one of its homes. It counts when the title OPENS
+// with the address, or when the address's house number is also in the last
+// piece of the page's own link.
+function titleNamesHome(title, lastSegment) {
+  const t = String(title || '').trim()
+  const m = STREET_ADDRESS.exec(t)
+  if (!m) return false
+  if (m.index === 0) return true
+  const number = /^\d+/.exec(m[0])?.[0]
+  return !!number && String(lastSegment || '').split(/[^a-z0-9]+/i).includes(number)
+}
+
 // A count of homes: "828 Rentals", "1,204 Apartments", "45 Homes for Sale",
 // "312 results". Not "250 West 50th Street Apartments" (an address).
 const COUNT = new RegExp(
-  `\\b\\d[\\d,]*\\+?\\s+(?:(?:available|new|luxury|cheap|affordable|no[- ]fee|pet[- ]friendly|furnished|nyc|manhattan|brooklyn|queens|bronx|studio|\\d[- ]bed(?:room)?|bedroom)\\s+){0,2}` +
+  `\\b(\\d[\\d,]*)\\+?(?!\\s*-?\\s*(?:bed|br\\b|bd\\b))\\s+(?:(?:available|new|luxury|cheap|affordable|no[- ]fee|pet[- ]friendly|furnished|nyc|manhattan|brooklyn|queens|bronx|studio|\\d[- ]bed(?:room)?|bedroom)\\s+){0,2}` +
   `(?:rentals?|apartments|apts|homes|houses|condos|co-?ops|townhomes|townhouses|listings|results|properties|places|units (?:for|available))\\b(?!\\s+${STREET}\\b)`, 'i')
 // "Apartments for Rent in ...", "Homes for Sale in ...", "Rentals in ..."
 const PLURAL_FOR = /\b(?:apartments|apts|homes|houses|condos|co-?ops|townhomes|townhouses|rentals|lofts|studios|properties|listings|rooms|sublets)\s+(?:&\s+\w+\s+)?(?:for\s+(?:rent|sale|lease)|available|in\s+[A-Z]|near\s+[A-Z])/i
@@ -41,7 +55,11 @@ const LIST_WORDS = /\bsearch results\b|\bpage \d+ of\b|\bbrowse (?:all|our)\b|\b
 function titleSaysList(title) {
   const t = String(title || '')
   if (!t) return null
-  if (COUNT.test(t) || LIST_WORDS.test(t)) return 'sure'
+  if (LIST_WORDS.test(t)) return 'sure'
+  const count = COUNT.exec(t)
+  // "3 Apartments for Rent" under one building's name is a small count; on a
+  // link that is plainly one home's, it does not make the page a list.
+  if (count) return Number(count[1].replace(/,/g, '')) >= 10 ? 'sure' : 'few'
   if (PLURAL_FOR.test(t)) return 'likely'
   if (FOR_IN.test(t) && !hasStreetAddress(t)) return 'likely'
   return null
@@ -163,15 +181,31 @@ const SITES = [
 
 // Path pieces that mean "many homes" on any site.
 const LIST_SEGMENTS = new Set([
-  'search', 'searches', 'results', 'browse', 'map', 'for-rent', 'for-sale', 'for_rent', 'for_sale', 'rentals', 'sales', 'rent', 'buy',
+  'search', 'searches', 'search-results', 'results', 'browse', 'map', 'page', 'for-rent', 'for-sale', 'for_rent', 'for_sale', 'rentals', 'sales', 'rent', 'buy',
   'apartments-for-rent', 'homes-for-sale', 'homes-for-rent', 'houses-for-rent', 'condos-for-sale', 'condos-for-rent', 'no-fee-apartments',
   'neighborhood', 'neighborhoods', 'neighborhood-guides', 'neighbourhoods', 'city', 'cities', 'zipcode', 'zip', 'county', 'state',
-  'listings', 'properties', 'all-listings', 'our-listings', 'availabilities', 'availability', 'inventory', 'category', 'tag', 'tags', 'blog', 'news', 'guide', 'guides',
+  'listings', 'properties', 'apartments', 'homes', 'houses', 'condos', 'all-listings', 'our-listings', 'availabilities', 'availability', 'inventory', 'category', 'tag', 'tags', 'blog', 'news', 'guide', 'guides',
   'agents', 'agent', 'team', 'teams', 'offices', 'about', 'contact',
 ])
+// A path piece that reads as "many homes" without being one of the words
+// above: "search-results", "available-apartments", "financial-district-apartments",
+// "financial_district_rentals.html", "apartments-for-rent-in-tribeca".
+const LISTY_PIECE = /(?:^|[-_])(?:search|results?|browse)(?:[-_.]|$)|(?:^|[-_])(?:apartments|rentals|homes|houses|listings|condos|lofts|properties|propertyrentals)(?:\.[a-z]+)?$|^(?:apartments|rentals|homes|houses|listings|condos|available)[-_]|for[-_](?:rent|sale)/
+// Pieces under which each page is usually ONE home when the piece after it
+// holds a number: /listings/88213-100-broadway-12a
+const ITEM_PARENTS = new Set(['listings', 'properties', 'rentals', 'sales', 'apartments', 'homes', 'for-rent', 'for-sale'])
+// Pages that are about people, news or the company: never a home, and not a
+// list of homes either.
+const NOT_HOMES = new Set(['blog', 'news', 'guide', 'guides', 'agents', 'agent', 'team', 'teams', 'offices', 'about', 'contact', 'category', 'tag', 'tags', 'press', 'careers'])
+// Sites where people talk about homes. A post there is not a home's page.
+const TALK_SITES = ['reddit.com', 'facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com', 'youtube.com', 'pinterest.com', 'linkedin.com', 'quora.com', 'medium.com', 'yelp.com', 'wikipedia.org', 'nextdoor.com', 'threads.net']
 // Path pieces that name one home on most sites that use them.
 const HOME_SEGMENTS = new Set(['listing', 'property', 'homedetails', 'home-details', 'unit', 'apartment', 'rental', 'details', 'detail', 'pad'])
-const FILTER_KEYS = /^(?:q|query|search|s|keyword|keywords|beds?|bedrooms?|baths?|min_?price|max_?price|price|price_?(?:min|max)|rent_?(?:min|max)|page|p|sort|order|filters?|location|neighbou?rhoods?|area|city|zip|bounds|bbox|lat|lng|lon|radius|type|view|map)$/i
+const FILTER_KEYS = /^(?:q|query|search|keyword|keywords|beds?|bedrooms?|baths?|min_?price|max_?price|price|price_?(?:min|max)|rent_?(?:min|max)|sort|order|filters?|location|neighbou?rhoods?|area|city|zip|bounds|bbox|lat|lng|lon|radius)$/i
+// Keys that a search uses, and that one home's page often carries too
+// (a photo number, a tab). They count only when the link is not plainly one
+// home's.
+const WEAK_FILTER_KEYS = /^(?:s|page|p|type|view|map)$/i
 
 // Is this link on one of the listing sites and brokerages named above?
 export function knownListingSite(url) {
@@ -191,40 +225,59 @@ function parse(raw) {
   } catch { return null }
 }
 
+// A page for one BUILDING, where several homes of different sizes and prices
+// may be listed together.
+export function buildingPage(url) {
+  const u = parse(url)
+  if (!u) return false
+  if (u.host === 'apartments.com' || u.host.endsWith('.apartments.com')) return true
+  return /^\/(?:building|buildings|apartment-buildings|b|community)\/[^/]+$/.test(u.path) || /\/building$/.test(u.path)
+}
+
 export function pageKind(url, title) {
   const u = parse(url)
   if (!u) return 'unknown'
   const says = titleSaysList(title)
-  // A count of homes in the title settles it, whatever the address looks like.
-  if (says === 'sure') return 'list'
+  const segs = u.path.split('/').filter(Boolean)
+  const last = segs[segs.length - 1] || ''
   // A link that carries search filters is a search.
   const filtered = u.keys.some(k => FILTER_KEYS.test(k))
+  const weakly = u.keys.some(k => WEAK_FILTER_KEYS.test(k))
+  if (TALK_SITES.some(d => u.host === d || u.host.endsWith('.' + d))) return 'unknown'
 
   const site = SITES.find(([d]) => u.host === d || u.host.endsWith('.' + d))
   if (site) {
     const rules = site[1]
+    // A count of ten or more homes in the title settles it, whatever the
+    // address looks like; so does a /search/ piece.
+    if (says === 'sure' || segs.includes('search') || segs.includes('search-results')) return 'list'
     if (rules.home.some(re => re.test(u.path))) return filtered && says ? 'list' : 'home'
     if (rules.list.some(re => re.test(u.path))) return 'list'
-    if (filtered || says) return 'list'
-    // A known site, an address shape these rules do not know: not a home.
-    return hasStreetAddress(title) && u.path.split('/').filter(Boolean).length >= 2 ? 'home' : 'unknown'
+    if (filtered || weakly || says) return 'list'
+    // A known site, an address shape these rules do not know: a home only
+    // when the title names it by its street address.
+    return titleNamesHome(title, last) && segs.length >= 2 ? 'home' : 'unknown'
   }
 
   // Any other site (a brokerage's or a building's own).
-  const segs = u.path.split('/').filter(Boolean)
+  if (says === 'sure') return 'list'
+  if (segs.length === 0) return filtered || says ? 'list' : 'unknown'   // a site's front page
+  if (segs.some(s => NOT_HOMES.has(s))) return 'unknown'
+  const digit = /\d/.test(last)
+  const named = titleNamesHome(title, last)
+  // /listing/<something with a number>: one home on most sites
+  const homey = digit && segs.slice(0, -1).some(s => HOME_SEGMENTS.has(s))
+  // /listings/<something with a number>: one home when the title agrees
+  const item = digit && segs.length >= 2 && ITEM_PARENTS.has(segs[segs.length - 2]) && !/^\d{1,3}$/.test(last)
+  const onItsOwn = item && (named || (!says && /^(?:listings|properties)$/.test(segs[segs.length - 2]) && /\b\d\s*-?\s*(?:bed|br\b|bd\b)|\bstudio\b|\bloft\b|#\s?\w|\$\s?\d/i.test(String(title || ''))))
   if (filtered) return 'list'
-  if (says) return 'list'
-  if (segs.length === 0) return 'unknown'                      // a site's front page
-  const last = segs[segs.length - 1]
-  const listy = segs.some(s => LIST_SEGMENTS.has(s))
-  const homey = segs.slice(0, -1).some(s => HOME_SEGMENTS.has(s))
-  const titled = hasStreetAddress(title)
-  // The last piece of the address is itself a list word: /rentals, /search
-  if (LIST_SEGMENTS.has(last)) return 'list'
-  // One home: its title gives a street address, or the address says
-  // "listing/<something with a number>".
-  if (titled) return 'home'
-  if (homey && /\d/.test(last)) return 'home'
-  if (listy) return 'list'
-  return 'unknown'
+  if (segs.includes('page') || LIST_SEGMENTS.has(last) || LISTY_PIECE.test(last)) return 'list'
+  // The title reads as a list ("Apartments for Rent in ..."): a home only
+  // when both the link and the title's opening say it is one.
+  if (says) return item && named ? 'home' : 'list'
+  if (weakly && !homey && !onItsOwn) return 'list'
+  if (homey || onItsOwn) return 'home'
+  // A list word higher up the link (/rentals/tribeca): a list.
+  if (segs.some(s => LIST_SEGMENTS.has(s) || LISTY_PIECE.test(s))) return 'list'
+  return named ? 'home' : 'unknown'
 }

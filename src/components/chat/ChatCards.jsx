@@ -13,7 +13,7 @@ import { logAiAction } from '../../lib/aiActions'
 import { markFirst } from '../../lib/firsts'
 import { useListingExtras } from '../../lib/listingExtras'
 import { WEB_LABEL, WEB_WARNING, stashSearch } from '../../lib/chat'
-import { STREETEASY_LABEL } from '../../lib/chatNotes'
+import { FOUND_ELSEWHERE_OFF, STREETEASY_LABEL, WEB_AVAILABILITY } from '../../lib/chatNotes'
 import { OUTSIDE_ON } from '../../lib/outside'
 import { streetEasySearch } from '../../lib/streetEasyLink'
 import { isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts } from '../../lib/webCards'
@@ -188,7 +188,8 @@ function WebCards({ card }) {
         ))}
       </div>
       <div className="ck-warning">
-        {card.note && <p className="ck-warning-lead">{card.note}</p>}
+        {/* Under every group of web cards, a chat saved before the server sent the line included. */}
+        <p className="ck-warning-lead">{(typeof card.note === 'string' && card.note.trim()) || WEB_AVAILABILITY}</p>
         <p>{WEB_LABEL} {WEB_WARNING}</p>
       </div>
     </div>
@@ -240,7 +241,11 @@ function FoundHomeCard({ card }) {
   const item = card.item
   // With outside messaging off (or no token on the card) there is nothing
   // this card could do, so it is not drawn: the page never promises it.
-  if (!item || role === 'poster' || !OUTSIDE_ON || !item.msg) return null
+  if (!item || role === 'poster' || !item.msg) return null
+  // The server made the card but this build cannot act on it (the browser's
+  // switch is off): say so in one line, so Cuna's words do not point at a
+  // button that is not there.
+  if (!OUTSIDE_ON) return <p className="ck-note">{FOUND_ELSEWHERE_OFF}</p>
   const lines = typedLines(item.typed)
   const pageUrl = card.has_link === true && !isTypedUrl(item.url) ? safeHref(item.url) : ''
   return (
