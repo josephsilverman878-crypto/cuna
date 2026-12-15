@@ -214,6 +214,8 @@ const SITE_NAMES = {
   'trulia.com': 'Trulia', 'realtor.com': 'Realtor.com', 'craigslist.org': 'Craigslist', 'compass.com': 'Compass',
   'corcoran.com': 'Corcoran', 'elliman.com': 'Douglas Elliman', 'zumper.com': 'Zumper', 'hotpads.com': 'HotPads',
   'redfin.com': 'Redfin', 'nakedapartments.com': 'Naked Apartments', 'brownstoner.com': 'Brownstoner', 'rent.com': 'Rent.com',
+  'cityrealty.com': 'CityRealty', 'nestseekers.com': 'Nest Seekers', 'bhsusa.com': 'Brown Harris Stevens', 'rentcafe.com': 'RentCafe',
+  'sothebysrealty.com': "Sotheby's", 'serhant.com': 'Serhant', 'bondnewyork.com': 'Bond New York', 'apartmentfinder.com': 'Apartment Finder',
   'apartmentlist.com': 'Apartment List', 'padmapper.com': 'PadMapper', 'nytimes.com': 'The New York Times', 'homes.com': 'Homes.com',
 }
 

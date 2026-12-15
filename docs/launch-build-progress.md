@@ -130,6 +130,98 @@ and one private window). Answer with a count or yes/no.
 - Not live, waiting on Joseph: the DNS save, the webhook secret, the two
   database scripts (57, 58). See "Joseph's sitting".
 
+## Ask Cuna: fixes from a first real test (2026-12-15)
+
+Live on hellocuna.com, production **06115bc** (PRs #71, #72, #73). No SQL, no
+new flag, still 12 route files. Fair-housing word list, the sentence check and
+the dollar check are unchanged.
+
+| # | Fix | State |
+|---|---|---|
+| 1 | No refusal on a mixed request. Results first, then ONE line that the server adds (the model never writes it). 60+ phrasings tested | live |
+| 2 | A web card only from a page that is one home; details from that same page. A list page is a "Browse ... on [site]" link with no price or address | live |
+| 3 | Dates as the source states them, or "Date not shown"; the line "Cuna found these on other sites and can't confirm they're still available." | live |
+| 3 | "Ask if it's still available" | built, hidden: rides on outside messaging (57 not applied) |
+| 4 | Web search aims at brokerages' own pages | live |
+| 5 | "Found it somewhere else?" (starter prompt, What can Cuna do, the card) | built, hidden: same flag |
+| 6 | "Search this on StreetEasy" when fewer than 2 single homes are shown. Link only | live |
+
+StreetEasy link format, opened by hand in Chrome on 2026-12-15 (all loaded
+with the right filters): rent + area + max price + beds (Astoria, 105 homes);
+studio (East Village; NYC, 2,231); buy + max price + beds (Brooklyn, 536);
+price range (Williamsburg; Park Slope sale); min price (Manhattan); and 12
+area names (Bed-Stuy, Ditmas Park, Downtown Brooklyn, FiDi, LIC, Staten
+Island, Bronx, East Harlem, Flatbush, Greenwich Village, Ridgewood).
+
+### The three searches, signed out
+
+Run on the first deploy (14df24b / 326fb86), before the search was aimed at
+brokerages:
+
+| Search | Refusal line | Home cards | Linked to one home | Dates | Also shown |
+|---|---|---|---|---|---|
+| Appt in nyc three bed safe area chic elevator downtown | no | 0 | 0 | none | 2 Browse links (RentCafe, RentHop), StreetEasy button, the one line. Faults found: a second "can't rate" line from the model, and "downtown" read as Downtown Brooklyn. Both fixed in #72 |
+| 2 bed under $4,000 near the L | no | 0 | 0 | none | 1 Browse link (Homes.com), StreetEasy button |
+| studio in Astoria under $2,500 | no | 0 | 0 | none | 2 Browse links (Zillow, Apartments.com), StreetEasy button |
+
+Of 27 search results in those three, 2 were single-home pages. Plain searches
+bring back list pages, so #73 aims the first two searches at brokerage sites.
+
+### The same three and nine more, after #73 (06115bc, renter test account)
+
+| Search | Results | Single-home pages | Home cards asked | Shown | Dates | Browse links |
+|---|---|---|---|---|---|---|
+| Appt in nyc three bed safe area chic elevator downtown | 10 (Compass 7, Corcoran 3) | 3 | 0 (Cuna said they were marked rented) | 0 | none | 1 |
+| 2 bed under $4,000 near the L | 9 (Compass 9) | 0 | 0 | 0 | none | 1 |
+| studio in Astoria under $2,500 | 20 (Corcoran 8, CityRealty 5, BHS 4, Compass 2, Nest Seekers 1) | 10 | 2 | **2** (CityRealty, each one unit) | "Date not shown" x2 | 0 |
+| 1 bedroom in Williamsburg under $4,000 | 9 (Compass 7, Corcoran 2) | 2 | 1 | 0 | none | 0 |
+| 2 bedroom on the Upper West Side under $6,000 with a doorman | 10 (Corcoran 4, Compass 6) | 6 | 1 | 0 | none | 0 |
+| studio in the East Village under $3,000 | 10 (Compass 8, Corcoran 2) | 1 | 0 | 0 | none | 1 |
+| 3 bedroom in Park Slope under $7,000 | 10 (Compass 8, Corcoran 2) | 2 | 0 | 0 | none | 1 |
+| 1 bed in Long Island City under $3,800 with a gym | 10 (Compass 9, Corcoran 1) | 2 | 1 | 0 | none | 1 |
+| 2 bed in Bushwick under $3,500 | 9 (Corcoran 6, Compass 3) | 6 | 2 | 0 | none | 1 |
+| 1 bedroom in Harlem under $2,800 that allows cats | 9 (Compass 9) | 1 | 0 | 0 | none | 1 |
+| 2 bedroom condo to buy in Brooklyn Heights under $1.5 million | 20 (Compass 9, Nest Seekers 8, CityRealty 2, Corcoran 1) | 1 | 0 | 0 | none | 2 |
+| no fee studio in Midtown under $3,200 | 10 (Compass 10) | 0 | 0 | 0 | none | 1 |
+
+Totals: 136 results, all from brokerage or building sites (Compass 87,
+Corcoran 29, Nest Seekers 9, CityRealty 7, Brown Harris Stevens 4). 34 were
+single-home pages. Cuna asked for 7 home cards; 2 were shown, 5 were dropped
+because the price could not be found in that page's title or cited passage
+(the server cannot read the page itself, only the title and what is cited).
+No refusal line in any of the 15 runs. Every card shown linked to one home.
+The StreetEasy button showed in 11 of 12.
+
+What this means: the cards are now honest, but rare. The search finds single
+homes (mostly on Corcoran) and then cannot prove the price. Next step to
+raise the count, not done: let a single-home card show the address and
+"See the price on [site]" when the price cannot be confirmed, or get the
+price cited every time. Compass results are almost all list pages.
+
+Choices: (a) the one line is fixed server text, because the fair-housing scan
+stops "safe" in anything the model writes; (b) a page of unknown kind is
+never a home card; (c) "downtown" with no borough means Lower Manhattan;
+(d) a `web_stats` stream event carries site names and counts only, so these
+numbers can be measured again; (e) a typed-in home has no page, so it is
+stored with a stand-in link on hellocuna.com that is never drawn as a link
+(a cleaner way needs SQL); (f) before outside messaging goes on,
+docs/outside-messaging-policy.md needs one sentence about a typed-in home.
+
+Could not verify: "Ask if it's still available" and "Found it somewhere
+else" against the live site (flag off); dates other than "Date not shown"
+on a live card (no source stated one).
+
+### Smoke checklist (one run, hellocuna.com, signed out unless said)
+
+1. Ask "three bed safe area elevator downtown". Does the answer open with a refusal? yes/no (expect no)
+2. Same answer: lines that say "I can't rate how safe an area is": count (expect 1)
+3. Ask "studio in Astoria under $2,500". Home cards: count. Tap each: does it open ONE home? yes/no
+4. Same answer: is "Cuna found these on other sites and can't confirm they're still available." under the cards? yes/no
+5. Each home card shows a date or "Date not shown"? yes/no
+6. Tap a "Browse ... on" link. Does it open a list, and does the link show no price? yes/no
+7. Tap "Search this on StreetEasy". Does StreetEasy open with the same beds, price and area? yes/no
+8. "Ask if it's still available" on a web card: shown? yes/no (expect no until outside messaging is on)
+
 ## Checklist
 
 States: todo · doing · done · blocked (see Joseph's sitting).
