@@ -20,16 +20,23 @@ resolve, the DKIM key matches Resend's exactly, and the Microsoft 365 records
 (root MX, SPF, autodiscover) are unchanged. Resend shows SPF and MX
 "Verified" and DKIM "Pending" (its own check, can take a few hours).
 
-### 2. Paste the webhook secret (the webhook exists since 2026-12-15)
+### 2. Resend API key: swap in a Full access key (3 minutes)
 
-1. resend.com → **Webhooks** → open `https://hellocuna.com/api/inbound-email`
-   → **Signing secret** → the copy icon (starts with `whsec_`).
-2. vercel.com → cuna → **Settings** → **Environment Variables** → **Add
-   Environment Variable** → Type **Secret** → Key `RESEND_WEBHOOK_SECRET` →
-   paste the value → Environments **Production** → **Save**.
-3. Tell Claude: **"webhook secret is in"**. Claude adds the three reply-by-email
-   flags and they go live with the next merge (or one Redeploy, which asks
-   for your authenticator code).
+The webhook secret is in Vercel and `leads.hellocuna.com` is Verified in
+Resend (both 2026-12-15). One thing still blocks replies by email: every API
+key in Resend is "Sending access". Such a key can send, but Cuna also has to
+READ each reply that arrives (and cancel a queued email), and a sending-only
+key is refused for that. Switched on as things are, a reply sent by email
+would be dropped without anyone being told. So the flags stay off.
+
+1. resend.com → **API keys** → **Create API key** → Name `Cuna server` →
+   Permission **Full access** → **Add** → copy the key (shown once).
+2. vercel.com → cuna → **Settings** → **Environment Variables** → find
+   `RESEND_API_KEY` → **...** → **Edit** → paste the new key over the old one
+   → **Save** (Vercel may ask for your authenticator code). Dismiss Redeploy.
+3. Leave the other keys alone ("Supabase Auth" sends the sign-up emails).
+4. Tell Claude: **"Resend key is swapped"**. Claude adds the three
+   reply-by-email flags, deploys with a merge and tests on your test accounts.
 
 ### 3. Twilio: DONE 2026-12-15
 
