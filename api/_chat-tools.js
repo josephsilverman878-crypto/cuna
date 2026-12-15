@@ -441,6 +441,12 @@ function showWebListings(ctx, input) {
   turn.asked = true
   const { cards, browse, dropped, reasons } = webCards(input.listings, ctx.webResults, { browse: input.browse, personText: ctx.personText || ctx.lastUserText || '', areas: (ctx.city?.hoods || []).map(h => h.name) })
   turn.web += cards.length
+  // Counts only, for the web_stats event: how many cards were asked for,
+  // how many stood, and why the rest did not.
+  const st = ctx.webStats || (ctx.webStats = { asked: 0, homes: 0, browse: 0, dropped: 0, reasons: {} })
+  st.asked += Array.isArray(input.listings) ? input.listings.length : 0
+  st.homes += cards.length; st.browse += browse.length; st.dropped += dropped
+  for (const [k, v] of Object.entries(reasons || {})) st.reasons[k] = (st.reasons[k] || 0) + v
   // With messaging to outside agents on, each card carries a signature over
   // its own link and labels. "Message agent" works only for a card that has
   // it, so the lookup cannot be pointed at a link Cuna's search did not

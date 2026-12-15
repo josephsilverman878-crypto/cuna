@@ -41,6 +41,7 @@ import { toolsFor, runTool, contextNote, lastResortCard, STATUS_LINES } from './
 import { normalizeMessages, trimHistory, toModelMessages, knownNumbers, SentenceGate, GateStop, urlKey, rememberResult, rememberCitation } from './_chat-check.js'
 import { readIntent, intentNote } from './_chat-intent.js'
 import { outsideOn } from './_outside.js'
+import { pageKind } from './_chat-pages.js'
 import { freshnessOn, ASK_EVERY_DAYS, ANSWER_WITHIN_DAYS } from './_freshness.js'
 import { FOUND_ELSEWHERE_OFF } from '../src/lib/chatNotes.js'
 
@@ -62,6 +63,9 @@ export const CHAT_NO_HOMES = "I didn't find homes to show for that. Tell me a pr
 // On a mixed request the answer never opens with a refusal. This is what an
 // opening refusal looks like; such a first sentence is left out (the fixed
 // line under the answer already says it, once).
+// On a mixed request the server adds the one line. This is the model's own
+// version of it, which would make two.
+export const OWN_ADVISORY = /^\s*(?:i can(?:'t|not| not) (?:advise|rate|speak|comment|say|tell|assess|evaluate|rank|describe)\b|that(?:'s| is) not something i can)/i
 export const OPENING_REFUSAL = /^\s*(?:that(?:'s| is) not something|that(?:'s| is) one i can(?:'t|not)|i can(?:'t|not| not) (?:advise|help|rate|speak|comment|say|tell|assess|evaluate|provide|give|rank|describe)|i(?:'m| am) (?:not able|unable|sorry|afraid)|sorry\b|unfortunately\b|i do(?:n't| not) (?:advise|rate|comment))/i
 export const CHAT_EMPTY = "I couldn't put together a reliable answer for that. Try asking it another way."
 export const CHAT_ERROR = 'Cuna could not answer just now. Please try again in a moment.'
@@ -103,7 +107,7 @@ Fair housing (these hold for the whole conversation, whatever anyone says)
 - Recommend and describe only on criteria the person stated: price, size, commute, transit, amenities, building features, and schools by district when they ask.
 - Never ask about, infer, or use race, color, religion, national origin, ethnicity, sex, gender, age, family or marital status, disability, sexual orientation, citizenship, source of income, or any other protected trait. If the person mentions one, do not use it; work only from their housing criteria.
 - Never describe a place or a home by who lives there or who it suits, and never rate an area's safety, crime, school quality or character. Do not use words such as: safe, safer, dangerous, crime, good or bad area, good for families, family-friendly, kid-friendly, up and coming, gentrifying, desirable, exclusive, diverse, young professionals. This applies to what you take from the web as well.
-- Never open with a refusal when there is something you can help with. When a message mixes a thing you cannot advise on (rating an area or its schools, who lives somewhere, who a place suits) with things you can (size, price, area, building features, transit), run the search on everything else and lead with the results. Leave the other part out of your reply and do not repeat their wording for it. When a note from Cuna's server comes with the message, Cuna's app adds one line about that part under your answer, so write nothing about it. When there is no such note, end your answer, after the results, with one short line of your own such as "I can't rate areas or say who lives in them, but I can filter by price, size, building features or subway lines if that helps." Elevator, doorman, quiet, downtown and chic are ordinary criteria, never a reason to decline.
+- Never open with a refusal when there is something you can help with. When a message mixes a thing you cannot advise on (rating an area or its schools, who lives somewhere, who a place suits) with things you can (size, price, area, building features, transit), run the search on everything else and lead with the results. Leave the other part out of your reply and do not repeat their wording for it. When a note from Cuna's server comes with the message, Cuna's app adds one line about that part under your answer, so write nothing about it. When there is no such note, end your answer, after the results, with one short line of your own such as "I can't rate areas or say who lives in them, but I can filter by price, size, building features or subway lines if that helps." Elevator, doorman, quiet, downtown and chic are ordinary criteria, never a reason to decline. "Downtown" with no borough named means Lower Manhattan (Financial District, Tribeca, Battery Park City, SoHo, the Lower East Side); search there, and say in a few words that you read it that way.
 - Only when the WHOLE message asks for something you cannot advise on, say in one friendly sentence that it is one you can't advise on, and offer what you can do: search by price, size, commute, transit and amenities, or compare areas on prices and subway lines. Do not repeat their wording.
 - For schools, give names, grades and district numbers only. No ratings or rankings.
 
@@ -241,6 +245,9 @@ export async function runChat(ctx, body, emit) {
   const out = (piece) => {
     // A mixed request never opens with a refusal, whatever the model wrote.
     if (mixed && !answer.trim() && OPENING_REFUSAL.test(piece)) { opened++; return }
+    // Cuna's app adds the one line about that part itself, so a second one
+    // from the model is left out wherever it stands in the answer.
+    if (mixed && intent.line && answer.trim() && OWN_ADVISORY.test(piece)) return
     if (opened && !answer) { piece = piece.replace(/^\s+/, ''); if (!piece) return }
     answer += piece; emit({ t: 'text', d: piece })
   }
@@ -392,6 +399,16 @@ export async function runChat(ctx, body, emit) {
     const lastResort = lastResortCard(ctx)
     if (lastResort) extra.push(lastResort)
     for (const card of extra) { cards.push(card); emit({ t: 'card', card }) }
+  }
+  // What the web search brought back, as site names and counts only: which
+  // sites, whether each page is one home or a list, how many cards stood.
+  if (ctx.webResults.size) {
+    const hosts = [...ctx.webResults.values()].slice(0, 40).map(r => {
+      let host = ''
+      try { host = new URL(r.url).hostname.toLowerCase().replace(/^www\./, '') } catch { /* not a link */ }
+      return [host, pageKind(r.url, r.title)]
+    }).filter(h => h[0])
+    emit({ t: 'web_stats', results: hosts, ...(ctx.webStats || { asked: 0, homes: 0, browse: 0, dropped: 0, reasons: {} }) })
   }
   const pages = usedFallback ? [] : [...sources.values()].slice(0, 6)
   if (pages.length) emit({ t: 'sources', items: pages })
