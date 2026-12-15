@@ -132,7 +132,7 @@ and one private window). Answer with a count or yes/no.
 
 ## Ask Cuna: fixes from a first real test (2026-12-15)
 
-Live on hellocuna.com, production **06115bc** (PRs #71, #72, #73). No SQL, no
+Live on hellocuna.com, production **05ef456** (PRs #71 to #75). No SQL, no
 new flag, still 12 route files. Fair-housing word list, the sentence check and
 the dollar check are unchanged.
 
@@ -197,6 +197,33 @@ homes (mostly on Corcoran) and then cannot prove the price. Next step to
 raise the count, not done: let a single-home card show the address and
 "See the price on [site]" when the price cannot be confirmed, or get the
 price cited every time. Compass results are almost all list pages.
+
+### "See the price on [site]" cards (Joseph said yes, 2026-12-15; live, 05ef456, PR #75)
+
+A page that is one home but whose price cannot be confirmed now keeps a card:
+the address, and "See the price on Corcoran" where the price would be. The
+unconfirmed figure is never shown or stored. Pages that say rented, sold, in
+contract or off market are dropped (priced cards too). A building's page with
+no confirmed price gets no card. Priced cards come first.
+
+Seven of the same searches again (renter test account, 05ef456):
+
+| Search | Single-home pages | Home cards shown | With a price | "See the price on" | Dates |
+|---|---|---|---|---|---|
+| Appt in nyc three bed safe area chic elevator downtown | 3 | 0 | 0 | 0 | none |
+| 2 bed under $4,000 near the L | 0 | 0 | 0 | 0 | none |
+| studio in Astoria under $2,500 | 3 | 1 (CityRealty) | 1 | 0 | "Date not shown" |
+| 2 bed in Bushwick under $3,500 | 6 | 2 (Corcoran) | 0 | 2 | "Date not shown" x2 |
+| 2 bedroom on the Upper West Side under $6,000 with a doorman | 6 | 0 (1 asked, dropped: address not on the page) | 0 | 0 | none |
+| 1 bedroom in Williamsburg under $4,000 | 5 | 1 (Corcoran) | 0 | 1 | "Date not shown" |
+| 3 bedroom in Park Slope under $7,000 | 2 | 0 | 0 | 0 | none |
+
+4 home cards in 3 of 7 searches (the same 7 gave 2 cards in 1 search before).
+Each linked to one unit's page. Where a card had no price Cuna said so and
+that it may be over budget. No refusal line; the "safe area" search showed
+the one line once. Still true: Cuna often asks for no card at all even when
+single-home pages came back (23 pages, 5 asked). The results repeat from run
+to run only roughly; web search is not the same twice.
 
 Choices: (a) the one line is fixed server text, because the fair-housing scan
 stops "safe" in anything the model writes; (b) a page of unknown kind is
