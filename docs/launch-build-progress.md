@@ -13,30 +13,34 @@ prompt expands them.
 Everything only Joseph can do, in the order to do it. One sitting; about 40
 minutes plus the Twilio sign-up.
 
-### 1. Resend: make room for leads.hellocuna.com (unblocks replies by email)
+### 1. GoDaddy: press Save on four new DNS records (2 minutes)
 
-Resend's free plan allows 3 domains and all 3 are in use (hellocuna.com,
-one for another site, and joysliva.com, which shows "Not Started"). "Add
-domain" answers "Upgrade to add new domains". Pick one:
+Resend has room (done by Joseph 2026-12-15). Claude added
+`leads.hellocuna.com` in Resend, switched receiving on, and filled in the four
+records in GoDaddy. GoDaddy asks to verify your identity before saving, so
+the last click is yours.
 
-- **Upgrade to Pro, $20 a month (recommended; Phase 4 needs it anyway, see
-  "Email volume" below).**
-  1. resend.com → sign in → left side **Settings** → **Billing**.
-  2. Under Transactional (shows Free) press **Upgrade** → **Pro** (50,000
-     emails, $20 a month) → enter the card → confirm.
-  3. Leave "pay-as-you-go" off.
-- Or delete a domain you don't use: **Domains** → the row's **...** →
-  **Remove**. (Claude will not delete it for you.)
+1. In Chrome, open the GoDaddy tab Claude left open (hellocuna.com → DNS).
+   Under **New Records** there are four filled rows.
+2. Press **Save All Records** → **Continue & Verify** → enter the code
+   GoDaddy sends you.
+3. Tell Claude: **"DNS is saved"**. Claude checks the records from outside and
+   presses Verify in Resend.
 
-Then tell Claude: **"Resend has room"**. Claude then adds the domain in
-Resend, adds the DNS records in GoDaddy (new records on `leads` names only),
-switches receiving on and creates the webhook to
-`https://hellocuna.com/api/inbound-email`.
+If the form is empty (the tab was closed), press **Add New Record** and enter
+these four. All are new names; nothing existing changes. TTL 1 Hour.
 
-### 2. Paste the webhook secret (after step 1 and Claude's setup)
+| Type | Name | Value | Priority |
+|---|---|---|---|
+| TXT | `resend._domainkey.leads` | copy from Resend → Domains → leads.hellocuna.com (starts `p=MIGfMA0`) | |
+| CNAME | `rsend.leads` | `rsend.forge.rmta.net` | |
+| CNAME | `send.leads` | `send.forge.rmta.net` | |
+| MX | `leads` | `receive.forge.rmta.net` | 10 |
 
-1. resend.com → **Webhooks** → open the `inbound-email` webhook → copy the
-   **Signing secret** (starts with `whsec_`).
+### 2. Paste the webhook secret (the webhook exists since 2026-12-15)
+
+1. resend.com → **Webhooks** → open `https://hellocuna.com/api/inbound-email`
+   → **Signing secret** → the copy icon (starts with `whsec_`).
 2. vercel.com → cuna → **Settings** → **Environment Variables** → **Add
    Environment Variable** → Type **Secret** → Key `RESEND_WEBHOOK_SECRET` →
    paste the value → Environments **Production** → **Save**.
@@ -44,31 +48,12 @@ switches receiving on and creates the webhook to
    flags and they go live with the next merge (or one Redeploy, which asks
    for your authenticator code).
 
-### 3. Twilio, for phone verification (about 20 minutes)
+### 3. Twilio: DONE 2026-12-15
 
-1. twilio.com → **Sign up**. Verify your own email and phone when asked.
-2. Console → **Billing** → **Upgrade** → add a card. Add $20.
-3. Billing → **Manage auto-recharge**: leave it **off**, so the balance is a
-   ceiling.
-4. Console → **Monitor** → **Usage** → **Triggers** → **Create trigger**:
-   "Verify" usage, value $10, recurring monthly, send an email. (An alert, not
-   a hard stop. Cuna's own cap is $5 a day.)
-5. Console → **Verify** → **Services** → **Create new**. Name `Cuna`. Tick
-   SMS, Voice (Call), WhatsApp. Code length 6. Save. Copy the **Service SID**
-   (starts with `VA`).
-6. In that service → **Fraud Guard**: **Enabled**, level **Standard**.
-7. Console → **Verify** → **Settings** → **Geo permissions**: allow the United
-   States and Canada to start.
-8. Console → **Account** → **API keys & tokens** → **Create API key**
-   (Standard). Copy the **SID** (starts with `SK`) and the **Secret** (shown
-   once).
-9. Vercel → cuna → **Settings** → **Environment Variables** → add each as
-   **Secret**, **Production**: `TWILIO_ACCOUNT_SID` (starts with `AC`, on the
-   Console home page), `TWILIO_VERIFY_SERVICE_SID`, `TWILIO_API_KEY_SID`,
-   `TWILIO_API_KEY_SECRET`. No `VITE_` on any of them.
-10. Tell Claude: **"Twilio keys are in"**. Claude adds
-    `PHONE_VERIFY_ENABLED=true` and `VITE_PHONE_VERIFY_ENABLED=true` for
-    Production and they go live with the next merge.
+The four Twilio keys are in Vercel (Production). Claude added
+`PHONE_VERIFY_ENABLED` and `VITE_PHONE_VERIFY_ENABLED`. Still worth a look on
+your side, once: auto-recharge off, the $10 usage alert, Fraud Guard on,
+Geo permissions limited to the United States and Canada.
 
 ### 4. Two database scripts: press Run for me (5 minutes)
 
@@ -158,8 +143,14 @@ and one private window). Answer with a count or yes/no.
   hellocuna.com: 10 screens, no sideways scroll, no console errors, the page
   runs the same bundle the server serves, "Delete my account" is not shown,
   section 5B of the policy is not shown.
-- Not live, waiting on Joseph: the two database scripts (57, 58), the Resend
-  room, Twilio. See "Joseph's sitting".
+- 2026-12-15: Joseph added the Twilio keys and made room in Resend. Claude:
+  added `leads.hellocuna.com` in Resend (us-east-1, receiving on), created
+  the webhook to `/api/inbound-email` (email.received, email.bounced,
+  email.complained), added the two phone flags in Vercel, and staged the four
+  DNS records in GoDaddy. GoDaddy's identity check stopped the save; that
+  click is Joseph's (sitting, step 1).
+- Not live, waiting on Joseph: the DNS save, the webhook secret, the two
+  database scripts (57, 58). See "Joseph's sitting".
 
 ## Checklist
 
@@ -262,7 +253,7 @@ only the renter screens were opened (test account).
 | `MESSAGING_ENABLED`, `VITE_MESSAGING_ENABLED` | `true` since 2026-12-08 | Messaging |
 | `LISTING_FRESHNESS_ENABLED` | `true` since 2026-12-13 (live from deploy 78aaebe) | The 14-day "Is this still available?" check |
 | `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | not set | Replies by email |
-| `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | not set (code is live since df05c46) | Phone verification (needs the Twilio keys) |
+| `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | `true`, added 2026-12-15; live from the deploy that follows | Phone verification. Twilio keys added by Joseph 2026-12-15 |
 | `OUTSIDE_MESSAGING_ENABLED`, `VITE_OUTSIDE_MESSAGING_ENABLED` | not set (code is live since 630607c) | Messaging agents of listings found on the web. Needs 57 applied and replies by email working first. Settings with defaults: see `api/_outside.js` |
 | `VITE_ACCOUNT_DELETE_ENABLED` | not set (code is live since 630607c) | Profile → "Delete my account" and the matching policy wording. Needs 58 applied first |
 | `VITE_AI_WEB_SEARCH_ENABLED` | not set | Shows the "look beyond Cuna" card on /what-cuna-does. Optional |
