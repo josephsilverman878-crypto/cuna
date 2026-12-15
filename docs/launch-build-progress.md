@@ -127,8 +127,14 @@ and one private window). Answer with a count or yes/no.
   email.complained), added the two phone flags in Vercel, and staged the four
   DNS records in GoDaddy. GoDaddy's identity check stopped the save; that
   click is Joseph's (sitting, step 1).
-- Not live, waiting on Joseph: the DNS save, the webhook secret, the two
-  database scripts (57, 58). See "Joseph's sitting".
+- 2026-12-15: production is **f6b6a1d**. Phone verification on (d1558ff):
+  `/api/phone` answers, the Profile phone card shows for the renter test
+  account. Replies by email on (f6b6a1d): `/api/inbound-email` answers 405 to
+  GET and 401 "Bad signature" to an unsigned POST (the raw body is readable
+  there). NOT yet proven: a real reply by email landing in a thread, and the
+  new API key reading it. That needs two test accounts and an Active listing.
+- Not live, waiting on Joseph: the two database scripts (57, 58). See
+  "Joseph's sitting".
 
 ## Checklist
 
