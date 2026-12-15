@@ -1,29 +1,40 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { BellPlus, Check, ExternalLink, Mail, Send } from 'lucide-react'
+import { BellPlus, Check, HelpCircle, ExternalLink, Mail, Search, Send } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { WEB_WARNING } from '../../lib/chat'
+import { ASK_AVAILABLE_LABEL } from '../../lib/chatNotes'
+import { firstMessage, isStockMessage, isTypedUrl, safeHref } from '../../lib/webCards'
 import { MAX_FIRST_MESSAGE, OUTSIDE_ON, findAgentContact, sendOutsideFirst } from '../../lib/outside'
 import { Button, Field, Sheet } from '../ui'
 import '../../messaging.css'
 
-// "Message agent" on a web link card in Ask Cuna (a home found on another
-// site). Renders nothing unless the feature is on, the card carries the
-// server's token (`web.msg`) and the person is not a poster.
+// "Message agent" and "Ask if it's still available" on a web link card in
+// Ask Cuna (a home found on another site), and "Find the agent" on the card
+// for a home the person typed in themselves (`typed`). Renders nothing
+// unless the feature is on, the card carries the server's token (`web.msg`)
+// and the person is not a poster.
 //
-// What happens, in order, and nothing more:
-//   1. The person taps the button. Cuna looks for the agent's published
+// All three buttons are ONE flow with one way to send. What happens, in
+// order, and nothing more:
+//   1. The person taps a button. Cuna looks for the agent's published
 //      email address (the server decides; see api/_chat-contact.js).
 //   2. Found: a confirmation card shows the agent's name and brokerage, the
 //      address, the page it came from (linked), the listing, and the exact
-//      message, which the person can edit. Nothing is sent until they tap
-//      Send.
+//      message, which the person can edit. "Ask if it's still available"
+//      differs only in the message the box opens with. Nothing is sent
+//      until they tap Send.
 //   3. Not found: it says so, keeps the "View on [site]" link, and offers an
 //      alert for a similar home on Cuna through the usual saved-search card.
 // The found contact lives in this component's state only. It is never
 // written into the saved chat.
-export default function AgentContact({ web }) {
+//
+//   web     the card's item, handed back to the server unchanged
+//   typed   true for a home the person typed in: one "Find the agent" button
+//   linked  false when `web.url` is not a page (a typed home with no link):
+//           no link to it is drawn anywhere
+export default function AgentContact({ web, typed = false, linked = true }) {
   const { user, profile } = useAuth()
   const chat = useChat()
   const navigate = useNavigate()
@@ -36,15 +47,19 @@ export default function AgentContact({ web }) {
   const [error, setError] = useState('')
   const [sentId, setSentId] = useState(null)
   const [dryRun, setDryRun] = useState(false)
+  const [intent, setIntent] = useState('')
 
   if (!OUTSIDE_ON || !web?.msg || !web?.url) return null
   if (chat?.role === 'poster' || (user && profile && profile.role !== 'renter')) return null
 
   const site = web.source || 'the other site'
   const listingLine = [web.beds, web.area, web.price].filter(Boolean).join(' · ')
-  const starter = `Hi, I found your listing${web.area ? ' in ' + web.area : ''} on ${site}. Is it still available, and when could I see it?`
+  // The page the home is on, when there is one to open.
+  const pageUrl = linked && !isTypedUrl(web.url) ? safeHref(web.url) : ''
+  const typedAddress = typeof web.typed?.address === 'string' ? web.typed.address.trim() : ''
 
-  async function start() {
+  // `why` is '' ("Message agent", "Find the agent") or 'availability'.
+  async function start(why = '') {
     if (!user) {
       // The chat is kept in this tab and carried into the account on sign-in.
       try { if (chat?.panelOpen) sessionStorage.setItem('cuna_chat_panel', '1') } catch { /* private mode */ }
@@ -52,11 +67,15 @@ export default function AgentContact({ web }) {
       return
     }
     setOpen(true)
-    if (phase === 'found' || phase === 'sent') return
+    setIntent(why)
+    if (phase === 'sent' || phase === 'finding') return
+    // Already found: the other button only swaps the opening message, and
+    // only while the person has not written their own.
+    if (phase === 'found') { setText(t => (isStockMessage(t, web) ? firstMessage(web, { intent: why }) : t)); return }
     setPhase('finding'); setError('')
-    const out = await findAgentContact(web)
+    const out = await findAgentContact(web, { intent: why })
     setResult(out)
-    if (out.ok) { setText(t => t || starter); setPhase('found'); return }
+    if (out.ok) { setText(t => (isStockMessage(t, web) ? firstMessage(web, { intent: why, draft: out.draft }) : t)); setPhase('found'); return }
     setPhase(out.reason === 'not_found' || out.reason === 'do_not_contact' ? 'none' : 'no')
   }
 
@@ -87,19 +106,27 @@ export default function AgentContact({ web }) {
 
   const close = () => { if (!sending) setOpen(false) }
   const contact = result?.ok ? result.contact : null
-  const viewLink = (
-    <a className="btn-secondary" href={web.url} target="_blank" rel="noopener noreferrer nofollow">
+  const viewLink = pageUrl ? (
+    <a className="btn-secondary" href={pageUrl} target="_blank" rel="noopener noreferrer nofollow">
       View on {site} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
     </a>
-  )
-  const title = phase === 'found' ? 'Message this agent?' : phase === 'sent' ? (dryRun ? 'Test send' : 'Message sent') : phase === 'finding' ? 'Looking for this agent' : 'Message agent'
+  ) : null
+  const idleTitle = typed ? 'Find the agent' : intent === 'availability' ? ASK_AVAILABLE_LABEL : 'Message agent'
+  const title = phase === 'found' ? 'Message this agent?' : phase === 'sent' ? (dryRun ? 'Test send' : 'Message sent') : phase === 'finding' ? 'Looking for this agent' : idleTitle
 
   return (
     <>
       {phase === 'sent' ? (
-        <Link className="btn-secondary btn-sm" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. See it in Messages' : 'Sent. See it in Messages'}</Link>
+        <Link className="btn-secondary btn-sm ck-web-act" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. See it in Messages' : 'Sent. See it in Messages'}</Link>
       ) : (
-        <Button variant="secondary" size="sm" icon={Mail} onClick={start}>Message agent</Button>
+        typed ? (
+          <Button size="sm" icon={Search} onClick={() => start('')}>Find the agent</Button>
+        ) : (
+          <>
+            <Button variant="secondary" size="sm" icon={Mail} className="ck-web-act" onClick={() => start('')}>Message agent</Button>
+            <Button variant="secondary" size="sm" icon={HelpCircle} className="ck-web-act" onClick={() => start('availability')}>{ASK_AVAILABLE_LABEL}</Button>
+          </>
+        )
       )}
 
       {/* ui/Sheet: keeps the keyboard inside, closes on Escape or a press
@@ -108,7 +135,9 @@ export default function AgentContact({ web }) {
         {phase === 'finding' && (
           <div aria-live="polite">
             <div className="ms-loading" role="status" aria-label="Loading"><div className="spinner" /></div>
-            <p className="ms-sub">Cuna is looking for this agent's contact details on their own page. This can take a few seconds. Nothing is sent.</p>
+            <p className="ms-sub">{typed
+              ? "Cuna is looking for this agent's public contact details, working from what you typed. This can take a few seconds. Nothing is sent."
+              : "Cuna is looking for this agent's contact details on their own page. This can take a few seconds. Nothing is sent."}</p>
           </div>
         )}
 
@@ -123,8 +152,14 @@ export default function AgentContact({ web }) {
               <a href={contact.source_url} target="_blank" rel="noopener noreferrer nofollow">{contact.source_site} <ExternalLink size={12} aria-hidden="true" /></a>.
               {' '}Check it before you send.
               <br />
-              The listing:{' '}
-              <a href={web.url} target="_blank" rel="noopener noreferrer nofollow">{listingLine ? listingLine + ', on ' + site : 'on ' + site} <ExternalLink size={12} aria-hidden="true" /></a>
+              {pageUrl ? (
+                <>
+                  The listing:{' '}
+                  <a href={pageUrl} target="_blank" rel="noopener noreferrer nofollow">{listingLine ? listingLine + ', on ' + site : 'on ' + site} <ExternalLink size={12} aria-hidden="true" /></a>
+                </>
+              ) : (
+                <>The home: {listingLine || 'the one you described'}</>
+              )}
             </div>
             <Field
               as="textarea" id="oc-text" className="ms-oc-field" label="Your message, exactly as it will be sent"
@@ -132,7 +167,7 @@ export default function AgentContact({ web }) {
               onChange={e => { setText(e.target.value); setError('') }} error={error || undefined}
             />
             <div className="ms-note">
-              <strong>What is shared:</strong> your name{profile?.name ? ' (' + profile.name + ')' : ''} and this message, with a link to the listing. Not your email address or phone number.
+              <strong>What is shared:</strong> your name{profile?.name ? ' (' + profile.name + ')' : ''} and this message{pageUrl ? ', with a link to the listing' : typedAddress ? ', with the address you typed' : ''}. Not your email address or phone number.
               The email says a renter on Cuna asked about the listing. Replies come to Messages on Cuna.
             </div>
             <div className="ms-oc-actions">
@@ -146,10 +181,11 @@ export default function AgentContact({ web }) {
         {phase === 'none' && (
           <>
             <p className="ms-sub">{result?.message || 'Cuna could not find a public email address for this agent.'}</p>
-            <div className="ms-note">You can still reach them on {site}, where the home is listed.</div>
+            <div className="ms-note">{pageUrl ? `You can still reach them on ${site}, where the home is listed.` : 'You can still reach them on the site where you found the home.'}</div>
             <div className="ms-oc-actions">
               {viewLink}
               {result?.alert && <Button icon={BellPlus} onClick={offerAlert}>Get an alert for a similar home on Cuna</Button>}
+              {!viewLink && !result?.alert && <Button variant="secondary" onClick={close}>Close</Button>}
             </div>
             {result?.alert && <p className="ms-fine">Cuna will show you the search first. Nothing is saved until you confirm it.</p>}
           </>
@@ -162,9 +198,10 @@ export default function AgentContact({ web }) {
               {result?.conversation_id
                 ? <Link className="btn-primary" to={'/inbox/' + result.conversation_id} onClick={close}>Open the conversation</Link>
                 : result?.reason === 'proof' || result?.reason === 'error'
-                  ? <Button onClick={() => { setPhase('idle'); setResult(null); start() }}>Try again</Button>
+                  ? <Button onClick={() => { setPhase('idle'); setResult(null); start(intent) }}>Try again</Button>
                   : null}
               {viewLink}
+              {!viewLink && !result?.conversation_id && result?.reason !== 'proof' && result?.reason !== 'error' && <Button variant="secondary" onClick={close}>Close</Button>}
             </div>
           </>
         )}

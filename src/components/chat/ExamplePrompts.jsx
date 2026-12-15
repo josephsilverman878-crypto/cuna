@@ -1,7 +1,8 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, MapPin, Compass, CalendarCheck, Building2, ArrowRight } from 'lucide-react'
-import { groupsFor, defaultGroup, tabForKey, promptLabel, PROMPTS_LABEL, MORE_LINK } from '../../lib/examplePrompts'
+import { groupsFor, defaultGroup, tabForKey, cardLabel, PROMPTS_LABEL, MORE_LINK } from '../../lib/examplePrompts'
+import { OUTSIDE_ON } from '../../lib/outside'
 import { WHAT_CUNA_DOES_READY } from '../../lib/nav'
 import '../../styles/example-prompts.css'
 
@@ -18,10 +19,14 @@ import '../../styles/example-prompts.css'
 //   moreLink  false leaves out the "What can Cuna do?" link (it also stays
 //             away until that page exists: WHAT_CUNA_DOES_READY in nav.js)
 //   onNavigate  called when that link is pressed (the side panel closes itself)
+//
+// A prompt that needs messages to agents on other sites ("Found a place
+// somewhere else?") shows only while that switch is on in this build.
+const OUTSIDE = { outside: OUTSIDE_ON === true }
 const ICONS = { search: Search, pin: MapPin, compass: Compass, calendar: CalendarCheck, building: Building2 }
 
 export default function ExamplePrompts({ onPick, role = 'visitor', disabled = false, moreLink = true, onNavigate, className = '' }) {
-  const groups = groupsFor(role)
+  const groups = groupsFor(role, OUTSIDE)
   const [picked, setPicked] = useState(null)
   const uid = useId()
   const tabs = useRef([])
@@ -29,7 +34,7 @@ export default function ExamplePrompts({ onPick, role = 'visitor', disabled = fa
 
   // Until the person chooses, follow the role (it can arrive after the first
   // paint, when the sign-in finishes loading).
-  const activeId = groups.some(g => g.id === picked) ? picked : defaultGroup(role)
+  const activeId = groups.some(g => g.id === picked) ? picked : defaultGroup(role, OUTSIDE)
   const index = Math.max(0, groups.findIndex(g => g.id === activeId))
   const active = groups[index]
   const Icon = ICONS[active.icon] || Search
@@ -66,7 +71,7 @@ export default function ExamplePrompts({ onPick, role = 'visitor', disabled = fa
           <li key={p.text}>
             <button type="button" className="xp-card" disabled={disabled} onClick={() => onPick?.(p.text)}>
               <span className="xp-icon" aria-hidden="true"><Icon size={18} /></span>
-              <span className="xp-text">{promptLabel(p.text)}</span>
+              <span className="xp-text">{cardLabel(p)}</span>
             </button>
           </li>
         ))}

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Search, Globe, Scale, MapPin, Compass, Home, Map, SlidersHorizontal, Heart, BellRing, CalendarCheck, MessageCircle, BarChart3,
-  PlusCircle, FileText, PenLine, ClipboardCheck, HelpCircle, Inbox, ShieldCheck, ArrowRight, Check, Sparkles,
+  PlusCircle, FileText, PenLine, ClipboardCheck, HelpCircle, Inbox, ShieldCheck, ArrowRight, Check, Sparkles, Send,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
 import * as ai from '../lib/ai'
 import { mapsEnabled } from '../lib/mapbox'
 import { MESSAGING_ON } from '../lib/messaging'
+import { OUTSIDE_ON } from '../lib/outside'
 import { ROUTES } from '../lib/nav'
 import {
   PAGE, POSTER_CTA, pageCopy, groupsFor, limitsFor, closingFor, isAudience, showsPrompt, showsLink, promptLabel, tryPlan,
@@ -32,7 +33,7 @@ const { AI_ENABLED, CHAT_ENABLED, aiFeature } = SWITCHES
 const ICONS = {
   search: Search, globe: Globe, scale: Scale, pin: MapPin, compass: Compass, home: Home, map: Map, list: SlidersHorizontal, heart: Heart,
   bell: BellRing, calendar: CalendarCheck, message: MessageCircle, chart: BarChart3, plus: PlusCircle, file: FileText,
-  pen: PenLine, check: ClipboardCheck, help: HelpCircle, inbox: Inbox, shield: ShieldCheck,
+  pen: PenLine, check: ClipboardCheck, help: HelpCircle, inbox: Inbox, shield: ShieldCheck, send: Send,
 }
 
 // The switches the items name, as they are in this build.
@@ -42,7 +43,10 @@ const FLAGS = { AI_ENABLED, CHAT_ENABLED, MESSAGING_ON }
 // the browser cannot see that. It counts as on only once src/lib/ai.js
 // exports WEB_SEARCH_ENABLED as true; until then it is off and the card
 // that promises it stays hidden.
-const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster'), webSearch: CHAT_ENABLED && SWITCHES.WEB_SEARCH_ENABLED === true }
+// outsideMessaging: "Found a place somewhere else?" needs the chat and
+// messages to agents on other sites (OUTSIDE_ON). Off, Cuna cannot do it,
+// so the page does not say it can.
+const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster'), webSearch: CHAT_ENABLED && SWITCHES.WEB_SEARCH_ENABLED === true, outsideMessaging: CHAT_ENABLED && OUTSIDE_ON === true }
 
 // The page's own title and description while it is open; the ones the site
 // came with are put back on the way out.
