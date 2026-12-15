@@ -13,40 +13,18 @@ prompt expands them.
 Everything only Joseph can do, in the order to do it. One sitting; about 40
 minutes plus the Twilio sign-up.
 
-### 1. GoDaddy: press Save on four new DNS records (2 minutes)
+### 1. GoDaddy DNS: DONE 2026-12-15
 
-Resend has room (done by Joseph 2026-12-15). Claude added
-`leads.hellocuna.com` in Resend, switched receiving on, and filled in the four
-records in GoDaddy. GoDaddy asks to verify your identity before saving, so
-the last click is yours.
+Joseph saved the four `leads` records. Checked from outside: all four
+resolve, the DKIM key matches Resend's exactly, and the Microsoft 365 records
+(root MX, SPF, autodiscover) are unchanged. Resend shows SPF and MX
+"Verified" and DKIM "Pending" (its own check, can take a few hours).
 
-1. In Chrome, open the GoDaddy tab Claude left open (hellocuna.com → DNS).
-   Under **New Records** there are four filled rows.
-2. Press **Save All Records** → **Continue & Verify** → enter the code
-   GoDaddy sends you.
-3. Tell Claude: **"DNS is saved"**. Claude checks the records from outside and
-   presses Verify in Resend.
+### 2. Resend key and webhook secret: DONE 2026-12-15
 
-If the form is empty (the tab was closed), press **Add New Record** and enter
-these four. All are new names; nothing existing changes. TTL 1 Hour.
-
-| Type | Name | Value | Priority |
-|---|---|---|---|
-| TXT | `resend._domainkey.leads` | copy from Resend → Domains → leads.hellocuna.com (starts `p=MIGfMA0`) | |
-| CNAME | `rsend.leads` | `rsend.forge.rmta.net` | |
-| CNAME | `send.leads` | `send.forge.rmta.net` | |
-| MX | `leads` | `receive.forge.rmta.net` | 10 |
-
-### 2. Paste the webhook secret (the webhook exists since 2026-12-15)
-
-1. resend.com → **Webhooks** → open `https://hellocuna.com/api/inbound-email`
-   → **Signing secret** → the copy icon (starts with `whsec_`).
-2. vercel.com → cuna → **Settings** → **Environment Variables** → **Add
-   Environment Variable** → Type **Secret** → Key `RESEND_WEBHOOK_SECRET` →
-   paste the value → Environments **Production** → **Save**.
-3. Tell Claude: **"webhook secret is in"**. Claude adds the three reply-by-email
-   flags and they go live with the next merge (or one Redeploy, which asks
-   for your authenticator code).
+Joseph pasted `RESEND_WEBHOOK_SECRET` and swapped `RESEND_API_KEY` for a Full
+access key ("Cuna server"). Claude added `MESSAGING_INBOUND_DOMAIN`,
+`MESSAGING_REPLY_BY_EMAIL` and `VITE_MESSAGING_REPLY_BY_EMAIL`.
 
 ### 3. Twilio: DONE 2026-12-15
 
@@ -252,7 +230,7 @@ only the renter screens were opened (test account).
 |---|---|---|
 | `MESSAGING_ENABLED`, `VITE_MESSAGING_ENABLED` | `true` since 2026-12-08 | Messaging |
 | `LISTING_FRESHNESS_ENABLED` | `true` since 2026-12-13 (live from deploy 78aaebe) | The 14-day "Is this still available?" check |
-| `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN`, `RESEND_WEBHOOK_SECRET` | not set | Replies by email |
+| `MESSAGING_REPLY_BY_EMAIL`, `VITE_MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN` (`leads.hellocuna.com`), `RESEND_WEBHOOK_SECRET` | set 2026-12-15; live from the deploy that follows | Replies by email. Needs a Full access `RESEND_API_KEY` (swapped 2026-12-15) |
 | `PHONE_VERIFY_ENABLED`, `VITE_PHONE_VERIFY_ENABLED` | `true`, added 2026-12-15; live from the deploy that follows | Phone verification. Twilio keys added by Joseph 2026-12-15 |
 | `OUTSIDE_MESSAGING_ENABLED`, `VITE_OUTSIDE_MESSAGING_ENABLED` | not set (code is live since 630607c) | Messaging agents of listings found on the web. Needs 57 applied and replies by email working first. Settings with defaults: see `api/_outside.js` |
 | `VITE_ACCOUNT_DELETE_ENABLED` | not set (code is live since 630607c) | Profile → "Delete my account" and the matching policy wording. Needs 58 applied first |
