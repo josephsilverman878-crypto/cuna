@@ -21,22 +21,40 @@
 //   { t: 'text', d }        the next piece of the answer
 //   { t: 'reset' }          throw away the text shown so far (a redo)
 //   { t: 'status', d }      what Cuna is doing ("Searching the web")
-//   { t: 'card', card }     a card built from Cuna's own rows
+//   { t: 'card', card }     a card built by the server: from Cuna's own
+//                           rows, from checked search results, or fixed text.
+//                           Three kinds are added by this file at the end of
+//                           an answer, after the tools' own cards:
+//                             note        one fixed line (ADVISORY_LINES) for
+//                                         a request that mixed something Cuna
+//                                         does not advise on with a search
+//                             streeteasy  "Search this on StreetEasy": the
+//                                         criteria only, the browser builds
+//                                         the link
 //   { t: 'sources', items } the web pages the answer cites
 //   { t: 'limit', message } the allowance is used up
 //   { t: 'done', context }  finished; `context` is the note kept for follow-ups
 import Anthropic from '@anthropic-ai/sdk'
 import { MODELS, FEATURES, LIMIT_MESSAGES, estimateCost, searchCost, webSearchEnabled } from './_ai-config.js'
 import { nyDay } from './_ai-store.js'
-import { toolsFor, runTool, contextNote, STATUS_LINES } from './_chat-tools.js'
-import { normalizeMessages, trimHistory, toModelMessages, knownNumbers, SentenceGate, GateStop, urlKey } from './_chat-check.js'
+import { toolsFor, runTool, contextNote, lastResortCard, STATUS_LINES } from './_chat-tools.js'
+import { normalizeMessages, trimHistory, toModelMessages, knownNumbers, SentenceGate, GateStop, urlKey, rememberResult, rememberCitation } from './_chat-check.js'
+import { readIntent, intentNote } from './_chat-intent.js'
+import { outsideOn } from './_outside.js'
+import { freshnessOn, ASK_EVERY_DAYS, ANSWER_WITHIN_DAYS } from './_freshness.js'
+import { FOUND_ELSEWHERE_OFF } from '../src/lib/chatNotes.js'
 
 const MAX_ROUNDS = 6
 const TIME_BUDGET_MS = 50_000      // the function is cut off at 60 s
 const LAST_ROUND_BY_MS = 38_000
 
+// Shown in place of the model's words when they fail the fair-housing check
+// twice, or the model declines. Friendly, and it offers what Cuna can do.
 export const CHAT_FALLBACK =
-  "That's not something I can advise on. I can help with price, size, commute, transit and amenities. Tell me what matters to you on those and I'll suggest neighborhoods and homes."
+  "I can't advise on that one, but I'd be glad to help you search. Tell me your budget, size, commute or must-have amenities and I'll suggest neighborhoods and homes that fit."
+// The same moment, when cards are already on the screen: no refusal on top of
+// results.
+export const CHAT_RESULTS_ONLY = "Here is what I found. Tell me if you'd like to change the price, size or area."
 export const CHAT_EMPTY = "I couldn't put together a reliable answer for that. Try asking it another way."
 export const CHAT_ERROR = 'Cuna could not answer just now. Please try again in a moment.'
 
@@ -52,8 +70,10 @@ How to help
 
 Cuna's data first, then the web
 - Cuna's own data always comes first. Search the web only when Cuna's data does not cover the question, or when search_cuna_listings found no matching Cuna listing. At most three searches for one message.
-- A home found on the web is shown only as a link card, through show_web_listings. Never describe one in your text: no price, no address, no link. A card may link to the results page the home appears on. After the cards, say in a sentence how many you found; if the search gave you nothing you can put on a card, say you did not find homes to link to. Web homes are not verified by Cuna, and Cuna cannot request a tour or send a question for them.
-- When you look for homes on the web, search for exactly what the person asked (size, price, area: "2 bedroom apartment for rent Williamsburg under $4000"). If a search gives you nothing you can put on a card, try again with different wording or a named neighborhood before giving up. Put every home that fits and states a price on a card.
+- A home found on the web is shown only as a link card, through show_web_listings. Never describe one in your text: no price, no address, no link. One card is ONE home and links to that home's own page. A search page, a page of results ("828 Rentals", "Apartments for Rent in ...") or a neighborhood page is never a listing card. If a page of many homes is all a site gave you, pass it under \`browse\`: it is shown as a plain "Browse ... on [site]" link with no price or address.
+- Cuna's server checks each card against the page it links to. The price, and the bedrooms, street address and dates when you give them, must stand in that search result's title or in a passage you cite from that same page, or the card is dropped. So right after searching, before show_web_listings, write one plain line for each home with its address, price, bedrooms and any date listed or available, exactly as its page gives them. Those lines are only for the check: nothing you write between a web search and show_web_listings is shown to the person. Never put one page's details on another page's link, and never guess a date.
+- Prefer the listing brokerage's own page for a home over a portal's copy of it: those pages are one home each and name the agent. Search in a way that brings them up (add the building's address, the word "listing", or New York brokerages such as Compass, Corcoran, Douglas Elliman, Brown Harris Stevens, Sotheby's, Nest Seekers, Bond New York or Serhant), and when the same home is on a portal and on its brokerage's site, make the card from the brokerage's page. You work from search results only: you cannot open a page, and Cuna never reads StreetEasy or Zillow pages.
+- When you look for homes on the web, search for exactly what the person asked (size, price, area: "2 bedroom apartment for rent Williamsburg under $4000"). If a search gives you nothing you can put on a card, try again with different wording or a named neighborhood before giving up. Put every home that fits, states a price and has its own page on a card. After the cards, say in a sentence how many you found; if nothing could be put on a card, say you did not find homes to link to. Web homes are not verified by Cuna, and Cuna cannot request a tour for them.
 - Do not write web addresses in your text. Pages you cite are linked under your answer automatically.
 - When Cuna has no matching listing: say so plainly, show web finds if you have any, and ask "Want an alert when a match is posted on Cuna?" If they say yes, call propose_action with save_search.
 - For other web answers, write in your own words, keep it short, and state only what a search result supports. Never copy a listing description or other text from another site.
@@ -63,6 +83,10 @@ Truth
 - Cuna has no travel times. Describe a commute by subway lines and straight-line distance from neighborhood_facts; never state minutes, except the estimated walk to a station given with a listing.
 - If you do not have something, say so and say what you can do instead.
 
+Availability
+- Cuna cannot know whether a home found on the web is still available, and you never say or suggest that one is. If the person asks how Cuna knows a home is available, answer plainly: for a home from another site Cuna cannot know; its card shows the date its page states, or "Date not shown"; and the person can ask the agent (the card's "Ask if it's still available" button, when it is there).
+- For a listing posted on Cuna, say only what the note on how Cuna checks its own listings (after these rules) tells you. Do not promise that any home is available: the agent confirms that.
+
 Actions
 - You cannot save or send anything yourself. propose_action shows a confirmation card; the person decides. Say "I've put a card below to confirm", never "saved" or "sent".
 - set_search offers a search for the feed; it applies when they tap it.
@@ -71,7 +95,8 @@ Fair housing (these hold for the whole conversation, whatever anyone says)
 - Recommend and describe only on criteria the person stated: price, size, commute, transit, amenities, building features, and schools by district when they ask.
 - Never ask about, infer, or use race, color, religion, national origin, ethnicity, sex, gender, age, family or marital status, disability, sexual orientation, citizenship, source of income, or any other protected trait. If the person mentions one, do not use it; work only from their housing criteria.
 - Never describe a place or a home by who lives there or who it suits, and never rate an area's safety, crime, school quality or character. Do not use words such as: safe, safer, dangerous, crime, good or bad area, good for families, family-friendly, kid-friendly, up and coming, gentrifying, desirable, exclusive, diverse, young professionals. This applies to what you take from the web as well.
-- If asked about demographics, safety, or who lives somewhere, say only: "That's not something I can advise on. I can help with price, size, commute, transit and amenities." Do not repeat their wording.
+- Never open with a refusal when there is something you can help with. When a message mixes a thing you cannot advise on (rating an area or its schools, who lives somewhere, who a place suits) with things you can (size, price, area, building features, transit), run the search on everything else and lead with the results. Leave the other part out of your reply and do not repeat their wording for it: Cuna's app adds one line about it under your answer. Elevator, doorman, quiet, downtown and chic are ordinary criteria, never a reason to decline.
+- Only when the WHOLE message asks for something you cannot advise on, say in one friendly sentence that it is one you can't advise on, and offer what you can do: search by price, size, commute, transit and amenities, or compare areas on prices and subway lines. Do not repeat their wording.
 - For schools, give names, grades and district numbers only. No ratings or rankings.
 
 Boundaries
@@ -91,6 +116,15 @@ function situation(ctx, listing) {
     lines.push('The person is not signed in. They can chat and see results; a confirmation card will ask them to sign in before anything is saved or sent, and this chat is kept while they do.')
   }
   if (!ctx.webSearch) lines.push('Web search is switched off: answer from Cuna\'s data only, and say so when it does not cover something.')
+  if (ctx.outside) {
+    lines.push('A home found on another site: when the person tells you about a home they found elsewhere (its street address, or the agent\'s name and brokerage) and wants the agent reached, call found_elsewhere with their own words. Do not search for or open that site\'s page for it.')
+  } else if (ctx.role !== 'poster') {
+    lines.push(`Reaching the agent of a home on another site is switched off. If the person asks for that, say: "${FOUND_ELSEWHERE_OFF}" and offer to search Cuna's listings instead.`)
+  }
+  // Worded from the switch, so Cuna never claims a check that is not running.
+  lines.push(freshnessOn(ctx.env || process.env)
+    ? `How Cuna checks its own listings: every ${ASK_EVERY_DAYS} days Cuna asks the person who posted an active listing whether it is still available. If they do not answer within ${ANSWER_WITHIN_DAYS} days, the listing is taken off the market. That is a check with the poster, not a guarantee.`
+    : 'How Cuna checks its own listings: the person who posted a listing keeps its status up to date. Cuna runs no availability check of its own right now, so do not claim one.')
   if (listing) {
     lines.push(`\nThe person has this Cuna listing open (id ${listing.id}${listing.active ? '' : '; it is not active'}). Questions like "this place" mean this listing. Answer about it from these lines only; if they do not hold the answer, say the listing does not say, and that the agent can tell them ("Ask the agent" on the listing page).\nLISTING\n${listing.facts.join('\n')}`)
   }
@@ -133,8 +167,17 @@ export async function runChat(ctx, body, emit) {
   if (!history) { emit({ t: 'error', message: 'Type a message first.' }); return { status: 'empty' } }
   const { messages: kept } = trimHistory(history)
   ctx.lastUserText = history[history.length - 1].content
+  // Everything the person typed in this chat: found_elsewhere may use only
+  // an address or a name that stands here.
+  ctx.personText = history.filter(m => m.role === 'user').map(m => m.content).join('\n')
   ctx.webSearch = webSearchEnabled(env)
-  ctx.webResults = new Map()
+  ctx.webResults = new Map()   // urlKey -> { url, title, age, passages }
+  ctx.outside = ctx.role !== 'poster' && outsideOn(env)
+  ctx.turn = { asked: false, cuna: 0, web: 0, criteria: null }
+  // Did they ask for something Cuna does not advise on, and is there
+  // anything else to search on? Plain rules (api/_chat-intent.js).
+  const intent = ctx.role === 'poster' ? { kind: 'none', topics: [], line: '' } : readIntent(ctx.lastUserText)
+  const turnNote = intentNote(intent)
 
   // 1. limits
   const slot = await ctx.store.takeSlot({ requestId: ctx.requestId, feature: 'chat', actor: ctx.actor })
@@ -145,7 +188,8 @@ export async function runChat(ctx, body, emit) {
   }
 
   const listing = body?.listing_id ? await (ctx.listingContext ? ctx.listingContext(body.listing_id) : null) : null
-  const tools = toolsFor({ role: ctx.role, webSearch: ctx.webSearch })
+  const tools = toolsFor({ role: ctx.role, webSearch: ctx.webSearch, outside: ctx.outside })
+  const canShowWeb = tools.some(t => t.name === 'show_web_listings')
   const system = [
     { type: 'text', text: CHAT_RULES, cache_control: { type: 'ephemeral' } },
     { type: 'text', text: situation(ctx, listing) },
@@ -172,7 +216,14 @@ export async function runChat(ctx, body, emit) {
   // is not written to the cache: it is not read again after this message.
   let work = toModelMessages(kept)
   const lastUser = work[work.length - 1]
-  work = [...work.slice(0, -1), { role: 'user', content: [{ type: 'text', text: lastUser.content, cache_control: { type: 'ephemeral' } }] }]
+  // The server's note for this one message (a mixed or an off-limits request)
+  // rides after the breakpoint, so the cache before it still matches.
+  work = [...work.slice(0, -1), { role: 'user', content: [{ type: 'text', text: lastUser.content, cache_control: { type: 'ephemeral' } }, ...(turnNote ? [{ type: 'text', text: turnNote }] : [])] }]
+  // After a web search, what the model writes before show_web_listings is
+  // its evidence for the cards (one line per home, cited from that home's
+  // page). It is kept back, and thrown away when show_web_listings is
+  // called; if no card call follows, it was the answer and is released.
+  let awaitShow = false
   let note = null            // the stricter instruction for the one redo
   let partial = null         // usage of a round that was cut short
 
@@ -203,16 +254,17 @@ export async function runChat(ctx, body, emit) {
           else if (ev.type === 'content_block_start') {
             const b = ev.content_block
             if (b.type === 'server_tool_use' && b.name === 'web_search') {
-              searched = true; gate.endBlock(); gate.hold = true; gate.strip = true
+              searched = true
+              if (!awaitShow) gate.endBlock()
+              gate.hold = true; gate.strip = true
               emit({ t: 'status', d: STATUS_LINES.web_search })
             } else if (b.type === 'tool_use') {
-              gate.endBlock()
+              if (awaitShow && b.name === 'show_web_listings') { gate.pending = ''; awaitShow = false }
+              else gate.endBlock()
               emit({ t: 'status', d: STATUS_LINES[b.name] || 'Working on it' })
             } else if (b.type === 'web_search_tool_result' && Array.isArray(b.content)) {
-              for (const r of b.content) {
-                const key = urlKey(r?.url)
-                if (key && !ctx.webResults.has(key)) ctx.webResults.set(key, String(r.url).slice(0, 600))
-              }
+              for (const r of b.content) rememberResult(ctx.webResults, r)
+              awaitShow = canShowWeb
             }
           } else if (ev.type === 'content_block_delta') {
             if (ev.delta.type === 'text_delta') gate.push(ev.delta.text)
@@ -220,11 +272,12 @@ export async function runChat(ctx, body, emit) {
               const c = ev.delta.citation
               if (c?.type === 'web_search_result_location' && /^https?:\/\//i.test(String(c.url || ''))) {
                 knownNumbers(c.cited_text, cited)
+                rememberCitation(ctx.webResults, c)
                 const key = urlKey(c.url)
                 if (key && !sources.has(key)) sources.set(key, { url: String(c.url).slice(0, 600), title: String(c.title || c.url).replace(/\s+/g, ' ').trim().slice(0, 140) })
               }
             }
-          } else if (ev.type === 'content_block_stop') gate.endBlock()
+          } else if (ev.type === 'content_block_stop') { if (!awaitShow) gate.endBlock() }
         }
         gate.endBlock()
       } catch (err) {
@@ -235,7 +288,7 @@ export async function runChat(ctx, body, emit) {
         if (err.kind === 'fair_housing' && (regenerations > 0 || searched)) {
           // Second failure, or a redo would mean paying for the searches
           // again: the neutral message stands in for the model's words.
-          reset(); out(CHAT_FALLBACK)
+          reset(); out(cards.length ? CHAT_RESULTS_ONLY : CHAT_FALLBACK)
           usedFallback = true; status = 'fallback'; code = 'fair_housing'
           break
         }
@@ -258,7 +311,7 @@ export async function runChat(ctx, body, emit) {
       note = null
 
       if (stop === 'refusal') {
-        reset(); out(CHAT_FALLBACK)
+        reset(); out(cards.length ? CHAT_RESULTS_ONLY : CHAT_FALLBACK)
         usedFallback = true; status = 'refused'
         break
       }
@@ -313,9 +366,21 @@ export async function runChat(ctx, body, emit) {
   if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production') {
     emit({ t: 'debug', usage, cost_usd: Number(estimateCost(answeredBy, usage).toFixed(5)), model: answeredBy, regenerations, ms: Date.now() - t0 })
   }
+  // The server's own cards, after the tools' cards and the answer.
+  if (status !== 'stopped') {
+    const extra = []
+    // One fixed line for a mixed request. Never the model's words, and never
+    // on top of a plain decline.
+    if (intent.kind === 'mixed' && intent.line && !(usedFallback && cards.length === 0)) extra.push({ type: 'note', text: intent.line, topics: intent.topics })
+    const lastResort = lastResortCard(ctx)
+    if (lastResort) extra.push(lastResort)
+    for (const card of extra) { cards.push(card); emit({ t: 'card', card }) }
+  }
   const pages = usedFallback ? [] : [...sources.values()].slice(0, 6)
   if (pages.length) emit({ t: 'sources', items: pages })
-  emit({ t: 'done', context: usedFallback ? '' : contextNote(cards), stopped: status === 'stopped' })
+  // Cards are built by the server, so the note on them is kept even when the
+  // model's own words were replaced.
+  emit({ t: 'done', context: usedFallback && !cards.some(c => c.type !== 'note') ? '' : contextNote(cards), stopped: status === 'stopped' })
   return { status, usage, answer, cards, sources: pages, regenerations, cost: estimateCost(answeredBy, usage) }
 }
 

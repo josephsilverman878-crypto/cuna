@@ -39,7 +39,7 @@
 import { COMPANY_FOOTER, baseUrl, esc, isUuid, safeEqual, sign } from './_links.js'
 import { inboundDomain, messageTime, replyByEmailOn } from './_messaging.js'
 import { chatEnabled, webSearchEnabled } from './_ai-config.js'
-import { siteName, urlKey } from './_chat-check.js'
+import { siteName, urlKey, addressStands, evidenceTokens } from './_chat-check.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
 
 export function outsideOn(env = process.env) {
@@ -273,9 +273,14 @@ function namesFirm(text, brokerage) {
 //   5. the agent is tied to this listing: their name is on the listing's own
 //      page or site in what the search returned, or the address is on the
 //      listing's own site
+//      For a home the person told Cuna about (`typed`, see typedHomeUrl):
+//      a page the searches returned holds that street address AND names the
+//      agent; or the person named the agent and the firm, and the page the
+//      address was read on names that firm (or the address is at the firm's
+//      own domain). The person's words never stand in for rules 1 to 4.
 // -> { ok: true, contact: { name, brokerage, email, source_url, source_site } }
 //  | { ok: false, why }
-export function verifyContact({ claim, citations, results, cardUrl }) {
+export function verifyContact({ claim, citations, results, cardUrl, typed = null }) {
   const name = basic(claim?.name, 80)
   const tokens = nameTokens(name)
   if (tokens.length < 2 || name.length < 3) return { ok: false, why: 'no_name' }
@@ -319,7 +324,8 @@ export function verifyContact({ claim, citations, results, cardUrl }) {
     if (!addressBelongsTo(c.title + ' \n ' + c.text, claimed, tokens)) { why = 'page_does_not_name_agent'; continue }
     const text = noAddresses(pageText(c.key))
     // 5. tied to this listing
-    const tied = namesAgent(noAddresses(listingText), tokens) || (cardHost && c.host === cardHost)
+    const tied = (!isCunaHost(cardHost) && (namesAgent(noAddresses(listingText), tokens) || (cardHost && c.host === cardHost))) ||
+      tiedByWhatWasTyped({ typed, tokens, email: claimed, contactText: text, known, cites })
     if (!tied) { why = 'not_tied_to_listing'; continue }
     const brokerage = basic(claim?.brokerage, 120)
     const shown = brokerage && brokerage.toLowerCase() !== 'none' && (namesFirm(text, brokerage) || namesFirm(listingText, brokerage)) ? brokerage : ''
@@ -330,6 +336,61 @@ export function verifyContact({ claim, citations, results, cardUrl }) {
   }
   return { ok: false, why }
 }
+
+// Rule 5 for a home the person told Cuna about.
+function tiedByWhatWasTyped({ typed, tokens, email, contactText, known, cites }) {
+  if (!typed) return false
+  const address = basic(typed.address, 80)
+  if (address) {
+    // One page: the street address and the agent's name, together.
+    for (const [key, page] of known) {
+      const text = [page?.title || '', ...cites.filter(c => c.key === key).map(c => c.title + ' \n ' + c.text)].join(' \n ')
+      if (addressStands(address, evidenceTokens(text)) && namesAgent(text.replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, ' '), tokens)) return true
+    }
+  }
+  const agent = nameTokens(typed.agent)
+  const firm = basic(typed.brokerage, 120)
+  if (agent.length >= 2 && firm && agent[0] === tokens[0] && agent[agent.length - 1] === tokens[tokens.length - 1]) {
+    if (namesFirm(contactText, firm)) return true
+    const domain = String(email || '').split('@')[1] || ''
+    const words = firm.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !FIRM_NOISE.has(w))
+    if (words.length && words.some(w => domain.replace(/[^a-z0-9]/g, '').includes(w))) return true
+  }
+  return false
+}
+
+// ---------------------------------------------------------------- a home the person told Cuna about
+// "Found it somewhere else?": the person types an address, or an agent's name
+// and brokerage, and Cuna reaches the agent through the same lookup, the same
+// confirmation card, the same limits and the same sending path. No page of
+// the other site is fetched.
+//
+// The conversation tables (57-outside-messaging.sql) need a link for every
+// listing (listing_url is NOT NULL and must start with http). A typed-in home
+// may have none, so it gets a stand-in on Cuna's own domain: a signed code of
+// what was typed, never the words themselves. It is not a page and is never
+// shown as a link: emails and the inbox leave the link out for it
+// (isTypedUrl). It also serves as the conversation's key, so the same person
+// cannot write twice about the same home.
+const TYPED_PATH = '/found/'
+const typedText = (v) => basic(v, 120).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+export function cleanTyped(typed) {
+  if (!typed || typeof typed !== 'object') return null
+  const t = { address: basic(typed.address, 80), agent: basic(typed.agent, 80), brokerage: basic(typed.brokerage, 120) }
+  return t.address || t.agent ? t : null
+}
+export function typedHomeUrl(typed, env = process.env) {
+  const t = cleanTyped(typed)
+  const code = t ? sign(['found', typedText(t.address), typedText(t.address ? '' : t.agent), typedText(t.address ? '' : t.brokerage)], env, 24) : ''
+  return code ? `https://${CUNA_DOMAINS[0]}${TYPED_PATH}${code}` : ''
+}
+export function isTypedUrl(url) {
+  try {
+    const u = new URL(String(url || ''))
+    return isCunaHost(u.hostname.toLowerCase().replace(/^www\./, '')) && u.pathname.startsWith(TYPED_PATH)
+  } catch { return false }
+}
+export const TYPED_SITE = 'another site'
 
 // ---------------------------------------------------------------- the card token and the proof
 // A web link card carries `msg`, added by the server when the card is made
@@ -344,7 +405,10 @@ export function verifyContact({ claim, citations, results, cardUrl }) {
 export const CARD_DAYS = 7
 function cardParts(card, until) {
   const c = cleanCard(card)
-  return c ? ['webcard', JSON.stringify([urlKey(c.url), c.source, c.price, c.beds, c.area, c.kind, until])] : null
+  if (!c) return null
+  // A card for a home the person told Cuna about also covers what they typed.
+  if (c.typed) return ['foundcard', JSON.stringify([urlKey(c.url), c.price, c.beds, c.area, c.kind, until, c.typed.address, c.typed.agent, c.typed.brokerage])]
+  return ['webcard', JSON.stringify([urlKey(c.url), c.source, c.price, c.beds, c.area, c.kind, until])]
 }
 export function cardToken(card, env = process.env, now = Date.now()) {
   const until = Math.floor(now / 86400000) + CARD_DAYS
@@ -438,6 +502,7 @@ const httpUrl = (v) => (hostOf(v) ? String(v).trim().slice(0, 600) : '')
 // in one conversation, so they thread.
 export function outsideSubject(listing) {
   const beds = headerText(listing?.beds, 30) || 'Home'
+  if (isTypedUrl(listing?.url) && !headerText(listing?.area, 60)) return 'New lead from Cuna: a question about your listing'
   const where = headerText(listing?.area, 60) || `your listing on ${headerText(listing?.site, 60) || 'the web'}`
   return `New lead from Cuna: ${beds} at ${where}`
 }
@@ -454,11 +519,16 @@ export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl 
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
   const subject = outsideSubject(listing)
   const site = headerText(listing?.site, 60) || 'the web'
-  const url = httpUrl(listing?.url)
+  // A home the renter told Cuna about has no page to link to.
+  const typed = isTypedUrl(listing?.url)
+  const url = typed ? '' : httpUrl(listing?.url)
   const about = [headerText(listing?.beds, 30), headerText(listing?.area, 60)].filter(Boolean).join(' · ')
   const replyLine = `${REPLY_LINE}${first ? ' ' + first : ''}.`
   const replyNote = 'Your reply reaches them through Cuna. Attachments are not passed on.'
-  const because = `You are getting this email because a renter asked Cuna to pass on a question about your listing on ${site}. Cuna is an AI home-finder for New York City.`
+  const because = typed
+    ? 'You are getting this email because a renter asked Cuna to pass on a question about a home you advertise. Cuna is an AI home-finder for New York City.'
+    : `You are getting this email because a renter asked Cuna to pass on a question about your listing on ${site}. Cuna is an AI home-finder for New York City.`
+  const listedOn = typed ? 'The renter found this home on another site.' : `Listed on ${site}`
 
   const htmlMessages = list.map(m => `
       <div style="border-left:3px solid #E0D4C4;padding-left:12px;margin:0 0 12px">
@@ -474,7 +544,7 @@ export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl 
       ${htmlMessages}
       <div style="border:1px solid #E0D4C4;border-radius:10px;padding:14px 16px;margin:6px 0 16px">
         <p style="font-size:15px;font-weight:bold;margin:0">${esc(about || 'Your listing')}</p>
-        <p style="margin:6px 0 0;font-size:14px">${url ? `<a href="${esc(url)}" style="color:#C4714A">View the listing on ${esc(site)}</a>` : `Listed on ${esc(site)}`}</p>
+        <p style="margin:6px 0 0;font-size:14px">${url ? `<a href="${esc(url)}" style="color:#C4714A">View the listing on ${esc(site)}</a>` : esc(listedOn)}</p>
       </div>
       <p style="margin:0 0 6px;font-weight:bold">${esc(replyLine)}</p>
       <p style="margin:0 0 6px;color:#6B5E57;font-size:13px">${esc(replyNote)}</p>
@@ -489,7 +559,7 @@ export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl 
   const text = [
     'New lead from Cuna', '', WHY_LINE, `${who} wrote:`, '',
     ...list.flatMap(m => [`${messageTime(m.created_at)}  ${m.body}`, '']),
-    about || 'Your listing', url ? `View the listing on ${site}: ${url}` : `Listed on ${site}`, '',
+    about || 'Your listing', url ? `View the listing on ${site}: ${url}` : listedOn, '',
     replyLine, replyNote, '',
     because, `${STOP_LABEL}: ${stopUrl}`, `${INVITE_LINE} ${INVITE_URL}`, COMPANY_FOOTER,
   ].join('\n').replace(/\n{3,}/g, '\n\n')
@@ -503,10 +573,14 @@ export function renderOutsideReplyEmail({ agentName, messages, listing, threadUr
   const who = plainName(agentName) || 'The agent'
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
   const beds = headerText(listing?.beds, 30) || 'Home'
-  const site = headerText(listing?.site, 60) || 'the web'
-  const where = headerText(listing?.area, 60) || `a listing on ${site}`
-  const subject = `${who} replied about ${beds} at ${where}`
-  const intro = `${who} answered your message about ${beds === 'Home' ? 'a home' : beds} at ${where}, found on ${site}.`
+  const typed = isTypedUrl(listing?.url)
+  const site = typed ? TYPED_SITE : headerText(listing?.site, 60) || 'the web'
+  const area = headerText(listing?.area, 60)
+  const where = area || `a listing on ${site}`
+  const subject = typed && !area ? `${who} replied to your message` : `${who} replied about ${beds} at ${where}`
+  const intro = typed && !area
+    ? `${who} answered your message about a home you found on another site.`
+    : `${who} answered your message about ${beds === 'Home' ? 'a home' : beds} at ${where}, found on ${site}.`
   const replyLine = 'Reply to this email, or answer on Cuna.'
   const replyNote = 'Your reply by email is added to the conversation on Cuna. Attachments are not passed on.'
   const safety = 'This agent is not on Cuna and Cuna has not checked who they are. Never send money or personal financial information before you have confirmed who you are dealing with. Cuna never processes payments.'
@@ -570,9 +644,14 @@ export const outsideNo = (reason, extra = {}) => ({ ok: false, reason, message: 
 export function cleanCard(card) {
   const url = httpUrl(card?.url)
   if (!url || !urlKey(url)) return null
+  const typed = cleanTyped(card?.typed)
+  // A stand-in link is good only with what was typed, and the other way round
+  // a typed-in home may carry a real link (a search result's).
+  if (isTypedUrl(url) && !typed) return null
   return {
-    url, source: siteName(url) || hostOf(url),
+    url, source: isTypedUrl(url) ? TYPED_SITE : siteName(url) || hostOf(url),
     price: basic(card?.price, 40), beds: basic(card?.beds, 30), area: basic(card?.area, 60),
     kind: card?.kind === 'sale' ? 'sale' : 'rent', msg: String(card?.msg || '').slice(0, 64),
+    ...(typed ? { typed } : {}),
   }
 }

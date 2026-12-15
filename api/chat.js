@@ -14,12 +14,14 @@
 // content, the fair-housing scan. Production refuses to run without the
 // service-role key, so the limits can never be skipped.
 //
-// POST /api/chat  { action: 'agent_contact', card }
+// POST /api/chat  { action: 'agent_contact', card, intent? }
 //   The one other thing this route does (it lives here because Vercel Hobby
 //   allows 12 functions): the renter tapped "Message agent" on a web link
 //   card, and Cuna looks for that agent's published email address
 //   (api/_chat-contact.js). Answers with plain JSON, sends nothing, and is
 //   off unless OUTSIDE_MESSAGING_ENABLED and everything it needs are set.
+//   intent 'availability' ("Ask if it's still available") only adds the
+//   question the confirmation card opens with; the path is the same.
 import Anthropic from '@anthropic-ai/sdk'
 import { chatEnabled, UNAVAILABLE_MESSAGE, allowance, capFor, usageView } from './_ai-config.js'
 import { getStore, identify, userClient, newRequestId } from './_ai-store.js'
@@ -64,7 +66,7 @@ export default async function handler(req, res) {
     try {
       const actor = await identify(req, env)
       const ctx = { env, client, store, outside: makeOutsideStore(env), actor, role: await roleOf(actor, env), requestId: newRequestId() }
-      return res.status(200).json(await findAgentContact(ctx, req.body.card))
+      return res.status(200).json(await findAgentContact(ctx, req.body.card, { intent: req.body.intent === 'availability' ? 'availability' : '' }))
     } catch (err) {
       console.error('Agent contact failed:', err?.code || err?.name || 'error', String(err?.message || '').slice(0, 160))
       return res.status(200).json(outsideNo('error'))

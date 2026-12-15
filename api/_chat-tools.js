@@ -19,8 +19,12 @@ import { listingFacts } from './_ai-listing-qa.js'
 import { HELP_TEXT } from './_ai-help.js'
 import { fillNotes } from './_ai-fill.js'
 import { draft } from './_ai-draft.js'
-import { webCards } from './_chat-check.js'
-import { cardToken, outsideOn } from './_outside.js'
+import { webCards, WEB_AVAILABILITY, urlKey, siteName, bedCounts, addressStands, evidenceTokens, pageEvidence } from './_chat-check.js'
+import { pageKind, hasStreetAddress, knownListingSite } from './_chat-pages.js'
+import { readIntent } from './_chat-intent.js'
+import { cardToken, outsideOn, typedHomeUrl, isTypedUrl, nameTokens, TYPED_SITE } from './_outside.js'
+import { scanAssistantOutput } from '../src/lib/fairHousing.js'
+import { STREETEASY_LABEL } from '../src/lib/chatNotes.js'
 import { nearbyFor, SCHOOL_LIST_SCHOOL_YEAR } from '../src/lib/neighborhoodNearby.js'
 import { checkupItems } from '../src/lib/listingCheckup.js'
 import { CONTACT } from '../src/lib/helpContent.js'
@@ -101,7 +105,7 @@ const PROPOSE_ACTION = {
 
 const SHOW_WEB_LISTINGS = {
   name: 'show_web_listings',
-  description: 'Show homes you found with web_search as link cards. Call it after searching, with only homes that appeared in the search results of this message. Give each home\'s basics exactly as the source states them. A card whose url is not one of this message\'s search results is dropped. Do not describe these homes in your reply beyond a sentence: the cards carry the price, size, area and the link.',
+  description: 'Show homes you found with web_search as link cards. Call it after searching, with only homes that appeared in the search results of this message. One card is ONE home and links to that home\'s own page: never a search page, a page of results or a neighborhood page. Cuna checks every card against the page it links to and drops it unless the price (and the bedrooms and street address, when you give them) stand in that search result\'s title or in a passage you cited from that same page. So first write one plain line per home with its address, price, bedrooms and any date, exactly as its page gives them (the person does not see those lines), then call this. When the same home is on a listing portal and on the brokerage\'s own site, use the brokerage\'s page. If all you have for a site is a page of many homes, put it under `browse`: it is shown as a "Browse ... on [site]" link with no price or address. Do not describe these homes in your reply beyond a sentence: the cards carry the details and the link.',
   input_schema: {
     type: 'object',
     properties: {
@@ -110,18 +114,53 @@ const SHOW_WEB_LISTINGS = {
         items: {
           type: 'object',
           properties: {
-            url: { type: 'string', description: 'The search result\'s URL, copied exactly.' },
-            price: { type: 'string', description: 'As the source states it, for example "$3,900/mo".' },
-            beds: { type: 'string', description: 'As the source states it, for example "2 bed, 1 bath".' },
-            area: { type: 'string', description: 'Neighborhood or area as the source states it.' },
+            url: { type: 'string', description: 'The search result\'s URL for this one home, copied exactly.' },
+            price: { type: 'string', description: 'As that page states it, for example "$3,900/mo".' },
+            beds: { type: 'string', description: 'As that page states it, for example "2 bed, 1 bath".' },
+            address: { type: 'string', description: 'The street address as that page states it, for example "53 Park Pl #4E". Leave out if the page gives none.' },
+            area: { type: 'string', description: 'Neighborhood or area as that page states it.' },
             kind: { type: 'string', enum: ['rent', 'sale'] },
+            listed: { type: 'string', description: 'The date that page says it was listed or last updated, as it states it: "Listed December 3, 2026", "Updated 2 days ago". Leave out if the page gives none. Never guess.' },
+            available: { type: 'string', description: 'When that page says the home is available, as it states it: "January 1, 2027", "now". Leave out if the page gives none.' },
           },
           required: ['url', 'price'],
           additionalProperties: false,
         },
       },
+      browse: {
+        type: 'array',
+        description: 'Pages of many homes (a search or category page from this message\'s search results), at most one per site. Shown as a plain "Browse ..." link.',
+        items: {
+          type: 'object',
+          properties: {
+            url: { type: 'string', description: 'The search result\'s URL, copied exactly.' },
+            beds: { type: 'integer', description: 'The bedroom count the person asked for; 0 for a studio. Leave out if they gave none.' },
+            area: { type: 'string', description: 'The borough or neighborhood the person asked for, in their words.' },
+            kind: { type: 'string', enum: ['rent', 'sale'] },
+          },
+          required: ['url'],
+          additionalProperties: false,
+        },
+      },
     },
     required: ['listings'],
+    additionalProperties: false,
+  },
+}
+
+const FOUND_ELSEWHERE = {
+  name: 'found_elsewhere',
+  description: 'The person found a home on another site and wants Cuna to reach its agent. Call this with what the person TYPED in this chat: the home\'s street address, or the agent\'s full name and brokerage (both are best). Copy their words exactly; anything they did not type is refused. It shows a card with a "Find the agent" button. Cuna looks for the agent\'s published work email only when the person taps it, then shows them the agent and the exact message; nothing is sent until they tap Send. Never fetch or open the other site\'s page, and never state an email address yourself. If they gave neither an address nor an agent with a brokerage, ask for the address first.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      address: { type: 'string', description: 'The street address exactly as the person typed it, with the unit if they gave one: "350 W 42nd St Apt 12B".' },
+      agent_name: { type: 'string', description: 'The agent\'s full name exactly as the person typed it.' },
+      brokerage: { type: 'string', description: 'The brokerage exactly as the person typed it.' },
+      beds: { type: 'string', description: 'Only if the person said it: "2 bed".' },
+      kind: { type: 'string', enum: ['rent', 'sale'] },
+      url: { type: 'string', description: 'Optional. A link the person pasted for this home, or a search result of this message that is this home\'s own page. Copied exactly.' },
+    },
     additionalProperties: false,
   },
 }
@@ -158,10 +197,13 @@ const LISTING_CHECKUP = {
 
 // The tool list for one kind of person. It is the same on every request of
 // that kind, in the same order, so the prompt cache holds.
-export function toolsFor({ role, webSearch }) {
+// `outside` (messaging agents on other sites is fully switched on, and the
+// person is not a poster) adds found_elsewhere.
+export function toolsFor({ role, webSearch, outside = false }) {
   const tools = role === 'poster'
     ? [POSTING_HELP, FILL_FROM_NOTES, DRAFT_DESCRIPTION, LISTING_CHECKUP, NEIGHBORHOOD_FACTS, SEARCH_LISTINGS]
     : [SEARCH_LISTINGS, NEIGHBORHOOD_FACTS, SET_SEARCH, PROPOSE_ACTION]
+  if (outside && role !== 'poster') tools.push(FOUND_ELSEWHERE)
   if (webSearch) {
     tools.push(SHOW_WEB_LISTINGS)
     // Anthropic's server tool. Search results only: no page is ever fetched.
@@ -180,6 +222,7 @@ export const STATUS_LINES = {
   set_search: 'Setting up your search',
   propose_action: 'Preparing a confirmation',
   show_web_listings: 'Checking the links',
+  found_elsewhere: 'Getting ready to reach the agent',
   web_search: 'Searching the web',
   posting_help: 'Reading the posting rules',
   fill_from_notes: 'Reading your notes',
@@ -243,8 +286,26 @@ function criteriaWords(c) {
 }
 
 // ---------------------------------------------------------------- renters
+// What this message's tools found, kept for the "Search this on StreetEasy"
+// card (lastResortCard). ctx.turn is set fresh for every message by runChat.
+function turnOf(ctx) {
+  if (!ctx.turn) ctx.turn = { asked: false, cuna: 0, web: 0, criteria: null }
+  return ctx.turn
+}
+function noteCriteria(ctx, c) {
+  const f = c.filters
+  const num = (v) => (v === undefined || v === null || v === '' ? null : Number(v))
+  turnOf(ctx).criteria = {
+    kind: f.listing_type || null, beds_min: num(f.beds_min), price_min: num(f.price_min), price_max: num(f.price_max),
+    areas: c.matched.map(m => m.name).slice(0, 6), other_areas: c.unmatched.slice(0, 3),
+  }
+}
+
 async function searchListings(ctx, input) {
   const c = await readCriteria(ctx, input)
+  const turn = turnOf(ctx)
+  turn.asked = true
+  noteCriteria(ctx, c)
   const db = ctx.db || publicClient(ctx.env)
   const { data, error } = await db.from('listings').select(LISTING_COLUMNS).eq('status', 'active').order('created_at', { ascending: false }).limit(300)
   if (error) return { text: 'The listings could not be read just now. Tell the person to try again in a moment.', cards: [] }
@@ -264,6 +325,7 @@ async function searchListings(ctx, input) {
   }
   const limit = Math.min(6, Math.max(1, Math.round(Number(input.limit)) || 4))
   const shown = fit.slice(0, limit)
+  turn.cuna += shown.length
   const lines = shown.map((l, i) => listingLine('L' + (i + 1), l) + ` | id ${l.id}`)
   return {
     text: `Searched Cuna for: ${criteriaWords(c)}.\n${fit.length} active listing${fit.length === 1 ? '' : 's'} match${fit.length === 1 ? 'es' : ''}; ${shown.length} ${shown.length === 1 ? 'is' : 'are'} shown to the person as cards, newest first:\n${lines.join('\n')}\n${notes.join(' ')}\nSource: Cuna listings, read just now.`,
@@ -374,25 +436,122 @@ async function proposeAction(ctx, input) {
 }
 
 function showWebListings(ctx, input) {
-  const { cards, dropped } = webCards(input.listings, ctx.webResults)
+  const turn = turnOf(ctx)
+  turn.asked = true
+  const { cards, browse, dropped, reasons } = webCards(input.listings, ctx.webResults, { browse: input.browse, personText: ctx.personText || ctx.lastUserText || '' })
+  turn.web += cards.length
   // With messaging to outside agents on, each card carries a signature over
   // its own link and labels. "Message agent" works only for a card that has
   // it, so the lookup cannot be pointed at a link Cuna's search did not
   // return, and the labels cannot be swapped for other words.
   const outside = ctx.role !== 'poster' && outsideOn(ctx.env)
   if (outside) for (const c of cards) c.msg = cardToken(c, ctx.env)
+  const out = []
+  if (cards.length) out.push({ type: 'web', items: cards, note: WEB_AVAILABILITY })
+  if (browse.length) out.push({ type: 'web_browse', items: browse })
+  // Why cards were left out, as counts only: never their details.
+  const why = []
+  if (reasons.list) why.push(`${reasons.list} linked to a page of many homes or a page Cuna could not tell was one home`)
+  if (reasons.unchecked) why.push(`${reasons.unchecked} had a price, bedrooms or address that is not in that page's own title or a passage cited from it`)
+  if (reasons.link) why.push(`${reasons.link} had a link that is not in this message's search results, no price, or repeated another card`)
+  if (reasons.wording) why.push(`${reasons.wording} used wording that is not allowed`)
+  const left = dropped ? `${dropped} ${dropped === 1 ? 'was' : 'were'} not shown (${why.join('; ')}). ` : ''
+  const browseText = browse.length ? `${browse.length} "Browse" link${browse.length === 1 ? ' is' : 's are'} shown for pages of many homes (${browse.map(b => b.source).join(', ')}), with no price or address. ` : ''
   if (cards.length === 0) {
-    return { text: `No card was shown: ${dropped} of ${dropped} had a link that is not in this message's search results, or no price. Do not describe those homes. Say plainly what you could and could not find.`, cards: [] }
+    return {
+      text: `No listing card was shown. ${left}${browseText}Do not describe those homes or state their prices. Say plainly what you could and could not find` +
+        (browse.length ? ', and that the Browse link opens the other site\'s own list.' : '.') +
+        ' Cuna also shows a "Search this on StreetEasy" button under your answer; do not write a link yourself.',
+      cards: out,
+    }
   }
   return {
-    text: `${cards.length} link card${cards.length === 1 ? ' is' : 's are'} shown, marked "Found on the web, not verified by Cuna.": ` +
-      cards.map(c => `${c.price}, ${[c.beds, c.area].filter(Boolean).join(', ')} on ${c.source}`).join(' | ') + '. ' +
-      (dropped ? `${dropped} other${dropped === 1 ? ' was' : 's were'} not shown (link not in the search results, or no price). Write as if only the ${cards.length} shown exist${cards.length === 1 ? 's' : ''}: do not mention the others or their prices. ` : '') +
+    text: `${cards.length} link card${cards.length === 1 ? ' is' : 's are'} shown, marked "Found on the web, not verified by Cuna." and "${WEB_AVAILABILITY}": ` +
+      cards.map(c => `${c.price}, ${[c.beds, c.address || c.area].filter(Boolean).join(', ')} on ${c.source} (${c.date_line})`).join(' | ') + '. ' +
+      (left ? left + `Write as if only the ${cards.length} shown exist${cards.length === 1 ? 's' : ''}: do not mention the others or their prices. ` : '') + browseText +
+      'Cuna cannot confirm any of these is still available; each card shows the date its page states, or "Date not shown". ' +
       (outside
-        ? 'Cuna cannot send a tour request for these. Each card has a "Message agent" button the person can tap themselves; you cannot send anything, and never state an agent\'s email address.'
+        ? 'Cuna cannot send a tour request for these. Each card has "Message agent" and "Ask if it\'s still available" buttons the person can tap themselves; you cannot send anything, and never state an agent\'s email address.'
         : 'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.'),
-    cards: [{ type: 'web', items: cards }],
+    cards: out,
     facts: cards.map(c => c.price).join(' '),
+  }
+}
+
+// "Found it somewhere else?": a card for a home the person told Cuna about.
+// Every word on it must be the person's own (the model cannot invent an
+// address or an agent), and the card is signed like a web link card, so the
+// same lookup, confirmation card, limits, do-not-contact list and sending
+// path apply. Nothing is looked up here and no page is fetched.
+const plain = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+function foundElsewhere(ctx, input) {
+  if (ctx.role === 'poster' || !outsideOn(ctx.env)) return { text: 'Reaching agents on other sites is not available. Say so.', cards: [] }
+  const said = ' ' + plain(ctx.personText || ctx.lastUserText) + ' '
+  const typedIn = (v) => { const n = plain(v); return n.length >= 3 && said.includes(' ' + n + ' ') }
+  const address = clean(String(input.address ?? '').replace(/[\u0000-\u001f<>]/g, ' '), 80)
+  const agent = clean(String(input.agent_name ?? '').replace(/[\u0000-\u001f<>]/g, ' '), 80)
+  const brokerage = clean(String(input.brokerage ?? '').replace(/[\u0000-\u001f<>]/g, ' '), 120)
+  for (const [label, v] of [['address', address], ['agent name', agent], ['brokerage', brokerage]]) {
+    if (v && !typedIn(v)) return { text: `No card was shown: the ${label} must be copied exactly from what the person typed in this chat. Ask them for it; do not fill it in yourself.`, cards: [] }
+  }
+  if (address && !hasStreetAddress(address)) return { text: 'No card was shown: that is not a street address. Ask for the street address with its number, or for the agent\'s name and brokerage.', cards: [] }
+  if (agent && nameTokens(agent).length < 2) return { text: 'No card was shown: the agent needs a first and last name. Ask for it, or for the home\'s street address.', cards: [] }
+  if (!address && !(agent && brokerage)) return { text: 'No card was shown: Cuna needs the home\'s street address, or the agent\'s full name and brokerage. Ask for one of those.', cards: [] }
+  if (!scanAssistantOutput([address, agent, brokerage].join(' . ')).ok) return { text: 'No card was shown: that wording cannot be used. Ask for the plain street address.', cards: [] }
+
+  // A link is used only when it is the person's own (to a listing site Cuna
+  // knows) or this message's search result for that very address.
+  let url = ''
+  const key = urlKey(input.url)
+  if (key) {
+    const page = ctx.webResults?.get(key)
+    const typedLinks = String(ctx.personText || ctx.lastUserText || '').match(/https?:\/\/[^\s<>"')]+/gi) || []
+    const pasted = typedLinks.find(l => urlKey(l.replace(/[.,;!?]+$/, '')) === key)
+    if (page && typeof page === 'object' && address && pageKind(page.url, page.title) === 'home') {
+      let path = ''
+      try { path = decodeURIComponent(new URL(page.url).pathname) } catch { path = '' }
+      if (addressStands(address, evidenceTokens(pageEvidence(page) + ' ' + path.replace(/[-_/+.]/g, ' ')))) url = page.url
+    } else if (pasted && knownListingSite(pasted) && siteName(pasted) !== 'hellocuna.com') {
+      url = pasted.replace(/[.,;!?]+$/, '').slice(0, 600)
+    }
+  }
+  const typed = { address, agent, brokerage }
+  if (!url) url = typedHomeUrl(typed, ctx.env)
+  if (!url) return { text: 'That could not be set up just now. Say so.', cards: [], error: true }
+  const asked = [...bedCounts(input.beds)]
+  const beds = asked.length && asked.every(n => bedCounts(ctx.personText || ctx.lastUserText).has(n)) ? clean(String(input.beds).replace(/[\u0000-\u001f<>]/g, ' '), 30) : ''
+  const standIn = isTypedUrl(url)
+  const item = {
+    url, source: standIn ? TYPED_SITE : siteName(url), price: '', beds, area: address.slice(0, 60).trim(),
+    kind: input.kind === 'sale' ? 'sale' : 'rent', typed,
+  }
+  item.msg = cardToken(item, ctx.env)
+  const what = address || `${agent} at ${brokerage}`
+  return {
+    text: `A card is shown for ${what} with a "Find the agent" button. Nothing has been looked up or sent. When the person taps it, Cuna looks for the agent's published work email, shows them who it found and the exact message, and sends only when they tap Send. Tell them to tap the button on the card. Do not state or guess an email address, and do not say anything was sent.`,
+    cards: [{ type: 'found_home', item, has_link: !standIn }],
+  }
+}
+
+// The last resort. When a message that asked for homes ended with fewer
+// than two single homes to show (Cuna's and the web's together), the app
+// offers "Search this on StreetEasy": a link the browser builds from these
+// few fields and opens in the person's own tab. Cuna fetches nothing from
+// StreetEasy, and no web address comes from the model.
+export function lastResortCard(ctx) {
+  const turn = ctx.turn
+  if (!turn?.asked || ctx.role === 'poster' || turn.cuna + turn.web >= 2) return null
+  const read = readIntent(ctx.lastUserText || '').criteria
+  const c = turn.criteria || {}
+  return {
+    type: 'streeteasy', label: STREETEASY_LABEL,
+    criteria: {
+      kind: c.kind || read.listing_type || null,
+      beds_min: c.beds_min ?? read.beds_min ?? null,
+      price_min: c.price_min ?? read.price_min ?? null,
+      price_max: c.price_max ?? read.price_max ?? null,
+      areas: c.areas || [], other_areas: c.other_areas || [],
+    },
   }
 }
 
@@ -449,7 +608,7 @@ async function listingCheckup(ctx, input) {
 
 const RUN = {
   search_cuna_listings: searchListings, neighborhood_facts: neighborhoodFacts, set_search: setSearch, propose_action: proposeAction,
-  show_web_listings: showWebListings,
+  show_web_listings: showWebListings, found_elsewhere: foundElsewhere,
   posting_help: async () => ({ text: HELP_TEXT + `\n\nAnswer only from the text above. If it does not hold the answer, say so and give ${CONTACT}.`, cards: [] }),
   fill_from_notes: fillFromNotes, draft_description: draftDescription, listing_checkup: listingCheckup,
 }
@@ -457,7 +616,7 @@ const RUN = {
 // Runs one tool call. Never throws: a failure is something the model is told.
 export async function runTool(ctx, name, input) {
   const fn = RUN[name]
-  const allowed = toolsFor({ role: ctx.role, webSearch: ctx.webSearch }).some(t => t.name === name)
+  const allowed = toolsFor({ role: ctx.role, webSearch: ctx.webSearch, outside: ctx.role !== 'poster' && outsideOn(ctx.env) }).some(t => t.name === name)
   if (!fn || !allowed) return { text: 'That tool is not available here.', cards: [], error: true }
   try {
     const r = await fn(ctx, input && typeof input === 'object' ? input : {})
@@ -492,7 +651,10 @@ export function contextNote(cards) {
   for (const c of cards) {
     if (c.type === 'listings') out.push('Cuna listing cards shown: ' + c.items.map((l, i) => `(${i + 1}) ${l.address}, ${l.neighborhood || 'no neighborhood'}, ${money(l.price)}${l.listing_type === 'sale' ? '' : '/mo'}, ${l.bedrooms} bed, id ${l.id}`).join(' | '))
     else if (c.type === 'neighborhoods') out.push('Neighborhood cards shown: ' + c.items.map(n => `${n.name} (${n.figures.map(f => f.label + ' ' + f.value).join('; ') || 'no price figure'})`).join(' | '))
-    else if (c.type === 'web') out.push('Web link cards shown (not Cuna listings; cannot be saved or toured): ' + c.items.map(w => `${w.price} ${w.beds} ${w.area} on ${w.source}`).join(' | '))
+    else if (c.type === 'web') out.push('Web link cards shown (not Cuna listings; cannot be saved or toured; Cuna cannot confirm they are still available): ' + c.items.map(w => `${w.price} ${w.beds} ${w.address || w.area} on ${w.source} (${w.date_line || 'Date not shown'})`).join(' | '))
+    else if (c.type === 'web_browse') out.push('Browse links shown to pages of many homes on: ' + c.items.map(b => b.source).join(', ') + '.')
+    else if (c.type === 'found_home') out.push(`A "Find the agent" card was shown for a home the person found elsewhere (${c.item.typed.address || c.item.typed.agent}). Nothing is looked up or sent unless they tap it and then tap Send.`)
+    else if (c.type === 'streeteasy') out.push('A "Search this on StreetEasy" button was shown (a link only; Cuna reads nothing from StreetEasy).')
     else if (c.type === 'search') out.push('A search card was offered (applied only if they tapped it).')
     else if (c.type === 'action') out.push(`A confirmation card was offered: ${c.action}${c.listing ? ' for ' + c.listing.address + ', id ' + c.listing.id : ''} (done only if they tapped Confirm).`)
     else if (c.type === 'fill') out.push('A fill-from-notes card was shown with the form values found.')
