@@ -33,6 +33,78 @@ pushing.
 - Email is in test mode: INQUIRY_TEST_RECIPIENT redirects all mail to the owner
   until a real sending domain is verified with Resend.
 
+## Design system
+One look, built from a few shared files. Read them before adding a style.
+
+- Tokens: src/styles/tokens.css names every colour, type size, space,
+  radius, shadow, layer and motion value. New CSS uses tokens only: no hex,
+  no rgb(), no hand-written sizes where a token exists. White words on a
+  solid fill use --color-primary-solid; small text uses --text-muted.
+- Shared components: src/components/ui/ (Button, IconButton, Field, Toggle,
+  Segmented, Sheet, ConfirmDialog, Menu, Badge, Chip, Card, Celebration,
+  EmptyState, the skeletons). Import from '../components/ui'. Their styles
+  are in src/styles/components.css. Use them before writing a new button,
+  dialog, menu or badge. A sort or status menu uses Menu's `checked` items;
+  a badge on a photo uses `<Badge onPhoto>`; a send button uses
+  `<IconButton primary>`.
+- The shell: src/components/shell/ (AppShell, TabBar on phones, SideNav on
+  a desktop, PageHeader, PublicHeader) with src/styles/shell.css. Every
+  destination, label and "which bar shows where" rule is in src/lib/nav.js
+  (pure, tested). A page never draws its own bottom bar or second logo
+  header; it uses PageHeader.
+- One CSS file per page group in src/styles/pages/, each with its own
+  prefix, imported by the pages and components that use it:
+  browse.css (br-, fs-, ss-: Browse, Saved, Alerts, filters),
+  listing.css (ld-: the listing page and its panels), contact.css (ct-:
+  Request a tour, Ask a question, Report), post.css (pl-, vc-: post and
+  edit a listing), poster.css (pd-: dashboard, leads, team, demand, bulk),
+  account.css (au-, ac-, ap-: sign-in pages, Profile, application),
+  public.css (pp-: Help, legal, neighborhoods, market, agent and building
+  pages), admin.css (ad-). Also: src/styles/chat.css (ck-),
+  src/messaging.css (ms-), src/listings.css (ls-, the listing card),
+  src/styles/landing.css (lp-), onboarding.css (ob-), pwa.css (pw-),
+  what-cuna-does.css and example-prompts.css (xp-). src/index.css holds only
+  the reset and base rules and imports tokens, components, shell, chat and
+  landing; every other file is imported by its component. Don't add a
+  second file for a group, and don't put page styles in index.css.
+- Copy: plain English, friendly, no em dashes. The assistant is "Cuna", the
+  entry point is "Ask Cuna", the line is "your AI home-finder". Never call
+  Cuna a broker or an agent.
+- Tests: `npm run test:design`.
+
+## ListingCard is the only listing card
+Every list of homes (feed, Saved, Ask Cuna, building, agent, neighborhood,
+quiz results, similar homes) draws src/components/listing/ListingCard.jsx.
+Do not write another inline card. PosterDashboard's management row is not a
+browsing card and stays its own thing.
+
+- The card only shows things. It writes nothing and fetches nothing. The page
+  passes handlers: `onToggleSave` (the page calls setLiked in swipes.js),
+  `onHide` (setHidden), `onRequestTour` (the page opens its ONE RequestTour
+  modal). "Message" is the shared MessageButton. In the chat, Save and Tour
+  handlers still go through the confirmation card.
+- It is declared at module scope and memoised. Pass stable handlers
+  (useCallback), or every card re-renders and loses its photo position.
+- Price is always `priceText()` (a sale never says /mo). The net effective
+  line shows for rentals only.
+- Chips are decided in src/lib/listingChips.js (pure, tested): New, Open
+  house, Price drop, No broker fee, Verified, pets, days on Cuna. Facts about
+  the home only, never about people. Verified comes only from
+  listings_verified(), passed in as `extras.verified`.
+- Extras (next open house, subway lines, verified) are loaded once per page
+  of rows by src/lib/listingExtras.js (`useListingExtras(listings)`), using
+  queries that already exist. A price drop shows only when the row already
+  carries `last_price_change`; cards have no price history without new SQL.
+- Photos: src/components/listing/PhotoCarousel.jsx. Use `mode="static"`
+  inside a row that scrolls sideways (the chat), so two swipes do not fight.
+- Styles are the ls- classes in src/listings.css, tokens only.
+- Filters: `activeFilterChips()`, `clearFiltersPatch()`, `sortOptions()` and
+  `SORTS` are pure and live in src/lib/searchFilters.js; src/lib/search.js
+  re-exports them, so keep importing from '../lib/search'. A chip's `patch`
+  goes straight into the feed's applyCriteria(). `countListings()` takes the
+  feed's frozen `hiddenIds` as `exclude`.
+- Tests: `npm run test:listings`.
+
 ## Tour requests and renter privacy
 The whole tour-request path is ONE component: src/components/RequestTour.jsx.
 All three "Request a tour" buttons (Feed.jsx, SwipeHistory.jsx,
@@ -136,6 +208,27 @@ page that filters down to fewer than 10 rows does not end the feed early.
   re-entry, confirmation prompt, permission error), stop and ask Joseph. Do not
   find another route to the same result.
 
+## Flags
+Every feature below ships with its Production flag OFF; Joseph turns them
+on. A server flag and its browser twin are set together. VITE_ flags are
+read at build time, so changing one needs a redeploy.
+
+| Feature | Server | Browser |
+|---|---|---|
+| AI features | AI_ENABLED (AI_FEATURES allowlist) | VITE_AI_ENABLED (VITE_AI_FEATURES) |
+| Ask Cuna chat | AI_CHAT_ENABLED | VITE_CHAT_ENABLED |
+| Web search in the chat | AI_WEB_SEARCH_ENABLED | VITE_AI_WEB_SEARCH_ENABLED (only shows the "Look beyond Cuna" card on /what-cuna-does) |
+| Messaging | MESSAGING_ENABLED | VITE_MESSAGING_ENABLED |
+| Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |
+| Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox) | VITE_OUTSIDE_MESSAGING_ENABLED |
+| Phone verification | PHONE_VERIFY_ENABLED | VITE_PHONE_VERIFY_ENABLED |
+| Delete my account | none (the database function is the gate) | VITE_ACCOUNT_DELETE_ENABLED |
+| Availability check | LISTING_FRESHNESS_ENABLED | none |
+| Installable app | none | VITE_PWA_ENABLED (on unless set to false) |
+
+`WHAT_CUNA_DOES_READY` in src/lib/nav.js is a constant, not an env flag: it
+is true now that /what-cuna-does exists, and every link to that page reads it.
+
 ## Cuna's assistant (AI)
 Every model call (except the chat, below) happens in ONE server function,
 api/ai.js, through the shared pipeline in api/_ai.js: cache, daily usage allowance, model call, grounding
@@ -227,8 +320,14 @@ server-side only. Don't add a third model endpoint.
   No admin screen or function reads chat text; don't add one.
 - The chat UI is src/context/ChatContext.jsx (one shared conversation),
   src/components/chat/*, src/pages/AskCuna.jsx; styles are the ck- classes in
-  src/index.css. Wording: the assistant is "Cuna", the entry point is "Ask
+  src/styles/chat.css. Wording: the assistant is "Cuna", the entry point is "Ask
   Cuna". Never write "Cuna's assistant" in anything a person can read.
+- A listing card in the chat is the shared ListingCard (compact, photos
+  static), and its rows carry `photos` and `listed_at`.
+- The empty chat shows grouped example prompts
+  (src/components/chat/ExamplePrompts.jsx, the lists in
+  src/lib/examplePrompts.js). A chat about one listing, and a page that
+  passes its own `starters`, keep the short starter cards.
 - State of the build: docs/chat-build-progress.md.
 
 ## Messaging (behind MESSAGING_ENABLED / VITE_MESSAGING_ENABLED)
@@ -248,7 +347,7 @@ One conversation per renter per listing; only a renter can start one.
 - All client reads and writes go through src/lib/messaging.js. The UI is
   src/pages/Inbox.jsx, src/components/MessageButton.jsx and the ms- classes
   in src/messaging.css.
-- The bell and the bottom bar count unread conversations with
+- The bell, the tab bar and the sidebar count unread conversations with
   my_unread_conversations(). Messages do NOT go into `notifications`.
 - No admin screen or function shows message text. /admin → Messages shows
   reports with names, reason and counts only. Don't add one that reads text.
@@ -289,9 +388,254 @@ One conversation per renter per listing; only a renter can start one.
   not the person that address belongs to, the conversation is blocked or its
   listing is no longer active or in contract. Attachments are dropped and the
   thread gets ATTACHMENT_LINE.
-- Messaging agents of listings found on the web is a design only:
-  docs/messaging-web-listings.md. Not built.
+- Messaging agents of listings found on the web is the next section.
 - Tests: `npm run test:growth`.
+
+## Messaging agents of homes found on the web (behind OUTSIDE_MESSAGING_ENABLED / VITE_OUTSIDE_MESSAGING_ENABLED)
+A renter finds a home on another site through Ask Cuna, taps "Message
+agent" on the web link card, and Cuna emails the agent named there. That
+agent never signed up for Cuna, so every rule here is strict on purpose.
+Design and status: docs/messaging-web-listings.md.
+
+- Off unless outsideOn() (api/_outside.js): the flag AND messaging, replies
+  by email, RESEND_WEBHOOK_SECRET, the chat, web search and the service-role
+  key. Without replies by email it stays off. Don't loosen that.
+- No new route file (Vercel Hobby allows 12; a test counts them). The lookup
+  is POST /api/chat { action: 'agent_contact' }; sending, follow-ups and the
+  stop link are on /api/messages; replies, bounces and complaints come in at
+  /api/inbound-email.
+- Tables (57-outside-messaging.sql): outside_agents, outside_do_not_contact,
+  outside_conversations, outside_messages, outside_sends, outside_state.
+  Separate from stage 1 on purpose; don't merge them into conversations.
+  The browser has SELECT on its own outside_conversations and
+  outside_messages only. Everything else is service-role only.
+- Finding an address is api/_chat-contact.js: web search results only, never
+  a page fetch, never a listing portal (LISTING_PORTALS), never a pattern.
+  verifyContact() keeps an address only if it is verbatim in a cited passage
+  that names the agent as adjacent words (first and last name from two
+  different people do not count) and the address is theirs, not a
+  colleague's on the same page (addressBelongsTo()). A wrong "not found"
+  costs a renter one message; a wrong "found" emails a stranger. Don't
+  loosen it to raise the hit rate.
+  ai_usage logs feature 'agent_contact' with counts and cost only.
+- Nothing is sent until the renter taps Send on the confirmation card
+  (src/components/chat/AgentContact.jsx). The server sends only for a contact
+  it verified itself (the signed proof) on a card it made (the card token,
+  which covers the link AND the labels that end up in the subject line, and
+  runs out after 7 days). Site names (the listing's and the source page's)
+  are always worked out from the link on the server, never taken from a
+  request.
+- Limits live in the database: outside_begin_send() (one first message per
+  renter per agent per listing link, OUTSIDE_DAILY_CAP first messages
+  site-wide, 3 a week to one agent), outside_send_message() (no second
+  message until the agent replies), and in both: 5 emails to outside agents
+  per renter per New York day, first ones and later ones together.
+- Off means off: with outsideOn() false, queueOutsideNotification() queues
+  nothing for either side, and a renter's reply by email is not taken. An
+  agent's reply is still saved (never thrown away) and shows when the
+  feature is back on. The stop link, bounces and complaints keep working
+  with every flag off; api/inbound-email.js lets those two events through
+  even when replies by email are off.
+- A first email the provider REFUSED is undone (outside_abort_send: the
+  conversation goes, the agent's row never does). No answer from the
+  provider (a timeout) is not a refusal: everything is kept, the send is
+  marked failed/unconfirmed and the renter is told so. Don't turn that
+  back into "nothing was sent".
+- A bounce or complaint that cannot be recorded is THROWN in
+  api/inbound-email.js so the provider delivers it again. Never catch it
+  and answer 200.
+- Email is the only way a follow-up reaches an outside agent, so the browser
+  waits for outside_notify and the thread says when no email went out
+  (sendOutsideMessage() in src/lib/outside.js).
+- Do not contact is permanent: an address or a whole domain, stored as a
+  hash. The link in every email is answered in api/messages.js BEFORE any
+  flag is read, so it works with everything off. Never move that check.
+- A bounced address is never emailed again. The feature pauses itself above
+  4% bounces or 0.08% complaints over the last 100 sends (20 sends minimum),
+  or at 3 complaints. Only an admin clears the pause, in /admin
+  (admin_outside_resume). Don't add an automatic resume.
+- The email is renderOutsideLeadEmail() in api/_outside.js, built from the
+  saved message read back with the service role. The renter's address is
+  never in it; the agent's address is never shown in the inbox or in an
+  email to the renter. Every value goes through esc().
+- Nothing from another site is stored beyond the listing's link and short
+  labels (beds, area, site name). No description, no photo, no price.
+- Later emails reuse stage 1 batching through the compose/addressFor hooks
+  of queueNotification(). The agent sits in the "poster" seat as
+  'agent:<id>' (batchStore() in api/_outside-store.js).
+- Outside Production mail goes only to INQUIRY_TEST_RECIPIENT.
+  OUTSIDE_DRY_RUN_TO does the same in Production. Dry runs count toward no
+  limit and no rate.
+- /admin shows counts and the pause only (admin_outside_stats). No agent
+  name, no address, no message text. Don't add one that does.
+- Client code: src/lib/outside.js, src/components/chat/AgentContact.jsx
+  (in the footer of the chat's web link card, and nowhere else),
+  src/components/OutsideThread.jsx (opened by src/pages/Inbox.jsx for a row
+  with `outside: true`; the two kinds share one list, newest first) and
+  src/components/AdminOutside.jsx (/admin, "Outside agents" tab). With the
+  browser flag off none of them renders or asks the database for anything.
+  A web link card still never shows the Verified badge, Message or Request
+  a tour.
+- Policy text: section 5B of src/pages/Privacy.jsx and src/pages/Terms.jsx,
+  copied from docs/outside-messaging-policy.md. Keep the three in step.
+- Tests: `npm run test:outside`.
+
+## Phone verification and contact sharing (behind PHONE_VERIFY_ENABLED / VITE_PHONE_VERIFY_ENABLED)
+A phone number is optional and private. Email and password stay the login.
+
+- Tables (55-phone.sql): phone_numbers (owner-only SELECT; e164, country,
+  verified_at), phone_verification_events (service role only: a keyed hash of
+  the number, country, channel, result, estimated cost; never a number or a
+  code), conversation_contact_shares (the two people in the conversation).
+  profiles.phone is the old sign-up phone: kept as is, treated as unverified,
+  never rewritten.
+- One route, api/phone.js (set, send, check, remove), signed in only. The
+  decisions are in api/_phone.js, the SMS provider (Twilio Verify) behind the
+  adapter in api/_phone-provider.js, the counting in the database
+  (phone_begin_send, phone_check_gate, phone_finish_verify). Don't log a
+  number or a code anywhere.
+- Limits (env, defaults): PHONE_CODES_PER_NUMBER_HOUR 3,
+  PHONE_CODES_PER_ACCOUNT_DAY 5, PHONE_MAX_WRONG_ATTEMPTS 5,
+  PHONE_RESEND_WAIT_SECONDS 30, PHONE_MAX_ACCOUNTS_PER_NUMBER 2,
+  PHONE_DAILY_COST_CAP $5 (estimated; when reached people are told to try
+  again tomorrow and /admin → Phone flags it). A confirmed email is needed
+  before a code is sent.
+- NO badge, checkmark or label anywhere tells another person that someone's
+  phone is verified. Only the owner's Profile card and the admin counts say
+  it. The "Verified" badge on agents (licence check) is a different thing.
+- A number reaches another person in two ways only, both needing it
+  verified: "Share my contact info" in a conversation (share_contact();
+  that conversation only; cannot be unsent; the browser sends two ticks and
+  the database reads the values), and a tour request when show_phone is on
+  (tourPhone() in src/lib/phoneShare.js; otherwise left out and the form
+  says why). With the flag off, tour requests work as before.
+- POSTER_PHONE_REQUIRED / VITE_POSTER_PHONE_REQUIRED (off by default): a
+  verified phone before publishing a NEW listing. Checked in the browser
+  (PostListing, BulkUpload), not by a database trigger. Existing listings
+  are not touched.
+- Client: src/lib/phone.js (all reads and writes), src/lib/phoneShare.js
+  (pure rules), src/components/PhoneCard.jsx, AdminPhone.jsx, the share card
+  in src/pages/Inbox.jsx. Tests: `npm run test:phone`.
+- Sign-up does NOT ask for a phone (56-signup-no-phone.sql, applied
+  2026-12-13: profiles.phone may be empty and handle_new_user() no longer
+  requires one). With the phone flags off, Profile has a plain optional
+  "Phone" field (PhoneField in Profile.jsx, src/lib/optionalPhone.js) that
+  writes profiles.phone; with them on, the Phone card replaces it.
+
+## Installable app (PWA)
+Cuna can be installed from the browser. No flag: it is on in every
+production build. Kill switch: build with VITE_PWA_ENABLED=false and each
+visitor's service worker is unregistered and its caches deleted on their
+next visit.
+
+- public/sw.js is written by hand (no Workbox, no build step) and its header
+  comment is the rule list. It NEVER touches: anything that is not a GET,
+  another origin (Supabase, Mapbox, fonts), /api/*, or a request with an
+  Authorization header. Page navigations are network-first and the page is
+  never saved. Only hashed /assets/* files are cache-first. Don't add a rule
+  that saves a page, a listing or an API answer.
+- The offline fallback is the app shell /app.html, NOT /index.html (after the
+  build that is the pre-rendered landing page), then public/offline.html. The
+  shell is re-fetched after every navigation that reached the network.
+- Caches are named cuna-<kind>-<VERSION>. Bump VERSION in sw.js when the
+  caching rules change; activate deletes every other cuna- cache. When the
+  shell names new files (a deploy), the older deploy's saved files are dropped.
+- src/lib/pwa.js is the only place that registers the worker (production
+  builds only) or listens for beforeinstallprompt. The UI is
+  src/components/InstallPrompt.jsx (banner, iPhone guide, "New version
+  available. Refresh"; it also exports InstallButton) with the pw- classes in
+  src/styles/pwa.css. Cuna never reloads the page by itself. On phones the
+  card sits above the Ask Cuna button (and higher on the HIGH paths, the same
+  list as in AskCunaLauncher.jsx); keep the two lists in step.
+- Profile shows `<InstallButton />` after Sign out; it renders nothing when
+  Cuna is installed or cannot be installed. `<InstallPrompt />` is mounted
+  once, in src/main.jsx.
+- index.html uses viewport-fit=cover. Until the app shell has its own
+  safe-area padding, pwa.css pads <body> left and right for a sideways iPhone.
+- Icons and iPhone/iPad splash screens are committed files made by
+  `npm run pwa:assets` (scripts/pwa-assets.mjs, uses macOS `sips`; no new
+  dependency). The splash <link> tags in index.html come from
+  `node scripts/pwa-assets.mjs --tags`; keep the two in step.
+- vercel.json serves /sw.js with Cache-Control: no-cache. Never give sw.js a
+  long cache life, and never add a new file under api/ for this (12 routes).
+- Tests: `npm run test:pwa` (runs the real sw.js in a fake worker).
+
+## Welcome tour and tips (onboarding)
+A short welcome the first time a renter or poster signs in, then one-time
+tips that point at one thing on a page. No flag, no database: everything is
+in one localStorage key per browser (src/lib/onboarding.js), one entry per
+person.
+
+- Mounted once, in src/main.jsx: `<OnboardingHost />` inside AppShell, next
+  to AskCunaLauncher and InstallPrompt. Don't mount a second one.
+- The tour's screens are in src/lib/tourContent.js and follow the flags (no
+  chat screen with the chat off, no messaging words with messaging off).
+  The tips are the list in src/lib/tips.js: id, role, route, text.
+- A tip points at the element that carries `data-tip="<its id>"`. Each id
+  has exactly ONE anchor in src/, on the page for its route; a test greps
+  for it. No anchor on the page means the tip never shows, with no error,
+  so if you move or rename an anchored element, move the attribute with it.
+- Shared components pass the id through a small prop instead of the
+  attribute: `tip` on ui/Menu, ui/Segmented (the group, or one option) and
+  FormCard; `tipIds={{ heart, menu }}` on ListingCard, passed only to the
+  feed's first card. Where the anchors are: Feed.jsx (heart, "..." menu,
+  Rent / Buy, Save this search), SwipeHistory.jsx (Hidden tab), Profile.jsx
+  (the sharing section's heading), Inbox.jsx (the conversation menu, only
+  when it holds "Share my contact info"), FillFromNotes.jsx,
+  ListingCheckup.jsx, PosterDashboard.jsx (the Leads tab).
+- The tour and tips wait while any dialog, sheet or the chat panel is open
+  (OVERLAY_SELECTOR in src/lib/tipPlace.js, plus any window-sized fixed
+  layer). A new kind of overlay needs `role="dialog"` or `aria-modal`.
+- Profile has "Show tips again" (src/components/onboarding/ShowTipsAgain.jsx).
+- Onboarding copy never promises a reply from an agent, and never says
+  anything is emailed. A test bans those phrases.
+- Styles: the ob- classes in src/styles/onboarding.css.
+  Tests: `npm run test:onboarding`.
+
+## What can Cuna do (/what-cuna-does)
+A public page that lists everything Cuna helps with, for renters and for
+posters. The list is data: src/lib/capabilities.js (each card names the
+flags it needs, so the page never shows a feature that is off, and never
+says "AI" with the AI switch off). The page is src/pages/WhatCunaDoes.jsx.
+Linked from the sidebar and footers (nav.js), Help, Profile and under the
+chat's example prompts. When a feature is added or removed, update
+capabilities.js in the same change. Tests: `npm run test:capabilities`.
+The landing page and its looped example chat are src/pages/Landing.jsx,
+src/components/landing/* and src/lib/landingContent.js
+(`npm run test:landing`).
+
+## iPhone app
+The iOS project in ios/ is a thin wrapper around hellocuna.com (see
+ios/README.md and docs/app-store.md). It adds no web code path. Inside it
+the install banner is hidden (the `CunaApp` user agent).
+
+## Delete my account (behind VITE_ACCOUNT_DELETE_ENABLED)
+Profile -> "Delete my account" deletes the account for good. It is OFF
+until 58-delete-account.sql is applied; with the flag off the card is not
+rendered and Privacy and Terms keep the "by email" wording.
+
+- The switch is `ACCOUNT_DELETE_ON` in src/lib/deleteAccount.js. It gates
+  the card on Profile (always the LAST thing on the page, after Sign out)
+  and each "delete" sentence in src/pages/Privacy.jsx and Terms.jsx (`DEL`,
+  one small conditional per place; wording from
+  docs/delete-account-policy.md). Apply 58 before switching it on.
+- The database function is delete_my_account(text). It decides everything:
+  it refuses an admin, a wrong word, and any account that still has stored
+  files. The card's own `isAdmin` only decides what is shown.
+- The order in deleteAccount() is the point, don't reorder it: the word
+  check; ask the database first with the word CHECK (it must refuse with
+  the hint `confirm`, which proves 58 is there and this account may go);
+  cancel scheduled message emails; remove the person's own FILES through
+  the Storage API (SQL cannot remove a stored file, and afterwards nobody
+  is left who may); then delete_my_account('DELETE'); then sign out
+  locally. Files first, the account last.
+- A poster's listing that someone else saved, asked about, wrote about,
+  reported or that is flagged is kept without the poster (De-listed, no
+  name, description or photos). Other people's rows are never deleted.
+  A deleted person's messages stay for the other person as "Deleted user".
+- The lib takes the Supabase client as an argument and reads no
+  import.meta.env except the flag (guarded), so it runs under plain Node.
+- UI: src/components/DeleteAccountCard.jsx. Tests: `npm run test:account`.
 
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero

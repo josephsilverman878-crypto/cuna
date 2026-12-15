@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import './index.css'
@@ -44,7 +44,13 @@ import AuthCallback from './pages/AuthCallback'
 import ConfirmEmail from './pages/ConfirmEmail'
 import Application from './pages/Application'
 import Inbox from './pages/Inbox'
+import Alerts from './pages/Alerts'
 import { MESSAGING_ON } from './lib/messaging'
+import AppShell from './components/shell/AppShell'
+import OnboardingHost from './components/onboarding/OnboardingHost'
+import WhatCunaDoes from './pages/WhatCunaDoes'
+import { needsCompleteProfile } from './lib/nav'
+import InstallPrompt from './components/InstallPrompt'
 
 // True when this browser holds a Supabase sign-in (the auth token key).
 function hasStoredSession() {
@@ -64,6 +70,14 @@ function ProtectedRoute({ children, role }) {
   return children
 }
 
+// /feed is always the listing feed now. An old link to the chat inside the
+// feed (/feed?view=chat) goes to Ask Cuna's own page.
+function FeedRoute() {
+  const [params] = useSearchParams()
+  if (CHAT_ENABLED && params.get('view') === 'chat') return <Navigate to="/ask" replace />
+  return <Feed />
+}
+
 function AppRoutes() {
   const { user, profile, loading } = useAuth()
   const location = useLocation()
@@ -73,9 +87,10 @@ function AppRoutes() {
   if (loading && location.pathname === '/' && !hasStoredSession()) return <Landing />
   if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
 
-  const publicPaths = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/new-to-ny/classic', '/new-to-ny/results', '/help', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm']
-  const publicPrefixes = ['/listing/', '/agent/', '/building/', '/neighborhoods/']
-  if (user && !profile && !publicPaths.includes(location.pathname) && !publicPrefixes.some(p => location.pathname.startsWith(p))) {
+  // Signed in with no profile row yet: finish the profile first, on every
+  // page that is not public. The rule lives in src/lib/nav.js because the
+  // app shell needs the same answer (no navigation while this shows).
+  if (needsCompleteProfile({ user, profile, pathname: location.pathname })) {
     return <CompleteProfile />
   }
 
@@ -103,6 +118,7 @@ function AppRoutes() {
       <Route path="/agent/:id" element={<AgentPage />} />
       <Route path="/building/:bbl" element={<Building />} />
       <Route path="/help" element={<Help />} />
+      <Route path="/what-cuna-does" element={<WhatCunaDoes />} />
       <Route path="/market" element={<Market />} />
       <Route path="/neighborhoods" element={<Neighborhoods />} />
       <Route path="/neighborhoods/:slug" element={<Neighborhood />} />
@@ -113,7 +129,7 @@ function AppRoutes() {
       <Route path="/new-to-ny/results" element={<NewToNYResults />} />
 
       <Route path="/feed" element={
-        <ProtectedRoute role="renter"><Feed /></ProtectedRoute>
+        <ProtectedRoute role="renter"><FeedRoute /></ProtectedRoute>
       } />
       <Route path="/swipe" element={<Navigate to="/feed" replace />} />
       <Route path="/history" element={
@@ -125,6 +141,9 @@ function AppRoutes() {
       
       <Route path="/profile" element={
         <ProtectedRoute><Profile /></ProtectedRoute>
+      } />
+      <Route path="/alerts" element={
+        <ProtectedRoute><Alerts /></ProtectedRoute>
       } />
       <Route path="/admin" element={
         <ProtectedRoute><Admin /></ProtectedRoute>
@@ -165,21 +184,15 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <Toaster
-          position="top-center"
-          toastOptions={{
-            style: {
-              background: '#2C2420',
-              color: '#FDFBF8',
-              fontFamily: 'DM Sans, sans-serif',
-              borderRadius: '12px',
-              fontSize: '14px',
-            },
-          }}
-        />
+        {/* The look of a toast is the .toast class in src/styles/components.css. */}
+        <Toaster position="top-center" toastOptions={{ className: 'toast' }} />
         <ChatProvider>
-          <AppRoutes />
-          <AskCunaLauncher />
+          <AppShell>
+            <AppRoutes />
+            <AskCunaLauncher />
+            <OnboardingHost />
+            <InstallPrompt />
+          </AppShell>
         </ChatProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -1,8 +1,13 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import CheckEmail from '../components/CheckEmail'
+import AuthLayout, { DoorLink, FormAlert, PasswordField, TermsCheck, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
+import { Button, Field } from '../components/ui'
+
+const TERMS_MESSAGE = 'Please tick the box to agree to the Terms of Service and Privacy Policy.'
 
 export default function RegisterPro() {
   const navigate = useNavigate()
@@ -12,25 +17,33 @@ export default function RegisterPro() {
   // Set when the account needs its email confirmed before it can sign in.
   const [confirmEmail, setConfirmEmail] = useState('')
   const [form, setForm] = useState({
-    name: '', email: '', phone: '', password: '',
+    name: '', email: '', password: '',
     license_name: '', license_number: '', license_type: '', brokerage_name: '',
   })
+  const [errors, setErrors] = useState({})
+  const [problem, setProblem] = useState('')
 
   function update(field, value) {
     setForm(f => ({ ...f, [field]: value }))
+    if (errors[field]) setErrors(e => ({ ...e, [field]: undefined }))
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!form.license_name.trim() || !form.license_number.trim() || !form.license_type) {
-      toast.error('Licensed name, license number, and license type are required')
-      return
-    }
-    if (!accepted) { toast.error('Please accept the Terms of Service and Privacy Policy'); return }
+    const found = readFormErrors(e.currentTarget)
+    // Licensed name, license number and license type are required (spaces
+    // alone do not count).
+    if (!form.license_name.trim() && !found.license_name) found.license_name = 'Enter your name as it appears on your license.'
+    if (!form.license_number.trim() && !found.license_number) found.license_number = 'Enter your license number.'
+    if (!form.license_type && !found.license_type) found.license_type = 'Choose your license type.'
+    if (!accepted) found.accepted = TERMS_MESSAGE
+    setErrors(found)
+    setProblem('')
+    if (Object.keys(found).length) { focusFirstError(e.currentTarget, found); return }
     setLoading(true)
     try {
       const data = await signUp({
-        name: form.name, email: form.email, phone: form.phone, password: form.password,
+        name: form.name, email: form.email, password: form.password,
         role: 'poster',
         license_name: form.license_name.trim(),
         license_number: form.license_number.trim(),
@@ -39,10 +52,10 @@ export default function RegisterPro() {
         accepted_terms_at: new Date().toISOString(),
       })
       if (!data?.session) { setConfirmEmail(form.email); return }
-      toast('🕐 Account created! Your license details are under review — you can post listings once verified.', { duration: 6000 })
+      toast.success('Account created. We are reviewing your license details. You can post listings once you are verified.', { duration: 6000 })
       navigate('/')
     } catch (err) {
-      toast.error(err.message || 'Sign up failed')
+      setProblem(friendlyAuthError(err, 'We could not create your account. Please try again.'))
     } finally {
       setLoading(false)
     }
@@ -51,127 +64,76 @@ export default function RegisterPro() {
   if (confirmEmail) return <CheckEmail email={confirmEmail} onWrongAddress={() => setConfirmEmail('')} />
 
   return (
-    <div style={{
-      minHeight: '100dvh', display: 'flex', alignItems: 'center',
-      justifyContent: 'center', padding: '24px',
-      background: 'linear-gradient(160deg, #F5F0E8 0%, #EDE6D6 100%)',
-    }}>
-      <div style={{ width: '100%', maxWidth: '460px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: '36px', fontWeight: 600, color: 'var(--terracotta)' }}>
-            cuna
-          </Link>
-          <p style={{ marginTop: '8px', color: 'var(--warm-gray)', fontSize: '15px' }}>
-            Create your real estate professional account
+    <AuthLayout
+      wide
+      title="List your homes on Cuna"
+      promise="Create an agent or landlord account to post your listings."
+      footer={(
+        <>
+          <span>Already have an account? <Link to="/login" className="au-link">Sign in</Link></span>
+          <DoorLink to="/register" icon={Search} title="Looking for a home instead?" text="Create a renter account" />
+        </>
+      )}
+    >
+      <form onSubmit={handleSubmit} className="au-form" noValidate>
+        <FormAlert>{problem}</FormAlert>
+        <Field
+          label="Full name" name="name" type="text" required autoComplete="name" placeholder="Your full name"
+          data-missing="Enter your name."
+          value={form.name} onChange={e => update('name', e.target.value)} error={errors.name}
+        />
+        <Field
+          label="Work email" name="email" type="email" required autoComplete="email" placeholder="you@yourbrokerage.com"
+          data-missing="Enter your work email address."
+          value={form.email} onChange={e => update('email', e.target.value)} error={errors.email}
+        />
+        <PasswordField
+          name="password" required minLength={8} autoComplete="new-password" hint="At least 8 characters."
+          data-missing="Choose a password."
+          value={form.password} onChange={e => update('password', e.target.value)} error={errors.password}
+        />
+
+        <div className="au-section">
+          <h2 className="au-section-title">License details</h2>
+          <p className="au-small">
+            To post, you must be registered with the New York Department of State, Division of
+            Licensing Services. You can post once we have reviewed these details. Cuna may ask
+            for official documents.
           </p>
-        </div>
-
-        <div className="card" style={{ padding: '36px' }}>
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div>
-              <label className="label">Full name *</label>
-              <input type="text" required placeholder="Your full name"
-                value={form.name} onChange={e => update('name', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Work email *</label>
-              <input type="email" required placeholder="you@yourbrokerage.com"
-                value={form.email} onChange={e => update('email', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Cell phone *</label>
-              <input type="tel" required placeholder="(555) 000-0000"
-                value={form.phone} onChange={e => update('phone', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Password *</label>
-              <input type="password" required placeholder="At least 8 characters" minLength={8}
-                value={form.password} onChange={e => update('password', e.target.value)} />
-            </div>
-
-            <div style={{ borderTop: '1px solid var(--sand-dark)', paddingTop: '16px', marginTop: '4px' }}>
-              <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '4px' }}>License details</p>
-              <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '16px' }}>
-                Posters must be registered with the New York Department of State, Division of
-                Licensing Services. Your account is activated for posting once these details are
-                reviewed. Cuna may request official documents.
-              </p>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div>
-                  <label className="label">Full name as licensed *</label>
-                  <input required placeholder="As it appears on your license"
-                    value={form.license_name} onChange={e => update('license_name', e.target.value)} />
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
-                  <div>
-                    <label className="label">License number *</label>
-                    <input required placeholder="10401234567"
-                      value={form.license_number} onChange={e => update('license_number', e.target.value)} />
-                  </div>
-                  <div>
-                    <label className="label">License type *</label>
-                    <select required value={form.license_type}
-                      onChange={e => update('license_type', e.target.value)}>
-                      <option value="">Select…</option>
-                      <option value="salesperson">Salesperson</option>
-                      <option value="associate_broker">Associate broker</option>
-                      <option value="broker">Broker</option>
-                      <option value="owner">Owner (not licensed)</option>
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label className="label">Brokerage</label>
-                  <input placeholder="Your brokerage name"
-                    value={form.brokerage_name} onChange={e => update('brokerage_name', e.target.value)} />
-                </div>
-              </div>
-            </div>
-
-            <label style={{
-              display: 'flex', alignItems: 'flex-start', gap: '10px',
-              marginTop: '8px', cursor: 'pointer',
-            }}>
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={e => setAccepted(e.target.checked)}
-                style={{ marginTop: '3px', width: '16px', height: '16px', flexShrink: 0, cursor: 'pointer' }}
-              />
-              <span style={{ fontSize: '13px', color: 'var(--warm-gray)', lineHeight: 1.5 }}>
-                I am 18 or older and agree to Cuna's{' '}
-                <Link to="/terms" target="_blank" style={{ color: 'var(--terracotta)', fontWeight: 500 }}>
-                  Terms of Service
-                </Link>{' '}
-                and{' '}
-                <Link to="/privacy" target="_blank" style={{ color: 'var(--terracotta)', fontWeight: 500 }}>
-                  Privacy Policy
-                </Link>.
-              </span>
-            </label>
-
-            <button
-              type="submit" className="btn-primary w-full"
-              style={{ marginTop: '8px', opacity: loading ? 0.7 : 1 }}
-              disabled={loading || !accepted}
+          <Field
+            label="Full name as licensed" name="license_name" required placeholder="As it appears on your license"
+            data-missing="Enter your name as it appears on your license."
+            value={form.license_name} onChange={e => update('license_name', e.target.value)} error={errors.license_name}
+          />
+          <div className="au-row2">
+            <Field
+              label="License number" name="license_number" required placeholder="10401234567"
+              data-missing="Enter your license number."
+              value={form.license_number} onChange={e => update('license_number', e.target.value)} error={errors.license_number}
+            />
+            <Field
+              label="License type" as="select" name="license_type" required data-missing="Choose your license type."
+              value={form.license_type} onChange={e => update('license_type', e.target.value)} error={errors.license_type}
             >
-              {loading ? 'Creating account...' : 'Create professional account'}
-            </button>
-          </form>
-
-          <div style={{ textAlign: 'center', marginTop: '20px', paddingTop: '20px', borderTop: '1px solid var(--sand-dark)' }}>
-            <Link to="/register" style={{ color: 'var(--terracotta)', fontSize: '14px', fontWeight: 600 }}>
-              ← Looking for a home instead?
-            </Link>
+              <option value="">Select one</option>
+              <option value="salesperson">Salesperson</option>
+              <option value="associate_broker">Associate broker</option>
+              <option value="broker">Broker</option>
+              <option value="owner">Owner (not licensed)</option>
+            </Field>
           </div>
+          <Field
+            label="Brokerage" optional name="brokerage_name" placeholder="Your brokerage name"
+            value={form.brokerage_name} onChange={e => update('brokerage_name', e.target.value)}
+          />
         </div>
 
-        <p style={{ textAlign: 'center', marginTop: '24px', color: 'var(--warm-gray)', fontSize: '14px' }}>
-          Already have an account?{' '}
-          <Link to="/login" style={{ color: 'var(--terracotta)', fontWeight: 500 }}>Sign in</Link>
-        </p>
-      </div>
-    </div>
+        <TermsCheck
+          checked={accepted} error={errors.accepted}
+          onChange={v => { setAccepted(v); if (v) setErrors(e => ({ ...e, accepted: undefined })) }}
+        />
+        <Button type="submit" block loading={loading}>{loading ? 'Creating your account' : 'Create account'}</Button>
+      </form>
+    </AuthLayout>
   )
 }

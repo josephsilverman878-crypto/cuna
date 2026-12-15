@@ -27,7 +27,7 @@ export async function fetchListingsForNeighborhoods(neighborhoodIds = [], answer
 
   let query = supabase
     .from('listings')
-    .select('id, address, city, state, neighborhood, zip_code, price, bedrooms, bathrooms, photos, listing_type')
+    .select('id, address, city, state, neighborhood, zip_code, price, bedrooms, bathrooms, photos, listing_type, sqft, status, created_at')
     .in('status', PUBLIC_STATUSES)
     .eq('listing_type', answers.tenure === 'buy' ? 'sale' : 'rent')
 

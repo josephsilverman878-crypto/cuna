@@ -1,74 +1,79 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronDown, Mail } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ChevronDown, Mail, Search, SearchX } from 'lucide-react'
 import { CONTACT, SECTIONS } from '../lib/helpContent.js'
+import { Button, Card, Field, EmptyState } from '../components/ui'
+import PublicPage from '../components/public/PublicPage'
+import { Toc } from '../components/public/LegalPage'
+import { Link } from 'react-router-dom'
+import { ROUTES } from '../lib/nav'
 
-// /help — plain-language answers for renters, buyers and posters, and the
+// /help: plain-language answers for renters, buyers and posters, and the
 // one address to write to. Static: nothing here reads the database.
+// The questions are grouped, each opens on a press, and the box at the top
+// searches all of them. The words are src/lib/helpContent.js.
+const TOC = SECTIONS.map(s => ({ id: s.id, label: s.title }))
 
 export default function Help() {
-  const navigate = useNavigate()
-  const [open, setOpen] = useState({})
-  const toggle = (k) => setOpen(o => ({ ...o, [k]: !o[k] }))
+  const [q, setQ] = useState('')
+  const needle = q.trim().toLowerCase()
+
+  const sections = useMemo(() => {
+    if (!needle) return SECTIONS
+    return SECTIONS
+      .map(s => ({ ...s, items: s.items.filter(([question, answer]) => (question + ' ' + answer).toLowerCase().includes(needle)) }))
+      .filter(s => s.items.length > 0)
+  }, [needle])
+
+  const found = sections.reduce((sum, s) => sum + s.items.length, 0)
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '60px' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)', padding: '16px 24px',
-        position: 'sticky', top: 0, zIndex: 50, display: 'flex', alignItems: 'center', gap: '16px',
-      }}>
-        <button onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex' }}>
-          <ChevronLeft size={24} />
-        </button>
-        <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, margin: 0 }}>Help</h1>
-          <div style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>Answers for renters, buyers and posters</div>
-        </div>
-      </div>
+    <PublicPage title="Help" subtitle="Answers for renters, buyers and posters" width="wide">
+      <div className="pp-doc has-toc">
+        <Toc items={TOC} label="Topics" fold={false} />
 
-      <div style={{ maxWidth: '680px', margin: '0 auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-        <div className="card" style={{ padding: '18px 20px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Mail size={18} color="var(--terracotta)" />
-          <div style={{ flex: 1, minWidth: '200px', fontSize: '14px', lineHeight: 1.5 }}>
-            Can’t find it here? Write to <a href={`mailto:${CONTACT}`} style={{ color: 'var(--terracotta)', fontWeight: 600 }}>{CONTACT}</a>. A person reads every message.
+        <div className="pp-stack">
+          <div className="pp-tools">
+            <div className="pp-search">
+              <Field label="Search the answers" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Broker fee, deposit, tour..." autoComplete="off" />
+              <Search size={17} className="pp-search-icon" aria-hidden="true" />
+            </div>
+            {!needle && (
+              <nav className="pp-chips pp-only-narrow" aria-label="Topics">
+                {SECTIONS.map(s => <a key={s.id} className="chip" href={'#' + s.id}>{s.title}</a>)}
+              </nav>
+            )}
           </div>
-        </div>
 
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {SECTIONS.map(s => (
-            <a key={s.id} href={'#' + s.id} style={{
-              padding: '7px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 500, textDecoration: 'none',
-              background: 'var(--white)', color: 'var(--charcoal-soft)', border: '1px solid var(--sand-dark)',
-            }}>{s.title}</a>
+          {needle && <p className="sr-only" role="status">{found} {found === 1 ? 'answer' : 'answers'} found</p>}
+
+          {sections.length === 0 ? (
+            <EmptyState icon={SearchX} tone="quiet" title="No answer matches that" text="Try one or two plain words. Or write to us: a person reads every message.">
+              <Button variant="secondary" onClick={() => setQ('')}>Clear the search</Button>
+              <a className="btn-text" href={`mailto:${CONTACT}`}>Email {CONTACT}</a>
+            </EmptyState>
+          ) : sections.map(s => (
+            <Card as="section" key={s.id} id={s.id} className="pp-faq" aria-labelledby={s.id + '-title'}>
+              <h2 className="pp-h2" id={s.id + '-title'}>{s.title}</h2>
+              {s.items.map(([question, answer]) => (
+                // While searching, every match is open; the key makes a fresh
+                // element so clearing the search closes them again.
+                <details key={(needle ? 'open:' : '') + question} className="pp-q" open={needle ? true : undefined}>
+                  <summary>{question}<ChevronDown size={18} aria-hidden="true" /></summary>
+                  <p>{answer}</p>
+                </details>
+              ))}
+            </Card>
           ))}
+
+          <Card className="pp-contact">
+            <Mail size={20} aria-hidden="true" />
+            <p>Can’t find it here? Write to <a className="pp-link" href={`mailto:${CONTACT}`}>{CONTACT}</a>. A person reads every message.</p>
+          </Card>
+          <p className="pp-more">
+            Want the full picture? <Link className="pp-link" to={ROUTES.whatCunaDoes}>What can Cuna do?</Link>
+          </p>
         </div>
-
-        {SECTIONS.map(s => (
-          <div key={s.id} id={s.id} className="card" style={{ padding: '6px 20px 10px' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '21px', margin: '14px 0 6px' }}>{s.title}</h2>
-            {s.items.map(([q, a], i) => {
-              const k = s.id + i
-              return (
-                <div key={k} style={{ borderTop: '1px solid var(--sand-dark)' }}>
-                  <button type="button" onClick={() => toggle(k)} aria-expanded={Boolean(open[k])} style={{
-                    width: '100%', background: 'none', border: 'none', padding: '12px 0', cursor: 'pointer', textAlign: 'left',
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px',
-                    fontSize: '14px', fontWeight: 600, color: 'var(--charcoal)',
-                  }}>
-                    {q}
-                    <ChevronDown size={16} color="var(--warm-gray)" style={{ transform: open[k] ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }} />
-                  </button>
-                  {open[k] && <p style={{ margin: '0 0 12px', fontSize: '14px', lineHeight: 1.6, color: 'var(--charcoal-soft)' }}>{a}</p>}
-                </div>
-              )
-            })}
-          </div>
-        ))}
-
-        <p style={{ fontSize: '12px', color: 'var(--warm-gray)', textAlign: 'center', lineHeight: 1.6 }}>
-          <Link to="/terms" style={{ color: 'var(--warm-gray)' }}>Terms of Service</Link> · <Link to="/privacy" style={{ color: 'var(--warm-gray)' }}>Privacy Policy</Link> · <Link to="/market" style={{ color: 'var(--warm-gray)' }}>Market data</Link> · <Link to="/neighborhoods" style={{ color: 'var(--warm-gray)' }}>Neighborhoods</Link>
-        </p>
       </div>
-    </div>
+    </PublicPage>
   )
 }

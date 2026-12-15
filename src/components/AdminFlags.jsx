@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
-import EmptyState from './EmptyState'
+import { ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { adminListFlags, adminResolveFlag, flagLabel } from '../lib/flags'
+import { Button, Card, EmptyState } from './ui'
+import { PanelLoading, PanelError, OpenResolved, Fact, ResolveForm, resolvedText, MISSING } from './AdminReports'
 
 // /admin → Flags: listings the database flagged as suspicious (price far
 // below the area, photos reused from another poster), open or resolved.
@@ -11,83 +12,77 @@ export default function AdminFlags() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(true)
   const [rows, setRows] = useState(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [note, setNote] = useState({})
   const [busy, setBusy] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     setRows(null)
+    setFailed(false)
     adminListFlags(open).then(({ data, error }) => {
       if (cancelled) return
-      if (error) { console.error('Flags failed:', error); toast.error('Could not load flags') }
+      if (error) { console.error('Flags failed:', error); setFailed(true) }
       setRows(data || [])
     })
     return () => { cancelled = true }
-  }, [open])
+  }, [open, attempt])
 
   async function resolve(f) {
     setBusy(f.id)
     const { data, error } = await adminResolveFlag(f.id, note[f.id])
     setBusy(null)
-    if (error) { toast.error(error.message || 'Could not resolve'); return }
-    if (!data) toast.error('Already resolved')
+    if (error) { toast.error(error.message || 'Could not resolve that. Try again.'); return }
     setRows(prev => prev.filter(x => x.id !== f.id))
-    toast.success('Resolved')
+    if (!data) toast('Someone already resolved that one')
+    else toast.success('Flag resolved')
   }
 
-  const pill = (on) => ({
-    padding: '8px 16px', borderRadius: '20px', fontSize: '13px', fontWeight: 500,
-    background: on ? 'var(--terracotta)' : 'var(--white)', color: on ? 'white' : 'var(--warm-gray)',
-    border: 'none', cursor: 'pointer', boxShadow: 'var(--shadow-sm)',
-  })
-
   return (
-    <div>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-        <button onClick={() => setOpen(true)} style={pill(open)}>Open</button>
-        <button onClick={() => setOpen(false)} style={pill(!open)}>Resolved</button>
+    <div className="ad-panel">
+      <div className="ad-toolbar">
+        <OpenResolved label="Which flags" open={open} onChange={setOpen} />
       </div>
-      <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, marginBottom: '16px' }}>
+      <p className="ad-note">
         The database flags a listing when it goes live priced under half the median of five or more comparable live listings in its neighborhood, or with a photo another poster already uses. A flag is a prompt to look, not a verdict. A second live listing at the same address and unit is blocked outright and never reaches this list.
       </p>
       {rows === null ? (
-        <div className="center" style={{ padding: '40px' }}><div className="spinner" /></div>
+        <PanelLoading />
+      ) : failed ? (
+        <PanelError what="the flags" onRetry={() => setAttempt(n => n + 1)} />
       ) : rows.length === 0 ? (
         open
-          ? <EmptyState icon={CheckCircle2} tone="good" text="No open flags." />
-          : <EmptyState icon={ClipboardList} tone="quiet" text="No resolved flags yet." />
+          ? <EmptyState icon={CheckCircle2} tone="good" title="No open flags" text="Nothing needs a look right now. Past flags are under Resolved.">
+              <Button variant="secondary" onClick={() => setOpen(false)}>See resolved flags</Button>
+            </EmptyState>
+          : <EmptyState icon={ClipboardList} tone="quiet" title="No resolved flags yet" text="A flag shows here once you mark it resolved.">
+              <Button variant="secondary" onClick={() => setOpen(true)}>See open flags</Button>
+            </EmptyState>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="ad-grid">
           {rows.map(f => (
-            <div key={f.id} className="card" style={{ padding: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'flex-start' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '16px' }}>{f.address}</div>
-                  <div style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>Listing {f.listing_status} · poster {f.poster_email || '—'}</div>
+            <Card key={f.id} padding="sm" className="ad-card">
+              <div className="ad-card-head">
+                <div>
+                  <h2 className="ad-card-title">{f.address}</h2>
+                  <div className="ad-card-sub">Listing {f.listing_status} · poster {f.poster_email || MISSING.toLowerCase()}</div>
                 </div>
-                <button onClick={() => navigate('/listing/' + f.listing_id)} className="btn-ghost" style={{ padding: '6px 8px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-                  Open <ExternalLink size={12} />
-                </button>
+                <Button variant="text" size="sm" iconRight={ExternalLink} onClick={() => navigate('/listing/' + f.listing_id)}>
+                  Open<span className="sr-only"> the listing at {f.address}</span>
+                </Button>
               </div>
-              <div style={{ borderTop: '1px solid var(--sand-dark)', marginTop: '12px', paddingTop: '12px', fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div><span style={{ color: 'var(--warm-gray)' }}>Why </span><strong>{flagLabel(f.kind)}</strong></div>
-                {f.detail && <div style={{ color: 'var(--charcoal-soft)' }}>{f.detail}</div>}
-                <div><span style={{ color: 'var(--warm-gray)' }}>Flagged </span>{new Date(f.created_at).toLocaleString()}</div>
-                {f.resolved_at && (
-                  <div><span style={{ color: 'var(--warm-gray)' }}>Resolved </span>{new Date(f.resolved_at).toLocaleString()}{f.resolution_note ? ` — ${f.resolution_note}` : ''}</div>
-                )}
-              </div>
+              <dl className="ad-facts">
+                <Fact label="Why">{flagLabel(f.kind)}</Fact>
+                {f.detail && <Fact label="Detail">{f.detail}</Fact>}
+                <Fact label="Flagged">{new Date(f.created_at).toLocaleString()}</Fact>
+                {f.resolved_at && <Fact label="Resolved">{resolvedText(f.resolved_at, f.resolution_note)}</Fact>}
+              </dl>
               {!f.resolved_at && (
-                <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <input placeholder="Resolution note (optional)" value={note[f.id] || ''} maxLength={1000}
-                    onChange={e => setNote(n => ({ ...n, [f.id]: e.target.value }))} style={{ padding: '10px 12px', fontSize: '14px' }} />
-                  <button className="btn-primary" onClick={() => resolve(f)} disabled={busy === f.id}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', opacity: busy === f.id ? 0.7 : 1 }}>
-                    <Check size={16} /> {busy === f.id ? 'Resolving…' : 'Mark resolved'}
-                  </button>
-                </div>
+                <ResolveForm value={note[f.id]} busy={busy === f.id}
+                  onChange={v => setNote(n => ({ ...n, [f.id]: v }))} onResolve={() => resolve(f)} />
               )}
-            </div>
+            </Card>
           ))}
         </div>
       )}

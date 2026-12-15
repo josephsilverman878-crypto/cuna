@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadMapbox, mapsEnabled, applyCunaPalette, BASE_STYLE, NYC_CENTER, NYC_BOUNDS } from '../lib/mapbox'
+import '../styles/pages/browse.css'
 
 // A Mapbox GL map in Cuna's palette. Creates the map once, recolours it, hands
 // it to onReady(map, mapboxgl) after the style has loaded, and destroys it on
@@ -8,6 +9,9 @@ import { loadMapbox, mapsEnabled, applyCunaPalette, BASE_STYLE, NYC_CENTER, NYC_
 //
 // With no token, or when WebGL is unavailable, it renders a plain sand box
 // with a short message instead, so a page never breaks because of the map.
+//
+// Size it with `className` (preferred) or `style`: the map fills that box.
+// The look is the mv- classes in src/styles/pages/browse.css.
 export default function MapView({
   center = NYC_CENTER,
   zoom = 11,
@@ -17,6 +21,7 @@ export default function MapView({
   onReady,
   onError,
   style,
+  className = '',
   children,
   ariaLabel = 'Map',
 }) {
@@ -91,23 +96,15 @@ export default function MapView({
 
   if (failed) {
     return (
-      <div
-        role="img"
-        aria-label="Map unavailable"
-        style={{
-          background: 'var(--sand-dark)', color: 'var(--warm-gray)', fontSize: '13px',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
-          padding: '16px', ...style,
-        }}
-      >
-        Map unavailable on this device
+      <div role="img" aria-label="Map unavailable" className={('mv-root mv-failed ' + className).trim()} style={style}>
+        The map is not available on this device.
       </div>
     )
   }
 
   return (
-    <div style={{ position: 'relative', background: 'var(--sand-dark)', ...style }}>
-      <div ref={containerRef} aria-label={ariaLabel} role="region" style={{ position: 'absolute', inset: 0 }} />
+    <div className={('mv-root ' + className).trim()} style={style}>
+      <div ref={containerRef} aria-label={ariaLabel} role="region" className="mv-canvas" />
       {children}
     </div>
   )

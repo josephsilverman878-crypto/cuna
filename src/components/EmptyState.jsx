@@ -1,39 +1,28 @@
 // The quiet "nothing here" screen, and the round icon it uses. One look for
 // every empty list, so none of them is a dead end: an icon in a soft circle,
 // a line or two of text, and (where there is one) a next step.
+// Styles: the .empty classes in src/styles/components.css.
 
-const TONES = {
-  warm: ['rgba(196,113,74,0.12)', 'var(--terracotta)'],
-  good: ['rgba(76,175,125,0.14)', 'var(--like-green)'],
-  alert: ['rgba(224,85,85,0.12)', 'var(--pass-red)'],
-  quiet: ['var(--sand-dark)', 'var(--clay)'],
-}
+const TONES = ['warm', 'good', 'alert', 'quiet']
 
 export function IconBadge({ icon: Icon, tone = 'warm', size = 64, style }) {
-  const [bg, fg] = TONES[tone] || TONES.warm
+  const t = TONES.includes(tone) ? tone : 'warm'
   return (
-    <div aria-hidden="true" style={{
-      width: size, height: size, borderRadius: '50%', background: bg, color: fg,
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', ...style,
-    }}>
+    <div aria-hidden="true" className={`empty-icon empty-icon-${t}`} style={{ width: size, height: size, ...style }}>
       <Icon size={Math.round(size * 0.44)} strokeWidth={1.75} />
     </div>
   )
 }
 
-export default function EmptyState({ icon, tone, title, text, children, padding = '56px 0' }) {
+// `compact` is for an empty list inside a card, where the card already
+// gives the room. `padding` is still there for the odd in-between size.
+export default function EmptyState({ icon, tone, title, text, children, compact = false, className = '', padding = '56px 0' }) {
   return (
-    <div style={{ textAlign: 'center', padding }}>
-      <IconBadge icon={icon} tone={tone} style={{ marginBottom: '16px' }} />
-      {title && (
-        <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', lineHeight: 1.2, marginBottom: text ? '8px' : 0 }}>{title}</h2>
-      )}
-      {text && (
-        <p style={{ color: 'var(--warm-gray)', fontSize: '14.5px', lineHeight: 1.55, maxWidth: '360px', margin: '0 auto' }}>{text}</p>
-      )}
-      {children && (
-        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '22px' }}>{children}</div>
-      )}
+    <div className={['empty', compact && 'empty-compact', className].filter(Boolean).join(' ')} style={padding === '56px 0' ? undefined : { padding }}>
+      <IconBadge icon={icon} tone={tone} />
+      {title && <h2 className="empty-title">{title}</h2>}
+      {text && <p className="empty-text">{text}</p>}
+      {children && <div className="empty-actions">{children}</div>}
     </div>
   )
 }

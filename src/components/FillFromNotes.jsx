@@ -3,6 +3,9 @@ import { ClipboardPaste } from 'lucide-react'
 import { aiFeature, aiRequest } from '../lib/ai'
 import { buildFill } from '../lib/fillFromNotes'
 import AiLabel from './AiLabel'
+import { Button, Field } from './ui'
+import { FormCard } from './post/FormBits'
+import '../styles/pages/post.css'
 
 // "Fill from notes" on Post listing (poster assistant). The poster pastes
 // raw notes; the assistant returns only fields the notes state, each with
@@ -41,69 +44,65 @@ export default function FillFromNotes({ form, onApply, onUndo, onDone }) {
     setResult({ rows: fill.rows, kept: fill.kept, remarks: r.output.remarks || [], before: form })
   }
 
-  const small = { padding: '9px 14px', fontSize: '13px' }
   return (
-    <section className="card" aria-label="Fill from notes">
-      <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <ClipboardPaste size={17} color="var(--terracotta)" aria-hidden="true" /> Fill from notes
-      </h3>
-      <p style={{ fontSize: '13px', color: 'var(--charcoal-soft)', lineHeight: 1.55, margin: '0 0 10px' }}>
-        Paste your notes about the home: an email, a text, a list. The assistant fills in only what the notes say and outlines every field it filled, so you can check each one. Anything the notes do not mention stays empty.
+    <FormCard title="Fill from notes" icon={ClipboardPaste} tip="post-fill-notes">
+      <p className="pl-text">
+        In a hurry? Paste your notes about the home: an email, a text, a list. Cuna fills in only what the notes say and outlines every field it filled, so you can check each one. Anything the notes do not mention stays empty.
       </p>
       {!open ? (
-        <button type="button" className="btn btn-secondary" style={small} onClick={() => setOpen(true)}>Paste notes</button>
+        <div className="pl-actions">
+          <Button variant="secondary" size="sm" icon={ClipboardPaste} onClick={() => setOpen(true)}>Paste notes</Button>
+        </div>
       ) : (
         <>
-          <textarea rows={5} maxLength={6000} value={notes} onChange={e => setNotes(e.target.value)} aria-label="Your notes about the home"
+          <Field label="Your notes about the home" as="textarea" rows={5} maxLength={6000} value={notes} onChange={e => setNotes(e.target.value)}
+            autoFocus
             placeholder={'245 Example St, Apt 3B, Brooklyn 11215\n2 bed 1 bath, 850 sq ft, $3,500/mo, 12 month lease\nNo application fee, deposit $3,500. Cats ok. Dishwasher, elevator.'}
-            style={{ width: '100%', resize: 'vertical', fontSize: '14px' }} />
-          <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '8px 0 10px' }}>
-            Your notes are sent to Cuna's AI provider to read them, and are not stored. Nothing is saved to your listing until you press Post listing.
-          </p>
-          <button type="button" className="btn btn-primary" style={small} disabled={busy || notes.trim().length < 20} onClick={run}>
-            {busy ? 'Reading your notes…' : 'Fill the form from my notes'}
-          </button>
+            hint="Your notes are sent to Cuna's AI provider to read them, and are not stored. Nothing is saved to your listing until you press Post listing." />
+          <div className="pl-actions">
+            <Button variant="secondary" size="sm" loading={busy} disabled={!busy && notes.trim().length < 20} onClick={run}>
+              {busy ? 'Reading your notes...' : 'Fill the form from my notes'}
+            </Button>
+          </div>
+          {!busy && notes.trim().length > 0 && notes.trim().length < 20 && <p className="pl-small">Add a little more: at least a line or two.</p>}
         </>
       )}
 
-      {message && <p role="status" style={{ fontSize: '13px', lineHeight: 1.5, margin: '12px 0 0' }}>{message}</p>}
+      {message && <p role="status" className="pl-text">{message}</p>}
       {result && (
-        <div role="status" style={{ marginTop: '14px', background: 'var(--sand)', borderRadius: 'var(--radius-sm)', padding: '14px' }}>
+        <div role="status" className="pl-panel">
           {result.rows.length > 0 && (
             <>
-              <div style={{ fontSize: '14px', fontWeight: 600, marginBottom: '2px' }}>
-                Filled {result.rows.length} {result.rows.length === 1 ? 'field' : 'fields'}. Check each one.
+              <div>
+                <div className="pl-item-title">
+                  Filled {result.rows.length} {result.rows.length === 1 ? 'field' : 'fields'}. Check each one.
+                </div>
+                <p className="pl-small">
+                  Filled fields are outlined in every part of the form. The words under each one are where it came from in your notes.
+                </p>
               </div>
-              <p style={{ fontSize: '12px', color: 'var(--charcoal-soft)', lineHeight: 1.5, margin: '0 0 8px' }}>
-                Filled fields are outlined on every step of the form. The words under each one are where it came from in your notes.
-              </p>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <ul className="pl-fill-rows">
                 {result.rows.map((row, i) => (
-                  <li key={i} style={{ fontSize: '13px', lineHeight: 1.45 }}>
-                    <span style={{ color: 'var(--warm-gray)' }}>{row.label}: </span><strong>{row.value}</strong>
-                    <div style={{ fontSize: '12px', color: 'var(--warm-gray)', overflowWrap: 'anywhere' }}>“{row.quote}”</div>
+                  <li key={i}>
+                    <span className="pl-muted">{row.label}: </span><strong>{row.value}</strong>
+                    <div className="pl-quote">“{row.quote}”</div>
                   </li>
                 ))}
               </ul>
             </>
           )}
-          {result.kept.length > 0 && (
-            <p style={{ fontSize: '12px', color: 'var(--charcoal-soft)', lineHeight: 1.5, margin: '10px 0 0' }}>
-              Left as you typed it: {result.kept.join(', ')}.
-            </p>
-          )}
-          {result.remarks.map((t, i) => (
-            <p key={i} style={{ fontSize: '12px', color: 'var(--charcoal-soft)', lineHeight: 1.5, margin: '10px 0 0' }}>{t}</p>
-          ))}
+          {result.kept.length > 0 && <p className="pl-small">Left as you typed it: {result.kept.join(', ')}.</p>}
+          {result.remarks.map((t, i) => <p key={i} className="pl-small">{t}</p>)}
           {result.before && (
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
-              <button type="button" className="btn btn-secondary" style={small} onClick={() => { onDone(); setResult(null) }}>I've checked them</button>
-              <button type="button" className="btn btn-secondary" style={small} onClick={() => { onUndo(result.before); setResult(null) }}>Undo the fill</button>
+            <div className="pl-actions">
+              <Button variant="secondary" size="sm" onClick={() => { onDone(); setResult(null) }}>I've checked them</Button>
+              <Button variant="text" size="sm" onClick={() => { onUndo(result.before); setResult(null) }}>Undo the fill</Button>
             </div>
           )}
         </div>
       )}
-      <AiLabel style={{ marginTop: '14px' }} />
-    </section>
+      {/* The usage bar shows once on the page, with the listing checkup. */}
+      <div className="pl-ai"><AiLabel usage={false} /></div>
+    </FormCard>
   )
 }

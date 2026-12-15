@@ -11,7 +11,7 @@ export const SECTIONS = [
     title: 'Renting',
     items: [
       ['Is Cuna free for renters?', 'Yes. Browsing, saving listings, saved searches, tour requests and questions are free. Cuna never charges an application fee.'],
-      ['How do I find apartments?', 'Open the feed and set your filters: price, bedrooms, pets, amenities, neighborhoods or an area you draw on the map. Save the search to get an email when something new matches.'],
+      ['How do I find apartments?', 'Open Browse and set your filters: price, bedrooms, pets, amenities, neighborhoods or an area you draw on the map. Save the search to get an email when something new matches.'],
       ['What does a heart do?', 'A heart saves the listing to your Saved tab. It is private: the agent sees a count of saves, never who saved.'],
       ['How do I contact the agent?', 'Press "Request a tour" or "Ask a question" on a listing. Your name and email go to the agent with your message. Phone, move-in date, pets and credit range are shared only if you turned those on in your profile.'],
       ['What is net effective rent?', 'When a landlord offers free months on a lease, the net effective rent spreads that discount over the whole term. Cuna shows both the monthly rent you pay and the net effective figure so you can compare offers.'],
@@ -23,7 +23,7 @@ export const SECTIONS = [
     id: 'buyers',
     title: 'Buying',
     items: [
-      ['Does Cuna list homes for sale?', 'Yes. Switch the feed to "Buy" to see condos, co-ops, townhouses and multi-family homes, with common charges, maintenance, taxes and the financing the building allows.'],
+      ['Does Cuna list homes for sale?', 'Yes. Switch Browse to "Buy" to see condos, co-ops, townhouses and multi-family homes, with common charges, maintenance, taxes and the financing the building allows.'],
       ['Where do the recorded sales come from?', 'From NYC public records: the Department of Finance Rolling Sales file and ACRIS deeds, looked up by the building’s tax lot. Co-op sales are share transfers and often do not appear in those records; the page says so when it applies.'],
       ['What is the Market page?', 'Median sale prices and counts by neighborhood from the Department of Finance for the last twelve months, plus what is listed on Cuna right now. A figure is hidden when it rests on fewer than ten records.'],
     ],

@@ -1,39 +1,81 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { PageSkeleton } from '../components/Skeleton'
+import { Link, useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { hasPosterContact } from '../lib/posterContacts'
-import { statusBadge, availabilityBox, lastPriceChangeText, formatPriceDelta, withinDays } from '../lib/listingStatus'
+import { statusBadge, lastPriceChangeText, formatPriceDelta, withinDays } from '../lib/listingStatus'
 import RequestTour from '../components/RequestTour'
 import AskQuestion from '../components/AskQuestion'
-import MessageButton from '../components/MessageButton'
-import { MESSAGING_ON } from '../lib/messaging'
 import AskAboutListing from '../components/AskAboutListing'
 import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { useChat } from '../context/ChatContext'
 import { CHAT_ENABLED } from '../lib/ai'
-import NotificationBell from '../components/NotificationBell'
+import { PageHeader } from '../components/shell'
+import { Badge, Button, Celebration, EmptyState, Bone } from '../components/ui'
 import { formatOpenHouse } from '../lib/openHouses'
 import FairHousingNotice from '../components/FairHousingNotice'
 import ListingMap from '../components/ListingMap'
 import NearbySubway from '../components/NearbySubway'
 import CommuteCalculator from '../components/CommuteCalculator'
-import ListingMedia from '../components/ListingMedia'
 import ShareButton from '../components/ShareButton'
 import VerifiedBadge from '../components/VerifiedBadge'
 import ReportListing from '../components/ReportListing'
 import SaleDetails from '../components/SaleDetails'
-import RecordedSales from '../components/RecordedSales'
-import PastListings from '../components/PastListings'
-import { isSale, priceText, propertyTypeLabel } from '../lib/listingTypes'
+import ListingChips from '../components/listing/ListingChips'
+import Gallery from '../components/listing/detail/Gallery'
+import StickyActionBar from '../components/listing/detail/StickyActionBar'
+import FactsGrid from '../components/listing/detail/FactsGrid'
+import FeesSection from '../components/listing/detail/FeesSection'
+import HistorySection from '../components/listing/detail/HistorySection'
+import AgentCard from '../components/listing/detail/AgentCard'
+import BuildingSection from '../components/listing/detail/BuildingSection'
+import SimilarHomes from '../components/listing/detail/SimilarHomes'
+import { isSale, priceText, propertyTypeLabel, money } from '../lib/listingTypes'
 import { hasConcession, concessionText } from '../lib/netEffective'
-import { petsPolicyLabel } from '../lib/petsPolicy'
+import { factsLine, locationLine } from '../lib/listingChips'
 import { getMySwipe, setLiked } from '../lib/swipes'
 import { recordView } from '../lib/stats'
+import { markFirst } from '../lib/firsts'
+import { ROUTES } from '../lib/nav'
 import toast from 'react-hot-toast'
-import { MapPin, BedDouble, Bath, Maximize2, ChevronLeft, ChevronRight, Heart, CalendarDays, Clock, TrendingUp, MessageCircle, CalendarClock, Flag, BadgeCheck, Building2, Home as HomeIcon } from 'lucide-react'
-import EmptyState from '../components/EmptyState'
+import { MapPin, CalendarClock, Flag, Home as HomeIcon, WifiOff } from 'lucide-react'
+import '../styles/pages/listing.css'
+
+// /listing/:id, the one public page for a home. It is what emails link to.
+// Do not build a second listing view.
+//
+// Top to bottom: photos (and the full-screen gallery they open), the price
+// and actions (a bar along the bottom on a phone, a card that stays put on
+// the right on a desktop), facts, fees and total due at signing, amenities,
+// description, Ask Cuna, map, subway and commute, the building, price and
+// status history, the agent, the fair housing notice, similar homes.
+//
+// The page owns the work; the pieces under src/components/listing/detail
+// only draw. Saving goes through src/lib/swipes.js, and the ONE RequestTour
+// modal is rendered here.
+
+// Placeholder shapes in the layout that is coming.
+function LoadingPage() {
+  return (
+    <div className="ld-page">
+      <PageHeader title="Loading this home" />
+      <div className="ld-wrap" role="status" aria-label="Loading this home">
+        <div className="skeleton ld-sk-photo" />
+        <div className="ld-cols">
+          <div className="ld-main ld-sk-main" aria-hidden="true">
+            <Bone width="34%" height={30} />
+            <Bone width="52%" />
+            <Bone width="70%" />
+            <div className="ld-facts">
+              <div className="skeleton ld-fact-sk" /><div className="skeleton ld-fact-sk" /><div className="skeleton ld-fact-sk" /><div className="skeleton ld-fact-sk" />
+            </div>
+            <Bone /><Bone width="92%" /><Bone width="64%" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function ListingDetail() {
   const { id } = useParams()
@@ -41,14 +83,18 @@ export default function ListingDetail() {
   const { user, profile } = useAuth()
   const [listing, setListing] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [photoIndex, setPhotoIndex] = useState(0)
+  const [loadError, setLoadError] = useState(false)
   const [showTour, setShowTour] = useState(false)
   const [showQuestion, setShowQuestion] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [justSaved, setJustSaved] = useState(false)
+  const [party, setParty] = useState(false)
   const [showReport, setShowReport] = useState(false)
 
-  useEffect(() => { fetchListing() }, [id, user])
+  useEffect(() => { fetchListing() }, [id, user]) // eslint-disable-line react-hooks/exhaustive-deps
+  // A different home (from Similar homes or Past listings) starts at the top.
+  useEffect(() => { window.scrollTo(0, 0) }, [id])
 
   // Ask Cuna opens on this page knowing which listing is on screen.
   const chat = useChat()
@@ -65,6 +111,7 @@ export default function ListingDetail() {
 
   async function fetchListing() {
     setLoading(true)
+    setLoadError(false)
     // get_listing_public() returns ONE listing by id in ANY status, with the
     // public columns plus days_on_market, last_price_change and the poster's
     // contact. The table itself only shows active and in-contract rows to the
@@ -72,6 +119,9 @@ export default function ListingDetail() {
     const { data, error } = await supabase.rpc('get_listing_public', { p_id: id })
     if (error || !data) {
       if (error) console.error('get_listing_public failed:', error)
+      // An error is not the same as "this home is gone": say which, and
+      // offer to try again when it was the connection or the database.
+      setLoadError(Boolean(error))
       setListing(null)
       setLoading(false)
       return
@@ -97,6 +147,8 @@ export default function ListingDetail() {
     if (user) {
       const { data: swipe } = await getMySwipe(user.id, id)
       setSaved(swipe?.liked === true)
+    } else {
+      setSaved(false)
     }
   }
 
@@ -104,21 +156,36 @@ export default function ListingDetail() {
     navigate('/login?next=' + encodeURIComponent('/listing/' + id))
   }
 
-  async function handleSave() {
+  // The heart saves and unsaves. Both go through setLiked() in
+  // src/lib/swipes.js, which is an upsert of `liked` alone: unsaving is
+  // setLiked(..., false), never a delete, so a hide the renter set elsewhere
+  // survives (`hidden` is deliberately not passed either way). An upsert also
+  // means two fast taps cannot race into a UNIQUE(renter_id, listing_id) error.
+  async function handleToggleSave() {
     if (!user) { requireLogin(); return }
     if (profile?.role !== 'renter') { toast.error('Only renter accounts can save listings'); return }
+    if (saving) return
+    const next = !saved
     setSaving(true)
     try {
-      // upsert rather than check-then-act: two fast taps could both see no row
-      // and race into a UNIQUE(renter_id, listing_id) violation. `hidden` is
-      // deliberately not passed, so a hide the renter set elsewhere survives.
-      const { error } = await setLiked(user.id, id, true)
+      const { error } = await setLiked(user.id, id, next)
       if (error) throw error
-      setSaved(true)
-      toast.success('Saved to your liked listings')
+      setSaved(next)
+      if (next) {
+        setJustSaved(true)
+        if (markFirst(user.id, 'first_save')) {
+          setParty(true)
+          toast.success('Your first saved home! Find it under Saved.')
+        } else {
+          toast.success('Saved. Find it under Saved.')
+        }
+      } else {
+        setJustSaved(false)
+        toast.success('Removed from Saved')
+      }
     } catch (err) {
       console.error('Save failed:', err)
-      toast.error(err.message || 'Could not save')
+      toast.error(next ? 'We could not save this home. Please try again.' : 'We could not remove this home from Saved. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -145,408 +212,185 @@ export default function ListingDetail() {
     setShowQuestion(true)
   }
 
-  function totalDueAtSigning(l) {
-    if (!l) return 0
-    const other = (l.other_fees || []).reduce((sum, f) => sum + (parseInt(f.amount) || 0), 0)
-    return (l.price || 0) + (l.security_deposit || 0) + (l.application_fee || 0) + (l.move_in_fee || 0) + other
-  }
-
-  if (loading) return <PageSkeleton photo count={1} maxWidth="680px" />
+  if (loading) return <LoadingPage />
 
   if (!listing) return (
-    <div className="center" style={{ height: '100dvh', padding: '0 24px' }}>
-      <EmptyState icon={HomeIcon} tone="quiet" title="This listing is no longer available" text="It may have been rented, sold or taken down.">
-        <button className="btn-primary" onClick={() => navigate('/')}>Go to Cuna</button>
-      </EmptyState>
+    <div className="ld-page">
+      <PageHeader title="Listing" />
+      <div className="ld-gone">
+        {loadError ? (
+          <EmptyState icon={WifiOff} tone="alert" title="We could not load this home" text="Check your connection and try again. If Cuna was resting, it can take a few seconds to wake up.">
+            <Button onClick={fetchListing}>Try again</Button>
+            <Button variant="secondary" onClick={() => navigate('/')}>Go to Cuna</Button>
+          </EmptyState>
+        ) : (
+          <EmptyState icon={HomeIcon} tone="quiet" title="This listing is no longer available" text="It may have been rented, sold or taken down.">
+            <Button onClick={() => navigate('/')}>Go to Cuna</Button>
+          </EmptyState>
+        )}
+      </div>
     </div>
   )
 
-  const photos = listing.photos?.length > 0
-    ? listing.photos
-    : ['https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&q=80']
+  const sale = isSale(listing)
+  const isOwner = Boolean(user && listing.poster_id === user.id)
+  // 'other' only once the profile says so: while it is still loading, a
+  // signed-in person keeps the buttons (the handlers above check the role).
+  const viewer = !user ? 'visitor' : profile && profile.role !== 'renter' ? 'other' : 'renter'
+  const where = [listing.neighborhood, listing.city, listing.state].filter(Boolean).join(', ')
+  const facts = factsLine(listing)
+  const change = listing.last_price_change
+  // A recent price cut is one of the chips below; a recent rise is said here.
+  const rise = change && Number(change.amount) > 0 && withinDays(change.date, 30) ? formatPriceDelta(change.amount) : ''
+  const status = statusBadge(listing)
+  const nextOpenHouse = listing.open_houses?.[0] || null
+  const loginHref = ROUTES.login + '?next=' + encodeURIComponent('/listing/' + id)
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '170px' }}>
-      <div className="bar-center" style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)',
-        padding: '14px 24px', position: 'sticky', top: 0, zIndex: 50,
-        display: 'flex', alignItems: 'center', gap: '12px',
-      }}>
-        <button onClick={() => navigate(-1)} style={{
-          background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex',
-        }}>
-          <ChevronLeft size={22} />
-        </button>
-        <span style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, color: 'var(--terracotta)', flex: 1 }}>
-          cuna
-        </span>
-        <ShareButton
-          title={`${listing.address} on Cuna`}
-          text={`${priceText(listing)} · ${listing.bedrooms} bed · ${listing.neighborhood || listing.city}`}
-          label="Share this listing"
-        />
-        <NotificationBell />
-      </div>
-
-      <div style={{ maxWidth: '680px', margin: '0 auto', padding: '24px' }}>
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ position: 'relative', height: '320px', background: 'var(--sand-dark)' }}>
-            <img
-              src={photos[photoIndex]}
-              alt="Listing"
-              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              onError={e => { e.target.src = 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=600&q=80' }}
+    <div className="ld-page">
+      <PageHeader
+        title={listing.address || 'Home on Cuna'}
+        subtitle={locationLine(listing) || undefined}
+        right={(
+          <>
+            {!user && <Link className="btn-text btn-sm" to={loginHref}>Sign in</Link>}
+            <ShareButton
+              title={`${listing.address} on Cuna`}
+              text={[priceText(listing), facts, listing.neighborhood || listing.city].filter(Boolean).join(' · ')}
+              label="Share this listing"
             />
-            {photos.length > 1 && (
-              <>
-                <button onClick={() => setPhotoIndex(i => Math.max(0, i - 1))} style={{
-                  position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'rgba(255,255,255,0.85)', border: 'none', borderRadius: '50%',
-                  width: '34px', height: '34px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  cursor: 'pointer', opacity: photoIndex === 0 ? 0.3 : 1,
-                }}>
-                  <ChevronLeft size={18} />
-                </button>
-                <button onClick={() => setPhotoIndex(i => Math.min(photos.length - 1, i + 1))} style={{
-                  position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)',
-                  background: 'rgba(255,255,255,0.85)', border: 'none', borderRadius: '50%',
-                  width: '34px', height: '34px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  cursor: 'pointer', opacity: photoIndex === photos.length - 1 ? 0.3 : 1,
-                }}>
-                  <ChevronRight size={18} />
-                </button>
-                <div style={{
-                  position: 'absolute', bottom: '12px', left: '50%', transform: 'translateX(-50%)',
-                  background: 'rgba(0,0,0,0.5)', color: 'white', fontSize: '12px',
-                  padding: '3px 10px', borderRadius: '12px',
-                }}>
-                  {photoIndex + 1} / {photos.length}
-                </div>
-              </>
-            )}
-          </div>
+          </>
+        )}
+      />
 
-          <div style={{
-            display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1px',
-            background: 'var(--sand-dark)', borderBottom: '1px solid var(--sand-dark)',
-          }}>
-            {[
-              { icon: CalendarDays, ...availabilityBox(listing) },
-              { icon: Clock, label: 'Days on market', value: `${listing.days_on_market ?? 0} ${listing.days_on_market === 1 ? 'day' : 'days'}` },
-              { icon: TrendingUp, label: 'Last price change', value: lastPriceChangeText(listing.last_price_change) },
-            ].map(box => (
-              <div key={box.label} style={{ background: 'var(--white)', padding: '12px 10px', textAlign: 'center' }}>
-                <div style={{ display: 'flex', justifyContent: 'center', gap: '5px', alignItems: 'center', fontSize: '11px', color: 'var(--warm-gray)' }}>
-                  <box.icon size={12} /> {box.label}
-                </div>
-                <div style={{ fontSize: '13px', fontWeight: 600, marginTop: '4px', color: 'var(--charcoal)', lineHeight: 1.3 }}>
-                  {box.value}
-                </div>
-              </div>
-            ))}
-          </div>
+      <div className="ld-wrap">
+        <Gallery listing={listing} />
 
-          <div style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' }}>
-              <div style={{
-                fontFamily: 'var(--font-display)', fontSize: '30px', fontWeight: 600, color: 'var(--terracotta)',
-              }}>
-                ${listing.price?.toLocaleString()}{!isSale(listing) && <span style={{ fontSize: '16px', color: 'var(--warm-gray)' }}>/mo</span>}
-              </div>
-              {isSale(listing) && (
-                <span style={{ fontSize: '12px', fontWeight: 600, padding: '3px 9px', borderRadius: '12px', background: 'rgba(196,113,74,0.12)', color: 'var(--terracotta)' }}>
-                  For sale{propertyTypeLabel(listing.property_type) ? ` · ${propertyTypeLabel(listing.property_type)}` : ''}
-                </span>
-              )}
-              {listing.last_price_change && withinDays(listing.last_price_change.date, 30) && formatPriceDelta(listing.last_price_change.amount) && (
-                <span
-                  title={lastPriceChangeText(listing.last_price_change)}
-                  style={{
-                    fontSize: '12px', fontWeight: 600, padding: '3px 9px', borderRadius: '12px',
-                    background: Number(listing.last_price_change.amount) < 0 ? 'rgba(76,175,125,0.15)' : 'rgba(180,74,54,0.12)',
-                    color: Number(listing.last_price_change.amount) < 0 ? 'var(--like-green)' : 'var(--terracotta)',
-                  }}
-                >
-                  {formatPriceDelta(listing.last_price_change.amount)}
-                </span>
-              )}
-            </div>
-            {hasConcession(listing) && (
-              <div style={{ marginTop: '4px', fontSize: '14px', color: 'var(--charcoal-soft)', lineHeight: 1.5 }}>
-                <strong style={{ color: 'var(--like-green)' }}>${Number(listing.net_effective_price).toLocaleString()}/mo net effective</strong>
-                <span style={{ color: 'var(--warm-gray)' }}> · {concessionText(listing)}. The gross rent above is what you pay each month you are charged.</span>
-              </div>
-            )}
-            {statusBadge(listing) && (
-              <div style={{
-                display: 'inline-block', marginTop: '6px', padding: '4px 10px', borderRadius: '12px',
-                background: 'rgba(155,142,136,0.15)', color: 'var(--warm-gray)', fontSize: '12px', fontWeight: 600,
-              }}>
-                {statusBadge(listing)}
-              </div>
-            )}
-            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '24px', fontWeight: 600, margin: '6px 0 4px' }}>
-              {listing.address}
-            </h1>
-            <VerifiedBadge listingId={listing.id} style={{ marginBottom: '6px' }} />
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--warm-gray)' }}>
-              <MapPin size={14} />
-              <span style={{ fontSize: '14px' }}>
-                {listing.neighborhood ? listing.neighborhood + ', ' : ''}{listing.city}, {listing.state}
-              </span>
-            </div>
+        <div className="ld-cols">
+          {/* First in the page so the keyboard reaches the actions early;
+              the stylesheet places it (bottom bar on a phone, right column on a desktop). */}
+          <aside className="ld-side">
+            <StickyActionBar
+              listing={listing} viewer={viewer} isOwner={isOwner}
+              saved={saved} saving={saving} justSaved={justSaved} onToggleSave={handleToggleSave}
+              canRequestTour={canRequestTour} onRequestTour={handleRequestTour} onAskQuestion={handleAskQuestion}
+            />
+          </aside>
 
-            <div style={{
-              display: 'flex', gap: '18px', margin: '18px 0', padding: '14px 0',
-              borderTop: '1px solid var(--sand-dark)', borderBottom: '1px solid var(--sand-dark)',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--charcoal-soft)' }}>
-                <BedDouble size={17} />
-                <span style={{ fontSize: '15px', fontWeight: 500 }}>{listing.bedrooms} bed</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--charcoal-soft)' }}>
-                <Bath size={17} />
-                <span style={{ fontSize: '15px', fontWeight: 500 }}>{listing.bathrooms} bath</span>
-              </div>
-              {listing.sqft && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--charcoal-soft)' }}>
-                  <Maximize2 size={17} />
-                  <span style={{ fontSize: '15px', fontWeight: 500 }}>{listing.sqft?.toLocaleString()} sqft</span>
-                </div>
-              )}
-            </div>
-
-            {listing.description && (
-              <p style={{ fontSize: '15px', color: 'var(--charcoal-soft)', lineHeight: 1.7, marginBottom: '20px' }}>
-                {listing.description}
-              </p>
-            )}
-
-            <ListingMedia floorPlans={listing.floor_plans} videoUrl={listing.video_url} tour3dUrl={listing.tour_3d_url} />
-
-            {petsPolicyLabel(listing.pets_policy) && (
-              <div style={{ marginBottom: '20px' }}>
-                <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Pets</p>
-                <span className="tag">🐾 {petsPolicyLabel(listing.pets_policy)}</span>
-              </div>
-            )}
-
-            {listing.open_houses?.length > 0 && (
-              <div style={{ marginBottom: '20px' }}>
-                <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Open houses</p>
-                <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {listing.open_houses.map(oh => (
-                    <li key={oh.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: 'var(--charcoal)' }}>
-                      <CalendarClock size={15} color="var(--terracotta)" />
-                      <span>{formatOpenHouse(oh.starts_at, oh.ends_at)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p style={{ fontSize: '12px', color: 'var(--warm-gray)', margin: '8px 0 0' }}>Times are New York time. No appointment needed.</p>
-              </div>
-            )}
-
-            {listing.amenities?.length > 0 && (
-              <div style={{ marginBottom: '20px' }}>
-                <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Amenities</p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {listing.amenities.map(a => <span key={a} className="tag">{a}</span>)}
-                </div>
-              </div>
-            )}
-
-            <ListingMap lat={listing.lat} lng={listing.lng} neighborhoodId={listing.neighborhood_id} neighborhoodName={listing.neighborhood_id ? listing.neighborhood : null} address={listing.address} />
-            <NearbySubway lat={listing.lat} lng={listing.lng} />
-            <CommuteCalculator lat={listing.lat} lng={listing.lng} />
-            {CHAT_ENABLED ? (
-              <AskCunaEntry
-                title="Ask Cuna about this home"
-                text="Answers come from this listing's details and the subway stations near it. If those do not cover your question, Cuna may search the web and link its sources."
-                placeholder="Are cats allowed? What are the fees?"
-                suggestions={['What does it cost to move in?', 'Which subway stations are nearby?']}
-                listingId={listing.id}
-              />
-            ) : (
-              <AskAboutListing listingId={listing.id} onAskAgent={handleAskQuestion} />
-            )}
-
-            {isSale(listing) && <SaleDetails listing={listing} />}
-            {isSale(listing) && <RecordedSales bbl={listing.bbl} propertyType={listing.property_type} />}
-            <PastListings bbl={listing.bbl} address={listing.address} excludeId={listing.id} />
-
-            {!isSale(listing) && (<>
-            <div style={{
-              background: 'rgba(180,74,54,0.06)', border: '1px solid rgba(180,74,54,0.2)',
-              borderRadius: '10px', padding: '12px 14px', marginBottom: '18px',
-            }}>
-              <p style={{ fontSize: '12px', lineHeight: 1.5, margin: 0 }}>
-                Under the FARE Act, you can't be charged a broker fee unless you hired the broker yourself.
-              </p>
-            </div>
-
-            <p style={{ fontSize: '16px', fontWeight: 600, marginBottom: '10px' }}>Costs & fees</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                <span style={{ color: 'var(--warm-gray)' }}>Monthly rent (gross)</span>
-                <span style={{ fontWeight: 500 }}>${listing.price?.toLocaleString()}</span>
+          <div className="ld-main">
+            <section className="ld-section ld-summary" aria-label="Price and address">
+              <div className="ld-price-row">
+                <span className="ld-price">{priceText(listing)}</span>
+                {sale && <Badge tone="brand">For sale{propertyTypeLabel(listing.property_type) ? ` · ${propertyTypeLabel(listing.property_type)}` : ''}</Badge>}
+                {rise && (
+                  <Badge tone="warning">
+                    <span aria-hidden="true">{rise}</span>
+                    <span className="sr-only">Price change: {lastPriceChangeText(change)}</span>
+                  </Badge>
+                )}
+                {status && <Badge>{status}</Badge>}
               </div>
               {hasConcession(listing) && (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                    <span style={{ color: 'var(--warm-gray)' }}>Lease term</span>
-                    <span style={{ fontWeight: 500 }}>{listing.lease_term_months} months, {Number(listing.months_free)} free</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                    <span style={{ color: 'var(--warm-gray)' }}>Net effective rent</span>
-                    <span style={{ fontWeight: 500, color: 'var(--like-green)' }}>${Number(listing.net_effective_price).toLocaleString()}/mo</span>
-                  </div>
-                </>
+                <p className="ld-net">
+                  <strong>{money(listing.net_effective_price)}/mo net effective</strong>
+                  <span> · {concessionText(listing)}. The gross rent above is what you pay each month you are charged.</span>
+                </p>
               )}
-              {listing.security_deposit > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                  <span style={{ color: 'var(--warm-gray)' }}>Security deposit</span>
-                  <span style={{ fontWeight: 500 }}>${listing.security_deposit.toLocaleString()}</span>
-                </div>
-              )}
-              {listing.application_fee > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                  <span style={{ color: 'var(--warm-gray)' }}>Application fee</span>
-                  <span style={{ fontWeight: 500 }}>${listing.application_fee.toLocaleString()}</span>
-                </div>
-              )}
-              {listing.move_in_fee > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                  <span style={{ color: 'var(--warm-gray)' }}>Move-in fee</span>
-                  <span style={{ fontWeight: 500 }}>${listing.move_in_fee.toLocaleString()}</span>
-                </div>
-              )}
-              {(listing.other_fees || []).map((f, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
-                  <span style={{ color: 'var(--warm-gray)' }}>{f.description}</span>
-                  <span style={{ fontWeight: 500 }}>${parseInt(f.amount || 0).toLocaleString()}</span>
-                </div>
-              ))}
-              <div style={{
-                display: 'flex', justifyContent: 'space-between', fontSize: '15px',
-                paddingTop: '10px', borderTop: '1px solid var(--sand-dark)', fontWeight: 700,
-              }}>
-                <span>Total due at signing</span>
-                <span style={{ color: 'var(--terracotta)' }}>${totalDueAtSigning(listing).toLocaleString()}</span>
+              {facts && <p className="ld-facts-line">{facts}</p>}
+              <p className="ld-address">{listing.address}</p>
+              {where && <p className="ld-where"><MapPin size={14} aria-hidden="true" />{where}</p>}
+              <div className="ld-flags">
+                <VerifiedBadge listingId={listing.id} />
+                <ListingChips listing={listing} extras={{ nextOpenHouse, priceChange: change }} max={4} />
               </div>
-            </div>
-            </>)}
+            </section>
+
+            <section className="ld-section" aria-label="Facts">
+              <FactsGrid listing={listing} />
+            </section>
+
+            {listing.open_houses?.length > 0 && (
+              <section className="ld-section">
+                <h2 className="heading ld-h">Open houses</h2>
+                <ul className="ld-openhouses">
+                  {listing.open_houses.map(oh => (
+                    <li key={oh.id}><CalendarClock size={15} aria-hidden="true" /><span>{formatOpenHouse(oh.starts_at, oh.ends_at)}</span></li>
+                  ))}
+                </ul>
+                <p className="ld-fine">Times are New York time. No appointment needed.</p>
+              </section>
+            )}
+
+            <section className="ld-section">
+              {sale ? <SaleDetails listing={listing} /> : <FeesSection listing={listing} />}
+            </section>
+
+            {listing.amenities?.length > 0 && (
+              <section className="ld-section">
+                <h2 className="heading ld-h">Amenities</h2>
+                <ul className="ld-amenities">
+                  {listing.amenities.map(a => <li key={a}><Badge>{a}</Badge></li>)}
+                </ul>
+              </section>
+            )}
+
+            {listing.description && (
+              <section className="ld-section">
+                <h2 className="heading ld-h">About this home</h2>
+                <p className="ld-description">{listing.description}</p>
+              </section>
+            )}
+
+            <section className="ld-section ld-ask">
+              {CHAT_ENABLED ? (
+                <AskCunaEntry
+                  title="Ask Cuna about this home"
+                  text="Answers come from this listing's details and the subway stations near it. If those do not cover your question, Cuna may search the web and link its sources."
+                  placeholder="Are cats allowed? What are the fees?"
+                  suggestions={['What does it cost to move in?', 'Which subway stations are nearby?']}
+                  listingId={listing.id}
+                />
+              ) : (
+                <AskAboutListing listingId={listing.id} onAskAgent={handleAskQuestion} />
+              )}
+            </section>
+
+            {Number.isFinite(listing.lat) && Number.isFinite(listing.lng) && (
+              <section className="ld-section">
+                <h2 className="heading ld-h">Getting around</h2>
+                <ListingMap lat={listing.lat} lng={listing.lng} neighborhoodId={listing.neighborhood_id} neighborhoodName={listing.neighborhood_id ? listing.neighborhood : null} address={listing.address} />
+                <NearbySubway lat={listing.lat} lng={listing.lng} />
+                <CommuteCalculator lat={listing.lat} lng={listing.lng} />
+              </section>
+            )}
+
+            <section className="ld-section ld-section-quiet">
+              <BuildingSection bbl={listing.bbl} address={listing.address} listingId={listing.id} sale={sale} propertyType={listing.property_type} />
+            </section>
+
+            <section className="ld-section ld-section-quiet">
+              <HistorySection listing={listing} />
+            </section>
+
+            {listing.poster?.name && (
+              <section className="ld-section">
+                <AgentCard posterId={listing.poster_id} name={listing.poster.name} />
+              </section>
+            )}
+
+            <section className="ld-section ld-foot" aria-label="Fair housing and reporting">
+              <FairHousingNotice />
+              {!isOwner && (
+                <Button variant="text" size="sm" icon={Flag} className="ld-report" onClick={handleReport}>Report this listing</Button>
+              )}
+            </section>
           </div>
         </div>
 
-        {listing.bbl && (
-          <button type="button" onClick={() => navigate('/building/' + listing.bbl)} className="btn-ghost" style={{
-            marginTop: '16px', fontSize: '13px', padding: '9px 14px', display: 'inline-flex', alignItems: 'center', gap: '6px',
-          }}>
-            <Building2 size={14} /> See the building: facts, other homes in it, recorded sales
-          </button>
-        )}
-
-        {listing.poster?.name && (
-          <button type="button" onClick={() => navigate('/agent/' + listing.poster_id)} className="card" style={{
-            marginTop: '16px', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '12px', width: '100%',
-            textAlign: 'left', cursor: 'pointer', border: 'none',
-          }}>
-            <div style={{
-              width: '44px', height: '44px', borderRadius: '50%', background: 'var(--terracotta)', color: 'white', flexShrink: 0,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--font-display)', fontSize: '18px', fontWeight: 600,
-            }}>
-              {listing.poster.name.split(' ').map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()}
-            </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>Listed by</div>
-              <div style={{ fontWeight: 600, fontSize: '15px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                {listing.poster.name} <BadgeCheck size={14} color="var(--like-green)" />
-              </div>
-            </div>
-            <ChevronRight size={18} color="var(--warm-gray)" />
-          </button>
-        )}
-
-        <div style={{ marginTop: '16px' }}>
-          <FairHousingNotice />
-        </div>
-
-        {!(user && listing.poster_id === user.id) && (
-          <div style={{ textAlign: 'center', marginTop: '14px' }}>
-            <button type="button" onClick={handleReport} style={{
-              background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', fontSize: '13px',
-              display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 10px',
-            }}>
-              <Flag size={14} /> Report this listing
-            </button>
-          </div>
-        )}
+        <SimilarHomes listing={listing} canBrowse={profile?.role === 'renter'} />
       </div>
 
-      <div className="bar-center" style={{
-        position: 'fixed', bottom: 0, left: 0, right: 0,
-        background: 'var(--white)', borderTop: '1px solid var(--sand-dark)',
-        padding: '12px 24px', display: 'flex', flexWrap: 'wrap', gap: '12px', zIndex: 99,
-      }}>
-        <button
-          onClick={handleSave}
-          disabled={saving || saved}
-          style={{
-            flex: 1, padding: '14px', borderRadius: '12px', fontWeight: 600, fontSize: '15px',
-            cursor: saved ? 'default' : 'pointer',
-            background: saved ? 'rgba(76,175,125,0.12)' : 'var(--sand)',
-            border: 'none',
-            color: saved ? 'var(--like-green)' : 'var(--charcoal)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-            opacity: saving ? 0.7 : 1,
-          }}
-        >
-          <Heart size={16} />
-          {saved ? 'Saved' : saving ? 'Saving…' : 'Save'}
-        </button>
-        <button
-          className="btn-primary"
-          onClick={handleRequestTour}
-          disabled={!canRequestTour}
-          title={canRequestTour ? undefined : 'The agent for this listing cannot be reached right now'}
-          style={{
-            flex: 2, padding: '14px', fontSize: '15px',
-            opacity: canRequestTour ? 1 : 0.5,
-            cursor: canRequestTour ? 'pointer' : 'not-allowed',
-          }}
-        >
-          {canRequestTour ? 'Request a tour' : 'Agent not reachable'}
-        </button>
-        {/* With messaging on, Message takes the place of "Ask a question". */}
-        {MESSAGING_ON && (
-          <MessageButton
-            listing={listing}
-            label="Message the agent"
-            iconSize={16}
-            style={{
-              flexBasis: '100%', padding: '11px', borderRadius: '12px', fontWeight: 600, fontSize: '14px',
-              background: 'var(--white)', border: '1px solid var(--sand-dark)', color: 'var(--charcoal)',
-              cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-            }}
-          />
-        )}
-        {!MESSAGING_ON && (!user || profile?.role === 'renter') && (
-          <button
-            onClick={handleAskQuestion}
-            disabled={!canRequestTour}
-            style={{
-              flexBasis: '100%', padding: '11px', borderRadius: '12px', fontWeight: 600, fontSize: '14px',
-              background: 'var(--white)', border: '1px solid var(--sand-dark)', color: 'var(--charcoal)',
-              cursor: canRequestTour ? 'pointer' : 'not-allowed', opacity: canRequestTour ? 1 : 0.5,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-            }}
-          >
-            <MessageCircle size={16} />
-            Ask a question
-          </button>
-        )}
-      </div>
-
+      {/* The page owns the ONE tour request modal. */}
       {showTour && (
         <RequestTour listing={listing} onClose={() => setShowTour(false)} />
       )}
@@ -556,6 +400,7 @@ export default function ListingDetail() {
       {showReport && user && (
         <ReportListing listing={listing} userId={user.id} onClose={() => setShowReport(false)} />
       )}
+      <Celebration active={party} onDone={() => setParty(false)} />
     </div>
   )
 }

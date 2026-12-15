@@ -2,11 +2,27 @@
   "rewrites": [
     { "source": "/(.*)", "destination": "/app.html" }
   ],
+  "headers": [
+    { "source": "/sw.js", "headers": [
+      { "key": "Cache-Control", "value": "no-cache" }
+    ] },
+    { "source": "/manifest.webmanifest", "headers": [
+      { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
+      { "key": "Cache-Control", "value": "no-cache" }
+    ] },
+    { "source": "/offline.html", "headers": [
+      { "key": "Cache-Control", "value": "no-cache" }
+    ] },
+    { "source": "/.well-known/apple-app-site-association", "headers": [
+      { "key": "Content-Type", "value": "application/json" }
+    ] }
+  ],
   "crons": [
     { "path": "/api/alerts-digest", "schedule": "0 14 * * *" }
   ],
   "functions": {
     "api/ai.js": { "maxDuration": 60 },
-    "api/chat.js": { "maxDuration": 60 }
+    "api/chat.js": { "maxDuration": 60 },
+    "api/messages.js": { "maxDuration": 30 }
   }
 }

@@ -1,7 +1,11 @@
 # Messaging agents of listings found on the web (stage 2)
 
-**Status: design only. Nothing in this document is built, and nothing here
-should be built without Joseph's go-ahead and a lawyer's read of section 8.**
+**Status: built on `feature/outside-messaging`, switched off.** It is behind
+`OUTSIDE_MESSAGING_ENABLED` (server) and `VITE_OUTSIDE_MESSAGING_ENABLED`
+(browser), and it needs `57-outside-messaging.sql` applied and replies by
+email set up before it can be switched on. Section 11 lists what is built and
+where it differs from the design below. Section 8 still wants a lawyer's read
+before the Production flag goes on.
 
 Stage 1 (built, behind `MESSAGING_ENABLED`) lets a renter message the poster
 of a listing that is on Cuna. Both people have a Cuna account.
@@ -204,3 +208,114 @@ above is meant to meet these; it is not legal advice.
    afterwards (in the app, or in a later email)? Recommendation: only on a
    page they reach by their own click.
 3. Lawyer review of section 8 before any build.
+
+## 11. What is built (launch round, phase 4)
+
+Everything in sections 1 to 7 is built, with these choices where the design
+left room.
+
+**Switch.** `outsideOn()` in `api/_outside.js` is true only when
+`OUTSIDE_MESSAGING_ENABLED=true` AND messaging, replies by email
+(`MESSAGING_REPLY_BY_EMAIL`, `MESSAGING_INBOUND_DOMAIN`,
+`RESEND_WEBHOOK_SECRET`), the chat, web search and the service-role key are
+all set. Without replies by email an agent's answer, a bounce and a spam
+complaint could not come back, so the feature stays off.
+
+**No new route.** The lookup is `POST /api/chat { action: 'agent_contact' }`,
+sending and the stop link are on `/api/messages`, replies, bounces and
+complaints arrive at `/api/inbound-email`. `api/` still holds 12 route files.
+
+**Finding the address** (`api/_chat-contact.js`, `verifyContact()` in
+`api/_outside.js`). Two web searches, results only, no page fetching. The
+first learns who advertises the home. The second looks for that agent's own
+page and is told to leave listing portals out. An address is kept only when
+it stands, letter for letter, in a passage the answer cites, from a page the
+search returned, that is not a listing portal, when that same passage (with
+its page title) names the agent as adjacent words, when the address is
+theirs and not a colleague's on the same page (`addressBelongsTo()`: the part
+before the @ holds their first or last name, or starts with one of their
+initials and stands within 200 characters of the name with no other address
+between; never an address named after someone or something else in the
+passage), and when the agent is named on the listing. Never a pattern, never a shared mailbox (info@, leasing@),
+never a portal relay address, only US-style domains. Each lookup uses the
+person's daily AI allowance and logs one `ai_usage` row, feature
+`agent_contact`, counts and cost only.
+
+**Confirmation card** (`src/components/chat/AgentContact.jsx`). Name,
+brokerage, the address, the page it came from (linked), the listing, the
+exact message (editable), what is shared. Nothing is sent before Send. The
+server sends only for a card whose token it made: the token covers the link
+and the labels (price, bedrooms, area, rent or sale) and runs out after 7
+days, and the site names are always worked out from the links. Not
+found: the card says so, keeps "View on [site]" and offers an alert for a
+similar home on Cuna through the usual saved-search card.
+
+**The email** (`renderOutsideLeadEmail()`). From "[Renter name] via Cuna" at
+the leads subdomain, subject "New lead from Cuna: [beds] at [area]", the
+message, a link to the listing, "A renter on Cuna asked about your listing.",
+"Reply to this email to answer", "Don't email me again", the postal address,
+one line inviting the agent to post free on Cuna. The renter's email address
+is never in it.
+
+**Limits, all in the database** (`57-outside-messaging.sql`): one first
+message per renter per agent per listing link; 5 emails to outside agents
+per renter per New York day, first ones and later ones together; a site-wide
+daily cap on first messages (`OUTSIDE_DAILY_CAP`, default 50,
+passed in by the server); 3 first messages a week to one agent
+(`OUTSIDE_AGENT_WEEKLY`); no second message until the agent
+replies; a sender needs a confirmed email address.
+
+**Do not contact.** The link in every email (`/api/messages?oa=...&t=...`)
+is signed with `api/_links.js` and is answered before any flag is read, so
+it works with everything off. A mail app's one-click POST acts at once;
+opening the link shows a one-button page. The list holds hashes of an
+address or a whole domain, is permanent, and is checked inside the database
+function that sends. An admin can add an address or a domain in /admin.
+
+**Bounces and complaints.** A permanent bounce marks the address and it is
+never written to again. A spam complaint puts it on the do-not-contact
+list. The feature pauses itself when bounces pass 4% or complaints pass
+0.08% of the last 100 emails sent (`OUTSIDE_PAUSE_BOUNCE_RATE`,
+`OUTSIDE_PAUSE_COMPLAINT_RATE`), once 20 have gone out, or at 3 complaints
+at any count. The pause is a row in `outside_state` that only an admin
+clears (`admin_outside_resume()`), from /admin.
+
+**Replies.** A reply from the address Cuna wrote to confirms it; a confirmed
+address is reused with no new search. A reply from a colleague at the same
+firm is delivered but confirms nothing. A reply from any other address is
+kept back until the renter taps Show. Automatic replies are ignored.
+Later emails in a conversation use the stage 1 batching and threading
+(`queueNotification()` with two hooks).
+
+**When a send goes wrong.** If the email provider refuses the first email,
+nothing was sent: the conversation is removed and the renter can try again
+(the agent's row is kept, so a stop link always finds its agent). If the
+provider does not answer at all, Cuna cannot know whether the email went
+out: everything is kept, the send is marked `failed` / `unconfirmed`, the
+renter is told exactly that, and the same message cannot be sent twice. A
+follow-up that no email carried is shown as such in the thread, with a "Try
+again" button. A bounce or complaint that cannot be recorded makes the
+webhook answer 500, so the provider delivers it again.
+
+**Off means off.** With `OUTSIDE_MESSAGING_ENABLED` off (or anything
+`outsideOn()` needs missing), no email goes to an outside agent or to a
+renter about an outside conversation, by any path. A renter's reply by email
+is not taken (they get the usual short note). An agent's reply is still
+saved and shows when the feature is back on. The stop link, bounces and
+complaints keep working with every flag off. An email already handed to the
+provider for a later time (at most five minutes ahead) still goes.
+
+**Testing without emailing anyone.** Outside Production mail goes only to
+`INQUIRY_TEST_RECIPIENT`. In Production, `OUTSIDE_DRY_RUN_TO=<an inbox>`
+sends every outside email there instead of to the agent. Such sends are
+marked dry runs and count toward no limit and no rate.
+
+**What stays unbuilt.** Phone numbers, text messages, contact forms on other
+sites, and any contact taken from a listing portal.
+
+**To mount in the app** (files another team is restyling, so not edited on
+this branch): the "Message agent" button on web link cards
+(`ChatCards.jsx`), the outside conversations in the inbox (`Inbox.jsx`),
+the "Web agents" tab in /admin (`Admin.jsx`), and the policy text in
+`docs/outside-messaging-policy.md` (`Privacy.jsx`, `Terms.jsx`). Until the
+first three are mounted, switching the flags on shows nothing.

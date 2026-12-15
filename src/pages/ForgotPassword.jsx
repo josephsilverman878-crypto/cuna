@@ -1,18 +1,27 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import toast from 'react-hot-toast'
-import { ChevronLeft } from 'lucide-react'
-import { IconBadge } from '../components/EmptyState'
-import { MailCheck as MailCheckBadgeIcon } from 'lucide-react'
+import { ChevronLeft, MailCheck } from 'lucide-react'
+import AuthLayout, { FormAlert, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
+import { Button, Field } from '../components/ui'
+
+const backToSignIn = (
+  <Link to="/login" className="au-link au-link-row"><ChevronLeft size={16} aria-hidden="true" /> Back to sign in</Link>
+)
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
+  const [errors, setErrors] = useState({})
+  const [problem, setProblem] = useState('')
 
   async function handleSubmit(e) {
     e.preventDefault()
+    const found = readFormErrors(e.currentTarget)
+    setErrors(found)
+    setProblem('')
+    if (Object.keys(found).length) { focusFirstError(e.currentTarget, found); return }
     setLoading(true)
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -22,70 +31,42 @@ export default function ForgotPassword() {
       setSent(true)
     } catch (err) {
       console.error('Password reset request failed:', err)
-      toast.error(err.message || 'Could not send reset email')
+      setProblem(friendlyAuthError(err, 'We could not send the email. Please try again in a minute.'))
     } finally {
       setLoading(false)
     }
   }
 
-  return (
-    <div style={{
-      minHeight: '100dvh', display: 'flex', alignItems: 'center',
-      justifyContent: 'center', padding: '24px',
-      background: 'linear-gradient(160deg, #F5F0E8 0%, #EDE6D6 100%)',
-    }}>
-      <div style={{ width: '100%', maxWidth: '420px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: '36px', fontWeight: 600, color: 'var(--terracotta)' }}>
-            cuna
-          </Link>
-          <p style={{ marginTop: '8px', color: 'var(--warm-gray)', fontSize: '15px' }}>
-            Reset your password
-          </p>
-        </div>
-
-        <div className="card" style={{ padding: '36px' }}>
-          {sent ? (
-            <div style={{ textAlign: 'center' }}>
-              <IconBadge icon={MailCheckBadgeIcon} tone="warm" style={{ marginBottom: '12px' }} />
-              <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', marginBottom: '8px' }}>
-                Check your email
-              </h2>
-              <p style={{ color: 'var(--warm-gray)', fontSize: '14px', lineHeight: 1.5 }}>
-                If an account exists for {email}, we've sent a link to reset your password.
-                The link expires in one hour.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <p style={{ color: 'var(--warm-gray)', fontSize: '14px', lineHeight: 1.5, margin: 0 }}>
-                Enter your email and we'll send you a link to set a new password.
-              </p>
-              <div>
-                <label className="label">Email</label>
-                <input
-                  type="email" required placeholder="you@example.com"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                />
-              </div>
-              <button
-                type="submit" className="btn-primary w-full"
-                style={{ marginTop: '8px', opacity: loading ? 0.7 : 1 }}
-                disabled={loading}
-              >
-                {loading ? 'Sending...' : 'Send reset link'}
-              </button>
-            </form>
-          )}
-        </div>
-
-        <p style={{ textAlign: 'center', marginTop: '24px', fontSize: '14px' }}>
-          <Link to="/login" style={{ color: 'var(--terracotta)', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <ChevronLeft size={15} /> Back to sign in
-          </Link>
+  if (sent) {
+    return (
+      <AuthLayout icon={MailCheck} title="Check your email" footer={backToSignIn}>
+        <p className="au-text" role="status">
+          If there is a Cuna account for {email}, we sent a link to set a new password.
+          The link works for one hour.
         </p>
-      </div>
-    </div>
+        <p className="au-small">It can take a minute to arrive. Look in spam or promotions if you do not see it.</p>
+        <div className="au-actions">
+          <Button variant="secondary" block onClick={() => setSent(false)}>Use a different email</Button>
+        </div>
+      </AuthLayout>
+    )
+  }
+
+  return (
+    <AuthLayout
+      title="Reset your password"
+      promise="Enter your email and we will send you a link to set a new one."
+      footer={backToSignIn}
+    >
+      <form onSubmit={handleSubmit} className="au-form" noValidate>
+        <FormAlert>{problem}</FormAlert>
+        <Field
+          label="Email" name="email" type="email" required autoComplete="email" placeholder="you@example.com"
+          data-missing="Enter your email address."
+          value={email} onChange={e => { setEmail(e.target.value); if (errors.email) setErrors({}) }} error={errors.email}
+        />
+        <Button type="submit" block loading={loading}>{loading ? 'Sending' : 'Send reset link'}</Button>
+      </form>
+    </AuthLayout>
   )
 }

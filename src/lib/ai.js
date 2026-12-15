@@ -31,6 +31,8 @@ export function aiFeature(name) {
 // Where "take the quiz" links point: the classic quiz moves to
 // /new-to-ny/classic only while the assistant's guide holds /new-to-ny.
 export const CHAT_ENABLED = AI_ENABLED && String(import.meta.env.VITE_CHAT_ENABLED || '') === 'true'
+// True only when the server's AI_WEB_SEARCH_ENABLED is also true. Set both together.
+export const WEB_SEARCH_ENABLED = CHAT_ENABLED && String(import.meta.env.VITE_AI_WEB_SEARCH_ENABLED || '') === 'true'
 
 // Shown near every AI surface (src/components/AiLabel.jsx). The web part
 // is only true once Ask Cuna is on.

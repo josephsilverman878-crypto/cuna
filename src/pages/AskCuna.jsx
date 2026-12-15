@@ -1,40 +1,35 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import ChatShell from '../components/chat/ChatShell'
+import PublicHeader from '../components/shell/PublicHeader'
+import { useShell } from '../components/shell/ShellContext'
 import { STARTERS } from '../lib/chat'
+import { LEGAL_LINKS, ROUTES } from '../lib/nav'
 
-// Ask Cuna as a page: the home page for a visitor, and /new-to-ny (which
-// opens with the neighborhood starters). A signed-in renter gets the same
-// chat inside the feed.
-const LINKS = [['/neighborhoods', 'Neighborhoods'], ['/market', 'Market'], ['/help', 'Help'], ['/terms', 'Terms'], ['/privacy', 'Privacy']]
-
+// Ask Cuna as a page: /ask, and /new-to-ny (which opens with the
+// neighborhood starters). A signed-in person sees it inside the app shell
+// (the tab bar or the sidebar, no second header). A visitor gets the public
+// header and the chat list column with the small links under it. Someone
+// signed in whose profile is not finished yet gets one link to finish it.
 export default function AskCuna({ mode = 'home' }) {
-  const navigate = useNavigate()
-  const { user, profile } = useAuth()
+  const { chrome } = useShell()
+  const { user, profile, loading } = useAuth()
+  const location = useLocation()
   const guide = mode === 'neighborhoods'
   const footer = (
-    <div className="ck-foot-links">
-      {LINKS.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
+    <nav className="ck-foot-links" aria-label="About Cuna">
+      {[...LEGAL_LINKS.slice(0, 2), { label: 'Help', path: ROUTES.help }, ...LEGAL_LINKS.slice(2)].map(l => <Link key={l.path} to={l.path}>{l.label}</Link>)}
       {guide && <Link to="/new-to-ny/classic">Take the quiz instead</Link>}
       <span>© 2026 Cuna</span>
-    </div>
+    </nav>
   )
   return (
     <div className="ck-page">
-      <header className="ck-top">
-        <Link to="/" className="ck-logo">cuna</Link>
-        <div className="ck-top-nav">
-          {user ? (
-            <button className="btn-ghost" onClick={() => navigate(profile?.role === 'poster' ? '/dashboard' : '/feed')}>{profile?.role === 'poster' ? 'Dashboard' : 'Your feed'}</button>
-          ) : (
-            <>
-              <button className="btn-ghost ck-only-wide" onClick={() => navigate('/register/pro')}>List a property</button>
-              <button className="btn-ghost" onClick={() => navigate('/login')}>Sign in</button>
-              <button className="btn-primary ck-top-cta" onClick={() => navigate('/register')}>Get started</button>
-            </>
-          )}
-        </div>
-      </header>
+      {!chrome && (
+        <PublicHeader next={location.pathname}>
+          {user ? (loading || profile ? <span /> : <Link className="btn-secondary btn-sm" to={ROUTES.profile}>Finish your profile</Link>) : null}
+        </PublicHeader>
+      )}
       <ChatShell
         starters={guide ? STARTERS.neighborhoods : undefined}
         greeting={guide ? 'New to New York?' : 'Find the space where you belong'}

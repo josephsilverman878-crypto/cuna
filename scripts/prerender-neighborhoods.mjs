@@ -138,7 +138,7 @@ async function main() {
   const schools = schoolsRaw.map(shapeSchool).filter(s => Number.isFinite(s.lat))
   const hospitals = hospitalsRaw.map(shapeHospital).filter(h => Number.isFinite(h.lat))
 
-  const urls = [`${SITE}/`, `${SITE}/neighborhoods`, `${SITE}/market`, `${SITE}/help`, `${SITE}/new-to-ny`]
+  const urls = [`${SITE}/`, `${SITE}/neighborhoods`, `${SITE}/market`, `${SITE}/help`, `${SITE}/what-cuna-does`, `${SITE}/new-to-ny`]
   let written = 0
   for (const hood of hoods) {
     const geometry = shapeById[hood.id]

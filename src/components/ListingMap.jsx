@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react'
 import MapView from './MapView'
 import { mapsEnabled, MAP_COLORS } from '../lib/mapbox'
 import { supabase } from '../lib/supabase'
+import '../styles/pages/listing.css'
 
 // Location block on the listing page: a pin on the listing and the outline
 // of the neighborhood it sits in (neighborhood_shape RPC). Non-interactive
@@ -28,21 +29,23 @@ export default function ListingMap({ lat, lng, neighborhoodId, neighborhoodName,
   }
 
   return (
-    <div style={{ marginBottom: '20px' }}>
-      <p style={{ fontSize: '14px', fontWeight: 600, marginBottom: '8px' }}>Location</p>
+    <div className="ld-block">
+      <h3 className="ld-h3">Location</h3>
       {mapsEnabled() ? (
-        <MapView
-          center={[lng, lat]} zoom={14} interactive={false} onReady={onReady}
-          style={{ height: '220px', borderRadius: '12px', overflow: 'hidden' }}
-          ariaLabel={`Map showing ${address || 'the listing'}`}
-        />
+        // The map's size and corners come from .ld-map (MapView fills it).
+        <div className="ld-map">
+          <MapView
+            center={[lng, lat]} zoom={14} interactive={false} onReady={onReady}
+            ariaLabel={`Map showing ${address || 'the listing'}`}
+          />
+        </div>
       ) : null}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px', gap: '8px', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>
-          {neighborhoodName ? `Outline: ${neighborhoodName}` : 'Exact building shown; outline unavailable'}
+      <div className="ld-map-foot">
+        <span className="ld-fine">
+          {neighborhoodName ? `Outline: ${neighborhoodName}` : 'The pin marks the building. No neighborhood outline for this one.'}
         </span>
-        <a href={mapsUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--terracotta)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-          Open in Maps <ExternalLink size={13} />
+        <a className="ld-link" href={mapsUrl} target="_blank" rel="noopener noreferrer">
+          Open in Maps <ExternalLink size={13} aria-hidden="true" />
         </a>
       </div>
     </div>

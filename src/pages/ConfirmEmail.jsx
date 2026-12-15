@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2, Clock, MailCheck, MailQuestion } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { ConfirmFrame, confirmStyles as s, useResend } from '../components/CheckEmail'
+import { ConfirmFrame, useResend } from '../components/CheckEmail'
+import AuthLayout, { FormAlert } from '../components/AuthLayout'
+import { Bone, Button, Field } from '../components/ui'
 import {
   NEXT_KEY, afterConfirmPath, confirmErrorKind, confirmView, looksLikeEmail, parseConfirmLink,
 } from '../lib/confirmFlow'
@@ -57,71 +59,73 @@ export default function ConfirmEmail() {
   }
 
   if (view === 'loading' || view === 'go') {
-    return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
+    return (
+      <AuthLayout title="One moment" center wide>
+        <div className="au-sk" role="status" aria-label="Loading">
+          <Bone height={16} width="70%" />
+          <Bone height={44} radius={12} />
+        </div>
+      </AuthLayout>
+    )
   }
 
   if (view === 'done') {
     return (
-      <ConfirmFrame>
-        <div style={s.badge} aria-hidden="true"><CheckCircle2 size={28} /></div>
-        <h1 style={s.heading}>You're in</h1>
-        <p role="status" style={s.body}>Your email is confirmed. Taking you to Cuna…</p>
+      <ConfirmFrame icon={CheckCircle2} tone="good" title="You're in">
+        <p role="status" className="au-text">Your email is confirmed. Taking you to Cuna now.</p>
       </ConfirmFrame>
     )
   }
 
   if (view === 'bad_link') {
     return (
-      <ConfirmFrame>
-        <div style={s.badge} aria-hidden="true"><MailQuestion size={26} /></div>
-        <h1 style={s.heading}>This link isn't complete</h1>
-        <p style={s.body}>Part of the link is missing. Open the email again and tap <strong style={{ color: 'var(--charcoal, #2C2420)' }}>Confirm my email</strong>, or copy the whole link under the button.</p>
-        <Link to="/login" className="btn-primary" style={{ display: 'block', marginTop: '22px', textAlign: 'center' }}>Go to sign in</Link>
-        <p style={s.small}>Already confirmed? Signing in is all you need.</p>
+      <ConfirmFrame icon={MailQuestion} tone="quiet" title="This link is not complete">
+        <p className="au-text">Part of the link is missing. Open the email again and tap <strong>Confirm my email</strong>, or copy the whole link under the button.</p>
+        <div className="au-actions">
+          <Link to="/login" className="btn-primary btn-block">Go to sign in</Link>
+        </div>
+        <p className="au-small">Already confirmed? Signing in is all you need.</p>
       </ConfirmFrame>
     )
   }
 
   if (view === 'expired') {
     return (
-      <ConfirmFrame>
-        <div style={s.badge} aria-hidden="true"><Clock size={26} /></div>
-        <h1 style={s.heading}>This link has expired</h1>
-        <p style={s.body}>A confirmation link works once and for a limited time. If you already confirmed, just sign in. Otherwise we can send a new one.</p>
+      <ConfirmFrame icon={Clock} tone="quiet" title="This link has expired">
+        <p className="au-text">A confirmation link works once and for a limited time. If you already confirmed, just sign in. Otherwise we can send a new one.</p>
         {link.email
-          ? <p style={s.email}>{link.email}</p>
+          ? <p className="au-email">{link.email}</p>
           : (
-            <div style={{ marginTop: '16px', textAlign: 'left' }}>
-              <label className="label" htmlFor="confirm-email">Your email</label>
-              <input id="confirm-email" type="email" autoComplete="email" placeholder="you@example.com" value={typed} onChange={e => setTyped(e.target.value)} />
-            </div>
+            <Field
+              className="au-left" label="Your email" id="confirm-email" type="email" autoComplete="email" placeholder="you@example.com"
+              value={typed} onChange={e => setTyped(e.target.value)}
+              hint="The address you signed up with."
+            />
           )}
-        <button className="btn-primary" onClick={() => resend(address)} disabled={busy || wait > 0 || !address} style={{ marginTop: '18px', width: '100%' }}>
-          {busy ? 'Sending…' : wait > 0 ? `Send me a new link in ${wait}s` : 'Send me a new link'}
-        </button>
-        {notice && <p role="status" style={s.notice}>{notice}</p>}
-        <p style={{ marginTop: '18px', fontSize: '14px', color: 'var(--warm-gray)' }}>
-          Already confirmed? <Link to="/login" style={s.link}>Sign in</Link>
-        </p>
+        <div className="au-actions">
+          <Button block onClick={() => resend(address)} loading={busy} disabled={wait > 0 || !address}>
+            {busy ? 'Sending' : wait > 0 ? `Send me a new link in ${wait}s` : 'Send me a new link'}
+          </Button>
+        </div>
+        {notice && <p role="status" className="au-note">{notice}</p>}
+        <p className="au-small">Already confirmed? <Link to="/login" className="au-link au-link-row">Sign in</Link></p>
       </ConfirmFrame>
     )
   }
 
   // 'ask', 'working' and 'failed' share one screen.
   return (
-    <ConfirmFrame>
-      <div style={s.badge} aria-hidden="true"><MailCheck size={26} /></div>
-      <h1 style={s.heading}>Please confirm your email</h1>
+    <ConfirmFrame icon={MailCheck} title="Please confirm your email">
       {link.email
-        ? <><p style={s.body}>You are confirming</p><p style={s.email}>{link.email}</p></>
-        : <p style={s.body}>One tap confirms the address you signed up with.</p>}
-      <button className="btn-primary" onClick={confirm} disabled={view === 'working'} style={{ marginTop: '18px', width: '100%', opacity: view === 'working' ? 0.7 : 1 }}>
-        {view === 'working' ? 'Confirming…' : 'Confirm email'}
-      </button>
-      {view === 'failed' && (
-        <p role="alert" style={s.notice}>That did not go through. Check your connection and press the button again.</p>
-      )}
-      <p style={s.small}>This confirms your address and signs you in on this device. If you did not create a Cuna account, close this page.</p>
+        ? <><p className="au-text">You are confirming</p><p className="au-email">{link.email}</p></>
+        : <p className="au-text">One tap confirms the address you signed up with.</p>}
+      <div className="au-actions">
+        {view === 'failed' && <FormAlert>That did not go through. Check your connection and press the button again.</FormAlert>}
+        <Button block onClick={confirm} loading={view === 'working'}>
+          {view === 'working' ? 'Confirming' : 'Confirm email'}
+        </Button>
+      </div>
+      <p className="au-small">This confirms your address and signs you in on this device. If you did not create a Cuna account, close this page.</p>
     </ConfirmFrame>
   )
 }

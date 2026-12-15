@@ -1,13 +1,21 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ChevronLeft, Download, Upload, Check, AlertTriangle } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Download, Upload, Check, AlertTriangle, AlertCircle, FileSpreadsheet, Clock } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import BottomNav from '../components/BottomNav'
 import { templateCsv, parseCsv, validateRow, rowToInsert, CSV_COLUMNS } from '../lib/csvListings'
 import { geocodeAddress } from '../lib/geocode'
+import { POSTER_PHONE_REQUIRED, myPhone } from '../lib/phone'
+import { posterMayPublish } from '../lib/phoneShare'
 import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/flags'
+import { DEST } from '../lib/nav'
+import PageHeader from '../components/shell/PageHeader'
+import { useShell } from '../components/shell/ShellContext'
+import { Button, Card, ConfirmDialog } from '../components/ui'
+import '../styles/pages/poster.css'
+
+const plural = (n) => `${n} listing${n === 1 ? '' : 's'}`
 
 // /bulk: post many listings from one CSV. Download the template, fill it in,
 // upload it, read the row-by-row preview, then create the valid rows. Every
@@ -18,11 +26,16 @@ import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/flags
 export default function BulkUpload() {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
+  const { side } = useShell()
   const fileRef = useRef(null)
   const [rows, setRows] = useState(null)
   const [fileName, setFileName] = useState('')
+  const [fileError, setFileError] = useState('')
+  const [reading, setReading] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [progress, setProgress] = useState('')
+  const [progress, setProgress] = useState(null)   // { done, total, address }
   const [results, setResults] = useState(null)
 
   function downloadTemplate() {
@@ -33,35 +46,70 @@ export default function BulkUpload() {
     a.download = 'cuna-listings-template.csv'
     a.click()
     URL.revokeObjectURL(url)
+    toast.success('Template downloaded')
+  }
+
+  function refuseFile(message) {
+    setFileError(message)
+    setRows(null)
   }
 
   async function onFile(e) {
     const file = e.target.files?.[0]
+    // Cleared so that picking the same file again (after fixing it) is noticed.
+    e.target.value = ''
     if (!file) return
     setFileName(file.name)
+    setFileError('')
     setResults(null)
-    const text = await file.text()
+    setReading(true)
+    let text = ''
+    try {
+      text = await file.text()
+    } catch (err) {
+      console.error('Reading the CSV failed:', err)
+      setReading(false)
+      refuseFile('We could not read that file. Save it as a CSV and try again.')
+      return
+    }
+    setReading(false)
     const { header, records } = parseCsv(text)
     const missing = CSV_COLUMNS.filter(c => c.required && !header.includes(c.key)).map(c => c.key)
     if (missing.length) {
-      toast.error(`The file is missing columns: ${missing.join(', ')}. Start from the template.`)
-      setRows(null)
+      refuseFile(`The file is missing these columns: ${missing.join(', ')}. Start from the template.`)
       return
     }
-    if (!records.length) { toast.error('No listing rows found'); setRows(null); return }
-    if (records.length > 200) { toast.error('Up to 200 listings per file'); setRows(null); return }
+    if (!records.length) { refuseFile('We found no listing rows in that file.'); return }
+    if (records.length > 200) { refuseFile('A file can hold up to 200 listings. Split it into smaller files.'); return }
     setRows(records.map(rec => ({ rec, ...validateRow(rec), state: 'pending' })))
+  }
+
+  // The button under the row check. It runs the phone rule, then asks.
+  async function askCreate() {
+    const valid = rows.filter(r => r.errors.length === 0)
+    if (!valid.length) return
+    // POSTER_PHONE_REQUIRED (off by default), the same rule as PostListing.
+    if (POSTER_PHONE_REQUIRED) {
+      setChecking(true)
+      const { phone } = await myPhone(user.id)
+      setChecking(false)
+      if (!posterMayPublish({ required: true, phoneRow: phone })) {
+        toast.error('Verify your phone number in your profile before publishing listings.')
+        return
+      }
+    }
+    setAsking(true)
   }
 
   async function createAll() {
     const valid = rows.filter(r => r.errors.length === 0)
+    setAsking(false)
     if (!valid.length) return
-    if (!window.confirm(`Create ${valid.length} listing${valid.length === 1 ? '' : 's'} now? They go live immediately.`)) return
     setCreating(true)
     const out = []
     for (let i = 0; i < valid.length; i++) {
       const r = valid[i]
-      setProgress(`Creating ${i + 1} of ${valid.length}: ${r.form.address}`)
+      setProgress({ done: i, total: valid.length, address: r.form.address })
       let geo = null, warn = null
       try {
         geo = await geocodeAddress({ address: r.form.address, city: r.form.city, state: 'NY', zip_code: r.form.zip_code })
@@ -76,112 +124,151 @@ export default function BulkUpload() {
       }
     }
     setCreating(false)
-    setProgress('')
+    setProgress(null)
     setResults(out)
     const made = out.filter(o => o.ok).length
     toast[made ? 'success' : 'error'](`${made} of ${valid.length} created`)
   }
 
   const validCount = (rows || []).filter(r => r.errors.length === 0).length
+  const made = (results || []).filter(o => o.ok).length
+  // One main button on the screen: choosing a file until there are rows to
+  // create, then the create button.
+  const createIsMain = Boolean(rows) && !results && validCount > 0
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'var(--sand)', paddingBottom: '100px' }}>
-      <div style={{
-        background: 'var(--white)', borderBottom: '1px solid var(--sand-dark)', padding: '16px 24px',
-        position: 'sticky', top: 0, zIndex: 50, display: 'flex', alignItems: 'center', gap: '16px',
-      }}>
-        <button onClick={() => navigate('/dashboard')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--warm-gray)', display: 'flex' }}>
-          <ChevronLeft size={24} />
-        </button>
-        <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 600, margin: 0 }}>Bulk upload</h1>
-          <div style={{ fontSize: '12px', color: 'var(--warm-gray)' }}>Post many listings from a spreadsheet</div>
-        </div>
-      </div>
+    <div className="pd-page">
+      <PageHeader title={DEST.bulk.label} subtitle="Post many listings from a spreadsheet" back={!side} fallback={DEST.dashboard.path} />
 
-      <div style={{ maxWidth: '720px', margin: '0 auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div className="pd-body">
         {!profile?.verified && (
-          <div className="card" style={{ padding: '16px 18px', background: 'rgba(196,113,74,0.06)', border: '1px solid rgba(196,113,74,0.25)', fontSize: '13px' }}>
-            Your account is still being verified. You can prepare a file now; listings can be created once you are verified.
+          <div className="pd-notice pd-notice-warm">
+            <span className="pd-notice-icon"><Clock size={20} aria-hidden="true" /></span>
+            <div className="pd-notice-text">
+              <div className="pd-notice-title">We are still checking your license</div>
+              <div className="pd-notice-sub">You can prepare and check a file now. Listings can be created once your account is verified.</div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => navigate(DEST.profile.path)}>View status</Button>
           </div>
         )}
 
-        <div className="card" style={{ padding: '20px' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 6px' }}>1. Download the template</h2>
-          <p style={{ fontSize: '13px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '0 0 12px' }}>
-            One row per listing. The second row explains each column; delete it or leave it, it is ignored. Photos are links to images you already host (at least 3). Every fee column must be filled in for a rental, 0 when there is none: the FARE Act requires every cost to be disclosed.
+        <Card className="pd-step">
+          <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">1</span> Download the template</h2>
+          <p className="pd-text">
+            One row per listing. The second row explains each column. You can delete it or leave it: it is ignored. Photos are links to images you already host (at least 3). Every fee column must be filled in for a rental, 0 when there is none. The FARE Act requires every cost to be disclosed.
           </p>
-          <button className="btn-secondary" onClick={downloadTemplate} style={{ padding: '10px 18px', fontSize: '14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <Download size={15} /> cuna-listings-template.csv
-          </button>
-        </div>
+          <Button variant="secondary" icon={Download} onClick={downloadTemplate}>Download the template (CSV)</Button>
+        </Card>
 
-        <div className="card" style={{ padding: '20px' }}>
-          <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 6px' }}>2. Upload your file</h2>
-          <p style={{ fontSize: '13px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '0 0 12px' }}>
-            Nothing is created yet: you get a row-by-row check first.
-          </p>
-          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} style={{ display: 'none' }} />
-          <button className="btn-primary" onClick={() => fileRef.current?.click()} style={{ padding: '10px 18px', fontSize: '14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <Upload size={15} /> {fileName ? 'Choose another file' : 'Choose a CSV file'}
-          </button>
-          {fileName && <div style={{ fontSize: '12px', color: 'var(--warm-gray)', marginTop: '8px' }}>{fileName}</div>}
-        </div>
+        <Card className="pd-step">
+          <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">2</span> Upload your file</h2>
+          <p className="pd-text">Nothing is created yet. You get a row-by-row check first.</p>
+          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="sr-only" tabIndex={-1} aria-hidden="true" />
+          <Button
+            variant={createIsMain || results ? 'secondary' : 'primary'} icon={Upload} loading={reading} disabled={creating}
+            onClick={() => fileRef.current?.click()}
+          >
+            {reading ? 'Reading the file' : fileName ? 'Choose another file' : 'Choose a CSV file'}
+          </Button>
+          {fileName && !reading && <div className="pd-file"><FileSpreadsheet size={15} aria-hidden="true" /> {fileName}</div>}
+          {fileError && (
+            <div className="field-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{fileError}</span></div>
+          )}
+        </Card>
 
         {rows && (
-          <div className="card" style={{ padding: '20px' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 6px' }}>3. Check the rows</h2>
-            <p style={{ fontSize: '13px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '0 0 12px' }}>
-              {validCount} of {rows.length} row{rows.length === 1 ? '' : 's'} ready. Rows with problems are skipped; fix them in the file and upload again.
+          <Card className="pd-step">
+            <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">3</span> Check the rows</h2>
+            <p className="pd-text" role="status">
+              {validCount} of {rows.length} row{rows.length === 1 ? '' : 's'} ready.
+              {validCount < rows.length ? ' Rows with problems are skipped. Fix them in the file and upload it again.' : ''}
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {rows.map((r, i) => (
-                <div key={i} style={{
-                  padding: '10px 12px', borderRadius: '10px', fontSize: '13px',
-                  background: r.errors.length ? 'rgba(224,85,85,0.08)' : 'rgba(76,175,125,0.1)',
-                }}>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    {r.errors.length ? <AlertTriangle size={14} color="var(--pass-red)" /> : <Check size={14} color="var(--like-green)" />}
-                    <span style={{ fontWeight: 600 }}>Row {r.rec._line}</span>
-                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.form.address || '(no address)'}</span>
-                    <span style={{ marginLeft: 'auto', color: 'var(--warm-gray)', whiteSpace: 'nowrap' }}>{r.form.price ? `$${Number(r.form.price).toLocaleString()}` : ''}{r.form.listing_type === 'sale' ? '' : '/mo'}</span>
-                  </div>
-                  {r.errors.length > 0 && (
-                    <ul style={{ margin: '6px 0 0 22px', padding: 0, color: 'var(--charcoal-soft)', lineHeight: 1.5 }}>
-                      {r.errors.map((e, j) => <li key={j}>{e}</li>)}
-                    </ul>
-                  )}
-                </div>
-              ))}
+            <div className="pd-table-wrap pd-table-wrap-outline">
+              <table className="pd-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Row</th>
+                    <th scope="col">Address</th>
+                    <th scope="col" className="pd-num">Price</th>
+                    <th scope="col">Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => {
+                    const bad = r.errors.length > 0
+                    return (
+                      <tr key={i} className={bad ? 'is-bad' : undefined}>
+                        <td data-label="Row">{r.rec._line}</td>
+                        <td data-label="Address">{r.form.address || '(no address)'}</td>
+                        <td data-label="Price" className="pd-num">{r.form.price ? `$${Number(r.form.price).toLocaleString()}` : ''}{r.form.listing_type === 'sale' ? '' : '/mo'}</td>
+                        <td data-label="Result" className={bad ? 'pd-cell-wide' : undefined}>
+                          {bad ? (
+                            <>
+                              <span className="pd-cell-state is-bad"><AlertTriangle size={14} aria-hidden="true" /> Needs fixing</span>
+                              <ul className="pd-problems">
+                                {r.errors.map((err, j) => <li key={j}>{err}</li>)}
+                              </ul>
+                            </>
+                          ) : (
+                            <span className="pd-cell-state is-ok"><Check size={14} aria-hidden="true" /> Ready</span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
-            {!results && (
-              <button className="btn-primary w-full" onClick={createAll} disabled={creating || validCount === 0 || !profile?.verified}
-                style={{ marginTop: '16px', opacity: creating || validCount === 0 || !profile?.verified ? 0.6 : 1 }}>
-                {creating ? progress : `Create ${validCount} listing${validCount === 1 ? '' : 's'}`}
-              </button>
+            {creating && progress && (
+              <div className="pd-progress" role="status">
+                <span>Creating {progress.done + 1} of {progress.total}: {progress.address}</span>
+                <progress value={progress.done} max={progress.total} aria-label="Listings created so far" />
+              </div>
             )}
-          </div>
+            {!results && validCount === 0 && <p className="pd-note">No row is ready yet, so there is nothing to create.</p>}
+            {!results && validCount > 0 && (
+              <>
+                <Button block loading={creating || checking} disabled={!profile?.verified} onClick={askCreate}>
+                  {creating ? 'Creating your listings' : `Create ${plural(validCount)}`}
+                </Button>
+                {!profile?.verified && <p className="pd-note">You can create these once your account is verified.</p>}
+              </>
+            )}
+          </Card>
         )}
 
         {results && (
-          <div className="card" style={{ padding: '20px' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 10px' }}>Done</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <Card className="pd-step">
+            <h2 className="pd-h2 pd-h2-icon">
+              <span className="pd-step-num" aria-hidden="true"><Check size={14} /></span>
+              {made === results.length ? `Done: ${plural(made)} created` : `${made} of ${results.length} created`}
+            </h2>
+            <ul className="pd-results">
               {results.map((o, i) => (
-                <div key={i} style={{ fontSize: '13px', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-                  {o.ok ? <Check size={14} color="var(--like-green)" style={{ marginTop: '2px' }} /> : <AlertTriangle size={14} color="var(--pass-red)" style={{ marginTop: '2px' }} />}
+                <li key={i} className={'pd-result ' + (o.ok ? 'is-ok' : 'is-bad')}>
+                  {o.ok ? <Check size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />}
                   <div>
-                    {o.ok ? <button type="button" onClick={() => navigate('/listing/' + o.id)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 600, color: 'var(--terracotta)', fontSize: '13px' }}>{o.address}</button> : <strong>{o.address}</strong>}
-                    {o.message && <div style={{ color: 'var(--charcoal-soft)' }}>{o.message}</div>}
+                    <span className="sr-only">{o.ok ? 'Created: ' : 'Not created: '}</span>
+                    {o.ok ? <Link to={'/listing/' + o.id}>{o.address}</Link> : <strong>{o.address}</strong>}
+                    {o.message && <div>{o.message}</div>}
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
-            <button className="btn-secondary w-full" onClick={() => navigate('/dashboard')} style={{ marginTop: '16px' }}>Back to my listings</button>
-          </div>
+            </ul>
+            <Button block onClick={() => navigate(DEST.listings.path)}>See my listings</Button>
+          </Card>
         )}
       </div>
-      <BottomNav />
+
+      <ConfirmDialog
+        open={asking}
+        danger={false}
+        title={`Create ${plural(validCount)} now?`}
+        message="They go live right away. You can edit any of them, or change its status, from your dashboard."
+        confirmLabel={`Create ${plural(validCount)}`}
+        onConfirm={createAll}
+        onCancel={() => setAsking(false)}
+      />
     </div>
   )
 }

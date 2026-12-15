@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bell } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import { MESSAGING_ON, useMessageBell } from '../lib/messaging'
 import { getMyNotifications, getUnreadCount, markAllRead, markRead, timeAgo } from '../lib/notifications'
+import { setAlertsCount } from '../lib/alertsCount'
+import { Button, IconButton } from './ui'
 
 // Header bell for signed-in users: unread count, newest-first dropdown, each
 // row links to its listing, "Mark all read". Rows come from the notifications
@@ -15,6 +18,8 @@ export default function NotificationBell() {
   const [unread, setUnread] = useState(0)
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const bellRef = useRef(null)
   // Unread conversations count toward the badge and get one row at the top.
   const unreadMessages = useMessageBell(user?.id)
   const total = unread + unreadMessages
@@ -22,27 +27,40 @@ export default function NotificationBell() {
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    getUnreadCount(user.id).then(({ count }) => { if (!cancelled) setUnread(count) })
+    getUnreadCount(user.id).then(({ count }) => { if (!cancelled) { setUnread(count); setAlertsCount(count) } })
     return () => { cancelled = true }
   }, [user?.id])
 
-  async function toggle() {
+  // Escape closes the list and puts the keyboard back on the bell.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); bellRef.current?.focus() } }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
+
+  async function loadItems() {
+    setLoading(true)
+    const { data, error } = await getMyNotifications(user.id)
+    if (error) console.error('Notifications fetch failed:', error)
+    // A failed read says so; it must not look like "Nothing yet".
+    setFailed(Boolean(error))
+    setItems(data || [])
+    setLoading(false)
+  }
+
+  function toggle() {
     const next = !open
     setOpen(next)
-    if (next && user) {
-      setLoading(true)
-      const { data, error } = await getMyNotifications(user.id)
-      if (error) console.error('Notifications fetch failed:', error)
-      setItems(data || [])
-      setLoading(false)
-    }
+    if (next && user) loadItems()
   }
 
   async function handleMarkAll() {
     const { error } = await markAllRead(user.id)
-    if (error) { console.error('Mark all read failed:', error); return }
+    if (error) { console.error('Mark all read failed:', error); toast.error('Could not mark them as read. Please try again.'); return }
     setItems(prev => prev.map(n => ({ ...n, read_at: n.read_at || new Date().toISOString() })))
     setUnread(0)
+    setAlertsCount(0)
   }
 
   async function openItem(n) {
@@ -50,6 +68,7 @@ export default function NotificationBell() {
       markRead(user.id, n.id)
       setItems(prev => prev.map(x => x.id === n.id ? { ...x, read_at: new Date().toISOString() } : x))
       setUnread(c => Math.max(0, c - 1))
+      setAlertsCount(c => c - 1)
     }
     setOpen(false)
     if (n.listing_id) navigate('/listing/' + n.listing_id)
@@ -58,99 +77,55 @@ export default function NotificationBell() {
   if (!user) return null
 
   return (
-    <div style={{ position: 'relative' }}>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={total > 0 ? `Notifications, ${total} unread` : 'Notifications'}
-        aria-expanded={open}
-        style={{
-          background: 'none', border: 'none', cursor: 'pointer', padding: '6px',
-          color: 'var(--charcoal)', display: 'flex', position: 'relative',
-        }}
-      >
-        <Bell size={20} />
-        {total > 0 && (
-          <span style={{
-            position: 'absolute', top: 0, right: 0, minWidth: '16px', height: '16px',
-            borderRadius: '8px', background: 'var(--terracotta)', color: 'white',
-            fontSize: '10px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
-            padding: '0 4px',
-          }}>
-            {total > 99 ? '99+' : total}
-          </span>
-        )}
-      </button>
+    <div className="nb">
+      <IconButton
+        ref={bellRef} className="nb-bell" icon={Bell} onClick={toggle} title="Alerts"
+        label={total > 0 ? `Alerts, ${total} unread` : 'Alerts'} aria-expanded={open} aria-haspopup="true"
+      />
+      {total > 0 && <span className="badge badge-count nb-count" aria-hidden="true">{total > 99 ? '99+' : total}</span>}
 
       {open && (
         <>
-          <div onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 190 }} />
-          <div style={{
-            position: 'absolute', right: 0, top: '38px', zIndex: 191, width: 'min(340px, calc(100vw - 32px))',
-            background: 'var(--white)', borderRadius: 'var(--radius-sm)', boxShadow: 'var(--shadow-md)',
-            border: '1px solid var(--sand-dark)', overflow: 'hidden',
-          }}>
-            <div style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              padding: '10px 14px', borderBottom: '1px solid var(--sand-dark)',
-            }}>
-              <span style={{ fontWeight: 600, fontSize: '14px' }}>Notifications</span>
-              <button
-                type="button"
-                onClick={handleMarkAll}
-                disabled={unread === 0}
-                style={{
-                  background: 'none', border: 'none', cursor: unread === 0 ? 'default' : 'pointer',
-                  fontSize: '12px', fontWeight: 600, color: unread === 0 ? 'var(--warm-gray)' : 'var(--terracotta)',
-                }}
-              >
-                Mark all read
-              </button>
+          <div className="nb-scrim" onClick={() => setOpen(false)} />
+          <div className="nb-panel" role="region" aria-label="Alerts">
+            <div className="nb-head">
+              <span className="nb-title">Alerts</span>
+              <Button variant="text" size="sm" onClick={handleMarkAll} disabled={unread === 0}>Mark all read</Button>
             </div>
-            <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+            <div className="nb-list">
               {MESSAGING_ON && unreadMessages > 0 && (
-                <button
-                  type="button"
-                  onClick={() => { setOpen(false); navigate('/inbox') }}
-                  style={{
-                    display: 'flex', gap: '10px', width: '100%', textAlign: 'left', cursor: 'pointer',
-                    padding: '12px 14px', border: 'none', borderBottom: '1px solid var(--sand-dark)',
-                    background: 'rgba(180,74,54,0.05)', alignItems: 'center',
-                  }}
-                >
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0, background: 'var(--terracotta)' }} />
-                  <span style={{ flex: 1, fontSize: '13px', fontWeight: 600, color: 'var(--charcoal)' }}>
-                    {unreadMessages === 1 ? '1 conversation has a new message' : `${unreadMessages} conversations have new messages`}
-                  </span>
-                  <span style={{ fontSize: '12px', color: 'var(--terracotta)', fontWeight: 600 }}>Open</span>
+                <button type="button" className="nb-row is-unread nb-row-messages" onClick={() => { setOpen(false); navigate('/inbox') }}>
+                  <span className="nb-dot" aria-hidden="true" />
+                  <span className="nb-text"><strong>{unreadMessages === 1 ? '1 conversation has a new message' : `${unreadMessages} conversations have new messages`}</strong></span>
+                  <span className="nb-go">Open</span>
                 </button>
               )}
               {loading ? (
-                <p style={{ padding: '16px 14px', fontSize: '13px', color: 'var(--warm-gray)', margin: 0 }}>Loading…</p>
+                <p className="nb-quiet" role="status">Loading…</p>
+              ) : failed ? (
+                <div className="nb-quiet" role="alert">
+                  <span>Your alerts did not load. This is usually a connection hiccup.</span>
+                  <Button variant="text" size="sm" onClick={loadItems}>Try again</Button>
+                </div>
               ) : items.length === 0 ? (
-                <p style={{ padding: '16px 14px', fontSize: '13px', color: 'var(--warm-gray)', margin: 0, lineHeight: 1.5 }}>
+                <p className="nb-quiet">
                   Nothing yet. Save a listing and you'll hear here whenever it changes: status, price, fees, available date, open houses or the details.
                 </p>
               ) : items.map(n => (
-                <button
-                  key={n.id}
-                  type="button"
-                  onClick={() => openItem(n)}
-                  style={{
-                    display: 'flex', gap: '10px', width: '100%', textAlign: 'left', cursor: 'pointer',
-                    padding: '10px 14px', border: 'none', borderBottom: '1px solid var(--sand-dark)',
-                    background: n.read_at ? 'var(--white)' : 'rgba(180,74,54,0.05)',
-                  }}
-                >
-                  <span style={{
-                    width: '8px', height: '8px', borderRadius: '50%', flexShrink: 0, marginTop: '6px',
-                    background: n.read_at ? 'transparent' : 'var(--terracotta)',
-                  }} />
-                  <span style={{ flex: 1, fontSize: '13px', lineHeight: 1.45, color: 'var(--charcoal)' }}>{n.message}</span>
-                  <span style={{ fontSize: '11px', color: 'var(--warm-gray)', flexShrink: 0 }}>{timeAgo(n.created_at)}</span>
+                <button key={n.id} type="button" className={'nb-row' + (n.read_at ? '' : ' is-unread')} onClick={() => openItem(n)}>
+                  <span className="nb-dot" aria-hidden="true" />
+                  <span className="nb-text">{!n.read_at && <span className="sr-only">Unread: </span>}{n.message}</span>
+                  <span className="nb-time">{timeAgo(n.created_at)}</span>
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              className="btn-text btn-sm btn-block"
+              onClick={() => { setOpen(false); navigate('/alerts') }}
+            >
+              See all alerts and saved searches
+            </button>
           </div>
         </>
       )}

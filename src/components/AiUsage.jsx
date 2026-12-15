@@ -22,17 +22,17 @@ export default function AiUsage({ style }) {
       : level === 'near'
         ? "You're close to today's AI allowance. It resets at midnight."
         : null
-  const color = level === 'full' || paused ? 'var(--charcoal-soft)' : 'var(--terracotta)'
+  const color = level === 'full' || paused ? 'var(--color-text-soft)' : 'var(--color-primary)'
 
   return (
     <div style={{ ...style }} role="status" aria-live="polite">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <div aria-hidden="true" style={{ flex: 1, maxWidth: '120px', height: '4px', borderRadius: '2px', background: 'var(--sand-dark)', overflow: 'hidden' }}>
-          <div style={{ width: `${percent}%`, height: '100%', background: color, transition: 'width 0.4s' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+        <div aria-hidden="true" style={{ flex: 1, maxWidth: '120px', height: '4px', borderRadius: '2px', background: 'var(--color-surface-sunken)', overflow: 'hidden' }}>
+          <div style={{ width: `${percent}%`, height: '100%', background: color, transition: 'width var(--duration-slow) var(--ease)' }} />
         </div>
-        <span style={{ fontSize: '11px', color: 'var(--warm-gray)', whiteSpace: 'nowrap' }}>{percent}% of today's AI used</span>
+        <span style={{ fontSize: 'var(--text-2xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{percent}% of today's AI used</span>
       </div>
-      {note && <p style={{ fontSize: '12px', lineHeight: 1.5, color: 'var(--charcoal-soft)', margin: '6px 0 0' }}>{note}</p>}
+      {note && <p style={{ fontSize: 'var(--text-xs)', lineHeight: 1.5, color: 'var(--color-text-soft)', margin: '6px 0 0' }}>{note}</p>}
     </div>
   )
 }

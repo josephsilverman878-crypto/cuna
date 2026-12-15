@@ -20,12 +20,13 @@ import { HELP_TEXT } from './_ai-help.js'
 import { fillNotes } from './_ai-fill.js'
 import { draft } from './_ai-draft.js'
 import { webCards } from './_chat-check.js'
+import { cardToken, outsideOn } from './_outside.js'
 import { nearbyFor, SCHOOL_LIST_SCHOOL_YEAR } from '../src/lib/neighborhoodNearby.js'
 import { checkupItems } from '../src/lib/listingCheckup.js'
 import { CONTACT } from '../src/lib/helpContent.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const LISTING_COLUMNS = 'id, address, neighborhood, neighborhood_id, listing_type, property_type, price, net_effective_price, bedrooms, bathrooms, sqft, amenities, pets_policy, available_date, months_free, lease_term_months, photos, created_at'
+const LISTING_COLUMNS = 'id, address, neighborhood, neighborhood_id, listing_type, property_type, price, net_effective_price, bedrooms, bathrooms, sqft, amenities, pets_policy, available_date, months_free, lease_term_months, photos, created_at, listed_at'
 const SORTS = ['newest', 'price_asc', 'price_desc', 'net_asc', 'sqft_desc', 'updated']
 const PETS = ['allowed', 'cats_only', 'none']
 
@@ -197,7 +198,21 @@ function listingCard(l) {
     price: Number(l.price), net_effective_price: Number(l.months_free) > 0 && l.net_effective_price ? Number(l.net_effective_price) : null,
     bedrooms: l.bedrooms, bathrooms: l.bathrooms, sqft: l.sqft || null,
     photo: Array.isArray(l.photos) && /^https:\/\//.test(String(l.photos[0] || '')) ? l.photos[0] : null,
+    // The card's photo arrows: Cuna's own photo addresses, https only, at most 8.
+    photos: cardPhotos(l.photos),
+    listed_at: l.listed_at || l.created_at || null,
   }
+}
+
+const MAX_CARD_PHOTOS = 8
+function cardPhotos(photos) {
+  const out = []
+  for (const p of Array.isArray(photos) ? photos : []) {
+    if (typeof p !== 'string' || !/^https:\/\/\S+$/.test(p) || out.includes(p)) continue
+    out.push(p)
+    if (out.length >= MAX_CARD_PHOTOS) break
+  }
+  return out
 }
 
 // Filters from the model -> the feed's own filter shape plus matched
@@ -360,6 +375,12 @@ async function proposeAction(ctx, input) {
 
 function showWebListings(ctx, input) {
   const { cards, dropped } = webCards(input.listings, ctx.webResults)
+  // With messaging to outside agents on, each card carries a signature over
+  // its own link and labels. "Message agent" works only for a card that has
+  // it, so the lookup cannot be pointed at a link Cuna's search did not
+  // return, and the labels cannot be swapped for other words.
+  const outside = ctx.role !== 'poster' && outsideOn(ctx.env)
+  if (outside) for (const c of cards) c.msg = cardToken(c, ctx.env)
   if (cards.length === 0) {
     return { text: `No card was shown: ${dropped} of ${dropped} had a link that is not in this message's search results, or no price. Do not describe those homes. Say plainly what you could and could not find.`, cards: [] }
   }
@@ -367,7 +388,9 @@ function showWebListings(ctx, input) {
     text: `${cards.length} link card${cards.length === 1 ? ' is' : 's are'} shown, marked "Found on the web, not verified by Cuna.": ` +
       cards.map(c => `${c.price}, ${[c.beds, c.area].filter(Boolean).join(', ')} on ${c.source}`).join(' | ') + '. ' +
       (dropped ? `${dropped} other${dropped === 1 ? ' was' : 's were'} not shown (link not in the search results, or no price). Write as if only the ${cards.length} shown exist${cards.length === 1 ? 's' : ''}: do not mention the others or their prices. ` : '') +
-      'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.',
+      (outside
+        ? 'Cuna cannot send a tour request for these. Each card has a "Message agent" button the person can tap themselves; you cannot send anything, and never state an agent\'s email address.'
+        : 'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.'),
     cards: [{ type: 'web', items: cards }],
     facts: cards.map(c => c.price).join(' '),
   }

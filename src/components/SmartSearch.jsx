@@ -77,42 +77,42 @@ export default function SmartSearch({ currentType, currentSort, onApply }) {
   const missed = parsed ? [...(parsed.unmatched_neighborhoods || []).map(n => `"${n}" (not a Cuna neighborhood name)`), ...(parsed.unsupported || [])] : []
   return (
     <div style={{ marginBottom: '14px' }}>
-      <form onSubmit={submit} style={{ display: 'flex', gap: '8px' }}>
+      <form onSubmit={submit} style={{ display: 'flex', gap: 'var(--space-2)' }}>
         <input value={text} onChange={e => setText(e.target.value)} maxLength={300} aria-label="Describe what you are looking for"
           placeholder="Try: 2 bed under $4,000 in Astoria, dishwasher"
-          style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: '999px', border: '1px solid var(--sand-dark)', background: 'var(--white)', fontSize: '14px', fontFamily: 'var(--font-body)' }} />
+          style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 'var(--text-sm-plus)', fontFamily: 'var(--font-body)' }} />
         <button type="submit" disabled={!text.trim() || busy} aria-label="Search" className="btn btn-primary"
-          style={{ padding: '0 16px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '14px' }}>
+          style={{ padding: '0 16px', borderRadius: 'var(--radius-full)', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-sm-plus)' }}>
           <Search size={15} aria-hidden="true" /> {busy ? '…' : 'Search'}
         </button>
       </form>
-      {message && <p role="status" style={{ fontSize: '13px', lineHeight: 1.5, margin: '10px 4px 0' }}>{message}</p>}
+      {message && <p role="status" style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '10px 4px 0' }}>{message}</p>}
       {parsed && (
-        <div style={{ marginTop: '10px', background: 'var(--white)', borderRadius: 'var(--radius-sm)', padding: '14px', boxShadow: 'var(--shadow-sm)' }}>
-          {parsed.note && <p style={{ fontSize: '13px', lineHeight: 1.5, margin: '0 0 10px' }}>{parsed.note}</p>}
+        <div style={{ marginTop: '10px', background: 'var(--color-surface)', borderRadius: 'var(--radius-sm)', padding: '14px', boxShadow: 'var(--shadow-sm)' }}>
+          {parsed.note && <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '0 0 10px' }}>{parsed.note}</p>}
           {chips.length > 0 ? (
             <>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--warm-gray)', marginBottom: '8px' }}>Filters from what you typed. Remove any you do not want.</div>
+              <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-2)' }}>Filters from what you typed. Remove any you do not want.</div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 {chips.map(c => (
                   <button key={c.key} type="button" onClick={() => setParsed(p => without(p, c.key))} aria-label={`Remove ${c.label}`}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '6px 10px', borderRadius: '999px', border: '1px solid var(--terracotta)', background: 'rgba(196,113,74,0.08)', color: 'var(--charcoal)', fontSize: '13px', cursor: 'pointer' }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)', padding: '6px 10px', borderRadius: 'var(--radius-full)', border: '1px solid var(--terracotta)', background: 'var(--color-tint)', color: 'var(--color-text)', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
                     {c.label} <X size={12} aria-hidden="true" />
                   </button>
                 ))}
               </div>
             </>
           ) : (
-            <p style={{ fontSize: '13px', lineHeight: 1.5, margin: 0 }}>I could not turn that into a filter. Try a price, a number of bedrooms, a neighborhood or an amenity.</p>
+            <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: 0 }}>I could not turn that into a filter. Try a price, a number of bedrooms, a neighborhood or an amenity.</p>
           )}
           {missed.length > 0 && (
-            <p style={{ fontSize: '12px', color: 'var(--warm-gray)', lineHeight: 1.5, margin: '10px 0 0' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '10px 0 0' }}>
               Not searchable here, so not applied: {missed.join('; ')}.
             </p>
           )}
-          <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
-            {chips.length > 0 && <button type="button" className="btn btn-primary" style={{ padding: '9px 16px', fontSize: '13px' }} onClick={apply}>Show listings</button>}
-            <button type="button" className="btn btn-secondary" style={{ padding: '9px 16px', fontSize: '13px' }} onClick={() => setParsed(null)}>Cancel</button>
+          <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)', flexWrap: 'wrap' }}>
+            {chips.length > 0 && <button type="button" className="btn btn-primary" style={{ padding: '9px 16px', fontSize: 'var(--text-sm)' }} onClick={apply}>Show listings</button>}
+            <button type="button" className="btn btn-secondary" style={{ padding: '9px 16px', fontSize: 'var(--text-sm)' }} onClick={() => setParsed(null)}>Cancel</button>
           </div>
           <AiLabel style={{ marginTop: '10px' }} />
         </div>

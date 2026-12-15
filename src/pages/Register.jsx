@@ -1,10 +1,15 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { Building2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { safeNextPath } from '../lib/safeNext'
 import toast from 'react-hot-toast'
 import OAuthButtons from '../components/OAuthButtons'
 import CheckEmail from '../components/CheckEmail'
+import AuthLayout, { DoorLink, FormAlert, PasswordField, TermsCheck, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
+import { Button, Field } from '../components/ui'
+
+const TERMS_MESSAGE = 'Please tick the box to agree to the Terms of Service and Privacy Policy.'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -16,15 +21,22 @@ export default function Register() {
   const [accepted, setAccepted] = useState(false)
   // Set when the account needs its email confirmed before it can sign in.
   const [confirmEmail, setConfirmEmail] = useState('')
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [errors, setErrors] = useState({})
+  const [problem, setProblem] = useState('')
 
   function update(field, value) {
     setForm(f => ({ ...f, [field]: value }))
+    if (errors[field]) setErrors(e => ({ ...e, [field]: undefined }))
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
-    if (!accepted) { toast.error('Please accept the Terms of Service and Privacy Policy'); return }
+    const found = readFormErrors(e.currentTarget)
+    if (!accepted) found.accepted = TERMS_MESSAGE
+    setErrors(found)
+    setProblem('')
+    if (Object.keys(found).length) { focusFirstError(e.currentTarget, found); return }
     setLoading(true)
     try {
       const data = await signUp({ ...form, role: 'renter', accepted_terms_at: new Date().toISOString(), next })
@@ -32,7 +44,7 @@ export default function Register() {
       toast.success('Welcome to Cuna!')
       navigate(next)
     } catch (err) {
-      toast.error(err.message || 'Sign up failed')
+      setProblem(friendlyAuthError(err, 'We could not create your account. Please try again.'))
     } finally {
       setLoading(false)
     }
@@ -41,88 +53,41 @@ export default function Register() {
   if (confirmEmail) return <CheckEmail email={confirmEmail} onWrongAddress={() => setConfirmEmail('')} />
 
   return (
-    <div style={{
-      minHeight: '100dvh', display: 'flex', alignItems: 'center',
-      justifyContent: 'center', padding: '24px',
-      background: 'linear-gradient(160deg, #F5F0E8 0%, #EDE6D6 100%)',
-    }}>
-      <div style={{ width: '100%', maxWidth: '460px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-          <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: '36px', fontWeight: 600, color: 'var(--terracotta)' }}>
-            cuna
-          </Link>
-          <p style={{ marginTop: '8px', color: 'var(--warm-gray)', fontSize: '15px' }}>
-            Create your account and find your perfect place
-          </p>
-        </div>
-
-        <div className="card" style={{ padding: '36px' }}>
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div>
-              <label className="label">Full name *</label>
-              <input type="text" required placeholder="Your full name"
-                value={form.name} onChange={e => update('name', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Email *</label>
-              <input type="email" required placeholder="you@example.com"
-                value={form.email} onChange={e => update('email', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Cell phone *</label>
-              <input type="tel" required placeholder="(555) 000-0000"
-                value={form.phone} onChange={e => update('phone', e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Password *</label>
-              <input type="password" required placeholder="At least 8 characters" minLength={8}
-                value={form.password} onChange={e => update('password', e.target.value)} />
-            </div>
-
-            <label style={{
-              display: 'flex', alignItems: 'flex-start', gap: '10px',
-              marginTop: '8px', cursor: 'pointer',
-            }}>
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={e => setAccepted(e.target.checked)}
-                style={{ marginTop: '3px', width: '16px', height: '16px', flexShrink: 0, cursor: 'pointer' }}
-              />
-              <span style={{ fontSize: '13px', color: 'var(--warm-gray)', lineHeight: 1.5 }}>
-                I am 18 or older and agree to Cuna's{' '}
-                <Link to="/terms" target="_blank" style={{ color: 'var(--terracotta)', fontWeight: 500 }}>
-                  Terms of Service
-                </Link>{' '}
-                and{' '}
-                <Link to="/privacy" target="_blank" style={{ color: 'var(--terracotta)', fontWeight: 500 }}>
-                  Privacy Policy
-                </Link>.
-              </span>
-            </label>
-
-            <button
-              type="submit" className="btn-primary w-full"
-              style={{ marginTop: '8px', opacity: loading ? 0.7 : 1 }}
-              disabled={loading || !accepted}
-            >
-              {loading ? 'Creating account...' : 'Create account'}
-            </button>
-          </form>
-          <OAuthButtons next={next} />
-
-          <div style={{ textAlign: 'center', marginTop: '20px', paddingTop: '20px', borderTop: '1px solid var(--sand-dark)' }}>
-            <Link to="/register/pro" style={{ color: 'var(--terracotta)', fontSize: '14px', fontWeight: 600 }}>
-              I'm a real estate professional →
-            </Link>
-          </div>
-        </div>
-
-        <p style={{ textAlign: 'center', marginTop: '24px', color: 'var(--warm-gray)', fontSize: '14px' }}>
-          Already have an account?{' '}
-          <Link to="/login" style={{ color: 'var(--terracotta)', fontWeight: 500 }}>Sign in</Link>
-        </p>
-      </div>
-    </div>
+    <AuthLayout
+      wide
+      title="Find your next home"
+      promise="Create your account and meet Cuna, your AI home-finder."
+      footer={(
+        <>
+          <span>Already have an account? <Link to="/login" className="au-link">Sign in</Link></span>
+          <DoorLink to="/register/pro" icon={Building2} title="Listing a property?" text="Create an agent or landlord account" />
+        </>
+      )}
+    >
+      <form onSubmit={handleSubmit} className="au-form" noValidate>
+        <FormAlert>{problem}</FormAlert>
+        <Field
+          label="Full name" name="name" type="text" required autoComplete="name" placeholder="Your full name"
+          data-missing="Enter your name."
+          value={form.name} onChange={e => update('name', e.target.value)} error={errors.name}
+        />
+        <Field
+          label="Email" name="email" type="email" required autoComplete="email" placeholder="you@example.com"
+          data-missing="Enter your email address."
+          value={form.email} onChange={e => update('email', e.target.value)} error={errors.email}
+        />
+        <PasswordField
+          name="password" required minLength={8} autoComplete="new-password" hint="At least 8 characters."
+          data-missing="Choose a password."
+          value={form.password} onChange={e => update('password', e.target.value)} error={errors.password}
+        />
+        <TermsCheck
+          checked={accepted} error={errors.accepted}
+          onChange={v => { setAccepted(v); if (v) setErrors(e => ({ ...e, accepted: undefined })) }}
+        />
+        <Button type="submit" block loading={loading}>{loading ? 'Creating your account' : 'Create account'}</Button>
+      </form>
+      <OAuthButtons next={next} />
+    </AuthLayout>
   )
 }

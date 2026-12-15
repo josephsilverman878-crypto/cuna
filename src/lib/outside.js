@@ -1,0 +1,195 @@
+import { useEffect, useState } from 'react'
+import { supabase } from './supabase'
+import { MESSAGING_ON, REPLY_BY_EMAIL_ON, messageError } from './messaging'
+
+// Messages to agents of homes found on the web (57-outside-messaging.sql).
+// A renter finds a home on another site through Ask Cuna and asks Cuna to
+// pass a question on to the agent named there. All browser reads and writes
+// for that go through this file.
+//
+// The browser can only READ its own conversations (RLS). Every write is a
+// database function or a server route, where the limits live: one first
+// message per agent per listing, 5 a day, no second message until the agent
+// answers, the do-not-contact list, and the automatic pause.
+
+// Off unless VITE_OUTSIDE_MESSAGING_ENABLED=true, and only when messaging and
+// replies by email are on too (the server needs both; see outsideOn() in
+// api/_outside.js). Off means no "Message agent" button anywhere.
+export const OUTSIDE_ON = MESSAGING_ON && REPLY_BY_EMAIL_ON && import.meta.env.VITE_OUTSIDE_MESSAGING_ENABLED === 'true'
+
+export const MAX_FIRST_MESSAGE = 1500
+const GENERIC = 'That did not work just now. Please try again.'
+
+async function token() {
+  try {
+    const { data } = await supabase.auth.getSession()
+    return data?.session?.access_token || null
+  } catch { return null }
+}
+
+async function post(path, payload) {
+  const t = await token()
+  if (!t) return { ok: false, reason: 'sign_in', message: 'Sign in to message this agent.' }
+  try {
+    const resp = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+      body: JSON.stringify(payload),
+    })
+    const out = await resp.json().catch(() => null)
+    if (out && typeof out === 'object' && 'ok' in out) return out
+    return { ok: false, reason: 'error', message: GENERIC }
+  } catch (err) {
+    console.error('Outside messaging request failed:', payload.action, err)
+    return { ok: false, reason: 'error', message: GENERIC }
+  }
+}
+
+// Looks for the agent's published email address. Sends nothing.
+// -> { ok: true, contact: { name, brokerage, email, source_url, source_site }, proof, expires_at }
+//  | { ok: false, reason, message, conversation_id?, alert? }
+export function findAgentContact(card) {
+  return post('/api/chat', { action: 'agent_contact', card })
+}
+
+// The renter tapped Send on the confirmation card.
+// -> { ok: true, conversationId, dryRun } | { ok: false, reason, message, conversation_id? }
+// dryRun: mail is redirected to a test inbox, so the agent got nothing.
+// reason 'unconfirmed': the email provider did not answer, so Cuna does not
+// know whether the email went out; the conversation is kept.
+export async function sendOutsideFirst({ card, found, message }) {
+  const out = await post('/api/messages', {
+    action: 'outside_send', card, contact: found.contact, proof: found.proof, expiresAt: found.expires_at, message,
+  })
+  if (out.ok || out.conversation_id) refreshOutsideUnread()
+  return out
+}
+
+// Tells the server about something that changes which email should go out.
+// The message or the read mark is already saved, so a failure is only logged.
+function tellServer(payload) {
+  post('/api/messages', payload).then(out => { if (out && out.ok === false) console.error('Outside email step failed:', payload.action, out.reason) })
+}
+
+// ---------------------------------------------------------------- the inbox
+// The renter's outside conversations, shaped like the rows of
+// my_conversations() so the inbox list can show both kinds together:
+//   { id, outside: true, other_name, brokerage, address, listing_url,
+//     listing_site, preview, last_from_me, last_message_at, unread, waiting,
+//     held_count, delivery_failed, do_not_contact, blocked_by_me, closed,
+//     send_unconfirmed }
+// Never the agent's email address.
+export function outsideLabel(c) {
+  const what = [c.beds, c.area].filter(Boolean).join(' · ')
+  return (what ? what + ', on ' : 'Found on ') + (c.listing_site || 'the web')
+}
+export async function myOutsideConversations() {
+  if (!OUTSIDE_ON) return { data: [], error: null }
+  const { data, error } = await supabase.rpc('my_outside_conversations')
+  if (error) return { data: [], error }
+  return { data: (Array.isArray(data) ? data : []).map(c => ({ ...c, outside: true, address: outsideLabel(c), photo: null })), error: null }
+}
+
+export function fetchOutsideMessages(conversationId) {
+  return supabase
+    .from('outside_messages')
+    .select('id, sender, body, via, created_at')
+    .eq('conversation_id', conversationId)
+    .order('created_at', { ascending: true })
+    .limit(500)
+}
+
+// A follow-up, after the agent has answered.
+// -> { messageId, error, notEmailed }
+// Email is the only way a message reaches an agent who is not on Cuna. So
+// this waits for the server's answer, and `notEmailed` is true when the
+// message was saved but no email is on its way to the agent (the thread says
+// so; see NOT_EMAILED). It is never left looking sent when it was not.
+export const NOT_EMAILED = 'This message is saved here, but Cuna could not email it to the agent just now.'
+export async function sendOutsideMessage(conversationId, body) {
+  const { data, error } = await supabase.rpc('outside_send_message', { p_conversation: conversationId, p_body: body })
+  if (error) return { messageId: null, error, notEmailed: false }
+  if (!data) return { messageId: data, error: null, notEmailed: false }
+  const out = await post('/api/messages', { action: 'outside_notify', messageId: data })
+  const emailed = !!out && out.ok === true && out.delivered !== false
+  if (!emailed) console.error('Outside follow-up was saved but not emailed:', out?.reason || 'error')
+  return { messageId: data, error: null, notEmailed: !emailed }
+}
+
+// Asks the server once more to email a follow-up that was saved but not
+// emailed. Safe to repeat: one email holds everything not yet sent.
+export async function retryOutsideEmail(messageId) {
+  const out = await post('/api/messages', { action: 'outside_notify', messageId })
+  return !!out && out.ok === true && out.delivered !== false
+}
+
+export async function markOutsideRead(conversationId) {
+  const out = await supabase.rpc('outside_mark_read', { p_conversation: conversationId })
+  refreshOutsideUnread()
+  if (!out.error) tellServer({ action: 'outside_read', conversationId })
+  return out
+}
+
+export async function setOutsideBlocked(conversationId, blocked) {
+  const out = await supabase.rpc('outside_set_block', { p_conversation: conversationId, p_blocked: blocked })
+  if (!out.error && blocked) tellServer({ action: 'outside_closed', conversationId })
+  return out
+}
+
+// "A reply came from a different address. Show it?"
+export function releaseHeld(conversationId) {
+  return supabase.rpc('outside_release_held', { p_conversation: conversationId })
+}
+
+export const outsideError = messageError
+
+// ---------------------------------------------------------------- unread count
+// Conversations with an outside agent that hold something new. Added to the
+// Messages count by whoever shows it (see the integration notes in
+// docs/messaging-web-listings.md).
+let unread = 0
+let loadedFor = null
+const listeners = new Set()
+export async function refreshOutsideUnread() {
+  if (!OUTSIDE_ON || !loadedFor) return
+  const { data, error } = await supabase.rpc('my_outside_unread')
+  if (error) return   // before 57 is applied the function does not exist: count stays 0
+  unread = Number(data) || 0
+  listeners.forEach(fn => fn(unread))
+}
+export function useOutsideUnread(userId) {
+  const [count, setCount] = useState(userId && loadedFor === userId ? unread : 0)
+  useEffect(() => {
+    if (!OUTSIDE_ON || !userId) { setCount(0); return }
+    listeners.add(setCount)
+    if (loadedFor !== userId) { loadedFor = userId; unread = 0 }
+    refreshOutsideUnread()
+    const timer = setInterval(() => { if (!document.hidden) refreshOutsideUnread() }, 60000)
+    return () => { listeners.delete(setCount); clearInterval(timer) }
+  }, [userId])
+  return count
+}
+
+// ---------------------------------------------------------------- admin
+// Counts and the pause state only. No name, no address, no message text.
+export function adminOutsideStats() {
+  return supabase.rpc('admin_outside_stats')
+}
+export function adminOutsideResume(note) {
+  return supabase.rpc('admin_outside_resume', { p_note: note || null })
+}
+// Adds an address or a whole domain to the do-not-contact list, through the
+// server so an email already waiting to go there is withdrawn as well.
+export async function adminOutsideStop({ email, domain }) {
+  const t = await token()
+  if (!t) return { ok: false, error: 'Sign in first' }
+  try {
+    const resp = await fetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+      body: JSON.stringify({ action: 'outside_admin_stop', email: email || undefined, domain: domain || undefined }),
+    })
+    const out = await resp.json().catch(() => ({}))
+    return resp.ok && out.ok ? { ok: true, agents: out.agents || 0 } : { ok: false, error: out.error || GENERIC }
+  } catch { return { ok: false, error: GENERIC } }
+}

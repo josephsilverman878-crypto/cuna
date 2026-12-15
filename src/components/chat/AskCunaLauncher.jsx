@@ -1,21 +1,24 @@
-import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useId, useState } from 'react'
 import { X, PenSquare, ArrowUp } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
 import ChatView from './ChatView'
+import { useShell } from '../shell/ShellContext'
+import { Button, Chip, IconButton } from '../ui'
 
 // The floating "Ask Cuna" button, on every page that is not itself a chat
 // screen. It opens the same conversation in a side panel (a full-screen
 // sheet on a phone). On a listing page the panel starts with that listing
 // as its context.
-const QUIET = ['/login', '/register', '/forgot-password', '/reset-password', '/auth/callback', '/admin']
-
-// Pages with their own action bar along the bottom: the button sits above it.
-const HIGH = ['/listing/', '/post-listing', '/edit-listing/']
+//
+// Where it may show, and how high it sits, comes from the app shell
+// (src/components/shell/AppShell.jsx, rules in shellMode() in src/lib/nav.js):
+// not on the quiet pages, not where the phone tab bar already has an Ask
+// Cuna tab, and always above the tab bar and a page's own bottom bar
+// (--shell-bottom-h and --page-bar-h, read by .ck-fab in src/styles/chat.css).
 
 export default function AskCunaLauncher() {
   const chat = useChat()
-  const { pathname } = useLocation()
+  const shell = useShell()
   // Back from signing in with the panel open: open it again.
   useEffect(() => {
     try {
@@ -29,22 +32,24 @@ export default function AskCunaLauncher() {
     return () => window.removeEventListener('keydown', onKey)
   }, [chat?.panelOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!chat?.enabled || chat.inline || QUIET.some(p => pathname.startsWith(p))) return null
+  if (!chat?.enabled || chat.inline || shell.quiet) return null
 
   if (!chat.panelOpen) {
+    // The panel can still be opened from a page (the "Ask Cuna" boxes) where the button is not shown.
+    if (!shell.fab) return null
     return (
-      <button type="button" className={'ck-fab' + (HIGH.some(p => pathname.startsWith(p)) ? ' ck-fab-high' : '')} onClick={chat.openPanel} aria-label="Ask Cuna">
+      <Button variant="secondary" className="ck-fab" onClick={chat.openPanel} aria-haspopup="dialog">
         <span className="ck-mark" aria-hidden="true">c</span> Ask Cuna
-      </button>
+      </Button>
     )
   }
   return (
     <aside className="ck-panel-wrap" role="dialog" aria-label="Ask Cuna">
       <div className="ck-panel-head">
         <div className="ck-panel-title"><span className="ck-mark" aria-hidden="true">c</span> Ask Cuna</div>
-        <div>
-          <button type="button" className="ck-icon-btn" onClick={chat.newChat} aria-label="New chat" title="New chat"><PenSquare size={17} /></button>
-          <button type="button" className="ck-icon-btn" onClick={chat.closePanel} aria-label="Close Ask Cuna" title="Close"><X size={19} /></button>
+        <div className="ck-panel-tools">
+          <IconButton label="New chat" icon={PenSquare} onClick={chat.newChat} />
+          <IconButton label="Close Ask Cuna" icon={X} onClick={chat.closePanel} />
         </div>
       </div>
       <ChatView variant="panel" focusOnMount />
@@ -57,6 +62,7 @@ export default function AskCunaLauncher() {
 export function AskCunaEntry({ title, text, placeholder, suggestions = [], listingId }) {
   const chat = useChat()
   const [q, setQ] = useState('')
+  const inputId = useId()
   if (!chat?.enabled) return null
   const ask = (value) => {
     const v = String(value || '').trim()
@@ -69,13 +75,16 @@ export function AskCunaEntry({ title, text, placeholder, suggestions = [], listi
       <h2><span className="ck-mark" aria-hidden="true">c</span> {title}</h2>
       {text && <p>{text}</p>}
       <form className="ck-input" onSubmit={e => { e.preventDefault(); ask(q) }}>
-        <textarea rows={1} value={q} maxLength={1000} onChange={e => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(q) } }} />
-        <button type="submit" className="ck-send" aria-label="Ask Cuna" disabled={chat.busy}><ArrowUp size={18} /></button>
+        <label className="sr-only" htmlFor={inputId}>{placeholder || title}</label>
+        <textarea
+          id={inputId} rows={1} value={q} maxLength={1000} onChange={e => setQ(e.target.value)} placeholder={placeholder}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(q) } }}
+        />
+        <IconButton type="submit" label="Ask Cuna" icon={ArrowUp} className="ck-send" disabled={chat.busy} />
       </form>
       {suggestions.length > 0 && (
-        <div className="ck-starters ck-starters-left">
-          {suggestions.map(s => <button key={s} type="button" className="ck-starter" disabled={chat.busy} onClick={() => ask(s)}>{s}</button>)}
+        <div className="ck-suggest" role="group" aria-label="Things to ask">
+          {suggestions.map(s => <Chip key={s} disabled={chat.busy} onClick={() => ask(s)}>{s}</Chip>)}
         </div>
       )}
     </section>
