@@ -5,7 +5,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import handler from '../api/send-inquiry.js'
+import handler, { makeMailer } from '../api/send-inquiry.js'
 import { INQUIRY_EMAIL_WINDOW_MS, renderInquiryEmails } from '../api/_inquiry.js'
 import { inquiryEmailRequest, newInquiryId } from '../src/lib/inquiryEmail.js'
 
@@ -32,7 +32,7 @@ function tourRow(over = {}) {
 }
 
 // What the service role would read. `reads` records every table asked for.
-function fakeStore({ inquiries = [tourRow()], tokens, profiles, listings } = {}) {
+function fakeStore({ inquiries = [tourRow()], tokens, profiles, listings, signIns, slow = 0 } = {}) {
   const reads = []
   const t = tokens || {
     'good-token': { id: RENTER, email: 'rita@example.com', emailConfirmed: true },
@@ -45,24 +45,37 @@ function fakeStore({ inquiries = [tourRow()], tokens, profiles, listings } = {})
     [POSTER]: { id: POSTER, name: 'Paula Poster', email: 'paula@brokerage.example' },
   }
   const l = listings || { [LISTING]: { id: LISTING, address: '12 Elm St #3', price: 3200, listing_type: 'rental', status: 'active', poster_id: POSTER } }
+  // The poster's sign-in record: the same address as their profile, confirmed.
+  const a = signIns || { [POSTER]: { email: 'Paula@Brokerage.example', emailConfirmed: true } }
+  const wait = () => slow ? new Promise(r => setTimeout(r, slow)) : null
   return {
     reads,
     async callerFromToken(token) { return t[token] || null },
-    async inquiry(id) { reads.push('inquiries'); return inquiries.find(r => r.id === id) || null },
-    async listing(id) { reads.push('listings'); return l[id] || null },
-    async profile(id) { reads.push('profiles'); return p[id] || null },
+    async inquiry(id) { reads.push('inquiries'); await wait(); return inquiries.find(r => r.id === id) || null },
+    async listing(id) { reads.push('listings'); await wait(); return l[id] || null },
+    async profile(id) { reads.push('profiles'); await wait(); return p[id] || null },
+    async signIn(id) { reads.push('sign-in record'); await wait(); return a[id] || null },
   }
 }
 
-function fakeMail({ fail = [], explode = false } = {}) {
+// `keys` holds the idempotency key of each send, in order. `provider`, when
+// given, is a Set standing in for the provider's own memory of keys: a key it
+// already holds is not sent again, as a second server instance would find.
+function fakeMail({ fail = [], explode = false, provider = null } = {}) {
   const sent = []
+  const keys = []
   return {
     sent,
-    async send(payload) {
+    keys,
+    async send(payload, opts = {}) {
+      if (provider && provider.has(opts.idempotencyKey)) return { ok: false, duplicate: true }
       const n = sent.length
       sent.push(payload)
+      keys.push(opts.idempotencyKey)
       if (explode) throw new Error('network down')
-      return { ok: !fail.includes(n) }
+      if (fail.includes(n)) return { ok: false, duplicate: false }
+      if (provider) provider.add(opts.idempotencyKey)
+      return { ok: true, duplicate: false }
     },
   }
 }
@@ -147,6 +160,79 @@ test('the same inquiry is emailed once by one server instance', async () => {
   assert.equal(second.mail.sent.length, 0)
 })
 
+test('ten calls at once on one server instance send one pair of emails', async () => {
+  const sent = new Map()
+  const mail = fakeMail()
+  const store = fakeStore({ slow: 5 })
+  const all = await Promise.all(Array.from({ length: 10 }, () => call({ sent, mail, store })))
+  assert.equal(mail.sent.length, 2, 'one agent email and one renter copy')
+  assert.ok(all.every(r => r.status === 200))
+  assert.equal(all.filter(r => r.json.already).length, 9)
+})
+
+test('a refusal after the claim, or a store that breaks, gives the claim back', async () => {
+  const sent = new Map()
+  const refused = await call({ sent, store: fakeStore({ listings: {} }) })
+  assert.equal(refused.status, 422)
+  assert.equal(sent.size, 0)
+  const store = fakeStore()
+  store.listing = async () => { throw new Error('boom') }
+  const broke = await call({ sent, store })
+  assert.equal(broke.status, 500)
+  assert.equal(sent.size, 0)
+  const ok = await call({ sent })
+  assert.equal(ok.mail.sent.length, 2, 'the same inquiry can still be emailed afterwards')
+  assert.equal(sent.size, 1)
+})
+
+test('each email carries its own idempotency key, the same on every server instance', async () => {
+  const one = await call()
+  const two = await call() // a fresh Map: what another instance sees
+  assert.deepEqual(one.mail.keys, ['inquiry-email/' + INQUIRY + '/agent', 'inquiry-email/' + INQUIRY + '/renter'])
+  assert.deepEqual(two.mail.keys, one.mail.keys)
+  assert.ok(one.mail.keys.every(k => k.length <= 256))
+})
+
+test('twenty calls on twenty server instances: the provider is handed one pair, the rest are told "already"', async () => {
+  const provider = new Set()
+  const mails = []
+  for (let i = 0; i < 20; i += 1) {
+    const r = await call({ mail: fakeMail({ provider }) }) // fresh Map each time
+    assert.equal(r.status, 200)
+    if (i > 0) assert.deepEqual(r.json, { ok: true, already: true })
+    mails.push(r.mail)
+  }
+  assert.equal(mails.reduce((n, m) => n + m.sent.length, 0), 2)
+})
+
+test('the real mailer sends the Idempotency-Key header, reports a 409 as a duplicate, and logs no provider message', async () => {
+  const realFetch = globalThis.fetch
+  const realError = console.error
+  const seen = []
+  const logged = []
+  let status = 200
+  globalThis.fetch = async (url, init) => {
+    seen.push({ url, init })
+    return { ok: status < 300, status, json: async () => ({ name: 'invalid_idempotent_request', message: 'secret@example.org was already used' }) }
+  }
+  console.error = (...a) => logged.push(a.join(' '))
+  try {
+    const mail = makeMailer({ RESEND_API_KEY: 'test-key' })
+    const ok = await mail.send({ to: ['a@example.com'] }, { idempotencyKey: 'inquiry-email/x/agent' })
+    assert.deepEqual(ok, { ok: true, duplicate: false })
+    assert.equal(seen[0].url, 'https://api.resend.com/emails')
+    assert.equal(seen[0].init.headers['Idempotency-Key'], 'inquiry-email/x/agent')
+    status = 409
+    assert.deepEqual(await mail.send({ to: ['a@example.com'] }, { idempotencyKey: 'inquiry-email/x/agent' }), { ok: false, duplicate: true })
+    status = 422
+    assert.deepEqual(await mail.send({ to: ['a@example.com'] }), { ok: false, duplicate: false })
+    assert.equal(seen[2].init.headers['Idempotency-Key'], undefined)
+    assert.equal(logged.length, 2)
+    assert.ok(!logged.join(' ').includes('example'), 'no address and no provider message in the log')
+  } finally { globalThis.fetch = realFetch; console.error = realError }
+  assert.equal(makeMailer({}), null)
+})
+
 // ------------------------------------------------- where the values come from
 
 test('addresses, names, text and links in the body are ignored', async () => {
@@ -199,6 +285,58 @@ test('the agent is the poster of the listing; a row naming another poster is ref
   assert.equal(noAddress.mail.sent.length, 0)
 })
 
+test("the poster's address gets mail only when their sign-in record confirmed that same address", async () => {
+  const cases = [
+    { [POSTER]: { email: 'paula@brokerage.example', emailConfirmed: false } }, // typed, never confirmed
+    { [POSTER]: { email: 'someone-else@example.org', emailConfirmed: true } }, // the profile holds another address
+    { [POSTER]: { email: null, emailConfirmed: true } },
+    {}, // no sign-in record
+  ]
+  for (const signIns of cases) {
+    const r = await call({ store: fakeStore({ signIns }) })
+    assert.equal(r.status, 422, JSON.stringify(signIns))
+    assert.equal(r.json.code, 'no_poster')
+    assert.equal(r.mail.sent.length, 0)
+  }
+  const ok = await call({ store: fakeStore({ signIns: { [POSTER]: { email: ' PAULA@brokerage.example ', emailConfirmed: true } } }) })
+  assert.equal(ok.status, 200)
+  assert.deepEqual(ok.mail.sent[0].to, ['paula@brokerage.example'], 'the address used is still the profile one')
+})
+
+test('a sale never says /mo; a rental still does', async () => {
+  const sale = { [LISTING]: { id: LISTING, address: '9 Oak Ave', price: 1250000, listing_type: 'sale', status: 'active', poster_id: POSTER } }
+  const tour = await call({ store: fakeStore({ listings: sale }) })
+  const question = await call({ store: fakeStore({ listings: sale, inquiries: [tourRow({ kind: 'question', message: 'Any assessments?' })] }) })
+  for (const r of [tour, question]) {
+    assert.equal(r.mail.sent.length, 2)
+    for (const m of r.mail.sent) {
+      assert.ok(m.html.includes('$1,250,000'))
+      assert.ok(!m.html.includes('/mo'), 'a sale price is not monthly')
+    }
+  }
+  const rent = await call()
+  for (const m of rent.mail.sent) assert.ok(m.html.includes('$3,200/mo'))
+})
+
+test('a subject is one line of plain text and not an endless one', async () => {
+  const r = await call({
+    store: fakeStore({
+      profiles: {
+        [RENTER]: { name: 'Rita\u000b\u0000\u0085\u2028Renter ' + 'x'.repeat(5000) },
+        [POSTER]: { name: 'Paula Poster', email: 'paula@brokerage.example' },
+      },
+      listings: { [LISTING]: { id: LISTING, address: '12\fElm\u2029St', price: 3200, poster_id: POSTER } },
+    }),
+  })
+  assert.equal(r.status, 200)
+  for (const m of r.mail.sent) {
+    assert.ok(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(m.subject), 'no control character in a subject')
+    assert.ok(m.subject.length <= 200)
+  }
+  assert.ok(r.mail.sent[0].subject.startsWith('Rita Renter x'))
+  assert.equal(r.mail.sent[1].subject, 'Your tour request was sent: 12 Elm St')
+})
+
 // ------------------------------------------------------- the privacy snapshot
 
 test('a row with no shared_* value puts none of them in the email', async () => {
@@ -237,9 +375,9 @@ test('pet details without the pets answer stay out (show_pets gates both)', asyn
   assert.ok(!r.mail.sent[0].html.includes('One calm cat'))
 })
 
-test('the server never reads renter_profiles, a sharing switch, or anything but three tables', async () => {
+test("the server never reads renter_profiles, a sharing switch, or anything but three tables and the poster's sign-in record", async () => {
   const r = await call()
-  assert.deepEqual([...new Set(r.store.reads)].sort(), ['inquiries', 'listings', 'profiles'])
+  assert.deepEqual([...new Set(r.store.reads)].sort(), ['inquiries', 'listings', 'profiles', 'sign-in record'])
   const code = (f) => src(f).split('\n').filter(l => !l.trim().startsWith('//')).join('\n')
   for (const f of ['api/send-inquiry.js', 'api/_inquiry.js']) {
     for (const banned of ['renter_profiles', 'show_phone', 'show_move_in', 'show_pets', 'show_credit', 'phone_numbers']) {

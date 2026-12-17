@@ -34,7 +34,7 @@ export function makeStore(env = process.env) {
       const { data, error } = await db.auth.getUser(token)
       const u = error ? null : data?.user
       if (!u?.id) return null
-      return { id: u.id, email: u.email || null, emailConfirmed: !!(u.email_confirmed_at || u.confirmed_at) }
+      return { id: u.id, email: u.email || null, emailConfirmed: !!u.email_confirmed_at }
     },
     // The whole row: it is the snapshot of what the renter shared.
     inquiry(id) {
@@ -48,31 +48,49 @@ export function makeStore(env = process.env) {
     profile(id) {
       return one(db.from('profiles').select('id, name, email').eq('id', id).maybeSingle())
     },
+    // A person's sign-in record: their address and whether they confirmed
+    // it. Asked for the poster, before their profile address gets mail.
+    async signIn(id) {
+      const { data, error } = await db.auth.admin.getUserById(id)
+      const u = error ? null : data?.user
+      if (!u?.id) return null
+      return { email: u.email || null, emailConfirmed: !!u.email_confirmed_at }
+    },
   }
 }
 
 export function makeMailer(env = process.env) {
   if (!env.RESEND_API_KEY) return null
   return {
-    async send(payload) {
+    // `idempotencyKey`: the provider keeps a key for 24 hours and does not
+    // send a second email under it, whichever server instance asks. A repeat
+    // of the same email answers 200 with the first one's id; anything else
+    // under a used key answers 409.
+    async send(payload, { idempotencyKey } = {}) {
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
-        headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        headers: {
+          Authorization: 'Bearer ' + env.RESEND_API_KEY,
+          'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
         body: JSON.stringify(payload),
       })
       if (!r.ok) {
         const err = await r.json().catch(() => ({}))
-        // The provider's reason only, never the email.
-        console.error('Inquiry email refused:', r.status, err?.name || '', err?.message || '')
+        // The status and the provider's error name only. Never its message,
+        // which could repeat an address, and never the email.
+        console.error('Inquiry email refused:', r.status, String(err?.name || '').slice(0, 60))
       }
-      return { ok: r.ok }
+      return { ok: r.ok, duplicate: r.status === 409 }
     },
   }
 }
 
-// What this server instance already emailed (inquiry id -> time). Best
-// effort: another instance does not see it. The real limits are the age of
-// the row and the database's own limit on new inquiries.
+// What this server instance already emailed (inquiry id -> time). Another
+// instance does not see it; the idempotency key the mailer sends covers
+// that. Behind both: the age of the row and the database's own limit on new
+// inquiries.
 const SENT = new Map()
 
 // `deps` is for the tests; the route itself is called with (req, res) only.

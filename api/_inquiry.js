@@ -37,10 +37,23 @@ export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ))
 
-// A subject is one line.
-const oneLine = (v) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim()
+// A subject is one line of ordinary text, and not an endless one: every
+// control character and line separator becomes a space.
+const SUBJECT_MAX = 200
+const oneLine = (v) => String(v ?? '')
+  .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ')
+  .replace(/\s{2,}/g, ' ').trim().slice(0, SUBJECT_MAX)
 
-const money = (v) => '$' + Number(v || 0).toLocaleString('en-US') + '/mo'
+// "$3,200/mo", or "$850,000" for a sale: a sale never says /mo.
+const money = (listing) => '$' + Number(listing.price || 0).toLocaleString('en-US')
+  + (listing.listing_type === 'sale' ? '' : '/mo')
+
+// Two addresses are the same one whatever their capitals.
+const sameAddress = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()
+
+// The provider drops a second email with the same key for 24 hours, on every
+// server instance. One key per inquiry per email.
+export const inquiryEmailKey = (inquiryId, which) => 'inquiry-email/' + inquiryId + '/' + which
 
 // preferred_times is jsonb: the list of times as the renter's browser wrote
 // them. Anything that is not a short piece of text is left out.
@@ -55,14 +68,14 @@ function button(url) {
 
 // Both emails, built from database rows only.
 //   inquiry  the inquiries row (the snapshot)
-//   listing  { id, address, price }
+//   listing  { id, address, price, listing_type }
 //   poster   { name, email }
 //   renter   { name, email }   name from the caller's profile, email from
 //                              their sign-in record
 export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl }) {
   const isQuestion = inquiry.kind === 'question'
   const address = listing.address
-  const price = money(listing.price)
+  const price = money(listing)
   const posterName = poster.name || 'the listing agent'
   const message = String(inquiry.message ?? '').trim()
   const listingUrl = siteUrl + '/listing/' + listing.id
@@ -181,12 +194,18 @@ const no = (status, code, error) => ({ status, json: { ok: false, code, error } 
 //
 //   caller  { id, email, emailConfirmed } from the verified token, or null
 //   body    the request body: only `inquiryId` is read
-//   deps    store   { inquiry(id), listing(id), profile(id) }  service-role reads
-//           mail    { send(payload) -> { ok } }
+//   deps    store   { inquiry(id), listing(id), profile(id), signIn(id) }
+//                   service-role reads
+//           mail    { send(payload, { idempotencyKey }) -> { ok, duplicate } }
 //           sent    a Map of inquiry id -> time, this server instance's own
-//                   memory of what it already emailed (best effort)
+//                   memory of what it already emailed or is emailing now
 //           now     () => ms
-export async function sendInquiryEmails({ caller, body }, { store, mail, sent, now = Date.now, env = process.env }) {
+//
+// Send-once is two things. On this server instance: the `sent` Map, claimed
+// in the same breath as it is checked, so calls that arrive together cannot
+// both go on. Across instances: the idempotency key handed to the provider.
+export async function sendInquiryEmails({ caller, body }, deps) {
+  const { store, sent, now = Date.now } = deps
   if (!caller?.id) return no(401, 'sign_in', 'Sign in first')
   const inquiryId = body && typeof body.inquiryId === 'string' ? body.inquiryId : ''
   if (!isUuid(inquiryId)) return no(400, 'bad_request', 'Bad request')
@@ -207,12 +226,27 @@ export async function sendInquiryEmails({ caller, body }, { store, mail, sent, n
     return no(400, 'bad_request', 'A question needs a message')
   }
 
-  // Already emailed by this server instance: say so, send nothing more.
+  // Already emailed by this server instance, or being emailed right now:
+  // say so, send nothing more. The check and the claim are one step with no
+  // await between them, so two calls at once cannot both pass.
   if (sent) {
     for (const [id, at] of sent) if (t - at > INQUIRY_EMAIL_WINDOW_MS + CLOCK_SLACK_MS) sent.delete(id)
     if (sent.has(inquiryId)) return { status: 200, json: { ok: true, already: true } }
+    sent.set(inquiryId, t)
   }
+  // The claim is kept only when the agent's email went out. A refusal, a
+  // failed send or a store that throws gives it back, so a retry can work.
+  let keep = false
+  try {
+    const out = await emailClaimed({ caller, inquiry, inquiryId }, deps)
+    keep = out.status === 200
+    return out
+  } finally {
+    if (!keep && sent) sent.delete(inquiryId)
+  }
+}
 
+async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env = process.env }) {
   const listing = inquiry.listing_id ? await store.listing(inquiry.listing_id) : null
   if (!listing || !listing.address) return no(422, 'no_listing', 'This listing can no longer be contacted')
   // The agent is the listing's own poster, and the row must name the same
@@ -222,6 +256,13 @@ export async function sendInquiryEmails({ caller, body }, { store, mail, sent, n
   }
   const poster = await store.profile(listing.poster_id)
   if (!poster?.email) return no(422, 'no_poster', 'This listing can no longer be contacted')
+  // profiles.email is the address typed at sign-up. It gets mail only when
+  // the poster's own sign-in record says that same address was confirmed, so
+  // an account made with somebody else's address cannot be used to reach them.
+  const posterSignIn = await store.signIn(listing.poster_id)
+  if (!posterSignIn?.emailConfirmed || !sameAddress(posterSignIn.email, poster.email)) {
+    return no(422, 'no_poster', 'This listing can no longer be contacted')
+  }
   const me = await store.profile(caller.id)
 
   const emails = renderInquiryEmails({
@@ -237,21 +278,23 @@ export async function sendInquiryEmails({ caller, body }, { store, mail, sent, n
   const brokerTo = testRecipient || poster.email
   const renterTo = testRecipient || caller.email
 
-  // Marked before the send, so two calls at once cannot both go out.
-  if (sent) sent.set(inquiryId, t)
   let brokerOk = false
+  let duplicate = false
   try {
     const r = await mail.send({
       from: INQUIRY_FROM, to: [brokerTo], reply_to: caller.email,
       subject: emails.broker.subject, html: emails.broker.html,
-    })
+    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'agent') })
     brokerOk = !!r?.ok
+    duplicate = !brokerOk && !!r?.duplicate
   } catch (err) {
     console.error('Agent email failed:', err?.message)
   }
+  // The provider already holds an email with this inquiry's key (another
+  // server instance sent it, or is sending it). Nothing more goes out.
+  if (duplicate) return { status: 200, json: { ok: true, already: true } }
   if (!brokerOk) {
     // Nothing reached the agent, so the renter gets no "it was sent" copy.
-    if (sent) sent.delete(inquiryId)
     return no(502, 'email_failed', 'Email send failed')
   }
 
@@ -260,7 +303,7 @@ export async function sendInquiryEmails({ caller, body }, { store, mail, sent, n
     const r = await mail.send({
       from: INQUIRY_FROM, to: [renterTo], reply_to: poster.email,
       subject: emails.renter.subject, html: emails.renter.html,
-    })
+    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'renter') })
     renterCopy = !!r?.ok
   } catch (err) {
     console.error('Renter confirmation failed (agent email sent):', err?.message)

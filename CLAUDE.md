@@ -30,8 +30,9 @@ pushing.
   /api/send-inquiry
 - /listing/:id is the canonical public listing view. It is what emails link to.
   Do not build duplicate listing detail views.
-- Email is in test mode: INQUIRY_TEST_RECIPIENT redirects all mail to the owner
-  until a real sending domain is verified with Resend.
+- INQUIRY_TEST_RECIPIENT, when set, redirects tour and question emails to
+  that one inbox. It is not set in Production, where mail goes to the real
+  agent and renter.
 
 ## Design system
 One look, built from a few shared files. Read them before adding a style.
@@ -124,9 +125,16 @@ role and writes nothing. The rules and the wording are in api/_inquiry.js:
   sent. Never add a path that sends without checking who is asking.
 - The inquiry must be the caller's own (`renter_id`) and at most 10 minutes
   old (INQUIRY_EMAIL_WINDOW_MS), so old requests cannot be sent again.
-  `inquiries` has no "emailed" column, so send-once is: that window, a
-  per-server-instance memory of ids already emailed (best effort), and the
+  `inquiries` has no "emailed" column, so send-once is: that window; a
+  per-server-instance memory of ids, claimed in the same step as it is
+  checked (no await between, or calls that arrive together all pass); an
+  Idempotency-Key per inquiry per email (inquiryEmailKey()), which makes the
+  mail provider drop a repeat from any other instance for 24 hours; and the
   database's own limit on new rows (inquiries_rate_limit).
+- The agent's address is the poster's `profiles.email`, and it gets mail only
+  when the poster's own sign-in record shows that same address confirmed.
+  Don't drop that check: profiles.email is whatever was typed at sign-up.
+- The price follows the listing: a sale never says /mo.
 - Every value in both emails comes from the database: the `inquiries` row, its
   listing (`listings`), the listing's poster and the caller's own name
   (`profiles`), and the caller's address from their sign-in record. The link
