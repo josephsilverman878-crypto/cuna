@@ -8,6 +8,77 @@ for word at the end. Earlier rounds: `docs/growth-build-progress.md`,
 `docs/audit-build-progress.md`; their rules still apply unless this round's
 prompt expands them.
 
+## Overnight round, 2026-12-17 (read this first)
+
+Joseph's words that night, tidied: make the site less like it was made by AI,
+dead simple for a first-time user, higher-end rentals leading, the broker side
+flawless, brokers and brokerages verified automatically, lead emails picture
+perfect; "make changes you see fit, and push to main"; remove every user but
+the admin; fix anything that breaks the live site.
+
+### What went live (main 65b1824, six merges)
+
+| PR | What | Checked on hellocuna.com |
+|---|---|---|
+| #77 | Lead email route closed: signed in only, the saved request's id only, the server looks up the agent, the renter and the listing. Sign-up says "I agree to Cuna's Terms and Privacy Policy" (no age line). | Three outside attempts all answer 401 "Sign in first". Read-only database check: the browser may insert `inquiries.id`, the service role reads the three tables, 0 posters and 0 renters with an unconfirmed or mismatched address. |
+| #78 | Every lead email rewritten (tour, question, message, first email to an agent on another site), plain-text parts, "buyer" and no "/mo" for a sale. The 4 date-bound tests in outside-found fixed. | Pages 200, routes answer as before. No real email sent. |
+| #79 | Broker round: wrong building number or borough refused, no listing live without photos, photos resized in the browser, "Make cover", draft kept, bulk upload refuses fees in words, buyer wording. | Pages 200, new strings in the live bundle. Not tried on a real phone. |
+| #80 | Renter round: four phone tabs (Ask Cuna, Browse, Saved, Inbox), Profile top right, alerts inside Inbox, short front page leading with higher-end rentals, no dead ends, sign-up keeps the chat and the thing tapped. Privacy and Terms wording follows (Inbox in place of the bell, what the browser keeps). | Front page and /ask looked at on a phone-size screen, signed out: correct, no console errors. Signed-in screens seen on the local mock only. |
+| #81 | Agent verification, design steps 1 and 2, switched OFF. | /api/verify answers 404, the live bundle holds none of the new screens. |
+
+Design and plan documents: docs/verification-design.md, docs/verification-build-contract.md,
+docs/renter-round-direction.md, docs/site-audit-2026-12.md.
+
+### Yours, in this order
+
+1. **Press "Run query" on the script 60 test.** It is pasted and waiting in the
+   last tab of the Supabase SQL editor (fingerprint checked against
+   `cuna-security/60-verify-agents-test.sql`). Supabase asked "Potential issue
+   detected", which is a confirmation I do not click. It ends in ROLLBACK and
+   changes nothing. Expect "214 lines, 0 FAIL. ROLLED BACK". It has never been
+   run, so a first-run error is likely to be a typo in the script, not a
+   problem in the database. The read-only preflight already passed (names
+   free, `is_admin(uid)` tests its argument, the guard is the pre-61 body).
+2. **Then verification goes on in steps** (the full list is in CLAUDE.md,
+   "Agent verification"): apply 60, set POSTER_VERIFY_ENABLED and its VITE_
+   twin, add brokerage email domains in /admin, then the work-email flags,
+   then the daily re-check, then 61. Until brokerage domains are on file,
+   every agent goes to the review queue in /admin.
+3. **Remove every account but the admin:** `cuna-security/59-remove-test-accounts.sql`,
+   written, NOT run. Five accounts today; four go, including one that belongs to
+   another person and the renter account used for live tests (after this,
+   signed-in testing needs a new account). The script's header names each one. The one
+   test listing goes with its poster. Needs a fresh backup first.
+4. **Photos for the front page.** Your own or licensed. Put the files in
+   `public/photos/` and list them in `LANDING_PHOTOS` in src/lib/landingContent.js.
+5. **Confirm the postal address** in the email footers (Cuna LLC, 433 Broadway,
+   New York, NY 10013) is where Cuna gets mail.
+6. **Read the Privacy and Terms changes from #80** (the bell became "Inbox under
+   Updates"; what the browser keeps when you sign up mid-chat).
+7. Still open from before: scripts 57 and 58 (below), a Stripe account and a
+   lawyer's read before the ID check, the Apple developer account.
+
+### Not proven
+
+- No real tour request has gone through the new route (no listing to ask about).
+- No lead email has been read in Gmail, Apple Mail or Outlook.
+- Posting from a real phone (photo resize, HEIC).
+- Script 60 and 61 have never been parsed by the database.
+- The chat's "offer more single-home results" change has not been measured with live searches.
+
+### Choices made without asking
+
+- The lead route now reads the database (the written rule said it had no
+  database access); it writes nothing. CLAUDE.md says so.
+- Sending once is enforced by the mail provider's idempotency key, not a database column.
+- The outside-agent subject says "your 2 bed listing in Astoria (seen on StreetEasy)",
+  not the street address: another site's street address is never kept.
+- Four tabs and one Inbox for renters; posters keep their bar and the bell.
+- Verification: the ID check, the owner track, server listing checks, report
+  auto-pause and firm accounts are designed and NOT built.
+- From the broker round, left out: owner sign-up, the Leads tab count, reply
+  inside Cuna, the feed import.
+
 ## Joseph's sitting
 
 Everything only Joseph can do, in the order to do it. One sitting; about 40
