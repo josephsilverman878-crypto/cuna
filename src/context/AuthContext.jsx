@@ -4,7 +4,7 @@ import { browserStorage, forgetPlace, markHasAccount } from '../lib/keepPlace'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { devPreview } from '../lib/devRole'
-import { browserStorage, clearAllDrafts } from '../lib/listingDraft'
+import { clearAllDrafts } from '../lib/listingDraft'
 
 const AuthContext = createContext({})
 
