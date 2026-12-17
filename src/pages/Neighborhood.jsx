@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import { TrainFront, School, HeartPulse, Home, Landmark, SearchX } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { listNeighborhoods } from '../lib/areas'
@@ -8,7 +8,9 @@ import { fetchDofMarket } from '../lib/market'
 import { money } from '../lib/listingTypes'
 import { ROUTES } from '../lib/nav'
 import { useShell } from '../components/shell'
-import { Badge, Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
+import { useChat } from '../context/ChatContext'
+import { CHAT_ENABLED } from '../lib/ai'
+import { Badge, Button, Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
 import { SubwayRoutes } from '../components/listing/ListingChips'
 import PublicPage, { PageError, InlineError, LinesSkeleton, useNextStep } from '../components/public/PublicPage'
 import HomesGrid from '../components/public/HomesGrid'
@@ -19,9 +21,12 @@ import NeighborhoodWriteup from '../components/NeighborhoodWriteup'
 // page. Same data module as the build script (src/lib/neighborhoodPage.js).
 const FAILED = 'failed'
 const SHOWN = 12
+// Browse opened on this one neighborhood: Feed.jsx reads ?hood= once into
+// its filters and then takes it out of the address.
+const browseIn = (id) => `${ROUTES.browse}?hood=${encodeURIComponent(id)}`
 // Browse is a renter's page. A visitor signs in first and lands there, the
 // same round trip the old "see all" link made through the route guard.
-const BROWSE_AFTER_SIGN_IN = `${ROUTES.login}?next=${encodeURIComponent(ROUTES.browse)}`
+const browseAfterSignIn = (id) => `${ROUTES.login}?next=${encodeURIComponent(browseIn(id))}`
 
 // One part of the page: a card with a heading, its content and its source.
 // Declared here, outside the page, so it is the same component on every
@@ -44,6 +49,8 @@ export default function Neighborhood() {
   const { chrome } = useShell()
   const next = useNextStep()
   const saves = useSaves()
+  const chat = useChat()
+  const navigate = useNavigate()
   const [hood, setHood] = useState(undefined)   // undefined loading, null not found, FAILED, or the row
   const [stations, setStations] = useState(null)
   const [schools, setSchools] = useState(null)
@@ -77,6 +84,12 @@ export default function Neighborhood() {
   }, [slug, attempt])
 
   const retry = () => setAttempt(n => n + 1)
+  // The way out of an empty neighborhood: Cuna looks on other sites.
+  const askCuna = (name) => {
+    if (chat.busy) { navigate(ROUTES.ask); return }
+    chat.send(`Homes for rent in ${name}`)
+    navigate(ROUTES.ask)
+  }
 
   if (hood === undefined) {
     return (
@@ -133,14 +146,17 @@ export default function Neighborhood() {
         ) : listings === FAILED ? (
           <Card><InlineError text="Cuna's listings here did not load." onRetry={retry} /></Card>
         ) : rows.length === 0 ? (
-          <Card>
-            <EmptyState icon={Home} tone="quiet" compact title={`Nothing in ${hood.name} right now`}
-              text={next.renter ? 'Save a search in Browse and you will hear first when a home is listed here.' : 'No home here is on Cuna at the moment. Other neighborhoods have some.'}>
-              {next.renter
-                ? <Link to={ROUTES.browse} className="btn-secondary">Go to Browse</Link>
-                : <Link to={ROUTES.neighborhoods} className="btn-secondary">All neighborhoods</Link>}
-            </EmptyState>
-          </Card>
+          <EmptyState compact title={`Nothing in ${hood.name} on Cuna right now`}
+            text={!CHAT_ENABLED
+              ? (next.renter ? 'Save a search to hear when one is posted here.' : undefined)
+              : next.renter
+                ? 'Ask Cuna to look on other sites, or save a search to hear when one is posted here.'
+                : 'Cuna can look on other sites for you.'}>
+            {CHAT_ENABLED && <Button onClick={() => askCuna(hood.name)}>Ask Cuna to look in {hood.name}</Button>}
+            {next.renter
+              ? <Link to={browseIn(hood.id)} className={CHAT_ENABLED ? 'btn-secondary' : 'btn-primary'}>Save a search</Link>
+              : !CHAT_ENABLED && <Link to={ROUTES.neighborhoods} className="btn-secondary">All neighborhoods</Link>}
+          </EmptyState>
         ) : (
           <>
             {(summary.rent_median || summary.sale_median) && (
@@ -150,8 +166,8 @@ export default function Neighborhood() {
               </dl>
             )}
             <HomesGrid listings={rows.slice(0, SHOWN)} saves={saves} />
-            {rows.length > SHOWN && next.renter && <p><Link to={ROUTES.browse} className="btn-secondary">See all {rows.length} in Browse</Link></p>}
-            {rows.length > SHOWN && next.signedOut && <p><Link to={BROWSE_AFTER_SIGN_IN} className="btn-secondary">Sign in to see all {rows.length}</Link></p>}
+            {rows.length > SHOWN && next.renter && <p><Link to={browseIn(hood.id)} className="btn-secondary">See all {rows.length} in Browse</Link></p>}
+            {rows.length > SHOWN && next.signedOut && <p><Link to={browseAfterSignIn(hood.id)} className="btn-secondary">Sign in to see all {rows.length}</Link></p>}
           </>
         )}
         <p className="pp-source">Source: Cuna listings marked Active or In contract, read live.</p>

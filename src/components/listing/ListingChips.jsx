@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { BadgeCheck, CalendarDays, Clock, PawPrint, Sparkles, TrendingDown, Wallet } from 'lucide-react'
+import { BadgeCheck, CalendarDays, Clock, PawPrint, TrendingDown, Wallet } from 'lucide-react'
 import { Badge } from '../ui'
 import { listingChips, MAX_CHIPS } from '../../lib/listingChips'
 import { ROUTE_COLORS, DARK_TEXT_ROUTES } from '../../lib/subway'
@@ -9,8 +9,9 @@ import '../../listings.css'
 // No broker fee, Verified, pets, days on Cuna. The order and the cut-off
 // are decided in src/lib/listingChips.js; this file only draws them.
 // They are labels, not buttons (ui/Badge), and facts about the home only.
+// "New" is a word on its own: no icon.
 const ICON = {
-  new: Sparkles, open_house: CalendarDays, price_drop: TrendingDown, no_fee: Wallet,
+  open_house: CalendarDays, price_drop: TrendingDown, no_fee: Wallet,
   verified: BadgeCheck, pets: PawPrint, days: Clock,
 }
 

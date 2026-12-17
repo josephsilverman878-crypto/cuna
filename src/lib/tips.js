@@ -23,9 +23,9 @@ export const TIPS = [
   { id: 'feed-heart', role: 'renter', route: '/feed',
     text: 'Tap the heart to save a home. Saves are private, and you will find them under Saved.' },
   { id: 'feed-rent-buy', role: 'renter', route: '/feed',
-    text: 'Looking to rent or to buy? Switch here any time.' },
+    text: 'Rent or Buy. Switch any time.' },
   { id: 'feed-hide', role: 'renter', route: '/feed',
-    text: 'Not for you? Open this menu and choose Hide to take a home out of Browse.' },
+    text: 'Hide takes a home out of Browse. It is in this menu.' },
   { id: 'feed-save-search', role: 'renter', route: '/feed',
     text: 'Save this search and Cuna will let you know when a new match is posted.' },
   { id: 'saved-hidden', role: 'renter', route: '/history',
@@ -35,11 +35,11 @@ export const TIPS = [
 
   // Both roles
   { id: 'inbox-share-contact', role: 'any', route: '/inbox',
-    text: 'Want to talk by phone or email? Open this menu to share your contact info. You pick what is sent.' },
+    text: 'To talk by phone or email, share your contact info from this menu. You pick what is sent.' },
 
   // Posters
   { id: 'post-fill-notes', role: 'poster', route: '/post-listing',
-    text: 'In a hurry? Paste your notes and Cuna fills in the form. It only uses what your notes say, and nothing is posted until you say so.' },
+    text: 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.' },
   { id: 'post-checkup', role: 'poster', route: '/post-listing',
     text: 'The checkup shows what is missing and what could be clearer before you post.' },
   { id: 'dashboard-leads', role: 'poster', route: '/dashboard',

@@ -466,3 +466,28 @@ test('no database, no network: onboarding touches localStorage only', () => {
     assert.doesNotMatch(read(file), /supabase|fetch\(|\/api\//, file)
   }
 })
+
+// ------------------------------------------------- renter round, 2026-12-17
+test('the shortened tips and the upmarket example say exactly this', () => {
+  assert.equal(tipById('feed-rent-buy').text, 'Rent or Buy. Switch any time.')
+  assert.equal(tipById('feed-hide').text, 'Hide takes a home out of Browse. It is in this menu.')
+  assert.equal(tipById('inbox-share-contact').text, 'To talk by phone or email, share your contact info from this menu. You pick what is sent.')
+  assert.equal(tipById('post-fill-notes').text, 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.')
+  const first = tourScreens('renter', { chat: true, messaging: true })[0]
+  assert.equal(first.title, 'Meet Cuna, your AI home-finder')
+  assert.equal(first.text, 'Tell Cuna what you want in plain words, like "2 bed with a doorman in Tribeca". Cuna does the searching for you.')
+  // No question asked of the reader in a tip, and no exclamation mark anywhere.
+  for (const t of TIPS) assert.doesNotMatch(t.text, /[?!]/, t.id)
+  for (const s of allTourStrings()) assert.doesNotMatch(s, /!/, s)
+})
+
+test('the tour waits while a person is back on the page they signed up from', () => {
+  const s = fakeStorage()
+  const base = { signedIn: true, role: 'renter', pathname: '/listing/abc', owner: A }
+  assert.equal(shouldShowTour({ ...base, busy: true }, s), false, 'held for this visit')
+  assert.equal(tourDone(A, s), false, 'and not marked as seen')
+  assert.equal(shouldShowTour(base, s), true, 'so it opens the next time')
+  const host = read('src/components/onboarding/OnboardingHost.jsx')
+  assert.match(host, /import \{ browserStorage, takeReturn \} from '\.\.\/\.\.\/lib\/keepPlace'/)
+  assert.match(host, /const held = cameBack !== false/)
+})

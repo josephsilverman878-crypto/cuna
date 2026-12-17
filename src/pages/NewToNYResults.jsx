@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { signUpDoor } from '../lib/keepPlace'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Train, Clock, Check, Info, Mail, Lock, School, Cross, ChevronDown, ChevronUp, ExternalLink, Compass, SearchX, CheckCircle2 } from 'lucide-react'
@@ -393,9 +394,10 @@ export default function NewToNYResults() {
   function handleSave() {
     if (saveState === 'saving' || saveState === 'saved') return
     if (!user) {
-      // Remember the intent, then use the app's existing sign-in round trip.
+      // Remember the intent, then go create an account (or sign in, for a
+      // browser that has had one) and come back here.
       writePendingSave()
-      navigate(LOGIN_PATH)
+      navigate(signUpDoor(RESULTS_PATH))
       return
     }
     if (!isRenter) return

@@ -53,7 +53,8 @@ export function ConfirmFrame({ icon, tone, title, children }) {
 // exists but there is no session until the person presses "Confirm email"
 // on /auth/confirm, which the email's button opens. With "Confirm email"
 // off, signUp returns a session and this never renders.
-export default function CheckEmail({ email, onWrongAddress }) {
+export default function CheckEmail({ email, next = '/', onWrongAddress }) {
+  const loginHref = next && next !== '/' ? `/login?next=${encodeURIComponent(next)}` : '/login'
   const { busy, wait, notice, resend } = useResend(email)
 
   return (
@@ -61,6 +62,7 @@ export default function CheckEmail({ email, onWrongAddress }) {
       <p className="au-text">We sent a confirmation email to</p>
       <p className="au-email">{email}</p>
       <p className="au-text">Open it and tap <strong>Confirm my email</strong> to finish creating your account. It works on any device.</p>
+      {next && next !== '/' && <p className="au-text">Open the link in this browser and you will be back where you left off.</p>}
       <p className="au-small">It can take a minute to arrive. Look in spam or promotions if you do not see it.</p>
 
       <div className="au-actions">
@@ -77,7 +79,7 @@ export default function CheckEmail({ email, onWrongAddress }) {
             ? <button type="button" className="au-link au-link-row" onClick={onWrongAddress}>Go back and change it</button>
             : <Link to="/register" className="au-link au-link-row">Go back and change it</Link>}
         </span>
-        <span>Already confirmed? <Link to="/login" className="au-link au-link-row">Sign in</Link></span>
+        <span>Already confirmed? <Link to={loginHref} className="au-link au-link-row">Sign in</Link></span>
       </div>
     </ConfirmFrame>
   )

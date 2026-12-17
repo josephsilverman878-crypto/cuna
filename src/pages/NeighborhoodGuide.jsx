@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { signUpDoor } from '../lib/keepPlace'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { ChevronDown, ChevronUp } from 'lucide-react'
@@ -135,7 +136,7 @@ export default function NeighborhoodGuide() {
     if (!result?.picks?.length) return
     if (!user) {
       // The results are already in sessionStorage; sign-in brings them back here.
-      navigate('/login?next=' + encodeURIComponent('/new-to-ny'))
+      navigate(signUpDoor('/new-to-ny'))
       return
     }
     setSaving(true)

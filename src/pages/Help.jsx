@@ -27,7 +27,7 @@ export default function Help() {
   const found = sections.reduce((sum, s) => sum + s.items.length, 0)
 
   return (
-    <PublicPage title="Help" subtitle="Answers for renters, buyers and posters" width="wide">
+    <PublicPage title="Help" subtitle="Answers for renters, buyers, agents and owners" width="wide">
       <div className="pp-doc has-toc">
         <Toc items={TOC} label="Topics" fold={false} />
 

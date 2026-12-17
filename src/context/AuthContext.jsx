@@ -1,5 +1,6 @@
 import { safeNextPath } from '../lib/safeNext'
 import { NEXT_KEY } from '../lib/confirmFlow'
+import { browserStorage, markHasAccount } from '../lib/keepPlace'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { devPreview } from '../lib/devRole'
@@ -20,13 +21,15 @@ export function AuthProvider({ children }) {
     if (import.meta.env.DEV && preview) return
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null)
-      if (session?.user) fetchProfile(session.user.id)
+      if (session?.user) { markHasAccount(browserStorage()); fetchProfile(session.user.id) }
       else setLoading(false)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null)
-      if (session?.user) fetchProfile(session.user.id)
+      // Remembered so a later signed-out tap opens sign-in, not sign-up
+      // (src/lib/keepPlace.js). A flag only: no id, no address.
+      if (session?.user) { markHasAccount(browserStorage()); fetchProfile(session.user.id) }
       else { setProfile(null); setLoading(false) }
     })
 

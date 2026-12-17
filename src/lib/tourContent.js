@@ -22,7 +22,7 @@ function renterScreens({ chat, messaging }) {
   return [
     chat
       ? { art: 'ask', title: 'Meet Cuna, your AI home-finder',
-          text: 'Tell Cuna what you want in plain words, like "2 bed under $4,000 near the L". Cuna does the searching for you.' }
+          text: 'Tell Cuna what you want in plain words, like "2 bed with a doorman in Tribeca". Cuna does the searching for you.' }
       : { art: 'home', title: 'Welcome to Cuna',
           text: 'Cuna helps you find a home in New York City. Here is a quick look at how it works.' },
     { art: 'save', title: 'Browse and save',
@@ -42,7 +42,7 @@ function posterScreens({ chat, messaging }) {
     { art: 'post', title: 'Post your listings for free',
       text: 'Add photos, the details and every fee. Listing all fees is required, so renters know the full cost before they write to you.' },
     { art: 'verify', title: 'Verified before you publish',
-      text: 'Cuna reviews each poster\'s details before any listing goes live. You can see your status on your dashboard.' },
+      text: 'Cuna checks your details before any listing goes live. You can see your status on your dashboard.' },
     messaging
       ? { art: 'leads', title: 'Leads and messages in one place',
           text: 'Tour requests and questions show up under Leads. Renters can also message you, and you answer in Messages.' }

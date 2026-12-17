@@ -1,5 +1,5 @@
-// The words of the /help page: plain-language answers for renters, buyers
-// and posters, and the one address to write to. Kept in its own file so the
+// The words of the /help page: plain-language answers for renters, buyers,
+// agents and owners, and the one address to write to. Kept in its own file so the
 // page (src/pages/Help.jsx) and the poster assistant's "Posting help"
 // (api/_ai-help.js) read exactly the same text.
 
@@ -32,12 +32,12 @@ export const SECTIONS = [
     id: 'posters',
     title: 'Listing as an agent or owner',
     items: [
-      ['Who can post?', 'Licensed New York real estate salespersons, associate brokers and brokers, and owners listing their own property. Sign up at /register/pro with your NY Department of State license number. Cuna checks it against the public licensee dataset and approves accounts by hand.'],
+      ['Who can post?', 'Licensed New York real estate salespersons, associate brokers and brokers, and owners listing their own property. Sign up on the sign-up page for agents and owners with your NY Department of State license number. Cuna checks it against the public licensee dataset and approves accounts by hand.'],
       ['What does a listing need?', 'At least three photos, every fee the tenant pays (0 is an answer, blank is not), a price in a sensible range, and a description about the home, not the tenant you want. The form checks all four before it posts.'],
       ['Can I post many listings at once?', 'Yes: Bulk upload on your dashboard takes a CSV. Download the template, fill it in, and read the row-by-row check before anything is created.'],
       ['What do I see about renters?', 'Counts of views and saves, and the leads who contacted you, with exactly what each renter chose to share. Cuna never shows who saved a listing.'],
       ['What is a team account?', 'A brokerage owner can add verified agents by email, then see and update every team listing from the Team page. Leads still go to the agent who posted.'],
-      ['Why was my listing flagged or refused?', 'A second live listing at the same address and unit is refused outright. A listing priced far below comparable ones nearby, or using photos from another poster, is flagged for a human look; you can keep editing it.'],
+      ['Why was my listing flagged or refused?', 'A second live listing at the same address and unit is refused outright. A listing priced far below comparable ones nearby, or using photos from another account, is flagged for a human look; you can keep editing it.'],
     ],
   },
   {
