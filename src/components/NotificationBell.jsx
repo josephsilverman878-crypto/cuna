@@ -8,9 +8,11 @@ import { getMyNotifications, getUnreadCount, markAllRead, markRead, timeAgo } fr
 import { setAlertsCount } from '../lib/alertsCount'
 import { Button, IconButton } from './ui'
 
-// Header bell for signed-in users: unread count, newest-first dropdown, each
-// row links to its listing, "Mark all read". Rows come from the notifications
-// table, which only database triggers write; see src/lib/notifications.js.
+// The header bell on a poster's phone: unread count, newest-first dropdown,
+// each row links to its listing, "Mark all read". Rows come from the
+// notifications table, which only database triggers write; see
+// src/lib/notifications.js. A renter has no bell: the same rows are the
+// "Updates" section of their Inbox (headerButton() in src/lib/nav.js).
 export default function NotificationBell() {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -109,7 +111,7 @@ export default function NotificationBell() {
                 </div>
               ) : items.length === 0 ? (
                 <p className="nb-quiet">
-                  Nothing yet. Save a listing and you'll hear here whenever it changes: status, price, fees, available date, open houses or the details.
+                  Nothing needs your attention right now. Tour requests and questions arrive in Leads.
                 </p>
               ) : items.map(n => (
                 <button key={n.id} type="button" className={'nb-row' + (n.read_at ? '' : ' is-unread')} onClick={() => openItem(n)}>
@@ -124,7 +126,7 @@ export default function NotificationBell() {
               className="btn-text btn-sm btn-block"
               onClick={() => { setOpen(false); navigate('/alerts') }}
             >
-              See all alerts and saved searches
+              See all alerts
             </button>
           </div>
         </>

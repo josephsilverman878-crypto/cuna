@@ -53,6 +53,18 @@ One look, built from a few shared files. Read them before adding a style.
   destination, label and "which bar shows where" rule is in src/lib/nav.js
   (pure, tested). A page never draws its own bottom bar or second logo
   header; it uses PageHeader.
+- A renter's phone has four tabs: Ask Cuna, Browse, Saved, Inbox. Profile is
+  the round button at the top right (`headerButton()`); a poster keeps five
+  tabs and the bell. A renter's Inbox (/inbox) holds Messages and Updates
+  (the rows of `notifications`; /alerts sends a renter there) under ONE
+  unread number, `inboxCount()`: my_unread_conversations, the outside
+  conversations and the unread notifications, added in the browser. With
+  messaging off it is Updates alone. A poster's /inbox is "Messages" and
+  their /alerts page stays. The updates list is
+  src/components/inbox/UpdatesList.jsx. Saved (/history) is Homes and
+  Searches; hidden homes are the "Homes you hid" link.
+- No sparkle icons, no small capital labels above headings, no uppercase or
+  letter-spacing. Ask Cuna's icon is the round "c" mark.
 - One CSS file per page group in src/styles/pages/, each with its own
   prefix, imported by the pages and components that use it:
   browse.css (br-, fs-, ss-: Browse, Saved, Alerts, filters),
@@ -600,8 +612,7 @@ next visit.
   src/components/InstallPrompt.jsx (banner, iPhone guide, "New version
   available. Refresh"; it also exports InstallButton) with the pw- classes in
   src/styles/pwa.css. Cuna never reloads the page by itself. On phones the
-  card sits above the Ask Cuna button (and higher on the HIGH paths, the same
-  list as in AskCunaLauncher.jsx); keep the two lists in step.
+  card sits above the Ask Cuna button.
 - Profile shows `<InstallButton />` after Sign out; it renders nothing when
   Cuna is installed or cannot be installed. `<InstallPrompt />` is mounted
   once, in src/main.jsx.
@@ -634,7 +645,7 @@ person.
   attribute: `tip` on ui/Menu, ui/Segmented (the group, or one option) and
   FormCard; `tipIds={{ heart, menu }}` on ListingCard, passed only to the
   feed's first card. Where the anchors are: Feed.jsx (heart, "..." menu,
-  Rent / Buy, Save this search), SwipeHistory.jsx (Hidden tab), Profile.jsx
+  Rent / Buy, Save this search), SwipeHistory.jsx (the "Homes you hid" link), Profile.jsx
   (the sharing section's heading), Inbox.jsx (the conversation menu, only
   when it holds "Share my contact info"), FillFromNotes.jsx,
   ListingCheckup.jsx, PosterDashboard.jsx (the Leads tab).
@@ -652,12 +663,17 @@ A public page that lists everything Cuna helps with, for renters and for
 posters. The list is data: src/lib/capabilities.js (each card names the
 flags it needs, so the page never shows a feature that is off, and never
 says "AI" with the AI switch off). The page is src/pages/WhatCunaDoes.jsx.
-Linked from the sidebar and footers (nav.js), Help, Profile and under the
-chat's example prompts. When a feature is added or removed, update
+Linked from a poster's sidebar and the footers (nav.js), Help, Profile and
+under the chat's example prompts. When a feature is added or removed, update
 capabilities.js in the same change. Tests: `npm run test:capabilities`.
-The landing page and its looped example chat are src/pages/Landing.jsx,
-src/components/landing/* and src/lib/landingContent.js
-(`npm run test:landing`).
+The landing page is src/pages/Landing.jsx, src/components/landing/* and
+src/lib/landingContent.js (`npm run test:landing`). There is no example
+chat and no made-up home on it. `LANDING_PHOTOS` in landingContent.js is the
+one photo slot: the owner's own or licensed photos only, empty until he adds
+them, and the page looks finished without. "On Cuna now" (src/lib/featured.js)
+draws Cuna's own active rentals, highest rent first, through ListingCard, and
+renders nothing when there are none. scripts/prerender-static.mjs writes the
+static copy from the same landingContent.js; keep the two in step.
 
 ## iPhone app
 The iOS project in ios/ is a thin wrapper around hellocuna.com (see

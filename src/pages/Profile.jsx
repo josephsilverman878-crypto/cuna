@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import SavedSearchesCard from '../components/SavedSearchesCard'
 import AssistantActivity from '../components/AssistantActivity'
 import ChatHistoryCard from '../components/chat/ChatHistoryCard'
 import MessageEmailsCard from '../components/MessageEmailsCard'
@@ -20,7 +19,7 @@ import { geocodeAddress } from '../lib/geocode'
 import { APPLICATIONS_ENABLED } from '../lib/applications'
 import { readOptionalPhone, PHONE_MAX_LENGTH } from '../lib/optionalPhone'
 import { ROUTES } from '../lib/nav'
-import { PageHeader } from '../components/shell'
+import { PageHeader, useShell } from '../components/shell'
 import { Badge, Bone, Button, Card, Field, Segmented, Toggle } from '../components/ui'
 import '../styles/pages/account.css'
 
@@ -334,6 +333,7 @@ export default function Profile() {
   }
 
   const isRenter = profile?.role === 'renter'
+  const { tabs } = useShell()
   const isPoster = profile?.role === 'poster'
   const bioProblems = scanDescription(agentForm.bio || '').blocked
 
@@ -363,7 +363,9 @@ export default function Profile() {
 
   return (
     <div className="ac-page">
-      <PageHeader title="Profile" back={false} large />
+      {/* A renter's phone has no Profile tab (it is the round button at the
+          top right of every page), so this page gets a back arrow there. */}
+      <PageHeader title="Profile" back={isRenter && tabs} large />
 
       <div className="ac-body">
         <div className="ac-cols">
@@ -575,12 +577,12 @@ export default function Profile() {
                   <h2 className="ac-h">Updates on saved homes</h2>
                   <p className="ac-sub">
                     When a home you saved changes (its status, price, fees, available date, open houses or details),
-                    it shows up in Alerts, and you get an email summary at most twice a day. To stop updates for a home, unsave it.
-                    New homes that match a saved search show up in Alerts too. To stop those, delete the saved search.
+                    it shows up in your Inbox under Updates, and you get an email summary at most twice a day. To stop updates for a home, unsave it.
+                    New homes that match a saved search show up there too. To stop those, delete the saved search in Saved.
                   </p>
                 </div>
                 <div className="ac-links-row">
-                  <Link className="btn-text btn-sm" to={ROUTES.alerts}>Open Alerts</Link>
+                  <Link className="btn-text btn-sm" to={ROUTES.updates}>Open Updates</Link>
                   <Link className="btn-text btn-sm" to={ROUTES.saved}>Open Saved</Link>
                 </div>
               </Card>
@@ -598,7 +600,8 @@ export default function Profile() {
               </Card>
             )}
 
-            {isRenter && <SavedSearchesCard userId={user.id} />}
+            {/* Saved searches live in Saved. This card stays: it is the one
+                place to delete every chat at once, which Privacy promises. */}
             <ChatHistoryCard />
             {isRenter && <AssistantActivity />}
 
