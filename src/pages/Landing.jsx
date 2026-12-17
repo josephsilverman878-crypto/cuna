@@ -68,7 +68,7 @@ export default function Landing() {
   return (
     <div className="lp">
       <PublicHeader>
-        <Link className="btn-text ck-only-wide" to="/for-brokers">For brokers</Link>
+        <Link className="btn-text ck-only-wide" to="/for-brokers">For agents and owners</Link>
         <Link className="btn-text" to={ROUTES.login}>Sign in</Link>
         {/* Outlined: the one solid button on the first screen is in the hero. */}
         <Link className="btn-secondary ck-top-cta" to={ROUTES.register}>{LANDING.signUp}</Link>
@@ -139,8 +139,9 @@ export default function Landing() {
         </section>
 
         <section className="lp-section" aria-labelledby="lp-agents">
-          <h2 id="lp-agents" className="lp-h2">{LANDING.brokersHeadline}</h2>
-          <p className="lp-lead">{LANDING.brokersText}</p>
+          {/* A smaller heading: this row is for agents and owners, not the renter the page is for. */}
+          <h2 id="lp-agents" className="lp-h2-quiet">{LANDING.brokersHeadline}</h2>
+          <p className="lp-lead lp-lead-flush">{LANDING.brokersText}</p>
           <Link to="/for-brokers" className="btn-secondary">{LANDING.brokersCta}</Link>
         </section>
       </main>
@@ -176,6 +177,7 @@ function FeaturedHomes() {
     <section className="lp-section" aria-labelledby="lp-featured">
       <h2 id="lp-featured" className="lp-h2">{LANDING.featuredTitle}</h2>
       <HomesGrid listings={rows} className="lp-homes" />
+      <p className="lp-more"><Link to="/neighborhoods">{LANDING.featuredMore}</Link></p>
     </section>
   )
 }

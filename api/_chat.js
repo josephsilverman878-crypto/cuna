@@ -364,7 +364,7 @@ export async function runChat(ctx, body, emit) {
       const offeredBefore = ctx.turn.offered || 0
       for (const call of calls) {
         const r = await runTool(ctx, call.name, call.input)
-        knownNumbers(r.text + '\n' + (r.facts || ''), known)
+        knownNumbers((r.checked ?? r.text) + '\n' + (r.facts || ''), known)
         for (const card of r.cards) { cards.push(card); emit({ t: 'card', card }) }
         results.push({ type: 'tool_result', tool_use_id: call.id, content: r.text, ...(r.error ? { is_error: true } : {}) })
       }

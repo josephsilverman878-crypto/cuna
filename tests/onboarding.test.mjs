@@ -316,16 +316,21 @@ test('tips are picked by role and page, one at a time, in list order', () => {
 })
 
 // ------------------------------------------------------------------ the tour's words
-test('each tour has 3 or 4 screens with a picture that exists', () => {
+test('a renter\'s tour is one screen, a poster\'s 3 or 4, each with a picture that exists', () => {
   const art = read('src/components/onboarding/TourArt.jsx')
   const keys = art.match(/const ART = \{([^}]+)\}/)[1].split(',').map(s => s.split(':')[0].trim())
   for (const role of ['renter', 'poster']) for (const chat of [true, false]) for (const messaging of [true, false]) {
     const screens = tourScreens(role, { chat, messaging })
-    assert.ok(screens.length >= 3 && screens.length <= 4, `${role} chat=${chat} messaging=${messaging}: ${screens.length}`)
+    // Nothing a first-time renter must learn: one screen, one button. No dots and no "Step 1 of 1".
+    if (role === 'renter') assert.equal(screens.length, 1, `renter chat=${chat} messaging=${messaging}`)
+    else assert.ok(screens.length >= 3 && screens.length <= 4, `${role} chat=${chat} messaging=${messaging}: ${screens.length}`)
     assert.equal(new Set(screens.map(s => s.title)).size, screens.length)
     for (const s of screens) assert.ok(keys.includes(s.art), `no drawing called ${s.art}`)
   }
   assert.deepEqual(tourScreens('admin'), [])
+  const tour = read('src/components/onboarding/WelcomeTour.jsx')
+  assert.match(tour, /\{screens\.length > 1 && \(\s+<ol className="ob-dots"/)
+  assert.match(tour, /\{screens\.length > 1 && <p className="sr-only">/)
   assert.equal(stepLabel(2, 4), 'Step 2 of 4')
 })
 

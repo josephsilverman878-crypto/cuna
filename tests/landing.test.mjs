@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { LANDING, LANDING_PHOTOS, MAX_BAND_PHOTOS, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, countOn, brokersSub, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL } from '../src/lib/landingContent.js'
-import { pickFeatured, fetchFeatured, FEATURED_MAX, FEATURED_COLUMNS } from '../src/lib/featured.js'
+import { pickFeatured, fetchFeatured, FEATURED_MAX, FEATURED_READ, FEATURED_COLUMNS } from '../src/lib/featured.js'
 import { WHAT_CUNA_DOES_READY, ROUTES } from '../src/lib/nav.js'
 import { landingBody, brokersBody, shellFor } from '../scripts/prerender-static.mjs'
 import { scanDescription } from '../src/lib/fairHousing.js'
@@ -76,7 +76,10 @@ test('the message: "your AI home-finder" in the tab and the description, and the
   assert.equal(LANDING.title, 'Cuna | Your AI home-finder for New York City')
   assert.match(LANDING.description, /your AI home-finder/)
   assert.match(BROKERS.sub, /^Cuna is an AI home-finder for New York City\./)
-  assert.equal(LANDING.headline, 'Tell Cuna what you want. It searches New York for you.')
+  assert.equal(LANDING.headline, 'Tell Cuna the apartment you want.')
+  // The sentence under it names the payoff: rentals first, sales second, reaching the agent, no account.
+  assert.equal(LANDING.sub, 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.')
+  assert.ok(LANDING.sub.indexOf('rentals') < LANDING.sub.indexOf('for sale'))
   assert.equal(heroCopy(true).headline, LANDING.headline)
   assert.equal(heroCopy(true).sub, LANDING.sub)
   // No small label above a headline, on either page, in the data or the pages.
@@ -179,11 +182,15 @@ test('the footer has Help, Terms and Privacy, and "What can Cuna do?" once that 
   assert.ok(footer.includes('{FOOTER_QUESTIONS}') && footer.includes("'mailto:' + CONTACT_EMAIL"))
 })
 
-test('the agents and owners row says the three things: free, fees shown, leads to your inbox', () => {
+test('the agents and owners row says who it is for and the three things: free, fees shown, leads by email', () => {
   const band = LANDING.brokersHeadline + ' ' + LANDING.brokersText
   assert.match(band, /free|no cost/i)
   assert.match(band, /fee/i)
-  assert.match(band, /inbox/i)
+  assert.match(band, /by email/i)
+  // A renter has an Inbox tab: this row must not read as addressed to them.
+  assert.match(LANDING.brokersHeadline, /^Agents and owners/)
+  assert.doesNotMatch(band, /inbox/i)
+  assert.match(read('src/pages/Landing.jsx'), /<h2 id="lp-agents" className="lp-h2-quiet">/)
 })
 
 // ---------------------------------------------------------------- no made-up home
@@ -244,14 +251,17 @@ test('the photo slot: nothing is drawn for no photos, and a bad entry is left ou
 })
 
 // ---------------------------------------------------------------- featured homes
-test('featured homes: Cuna\'s active rentals, highest rent first, six at most, never a sale', () => {
-  const row = (id, price, more = {}) => ({ id, price, status: 'active', listing_type: 'rent', ...more })
+test('featured homes: Cuna\'s active rentals with photos, highest rent first, six at most, never a sale', () => {
+  const row = (id, price, more = {}) => ({ id, price, status: 'active', listing_type: 'rent', photos: ['https://cdn.example/' + id + '.jpg'], ...more })
   const picked = pickFeatured([
     row('a', 6500), row('b', 18000), row('sale', 4000000, { listing_type: 'sale' }), row('off', 30000, { status: 'off_market' }),
     row('c', 9000), row('d', 12000), row('e', 7000), row('f', 8000), row('g', 5000), row('free', 0), null,
+    // The dearest home with no pictures would lead the page as a "No photos yet" tile: passed over.
+    row('bare', 40000, { photos: [] }), row('none', 39000, { photos: null }), row('blank', 38000, { photos: [''] }),
   ])
   assert.deepEqual(picked.map(l => l.id), ['b', 'd', 'c', 'f', 'e', 'a'])
   assert.equal(FEATURED_MAX, 6)
+  assert.ok(FEATURED_READ > FEATURED_MAX, 'more rows are read than shown, so six remain after homes without photos are passed over')
   for (const col of ['id', 'price', 'photos', 'bedrooms', 'neighborhood', 'months_free', 'lease_term_months', 'created_at']) assert.ok(FEATURED_COLUMNS.split(', ').includes(col), col)
 })
 
@@ -263,10 +273,10 @@ test('featured homes: no rows, an error or a failed read all mean nothing to sho
     const q = { select: c => (calls.push(['select', c]), q), eq: (k, v) => (calls.push(['eq', k, v]), q), order: (k, o) => (calls.push(['order', k, o]), q), limit: n => (calls.push(['limit', n]), typeof answer === 'function' ? answer() : Promise.resolve(answer)) }
     return { calls, from: t => (calls.push(['from', t]), q) }
   }
-  const ok = client({ data: [{ id: 'x', price: 9000, status: 'active', listing_type: 'rent' }], error: null })
+  const ok = client({ data: [{ id: 'x', price: 9000, status: 'active', listing_type: 'rent', photos: ['https://cdn.example/x.jpg'] }, { id: 'y', price: 19000, status: 'active', listing_type: 'rent', photos: [] }], error: null })
   assert.deepEqual((await fetchFeatured(ok)).map(l => l.id), ['x'])
   // One read of the listings table: active rentals, highest rent first.
-  assert.deepEqual(ok.calls, [['from', 'listings'], ['select', FEATURED_COLUMNS], ['eq', 'status', 'active'], ['eq', 'listing_type', 'rent'], ['order', 'price', { ascending: false }], ['limit', 6]])
+  assert.deepEqual(ok.calls, [['from', 'listings'], ['select', FEATURED_COLUMNS], ['eq', 'status', 'active'], ['eq', 'listing_type', 'rent'], ['order', 'price', { ascending: false }], ['limit', FEATURED_READ]])
   assert.deepEqual(await quiet(() => fetchFeatured(client({ data: null, error: { code: '42501' } }))), [])
   assert.deepEqual(await quiet(() => fetchFeatured(client(() => { throw new Error('offline') }))), [])
   assert.deepEqual(await fetchFeatured(client({ data: [], error: null })), [])
@@ -437,6 +447,12 @@ test('the new tokens exist, and the hero is drawn with them', () => {
   assert.match(rule('.lp-hero'), /background: var\(--color-inverse\)/)
   assert.match(rule('.lp-hero'), /color: var\(--color-on-inverse\)/)
   assert.match(rule('.lp-hero'), /min-height: min\(78dvh, 720px\)/)
+  // On a phone the field is shorter and shows two examples, so the first home peeks onto the first screen.
+  assert.match(css, /@media \(max-width: 859px\) \{[^@]*\.lp-hero \{ min-height: min\(64dvh, 720px\); \}/)
+  assert.match(css, /@media \(max-width: 560px\) \{[^@]*\.lp-example:nth-child\(n\+3\) \{ display: none; \}/)
+  // No photo: a centred column, so no empty half reads as a missing picture.
+  assert.equal(token('--page-narrow'), '760px')
+  assert.ok(css.includes('.lp-hero:not(.lp-hero-photo) .lp-hero-in { max-width: var(--page-narrow); }'))
   assert.match(rule('.lp-h1'), /clamp\(var\(--text-3xl\), 6vw, var\(--text-5xl\)\)/)
   assert.match(rule('.lp-h1'), /line-height: var\(--leading-display\)/)
   assert.match(rule('.lp-h2'), /clamp\(var\(--text-2xl\), 3\.6vw, var\(--text-3xl\)\)/)

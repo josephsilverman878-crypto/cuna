@@ -222,7 +222,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
               ? <p className="ms-sub" role="status">Test mode: this went to Cuna's test inbox, not to {contact?.name || 'the agent'}. The agent did not get it.</p>
               : <p className="ms-sub">Sent to {contact?.name || 'the agent'}. When they answer, the reply shows up in your Inbox and you get an email.</p>}
             <div className="ms-oc-actions">
-              <Link className="btn-primary" to={sentId ? '/inbox/' + sentId : '/inbox'} onClick={close}>Open Messages</Link>
+              <Link className="btn-primary" to={sentId ? '/inbox/' + sentId : '/inbox'} onClick={close}>Open Inbox</Link>
               <Button variant="text" onClick={close}>Close</Button>
             </div>
           </>

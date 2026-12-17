@@ -106,6 +106,15 @@ export function groupsFor(role, { outside = false } = {}) {
   return poster ? [...list.filter(g => g.poster), ...list.filter(g => !g.poster)] : list
 }
 
+// The groups the empty chat DRAWS. A poster gets all of theirs, as tabs. A
+// renter or a visitor gets the "Find a home" prompts alone, as plain rows
+// with no tabs to learn: the box is the point, and "What can Cuna do?"
+// under the rows covers the rest.
+export function shownGroups(role, opts) {
+  const all = groupsFor(role, opts)
+  return role === 'poster' ? all : all.slice(0, 1)
+}
+
 export function defaultGroup(role, opts) {
   return groupsFor(role, opts)[0]?.id || null
 }

@@ -10,12 +10,18 @@
 export const FEATURED_MAX = 6
 export const FEATURED_COLUMNS = 'id, address, price, listing_type, property_type, bedrooms, bathrooms, sqft, status, photos, neighborhood, months_free, lease_term_months, city, created_at'
 
-// Pure: whatever came back, keep only active rentals with a rent, highest
-// first, six at most. Sales never fill this row.
+// How many rows are read, so that homes without photos can be passed over
+// and six still remain.
+export const FEATURED_READ = 24
+
+// Pure: whatever came back, keep only active rentals with a rent and at
+// least one photo, highest rent first, six at most. Sales never fill this
+// row, and a home with no pictures never leads the front page.
+const hasPhoto = (l) => Array.isArray(l.photos) && l.photos.some(p => typeof p === 'string' ? p.trim() : p && typeof p === 'object')
 export function pickFeatured(rows, max = FEATURED_MAX) {
   if (!Array.isArray(rows)) return []
   return rows
-    .filter(l => l && l.id && l.status === 'active' && l.listing_type === 'rent' && Number(l.price) > 0)
+    .filter(l => l && l.id && l.status === 'active' && l.listing_type === 'rent' && Number(l.price) > 0 && hasPhoto(l))
     .sort((a, b) => Number(b.price) - Number(a.price))
     .slice(0, max)
 }
@@ -26,7 +32,7 @@ export async function fetchFeatured(client, max = FEATURED_MAX) {
     const { data, error } = await client.from('listings')
       .select(FEATURED_COLUMNS)
       .eq('status', 'active').eq('listing_type', 'rent')
-      .order('price', { ascending: false }).limit(max)
+      .order('price', { ascending: false }).limit(Math.max(max, FEATURED_READ))
     if (error) { console.error('Featured homes could not load:', error.code || error.message); return [] }
     return pickFeatured(data, max)
   } catch (err) {

@@ -9,7 +9,7 @@ import {
   isAudience, showsPrompt, showsLink, promptLabel, fillsOnly, tryPlan,
 } from '../src/lib/capabilities.js'
 import {
-  PROMPT_GROUPS, FILL_FROM_NOTES, PROMPTS_LABEL, MORE_LINK, groupsFor, defaultGroup, tabForKey, promptLabel as chipLabel, cardLabel,
+  PROMPT_GROUPS, FILL_FROM_NOTES, PROMPTS_LABEL, MORE_LINK, groupsFor, shownGroups, defaultGroup, tabForKey, promptLabel as chipLabel, cardLabel,
 } from '../src/lib/examplePrompts.js'
 import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from '../src/lib/chatNotes.js'
 import { ROUTES, DEST, WHAT_CUNA_DOES_READY, isPublicPath } from '../src/lib/nav.js'
@@ -425,7 +425,7 @@ test('"Found a place somewhere else?" is the exact sentence, and shows only whil
   assert.deepEqual(PROMPT_GROUPS.flatMap(g => g.prompts).filter(p => p.outside).map(p => p.label), [LINE])
   assert.match(PROMPTS_SRC, /import \{ OUTSIDE_ON \} from '\.\.\/\.\.\/lib\/outside'/)
   assert.match(PROMPTS_SRC, /const OUTSIDE = \{ outside: OUTSIDE_ON === true \}/)
-  assert.match(PROMPTS_SRC, /groupsFor\(role, OUTSIDE\)/)
+  assert.match(PROMPTS_SRC, /shownGroups\(role, OUTSIDE\)/)
   assert.match(PROMPTS_SRC, /defaultGroup\(role, OUTSIDE\)/)
   // The server offers the tool under the same condition.
   assert.match(TOOLS, /name: 'found_elsewhere'/)
@@ -698,11 +698,21 @@ test('rendered, signed in with no profile yet: one way forward, and no sign-up p
   assert.doesNotMatch(html, /href="\/feed"/)
 })
 
-test('rendered prompts: a tab row with one tab chosen, the role decides which, and every prompt is a button', async () => {
+test('rendered prompts: a renter and a visitor get four plain rows and no tabs; a poster gets a tab row', async () => {
   const m = await load()
+  // Nothing to learn: the "Find a home" prompts alone, no tab row, one quiet link to the rest.
+  for (const role of ['renter', 'visitor']) {
+    const html = m.prompts({ role })
+    assert.doesNotMatch(html, /role="tab(list|panel)?"|xp-tabs|xp-tab"/, role)
+    assert.match(html, /<ul class="xp-list" aria-label="Things to ask">/)
+    const cards = [...html.matchAll(/<button type="button" class="xp-card">([^<]+)<\/button>/g)].map(c => c[1])
+    assert.deepEqual(cards, groupsFor(role).find(g => g.id === 'find').prompts.map(p => p.text), role)
+    assert.equal(cards.length, 4)
+    assert.match(html, /<a href="\/what-cuna-does">What can Cuna do\? /)
+    assert.deepEqual(shownGroups(role).map(g => g.id), ['find'])
+  }
+  assert.deepEqual(shownGroups('poster').map(g => g.label), ['For agents and owners', 'Find a home', 'Explore neighborhoods', 'Moving to New York'])
   for (const [role, first, labels] of [
-    ['renter', 'Find a home', ['Find a home', 'Explore neighborhoods', 'Moving to New York', 'Tours and alerts']],
-    ['visitor', 'Find a home', ['Find a home', 'Explore neighborhoods', 'Moving to New York', 'Tours and alerts']],
     ['poster', 'For agents and owners', ['For agents and owners', 'Find a home', 'Explore neighborhoods', 'Moving to New York']],
   ]) {
     const html = m.prompts({ role })

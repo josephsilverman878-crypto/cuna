@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { Building2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useChat } from '../context/ChatContext'
 import { safeNextPath } from '../lib/safeNext'
 import { browserStorage, doorFor, hasAccount, rememberReturn } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
@@ -16,6 +17,7 @@ export default function Register() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { signUp } = useAuth()
+  const chat = useChat()
   // Same contract as Login: return the new account to where they started.
   const next = safeNextPath(searchParams.get('next'))
   const loginHref = next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`
@@ -52,7 +54,9 @@ export default function Register() {
     setLoading(true)
     try {
       const data = await signUp({ ...form, role: 'renter', accepted_terms_at: new Date().toISOString(), next })
-      if (!data?.session) { setConfirmEmail(form.email); return }
+      // A confirmation link opens a new tab: keep the chat for this address
+      // so it is there after the link (src/lib/chatCarry.js).
+      if (!data?.session) { chat?.keepForSignUp?.(form.email); setConfirmEmail(form.email); return }
       toast.success("You're in.")
       navigate(next)
     } catch (err) {
@@ -77,6 +81,7 @@ export default function Register() {
         </>
       )}
     >
+      <OAuthButtons next={next} first />
       <form onSubmit={handleSubmit} className="au-form" noValidate>
         <FormAlert>{problem}</FormAlert>
         <Field
@@ -100,7 +105,6 @@ export default function Register() {
         />
         <Button type="submit" block loading={loading}>{loading ? 'Creating your account' : 'Create account'}</Button>
       </form>
-      <OAuthButtons next={next} />
     </AuthLayout>
   )
 }

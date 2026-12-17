@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   KEEP_PLACE_KEY, HAS_ACCOUNT_KEY, KEEP_PLACE_HOURS, TAP_ACTIONS,
-  rememberTap, takeTap, rememberReturn, takeReturn, markHasAccount, hasAccount, signUpDoor, doorFor,
+  rememberTap, takeTap, rememberReturn, takeReturn, forgetPlace, markHasAccount, hasAccount, signUpDoor, doorFor,
 } from '../src/lib/keepPlace.js'
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
@@ -25,10 +25,10 @@ const blocked = {
   getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') }, removeItem() { throw new Error('blocked') },
 }
 
-test('one key, four words, one day', () => {
+test('one key, four words, one hour', () => {
   assert.equal(KEEP_PLACE_KEY, 'cuna_keep_place')
   assert.equal(HAS_ACCOUNT_KEY, 'cuna_has_account')
-  assert.equal(KEEP_PLACE_HOURS, 24)
+  assert.equal(KEEP_PLACE_HOURS, 1)
   assert.deepEqual(TAP_ACTIONS, ['tour', 'save', 'question', 'message'])
 })
 
@@ -49,10 +49,10 @@ test('a component takes only the tap it can reopen; the rest stays for the one t
   assert.deepEqual(takeTap(s, '/listing/abc', { actions: ['message'], id: 'abc' }, NOW), { action: 'message', id: 'abc' })
 })
 
-test('a tap is ignored after 24 hours, and one from the future too', () => {
+test('a tap is ignored after an hour, and one from the future too', () => {
   const s = fakeStorage()
   rememberTap(s, { path: '/listing/abc', action: 'save', id: 'abc' }, NOW)
-  assert.equal(takeTap(s, '/listing/abc', {}, NOW + 24 * HOUR + 1), null)
+  assert.equal(takeTap(s, '/listing/abc', {}, NOW + HOUR + 1), null)
   assert.equal(takeTap(s, '/listing/abc', {}, NOW), null, 'and it was dropped')
   rememberTap(s, { path: '/listing/abc', action: 'save', id: 'abc' }, NOW)
   assert.equal(takeTap(s, '/listing/abc', {}, NOW - HOUR), null)
@@ -80,7 +80,7 @@ test('only the four words and a same-site page are kept; nothing typed', () => {
   assert.doesNotMatch(s.getItem(KEEP_PLACE_KEY), /hello|typed words|script/)
 })
 
-test('the page to come back to: remembered, taken once, a day at most, never the front door', () => {
+test('the page to come back to: remembered, taken once, an hour at most, never the front door', () => {
   const s = fakeStorage()
   assert.equal(rememberReturn(s, '/', NOW), false)
   assert.equal(rememberReturn(s, 'https://example.com', NOW), false)
@@ -89,7 +89,7 @@ test('the page to come back to: remembered, taken once, a day at most, never the
   assert.equal(takeReturn(s, NOW + HOUR), '/ask')
   assert.equal(takeReturn(s, NOW + HOUR), '', 'once')
   rememberReturn(s, '/ask', NOW)
-  assert.equal(takeReturn(s, NOW + 25 * HOUR), '', 'not after a day')
+  assert.equal(takeReturn(s, NOW + HOUR + 1), '', 'not after an hour')
   assert.deepEqual(s.keys(), [], 'an empty entry leaves no key behind')
 })
 
@@ -215,8 +215,24 @@ test('routes: a mistyped link gets its own page; Inbox is always routed; a rente
   assert.match(notFound, /Go home/); assert.match(notFound, /Go to the front page/)
 })
 
+test('sign-out forgets the tap and the page: a tap never acts for the next person on this browser', () => {
+  const s = fakeStorage()
+  rememberTap(s, { path: '/listing/abc', action: 'save', id: 'abc' }, NOW)
+  forgetPlace(s)
+  assert.deepEqual(s.keys(), [])
+  assert.equal(takeTap(s, '/listing/abc', {}, NOW + 1), null)
+  assert.equal(takeReturn(s, NOW + 1), '')
+  assert.doesNotThrow(() => { forgetPlace(null); forgetPlace(blocked) })
+  const auth = read('src/context/AuthContext.jsx')
+  assert.match(auth, /if \(event === 'SIGNED_OUT'\) forgetPlace\(browserStorage\(\)\)/)
+})
+
 test('Privacy says what the browser now keeps, in both places', () => {
   const privacy = read('src/pages/Privacy.jsx')
-  assert.ok(privacy.includes('If you are not signed in, your chat is not saved. It is held in your own browser tab and cleared when you close it. If you open the sign-in or sign-up page, your browser keeps a copy for up to 24 hours so the chat is still there after you confirm your email. That copy stays in your browser, and it is removed once the chat is added to your account or when you start a new chat.'))
-  assert.match(privacy.replace(/\s+/g, ' '), /a cached copy of the neighborhood map shapes, and, for up to 24 hours after you open the sign-in or sign-up page, a copy of your signed-out chat and a note of the page you were on\. Signing out/)
+  assert.ok(privacy.includes('If you are not signed in, your chat is not saved. It is held in your own browser tab and cleared when you close it. If you create an account while a chat is open, your browser keeps a copy, marked with the email address you typed, for up to 24 hours so the chat is still there after you confirm your email. That copy stays in your browser and only that account gets it back. It is removed once the chat is added to your account (a note that it was added, with no chat in it, stays for up to 24 hours), when you start a new chat or sign out, or the next time Cuna is opened in that browser after the 24 hours.'))
+  const flat = privacy.replace(/\s+/g, ' ')
+  assert.ok(flat.includes('a cached copy of the neighborhood map shapes, a note that this browser has signed in to Cuna (no account details), for up to an hour a note of the page you were on when you went to sign in or sign up, and, for up to 24 hours after you create an account while a chat is open, a copy of your signed-out chat with the email address you typed. Signing out clears the quiz answers, that chat copy and the page note.'))
+  // A renter has no bell: the legal pages name the Inbox.
+  assert.doesNotMatch(flat, /under the bell in the app|bell notifications|inbox and under the bell/)
+  assert.doesNotMatch(read('src/pages/Terms.jsx').replace(/\s+/g, ' '), /under the bell/)
 })

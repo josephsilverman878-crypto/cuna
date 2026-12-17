@@ -18,7 +18,7 @@
   min-height: 100dvh; background: var(--color-bg); color: var(--color-text);
 }
 .app-shell--tabs .pp { min-height: calc(100dvh - var(--shell-bottom-h)); }
-.pp-quiz { background: linear-gradient(160deg, var(--sand) 0%, var(--sand-dark) 100%); }
+.pp-quiz { background: var(--color-bg); }
 /* While sign-in is still being worked out: room for a header, no flash of the wrong one. */
 .pp-top-wait { min-height: 56px; background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
 

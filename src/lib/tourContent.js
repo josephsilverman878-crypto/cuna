@@ -7,7 +7,7 @@
 //   messaging  renter-to-poster messages are on (MESSAGING_ON)
 //   verified   this poster has been approved (profile.verified)
 // With a flag off, the screen that depends on it changes its words or is
-// left out, so a tour has three or four screens.
+// left out. A renter's tour is one screen; a poster's has three or four.
 //
 // Pure on purpose (no React, no import.meta.env).
 
@@ -18,22 +18,15 @@ export function stepLabel(n, total) {
   return `Step ${n} of ${total}`
 }
 
-function renterScreens({ chat, messaging }) {
+// A renter gets ONE screen and one button. Saving, tours and alerts are not
+// taught here: the tabs name them and the one-time tips point at them.
+function renterScreens({ chat }) {
   return [
     chat
       ? { art: 'ask', title: 'Meet Cuna, your AI home-finder',
           text: 'Tell Cuna what you want in plain words, like "2 bed with a doorman in Tribeca". Cuna does the searching for you.' }
       : { art: 'home', title: 'Welcome to Cuna',
-          text: 'Cuna helps you find a home in New York City. Here is a quick look at how it works.' },
-    { art: 'save', title: 'Browse and save',
-      text: 'Scroll through homes to rent or to buy. Tap the heart to save the ones you like. Your saves are private.' },
-    messaging
-      ? { art: 'tour', title: 'Message the agent or request a tour',
-          text: 'Have a question about a home on Cuna? Message its agent. Ready to see it? Request a tour and pick the times that work for you.' }
-      : { art: 'tour', title: 'Request a tour',
-          text: 'Ready to see a home? Request a tour and pick the times that work for you. Your request goes to the agent.' },
-    { art: 'alerts', title: 'Get alerts for new matches',
-      text: 'Save a search and Cuna lets you know when a new home that fits is posted.' },
+          text: 'Browse homes to rent or to buy in New York City. Tap the heart to save one, and request a tour when you want to see it.' },
   ]
 }
 

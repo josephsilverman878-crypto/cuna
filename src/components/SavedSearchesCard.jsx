@@ -87,10 +87,13 @@ export default function SavedSearchesCard({ userId }) {
 
   return (
     <Card className="ss-card">
-      <h2 className="card-title">Saved searches</h2>
-      <p className="ss-intro">
-        Cuna tells you when a match is posted. You can keep up to 20.
-      </p>
+      {/* The switch above this card already says "Searches": no second heading. */}
+      <h2 className="sr-only">Saved searches</h2>
+      {rows?.length > 0 && (
+        <p className="ss-intro">
+          Cuna tells you when a match is posted. You can keep up to 20.
+        </p>
+      )}
       {rows === null ? (
         <div className="ss-loading" role="status" aria-label="Loading your saved searches">
           <Bone width="52%" height={16} /><Bone width="80%" height={12} /><Bone width={130} height={36} radius={12} />
@@ -102,7 +105,7 @@ export default function SavedSearchesCard({ userId }) {
         </div>
       ) : rows.length === 0 ? (
         <div className="ss-state">
-          <p>No saved searches yet. Save a search and Cuna tells you when a match is posted.</p>
+          <p>No saved searches yet. Set filters in Browse and tap Save search. Cuna tells you when a match is posted.</p>
           <Button variant="secondary" size="sm" icon={Search} onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
         </div>
       ) : (

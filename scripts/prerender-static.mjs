@@ -91,7 +91,7 @@ export function landingBody(hoods, chatOn = true, photos = landingPhotos()) {
     <main>
       <div style="position:relative;background:#2C2420;${onDark}">
         ${photos.hero ? `<img src="${esc(photos.hero.src)}" alt="${esc(photos.hero.alt)}" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover" /><div style="position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(44,36,32,0.55)"></div>` : ''}
-        <div style="position:relative;max-width:1120px;margin:0 auto;padding:72px 20px">
+        <div style="position:relative;max-width:${photos.hero ? 1120 : 760}px;margin:0 auto;padding:72px 20px">
           <h1 style="${H1}">${esc(hero.headline)}</h1>
           <p style="font-size:18px;line-height:1.5;max-width:560px;margin:0 0 32px;color:#C5BBB7">${esc(hero.sub)}</p>
           ${chatOn
@@ -111,8 +111,8 @@ export function landingBody(hoods, chatOn = true, photos = landingPhotos()) {
         <ul style="${LIST};columns:2 220px">${hoods.map(n => `<li style="padding:8px 0"><a href="/neighborhoods/${esc(n.slug)}" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;color:#2C2420;text-decoration:none">${esc(n.name)}</a> <small style="font-size:13px;color:#6F625C">${esc(n.borough)}</small></li>`).join('')}<li style="padding:8px 0"><a href="/neighborhoods" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;${A};text-decoration:none">${esc(LANDING.hoodsAll)}</a></li></ul>
       </div>
       <div style="${COL}">
-        <h2 style="${H2}">${esc(LANDING.brokersHeadline)}</h2>
-        <p style="${P};margin:-12px 0 24px">${esc(LANDING.brokersText)}</p>
+        <h2 style="${H3};margin:0 0 8px">${esc(LANDING.brokersHeadline)}</h2>
+        <p style="${P};margin:0 0 24px">${esc(LANDING.brokersText)}</p>
         <p style="margin:0"><a href="/for-brokers" style="${A};font-weight:600">${esc(LANDING.brokersCta)}</a></p>
       </div>
     </main>${footer()}</div>`

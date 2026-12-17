@@ -41,8 +41,8 @@ export function landingPhotos(list = LANDING_PHOTOS) {
 export const LANDING = {
   title: 'Cuna | Your AI home-finder for New York City',
   description: 'Cuna is your AI home-finder for New York City. Say what you want. Cuna searches its listings and the web and helps you reach the agent.',
-  headline: 'Tell Cuna what you want. It searches New York for you.',
-  sub: 'Rentals and homes for sale, from Cuna\'s listings and across the web, with no account needed to start.',
+  headline: 'Tell Cuna the apartment you want.',
+  sub: 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.',
   placeholder: 'What are you looking for?',
   // Rentals first, and at most one sale.
   examplesLabel: 'Example searches',
@@ -60,12 +60,13 @@ export const LANDING = {
   aboutLast: 'Nothing is saved, sent or booked until you confirm it yourself.',
   aboutClose: 'Got it',
   featuredTitle: 'On Cuna now',
-  countTitle: 'What you can count on',
+  featuredMore: 'More homes by neighborhood',
+  countTitle: 'The rules here',
   hoodsTitle: 'Explore by neighborhood',
   hoodsText: 'Subway lines, public schools and recorded sales, from city records.',
   hoodsAll: 'All neighborhoods',
-  brokersHeadline: 'Post free. Leads land in your inbox.',
-  brokersText: 'Every fee is shown up front, and tour requests and questions reach you by email.',
+  brokersHeadline: 'Agents and owners: post free.',
+  brokersText: 'Tour requests and questions reach you by email. Every fee is shown up front.',
   brokersCta: 'See what people are looking for',
   signUp: 'Sign up free',
 }
@@ -91,24 +92,31 @@ export function heroCopy(chatOn = true) {
   return chatOn ? { headline: LANDING.headline, sub: LANDING.sub } : HERO_NO_CHAT
 }
 
-// "What you can count on": four plain lines, only things Cuna does today.
+// "The rules here": four plain lines, only things Cuna does today.
 // The first is about Ask Cuna's results, so it changes with the switch.
 export function countOn(chatOn = true) {
   return [
     chatOn ? 'Every result links to where it came from.' : 'Homes and neighborhood facts in one place.',
     'No tenant-paid broker fee on any Cuna listing, and every other fee is on the page.',
     'Agents and owners are checked against public license or property records, and a person approves each one.',
-    'Neighborhood numbers come from city records, and each says which.',
+    'Neighborhood figures come from city records, with the source beside each one.',
   ]
 }
 
 // The neighborhood grid: these slugs, in this order, as far as they exist
-// in the neighborhoods table. Chosen to spread across the boroughs; the
-// "All neighborhoods" link covers the rest.
+// in the neighborhoods table, twelve at most. It leads with the places the
+// example searches above it name, then spreads across the boroughs; the
+// "All neighborhoods" link covers the rest. A slug the table does not have
+// is skipped without an error, so a place is listed under each spelling the
+// table may use (city tabulation areas join names, as in
+// "tribeca-civic-center"). Check the list on the preview after a change.
 export const GRID_SLUGS = [
-  'williamsburg', 'astoria', 'park-slope', 'harlem', 'long-island-city', 'bushwick-west',
-  'upper-west-side', 'east-village', 'greenpoint', 'crown-heights-north', 'sunnyside', 'washington-heights-south',
-  'carroll-gardens', 'upper-east-side', 'chelsea', 'fort-greene', 'jackson-heights', 'mott-haven-port-morris',
+  'tribeca', 'tribeca-civic-center', 'west-village', 'soho', 'soho-little-italy-hudson-square',
+  'upper-west-side', 'upper-west-side-central', 'upper-east-side', 'upper-east-side-carnegie-hill',
+  'chelsea', 'chelsea-hudson-yards', 'brooklyn-heights', 'dumbo', 'downtown-brooklyn-dumbo-boerum-hill',
+  'williamsburg', 'park-slope', 'long-island-city', 'greenpoint',
+  'carroll-gardens', 'fort-greene', 'east-village', 'astoria', 'harlem', 'bushwick-west',
+  'crown-heights-north', 'sunnyside', 'washington-heights-south', 'jackson-heights', 'mott-haven-port-morris',
 ]
 export function pickGrid(all, max = 12) {
   const bySlug = new Map((all || []).map(n => [n.slug, n]))
@@ -120,7 +128,7 @@ export function pickGrid(all, max = 12) {
 // (WHAT_CUNA_DOES_READY in src/lib/nav.js); nothing else needs changing.
 export const FOOTER_LINKS = [
   ...(WHAT_CUNA_DOES_READY ? [[ROUTES.whatCunaDoes, DEST.whatCunaDoes.label]] : []),
-  ['/neighborhoods', 'Neighborhoods'], ['/market', 'Market'], ['/for-brokers', 'For brokers'],
+  ['/neighborhoods', 'Neighborhoods'], ['/market', 'Market'], ['/for-brokers', 'For agents and owners'],
   ['/help', 'Help'], ['/terms', 'Terms'], ['/privacy', 'Privacy'],
 ]
 export const FOOTER_COPYRIGHT = '© 2026 Cuna LLC'
@@ -133,7 +141,7 @@ export const BROKERS = {
   description: 'List New York City rentals and sales on Cuna, an AI home-finder, at no cost. Leads reach you by email, and you can see what people are searching for.',
   headline: 'Post free. Leads land in your inbox.',
   sub: 'Cuna is an AI home-finder for New York City. Renters and buyers tell Cuna what they want. When your listing fits, Cuna shows it to them and sends you the lead.',
-  cta: 'Create a free poster account',
+  cta: 'Create a free account to post',
   ctaPoster: 'Post a listing',
   ctaHelp: 'Posting help',
   pointsTitle: 'What you get',
@@ -150,7 +158,7 @@ export const BROKERS = {
   ],
   demandTitle: 'What people are looking for right now',
   demandNote: 'Counts of searches people have saved on Cuna to be alerted about. A group is shown only once 3 or more searches fall in it, and nothing here says who is searching.',
-  demandEmpty: 'Saved searches are just starting to come in. A count appears here once three or more people are looking for the same thing, so check back soon.',
+  demandEmpty: 'A count shows here once three or more people are looking for the same thing.',
   demandLoading: 'Loading what people are looking for',
   closingTitle: 'Ready to post?',
   closingText: 'Signing up is free and takes a few minutes. A person approves your account before your first listing goes live.',

@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pageKind, hasStreetAddress, buildingPage, titleAddress, saysGone } from '../api/_chat-pages.js'
-import { webCards, homeCandidates, MAX_ITEMS, MAX_CARDS, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
+import { webCards, homeCandidates, knownNumbers, MAX_ITEMS, MAX_CARDS, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
 import { runTool, toolsFor, lastResortCard, alertCard, ALERT_NOTE, contextNote } from '../api/_chat-tools.js'
 import { runChat, CHAT_RULES } from '../api/_chat.js'
 import { STREETEASY_LABEL, PRICE_ON_SITE } from '../src/lib/chatNotes.js'
@@ -734,6 +734,23 @@ test('show_web_listings hands the left-over single homes back once: never twice,
   assert.doesNotMatch(r.text.split("Cuna's search also returned")[1], /corcoran/i)
   // One sentence in the rules tells the model what the list is for.
   assert.match(CHAT_RULES, /When Cuna lists single-home results you left off, go through that list once and make a card for each one that fits\./)
+})
+
+test('a price in the title of a left-over result is not a known figure: the dollar check reads the tool text without that list', async () => {
+  const PRICED = { ...CORCORAN_PAGE, title: '88 Greenwich Street #1201 for $12,500 | Corcoran' }
+  const ctx = { webResults: found(HOME_PAGE, PRICED), env: {}, role: 'renter', webSearch: true, personText: '3 bed in fidi' }
+  const r = await runTool(ctx, 'show_web_listings', { listings: [ITEM] })
+  // The model still reads the list, title and all.
+  assert.match(r.text, /Cuna's search also returned 1 more page[^]*\$12,500/)
+  // The part the dollar check takes figures from stops before it.
+  assert.doesNotMatch(r.checked, /Cuna's search also returned|12,500/)
+  assert.ok(r.text.startsWith(r.checked))
+  assert.equal(knownNumbers(r.checked).has(12500), false)
+  assert.equal(knownNumbers(r.text).has(12500), true, 'which is what the check would have accepted before')
+  // A tool with no such list: the two are the same text.
+  const plain = await runTool({ ...ctx, turn: undefined, webStats: undefined, webResults: found(HOME_PAGE) }, 'show_web_listings', { listings: [ITEM] })
+  assert.equal(plain.checked, plain.text)
+  assert.match(readFileSync(new URL('../api/_chat.js', import.meta.url), 'utf8'), /knownNumbers\(\(r\.checked \?\? r\.text\) \+ '\\n' \+ \(r\.facts \|\| ''\), known\)/)
 })
 
 test('a web search turn with a left-over home: the model\'s second call makes the card, its lines for the check are never shown, and the count is reported', async () => {

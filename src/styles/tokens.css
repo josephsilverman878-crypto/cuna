@@ -144,5 +144,12 @@
   /* Page width and the longest comfortable line of text. */
   --page-max: 1120px;
   --measure: 560px;
+  /* A narrow page column (the front page's hero with no photo), and the
+     widest the Ask Cuna box grows there. */
+  --page-narrow: 760px;
+  --ask-max: 640px;
+  /* How far an underline sits under a link: body text, and large serif names. */
+  --underline-offset: 3px;
+  --underline-offset-lg: 4px;
   --bp-desktop: 860px; /* for reference; media queries cannot read it */
 }

@@ -20,7 +20,7 @@ import NotificationBell from '../NotificationBell'
 //   a phone               a sheet (ui/Sheet: focus stays inside it, Escape
 //                         closes it), opened from the bar above the chat
 export default function ChatShell({ starters, greeting, sub, footer }) {
-  const { chats, chatId, newChat, showInline, hideInline } = useChat()
+  const { chats, chatId, messages, newChat, showInline, hideInline } = useChat()
   const [listOpen, setListOpen] = useState(false)
   const shell = useShell()
   const { profile } = useAuth()
@@ -50,7 +50,8 @@ export default function ChatShell({ starters, greeting, sub, footer }) {
           <div className="ck-bar">
             <IconButton label="Your chats" icon={PanelLeft} aria-haspopup="dialog" onClick={() => setListOpen(true)} />
             <span className="ck-bar-title ck-clip">{title}</span>
-            <IconButton label="New chat" icon={PenSquare} onClick={newChat} />
+            {/* Nothing to replace in an empty chat: one icon fewer to guess at. */}
+            {messages.length > 0 && <IconButton label="New chat" icon={PenSquare} onClick={newChat} />}
             {corner === 'bell' && <NotificationBell />}
             {corner === 'profile' && <IconButton className="hd-profile" label={DEST.profile.label} icon={User} onClick={() => navigate(DEST.profile.path)} />}
           </div>

@@ -6,8 +6,8 @@
 //   tap     the page and ONE word for what was tapped, plus the listing id
 //   return  the page the person will come back to, so the welcome tour
 //           waits instead of covering it
-// Never anything a person typed. An entry is used once and ignored after
-// 24 hours. Nothing here sends or saves anything by itself: the page that
+// Never anything a person typed. An entry is used once, ignored after an
+// hour, and removed at sign-out (so it never acts for the next person). Nothing here sends or saves anything by itself: the page that
 // takes a tap only opens the form, and the form still waits for its own
 // Send (a private save of a home is the one thing done directly).
 //
@@ -23,7 +23,7 @@ export const KEEP_PLACE_KEY = 'cuna_keep_place'
 // door a signed-out tap opens: sign-in for someone who has an account,
 // sign-up for someone new. It holds no id and no address.
 export const HAS_ACCOUNT_KEY = 'cuna_has_account'
-export const KEEP_PLACE_HOURS = 24
+export const KEEP_PLACE_HOURS = 1
 export const TAP_ACTIONS = ['tour', 'save', 'question', 'message']
 
 const MAX_AGE_MS = KEEP_PLACE_HOURS * 60 * 60 * 1000
@@ -93,12 +93,17 @@ export function rememberReturn(storage, path, now = Date.now()) {
   return true
 }
 
-// That page, once ('' when there is none or it is older than a day).
+// That page, once ('' when there is none or it is older than an hour).
 export function takeReturn(storage, now = Date.now()) {
   const all = read(storage)
   if (!all.back) return ''
   write(storage, { ...all, back: undefined })
   return fresh(all.back, now) && typeof all.back.path === 'string' ? all.back.path : ''
+}
+
+// Sign-out: a remembered tap or page belongs to the person who left.
+export function forgetPlace(storage) {
+  try { storage?.removeItem(KEEP_PLACE_KEY) } catch { /* nothing to forget */ }
 }
 
 export function markHasAccount(storage) {

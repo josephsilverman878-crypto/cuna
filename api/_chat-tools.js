@@ -484,6 +484,9 @@ function showWebListings(ctx, input) {
   // The single-home results the model left off, handed back to it ONCE. It
   // reads the list and calls this tool again for the ones that fit; those
   // cards pass through webCards() like any other. Never on the last round.
+  // It is returned apart from `text` (as `more`): the titles in it are
+  // search results the model did not cite, so a figure in one of them must
+  // not count as known to the dollar check (runTool keeps the two apart).
   let more = ''
   if (!turn.offered && !turn.noOffer) {
     const rest = homeCandidates(ctx.webResults, { shown: [...askedFor] })
@@ -500,7 +503,8 @@ function showWebListings(ctx, input) {
     return {
       text: `No listing card was shown. ${left}${browseText}Do not describe those homes or state their prices. Say plainly what you could and could not find` +
         (browse.length ? ', and that the Browse link opens the other site\'s own list.' : '.') +
-        ' Cuna also shows a "Search this on StreetEasy" button under your answer; do not write a link yourself.' + more,
+        ' Cuna also shows a "Search this on StreetEasy" button under your answer; do not write a link yourself.',
+      more,
       cards: out,
     }
   }
@@ -521,7 +525,8 @@ function showWebListings(ctx, input) {
       'Cuna cannot confirm any of these is still available; each card shows the date its page states, or "Date not shown". ' +
       (outside
         ? 'Cuna cannot send a tour request for these. Each card has "Message agent" and "Ask if it\'s still available" buttons the person can tap themselves; you cannot send anything, and never state an agent\'s email address.'
-        : 'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.') + more,
+        : 'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.'),
+    more,
     cards: out,
     facts: cards.map(c => c.price).join(' '),
   }
@@ -687,7 +692,11 @@ export async function runTool(ctx, name, input) {
   if (!fn || !allowed) return { text: 'That tool is not available here.', cards: [], error: true }
   try {
     const r = await fn(ctx, input && typeof input === 'object' ? input : {})
-    return { text: String(r.text || '').slice(0, 14000), cards: r.cards || [], facts: r.facts || '' }
+    // `text` is what the model reads. `checked` is the part of it the dollar
+    // check may take figures from: everything except a tool's `more` block
+    // (titles of search results nobody cited).
+    const checked = String(r.text || '').slice(0, 14000)
+    return { text: (checked + String(r.more || '')).slice(0, 14000), checked, cards: r.cards || [], facts: r.facts || '' }
   } catch (err) {
     console.error('Chat tool failed:', name, err?.code || err?.name || 'error', String(err?.message || '').slice(0, 120))
     return { text: 'That could not be read just now. Say so and offer to try again.', cards: [], error: true }

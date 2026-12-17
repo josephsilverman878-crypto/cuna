@@ -395,11 +395,17 @@ server-side only. Don't add a third model endpoint.
   (src/components/chat/ExamplePrompts.jsx, the lists in
   src/lib/examplePrompts.js). A chat about one listing, and a page that
   passes its own `starters`, keep the short starter cards.
-- Signing up keeps the chat: when a visitor with a chat opens /login,
-  /register or /auth/confirm, the browser keeps a copy for up to 24 hours
-  (src/lib/chatCarry.js, localStorage key `cuna_chat_carry`; Privacy says
-  so). It is removed when the chat is added to the account or on "New chat".
-  Still never stored on the server.
+- Signing up keeps the chat: when a visitor with a chat creates an account
+  that needs its email confirmed, Register.jsx keeps a copy in the browser
+  for up to 24 hours, stamped with the email typed (src/lib/chatCarry.js,
+  localStorage key `cuna_chat_carry`; Privacy says so). Only a signed-in tab
+  whose account has that email reads it; a signed-out tab never does, and
+  opening a sign-in page writes nothing. Don't loosen either: on a shared
+  browser that hands one person's chat to the next. It is removed when the
+  chat is added to the account, on "New chat" and at sign-out. Still never
+  stored on the server.
+- The empty chat draws four plain prompts for a renter or visitor and the
+  tabbed groups for a poster (`shownGroups()` in src/lib/examplePrompts.js).
 - When a Cuna search finds nothing, the server adds the "Get an alert" card
   itself (`alertCard()` in api/_chat-tools.js, once per chat); the model is
   told not to ask. Single-home web results the model left off are handed
@@ -622,7 +628,8 @@ next visit.
   src/components/InstallPrompt.jsx (banner, iPhone guide, "New version
   available. Refresh"; it also exports InstallButton) with the pw- classes in
   src/styles/pwa.css. Cuna never reloads the page by itself. On phones the
-  card sits above the Ask Cuna button.
+  card sits above the Ask Cuna button (and higher on the HIGH paths, the same
+  list as in AskCunaLauncher.jsx); keep the two lists in step.
 - Profile shows `<InstallButton />` after Sign out; it renders nothing when
   Cuna is installed or cannot be installed. `<InstallPrompt />` is mounted
   once, in src/main.jsx.
@@ -664,9 +671,11 @@ person.
   layer). A new kind of overlay needs `role="dialog"` or `aria-modal`.
 - Signed-out action buttons go to /register?next=... (`signUpDoor()` in
   src/lib/keepPlace.js, pure). It remembers the page and one word (tour,
-  save, question, message), never anything typed, for 24 hours, so the thing
-  tapped reopens after sign-up. Nothing is sent by this. The welcome tour
-  waits one visit when a person came back to a place (`takeReturn()`).
+  save, question, message), never anything typed, for one hour, so the thing
+  tapped reopens after sign-up; sign-out clears it. Nothing is sent by this.
+  The welcome tour waits one visit when a person came back to a place
+  (`takeReturn()`). A renter's welcome tour is ONE screen; a poster's is
+  three or four.
 - Profile has "Show tips again" (src/components/onboarding/ShowTipsAgain.jsx).
 - Onboarding copy never promises a reply from an agent, and never says
   anything is emailed. A test bans those phrases.
@@ -686,8 +695,8 @@ src/lib/landingContent.js (`npm run test:landing`). There is no example
 chat and no made-up home on it. `LANDING_PHOTOS` in landingContent.js is the
 one photo slot: the owner's own or licensed photos only, empty until he adds
 them, and the page looks finished without. "On Cuna now" (src/lib/featured.js)
-draws Cuna's own active rentals, highest rent first, through ListingCard, and
-renders nothing when there are none. scripts/prerender-static.mjs writes the
+draws Cuna's own active rentals that have a photo, highest rent first, through
+ListingCard, and renders nothing when there are none. scripts/prerender-static.mjs writes the
 static copy from the same landingContent.js; keep the two in step.
 
 ## iPhone app

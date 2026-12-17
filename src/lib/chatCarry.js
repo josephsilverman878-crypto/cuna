@@ -4,21 +4,30 @@
 //
 // A signed-out chat lives in the browser TAB (sessionStorage, src/lib/chat.js).
 // The link in a confirmation email opens a NEW tab, where that copy is not
-// there. So when a visitor with a chat opens a sign-in or sign-up page, the
-// chat is also copied here, into the browser's localStorage:
+// there. So when a visitor with a chat CREATES AN ACCOUNT that needs its
+// email confirmed, the chat is also copied here, into the browser's
+// localStorage, stamped with the email address they typed:
 //
 //   key       cuna_chat_carry
-//   holds     { id, at, messages, panel }: a random id for this chat, the
-//             time, the last 60 finished messages, and whether the chat
-//             panel was open
-//   read      only when the tab has no chat of its own, and only while the
-//             copy is under 24 hours old
+//   holds     { id, at, email, messages, panel }: a random id for this chat,
+//             the time, the address typed on the sign-up form (lower case),
+//             the last 60 finished messages, and whether the chat panel was
+//             open
+//   written   only by the sign-up form, after the account was created and
+//             a confirmation email is on its way. Opening a sign-in or
+//             sign-up page writes nothing.
+//   read      only by a SIGNED-IN tab that has no chat of its own, only for
+//             the account whose address matches the stamp, and only while
+//             the copy is under 24 hours old. A signed-out tab never reads
+//             it, and neither does another account: on a shared computer
+//             the next person does not get this chat.
 //   removed   when the chat has been added to the account, when the person
-//             taps "New chat", when it is older than 24 hours, and when an
-//             account is deleted (src/lib/deleteAccount.js clears the key).
-//             After it is added to the account a note with no chat in it
-//             ({ at, taken: id }) stays under the same key for up to 24
-//             hours, so a second tab does not save the same chat twice
+//             taps "New chat" signed out, at sign-out, when it is older than
+//             24 hours, and when an account is deleted
+//             (src/lib/deleteAccount.js clears the key). After it is added
+//             to the account a note with no chat in it ({ at, taken: id })
+//             stays under the same key for up to 24 hours, so a second tab
+//             does not save the same chat twice
 //
 // It never leaves the browser: nothing here talks to a server. Privacy.jsx
 // says the same in the Ask Cuna section and in section 10.
@@ -27,12 +36,8 @@ export const CARRY_KEY = 'cuna_chat_carry'
 export const CARRY_MAX_MESSAGES = 60
 export const CARRY_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
-// The pages where a visitor is on the way to an account.
-const CARRY_PATHS = ['/login', '/register', '/auth/confirm']
-export function isCarryPath(pathname) {
-  const p = String(pathname || '').replace(/\/+$/, '') || '/'
-  return CARRY_PATHS.some(base => p === base || p.startsWith(base + '/'))
-}
+// One spelling of an address: the stamp and the account must agree exactly.
+export const carryEmail = (email) => String(email || '').trim().toLowerCase()
 
 // Finished messages only: nothing half-written, no error notice.
 export function carryable(messages) {
@@ -48,28 +53,35 @@ const fresh = (v, now) => Number.isFinite(v?.at) && now - v.at >= 0 && now - v.a
 const holdsChat = (v) => typeof v?.id === 'string' && Array.isArray(v.messages) && v.messages.length > 0
 const newId = (now) => now.toString(36) + Math.random().toString(36).slice(2, 8)
 
-// Writes the copy. `id` names this chat across tabs: the tab that first
-// carries it makes one, and a tab that opened from the copy passes it back.
+// Writes the copy. `email` is the address typed on the sign-up form; with
+// none, nothing is written (a copy nobody could be matched to is a copy
+// anybody could get). `id` names this chat across tabs: the tab that first
+// carries it makes one, and a later write passes it back.
 // Returns { id, at }, or null when there was nothing to keep or the browser
 // would not store it.
-export function writeCarry(storage, messages, { now = Date.now(), panel = false, id = '' } = {}) {
+export function writeCarry(storage, messages, { now = Date.now(), panel = false, id = '', email = '' } = {}) {
   const kept = carryable(messages)
-  if (!storage || kept.length === 0) return null
-  const entry = { id: id || newId(now), at: now, panel: panel === true, messages: kept }
+  const stamp = carryEmail(email)
+  if (!storage || kept.length === 0 || !stamp) return null
+  const entry = { id: id || newId(now), at: now, email: stamp, panel: panel === true, messages: kept }
   try {
     storage.setItem(CARRY_KEY, JSON.stringify(entry))
     return { id: entry.id, at: now }
   } catch { return null }   // private mode or full: the tab's own copy still works
 }
 
-// The copy, if there is one and it is under 24 hours old. An old or broken
-// one is removed on the way.
-export function readCarry(storage, now = Date.now()) {
+// The copy, for the account with this address, if there is one and it is
+// under 24 hours old. No address (a signed-out tab) or another address gets
+// nothing. An old or broken copy is removed on the way; a copy that belongs
+// to someone else is left for them.
+export function readCarry(storage, { email = '', now = Date.now() } = {}) {
   if (!storage) return null
   const v = raw(storage)
   if (!v) return null
   if (!fresh(v, now)) { clearCarry(storage); return null }
   if (!holdsChat(v)) return null   // the note that it was saved (claimCarry)
+  const who = carryEmail(email)
+  if (!who || typeof v.email !== 'string' || v.email !== who) return null
   return { id: v.id, at: v.at, panel: v.panel === true, messages: v.messages.slice(-CARRY_MAX_MESSAGES) }
 }
 
@@ -77,19 +89,13 @@ export function clearCarry(storage) {
   try { storage?.removeItem(CARRY_KEY) } catch { /* nothing to clear */ }
 }
 
-// "New chat": the carried copy goes. A note that an earlier chat was saved
-// holds no chat and is left to run out.
+// "New chat" while signed out, and sign-out: a carried chat goes, whoever
+// it was stamped for. A note that an earlier chat was saved holds no chat
+// and is left to run out.
 export function dropCarry(storage, now = Date.now()) {
-  if (readCarry(storage, now)) clearCarry(storage)
-}
-
-// The panel opens again once, on the page the person comes back to. After
-// that the copy no longer says so.
-export function takeCarryPanel(storage, now = Date.now()) {
-  const v = readCarry(storage, now)
-  if (!v?.panel) return false
-  try { storage.setItem(CARRY_KEY, JSON.stringify({ ...v, panel: false })) } catch { /* it opens once more at worst */ }
-  return true
+  if (!storage) return
+  const v = raw(storage)
+  if (v && (holdsChat(v) || !fresh(v, now))) clearCarry(storage)
 }
 
 // Two tabs can hold the same carried chat: the one the person left on

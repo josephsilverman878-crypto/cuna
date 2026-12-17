@@ -5,7 +5,9 @@ import { Button } from './ui'
 import { friendlyAuthError } from './AuthLayout'
 
 // Renders nothing unless VITE_OAUTH_PROVIDERS names a provider.
-export default function OAuthButtons({ next = '/' }) {
+// `first` puts the buttons above a form (the one-tap way in comes first on
+// Create account), with the "or" under them instead of over them.
+export default function OAuthButtons({ next = '/', first = false }) {
   const providers = enabledProviders()
   const [busy, setBusy] = useState(null)
   if (!providers.length) return null
@@ -17,8 +19,8 @@ export default function OAuthButtons({ next = '/' }) {
   }
 
   return (
-    <div className="au-oauth">
-      <div className="au-divider">or</div>
+    <div className={'au-oauth' + (first ? ' au-oauth-first' : '')}>
+      {!first && <div className="au-divider">or</div>}
       {providers.map(p => (
         <Button key={p} variant="secondary" block loading={busy === p} onClick={() => go(p)}>
           {p === 'google' ? <GoogleMark /> : <AppleMark />}
@@ -28,6 +30,7 @@ export default function OAuthButtons({ next = '/' }) {
       <p className="au-small">
         New accounts still choose a role and accept the Terms and Privacy Policy on the next screen.
       </p>
+      {first && <div className="au-divider">or</div>}
     </div>
   )
 }

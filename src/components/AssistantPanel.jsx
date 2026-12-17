@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Sparkles, ThumbsUp, ThumbsDown, X } from 'lucide-react'
+import { ThumbsUp, ThumbsDown, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { aiFeature, aiRequest, AI_ACTIONS_ENABLED } from '../lib/ai'
 import { attachPosterContacts } from '../lib/posterContacts'
@@ -91,7 +91,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
         name, filters: normalizeFilters({ ...EMPTY_FILTERS, ...c.filters }), neighborhoodIds: (c.neighborhoods || []).map(n => n.id),
       })
       setWorking(false)
-      if (error) { console.error('Assistant save search failed:', error); toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one in Profile first.' : 'Could not save the search'); return }
+      if (error) { console.error('Assistant save search failed:', error); toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one under Saved first.' : 'Could not save the search'); return }
       await logAiAction({ kind: 'save_search', savedSearchId: data?.id || null, summary: `Saved the search "${name}".` })
       setDone(d => ({ ...d, search: true })); setConfirm(null)
       toast.success('Search saved')
@@ -103,7 +103,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className="btn btn-secondary"
           style={{ width: '100%', padding: '10px 14px', fontSize: 'var(--text-sm)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-          <Sparkles size={14} aria-hidden="true" /> Ask Cuna for suggestions
+          Ask Cuna for suggestions
         </button>
       ) : (
         <section style={card} aria-label="Ask Cuna">

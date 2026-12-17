@@ -310,7 +310,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
           ))}
           {!loadingChat && !signedIn && !busy && messages.length >= 2 && (
             <div className="ck-save-hint">
-              <span>This chat is kept in this browser tab only.</span>
+              <span>This chat is not saved yet.</span>
               <Button variant="text" size="sm" onClick={signIn}>Create a free account to save it</Button>
             </div>
           )}

@@ -206,9 +206,8 @@ export default function Inbox() {
                 </EmptyState>
               ) : (
                 <EmptyState
-                  icon={MessageCircle}
                   title="No messages yet"
-                  text="When you message an agent about a home on Cuna, the conversation shows here."
+                  text="When you message an agent about a home on Cuna, the conversation shows here. Tour requests go to the agent by email and are not listed here."
                 >
                   {CHAT_ENABLED
                     ? <Button onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>

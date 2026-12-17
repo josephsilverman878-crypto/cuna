@@ -606,3 +606,43 @@ test('a production build, when there is one, does not contain the preview people
     }
   }
 })
+
+// ------------------------------------------------- renter round review, 2026-12-17
+test('review fixes: wording points at places that exist, and the quiet screens are plain', () => {
+  const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
+  // Saved searches left Profile for Saved: no message may still send a person to Profile for them.
+  for (const f of ['src/pages/NeighborhoodGuide.jsx', 'src/components/AssistantPanel.jsx']) {
+    assert.doesNotMatch(src(f), /Remove one in Profile/, f)
+    assert.match(src(f), /Remove one under Saved first\./, f)
+  }
+  // A renter's place is "Inbox", not "Messages".
+  assert.doesNotMatch(src('src/components/chat/AgentContact.jsx'), /Open Messages/)
+  assert.match(src('src/components/chat/AgentContact.jsx'), />Open Inbox</)
+  // "Nothing here yet" is plain words and buttons: no icon in a circle.
+  const saved = src('src/pages/SwipeHistory.jsx')
+  assert.match(saved, /<EmptyState title="No saved homes yet"/)
+  assert.match(saved, /<EmptyState title="Nothing hidden"/)
+  assert.doesNotMatch(saved, /HeartHomeArt|TuckedArt/)
+  assert.match(src('src/components/inbox/UpdatesList.jsx'), /<EmptyState title=\{words\.none\}/)
+  const inbox = src('src/pages/Inbox.jsx')
+  assert.match(inbox, /<EmptyState\s+title="No messages yet"/)
+  // A tour request is not a conversation: the empty Inbox says where it went.
+  assert.match(inbox, /Tour requests go to the agent by email and are not listed here\./)
+  // Saved > Searches: no second heading under the switch, and the same sentence is not said twice when empty.
+  const card = src('src/components/SavedSearchesCard.jsx')
+  assert.doesNotMatch(card, /className="card-title"/)
+  assert.match(card, /\{rows\?\.length > 0 && \(\s+<p className="ss-intro">/)
+  assert.match(card, /No saved searches yet\. Set filters in Browse and tap Save search\. Cuna tells you when a match is posted\./)
+  // No gradient behind sign-in, the quiz or the guide.
+  for (const f of ['src/styles/pages/account.css', 'src/styles/pages/public.css', 'src/pages/NeighborhoodGuide.jsx']) assert.doesNotMatch(src(f).replace(/\/\*[^]*?\*\//g, ''), /linear-gradient\(160deg/, f)
+  // No sparkle left, and no small capital label in the base styles.
+  assert.doesNotMatch(src('src/components/AssistantPanel.jsx'), /Sparkles/)
+  assert.doesNotMatch(src('src/index.css'), /text-transform:\s*uppercase|letter-spacing/)
+  // The empty chat's top bar has no "New chat" pencil: there is nothing to replace.
+  assert.match(src('src/components/chat/ChatShell.jsx'), /\{messages\.length > 0 && <IconButton label="New chat" icon=\{PenSquare\} onClick=\{newChat\} \/>\}/)
+  // The signed-out hint no longer claims the chat lives in the tab only.
+  assert.match(src('src/components/chat/ChatView.jsx'), /<span>This chat is not saved yet\.<\/span>/)
+  // Create account: the one-tap way in comes before the form.
+  const reg = src('src/pages/Register.jsx')
+  assert.ok(reg.indexOf('<OAuthButtons next={next} first />') > 0 && reg.indexOf('<OAuthButtons next={next} first />') < reg.indexOf('<form onSubmit={handleSubmit}'))
+})

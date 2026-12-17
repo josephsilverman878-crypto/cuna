@@ -24,24 +24,8 @@ import '../styles/pages/browse.css'
 // a home can be in both. Every read and write of swipes goes through
 // src/lib/swipes.js.
 
-// Small drawings for the empty screens (they sit in ui/EmptyState's badge).
-function HeartHomeArt({ size = 28 }) {
-  return (
-    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path className="br-art-fill" d="M4 11 12 4l8 7v9H4z" />
-      <path className="br-art-door" d="M12 17.6s-3-1.8-3-3.9a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.1-3 3.9-3 3.9z" />
-    </svg>
-  )
-}
-function TuckedArt({ size = 28 }) {
-  return (
-    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path className="br-art-fill" d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
-      <circle cx="12" cy="12" r="2.6" />
-      <path d="M4.5 19.5 19.5 4.5" />
-    </svg>
-  )
-}
+// A small drawing for the "did not load" screen (it sits in ui/EmptyState's
+// badge). A screen that only says "nothing here yet" is plain words and buttons.
 function CloudArt({ size = 28 }) {
   return (
     <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -167,12 +151,12 @@ export default function SwipeHistory() {
               <SavedSearchesCard userId={user.id} />
             ) : filtered.length === 0 ? (
               tab === 'saved' ? (
-                <EmptyState icon={HeartHomeArt} title="No saved homes yet" text="Tap the heart on a home and it waits for you here.">
+                <EmptyState title="No saved homes yet" text="Tap the heart on a home and it waits for you here.">
                   <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
                   {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
                 </EmptyState>
               ) : (
-                <EmptyState icon={TuckedArt} tone="quiet" title="Nothing hidden" text="A home you hide from Browse waits here, so you can bring it back any time.">
+                <EmptyState title="Nothing hidden" text="A home you hide from Browse waits here, so you can bring it back any time.">
                   <Button variant="secondary" onClick={() => setView('homes')}>Back to saved homes</Button>
                 </EmptyState>
               )

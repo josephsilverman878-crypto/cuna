@@ -99,7 +99,7 @@ export default function UpdatesList({ updates, renter = false }) {
           <Button variant="secondary" onClick={updates.retry}>Try again</Button>
         </EmptyState>
       ) : items.length === 0 ? (
-        <EmptyState icon={Bell} tone="quiet" title={words.none} text={words.noneText} padding="32px 0">
+        <EmptyState title={words.none} text={words.noneText} padding="32px 0">
           <Button onClick={() => navigate(words.to)}>{words.go}</Button>
         </EmptyState>
       ) : (
