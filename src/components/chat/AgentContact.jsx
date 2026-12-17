@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { WEB_WARNING } from '../../lib/chat'
 import { ASK_AVAILABLE_LABEL } from '../../lib/chatNotes'
+import { signUpDoor } from '../../lib/keepPlace'
 import { firstMessage, isStockMessage, isTypedUrl, safeHref } from '../../lib/webCards'
 import { MAX_FIRST_MESSAGE, OUTSIDE_ON, findAgentContact, sendOutsideFirst } from '../../lib/outside'
 import { Button, Field, Sheet } from '../ui'
@@ -65,7 +66,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
     if (!user) {
       // The chat is kept in this tab and carried into the account on sign-in.
       try { if (chat?.panelOpen) sessionStorage.setItem('cuna_chat_panel', '1') } catch { /* private mode */ }
-      navigate('/login?next=' + encodeURIComponent(location.pathname + location.search))
+      navigate(signUpDoor(location.pathname + location.search))
       return
     }
     setOpen(true)
@@ -126,7 +127,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
   return (
     <>
       {phase === 'sent' ? (
-        <Link className="btn-secondary btn-sm ck-web-act" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. See it in Messages' : 'Sent. See it in Messages'}</Link>
+        <Link className="btn-secondary btn-sm ck-web-act" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. See it in your Inbox' : 'Sent. See it in your Inbox'}</Link>
       ) : (
         typed ? (
           <Button size="sm" icon={Search} onClick={() => start('')}>Find the agent</Button>
@@ -219,7 +220,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
           <>
             {dryRun
               ? <p className="ms-sub" role="status">Test mode: this went to Cuna's test inbox, not to {contact?.name || 'the agent'}. The agent did not get it.</p>
-              : <p className="ms-sub">Sent to {contact?.name || 'the agent'}. When they answer, the reply shows up in Messages and you get an email.</p>}
+              : <p className="ms-sub">Sent to {contact?.name || 'the agent'}. When they answer, the reply shows up in your Inbox and you get an email.</p>}
             <div className="ms-oc-actions">
               <Link className="btn-primary" to={sentId ? '/inbox/' + sentId : '/inbox'} onClick={close}>Open Messages</Link>
               <Button variant="text" onClick={close}>Close</Button>

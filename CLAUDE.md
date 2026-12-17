@@ -395,6 +395,16 @@ server-side only. Don't add a third model endpoint.
   (src/components/chat/ExamplePrompts.jsx, the lists in
   src/lib/examplePrompts.js). A chat about one listing, and a page that
   passes its own `starters`, keep the short starter cards.
+- Signing up keeps the chat: when a visitor with a chat opens /login,
+  /register or /auth/confirm, the browser keeps a copy for up to 24 hours
+  (src/lib/chatCarry.js, localStorage key `cuna_chat_carry`; Privacy says
+  so). It is removed when the chat is added to the account or on "New chat".
+  Still never stored on the server.
+- When a Cuna search finds nothing, the server adds the "Get an alert" card
+  itself (`alertCard()` in api/_chat-tools.js, once per chat); the model is
+  told not to ask. Single-home web results the model left off are handed
+  back to it once (`homeCandidates()` in api/_chat-check.js); every card
+  still passes webCards().
 - State of the build: docs/chat-build-progress.md.
 
 ## Messaging (behind MESSAGING_ENABLED / VITE_MESSAGING_ENABLED)
@@ -652,6 +662,11 @@ person.
 - The tour and tips wait while any dialog, sheet or the chat panel is open
   (OVERLAY_SELECTOR in src/lib/tipPlace.js, plus any window-sized fixed
   layer). A new kind of overlay needs `role="dialog"` or `aria-modal`.
+- Signed-out action buttons go to /register?next=... (`signUpDoor()` in
+  src/lib/keepPlace.js, pure). It remembers the page and one word (tour,
+  save, question, message), never anything typed, for 24 hours, so the thing
+  tapped reopens after sign-up. Nothing is sent by this. The welcome tour
+  waits one visit when a person came back to a place (`takeReturn()`).
 - Profile has "Show tips again" (src/components/onboarding/ShowTipsAgain.jsx).
 - Onboarding copy never promises a reply from an agent, and never says
   anything is emailed. A test bans those phrases.

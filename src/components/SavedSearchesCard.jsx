@@ -9,7 +9,7 @@ import { ROUTES } from '../lib/nav'
 import { Bone, Button, Card, ConfirmDialog, Field, IconButton } from './ui'
 import '../styles/pages/browse.css'
 
-// The renter's saved searches (Profile and Alerts): show, rename, delete.
+// The renter's saved searches (the Searches part of Saved): show, rename, delete.
 // Rows come from public.saved_searches (own rows only, by RLS).
 
 // "Rentals, Up to $3,500, 2+ beds, Astoria" in plain words.
@@ -89,7 +89,7 @@ export default function SavedSearchesCard({ userId }) {
     <Card className="ss-card">
       <h2 className="card-title">Saved searches</h2>
       <p className="ss-intro">
-        Save a search in Browse and Cuna alerts you whenever a new home matches. You can keep up to 20.
+        Cuna tells you when a match is posted. You can keep up to 20.
       </p>
       {rows === null ? (
         <div className="ss-loading" role="status" aria-label="Loading your saved searches">
@@ -102,7 +102,7 @@ export default function SavedSearchesCard({ userId }) {
         </div>
       ) : rows.length === 0 ? (
         <div className="ss-state">
-          <p>No saved searches yet. In Browse, set your filters or pick areas on the map, then press Save search.</p>
+          <p>No saved searches yet. Save a search and Cuna tells you when a match is posted.</p>
           <Button variant="secondary" size="sm" icon={Search} onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
         </div>
       ) : (
