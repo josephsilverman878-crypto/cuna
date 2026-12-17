@@ -114,10 +114,36 @@ confirmation card (src/components/chat/ChatCards.jsx, which may pass an
 and exactly one insert into `inquiries`. If you are changing what a broker sees,
 that file is the only place to change. Don't go looking for a second code path.
 
-api/send-inquiry.js only sends email. It has no Supabase client and cannot write
-rows. It renders whatever the client hands it. So privacy filtering is a CLIENT
-responsibility — the payload must be built already-filtered. Never "fix" a leak
-by filtering server-side; the leak is whatever put the field in the payload.
+api/send-inquiry.js is signed-in only and takes ONE thing from the browser: the
+id of the inquiry that was just saved (`{ inquiryId }`, plus the person's
+Supabase token in the Authorization header; src/lib/inquiryEmail.js builds that
+request and makes the row's id). The route reads the database with the service
+role and writes nothing. The rules and the wording are in api/_inquiry.js:
+
+- No token or a bad one: 401, nothing sent. No service-role key: 503, nothing
+  sent. Never add a path that sends without checking who is asking.
+- The inquiry must be the caller's own (`renter_id`) and at most 10 minutes
+  old (INQUIRY_EMAIL_WINDOW_MS), so old requests cannot be sent again.
+  `inquiries` has no "emailed" column, so send-once is: that window, a
+  per-server-instance memory of ids already emailed (best effort), and the
+  database's own limit on new rows (inquiries_rate_limit).
+- Every value in both emails comes from the database: the `inquiries` row, its
+  listing (`listings`), the listing's poster and the caller's own name
+  (`profiles`), and the caller's address from their sign-in record. The link
+  is built from baseUrl(). Nothing in the request body is trusted for an
+  address, a name, text or a link. Don't add a body field.
+- The agent's email goes first. The renter's copy goes only after the provider
+  accepted the agent's email; the answer says `renterCopy: true|false`.
+- INQUIRY_TEST_RECIPIENT, when set, receives both emails.
+
+Privacy filtering is still a CLIENT responsibility, and it now happens in one
+place: the `inquiries` row that RequestTour.jsx inserts, built already-filtered
+from the sharing switches. The email shows exactly that row's columns (kind,
+message, tour_type, preferred_times and the five shared_* columns; a yes/no
+for shared_application). The server never reads renter_profiles, a show_*
+switch or phone_numbers, and never adds a field the row does not carry (a test
+bans those names in both files). Never "fix" a leak by filtering server-side;
+the leak is whatever put the field in the row.
 
 Column names — these are the real ones, don't invent variants:
 - renter_profiles has exactly FOUR boolean toggles:
@@ -196,8 +222,12 @@ page that filters down to fewer than 10 rows does not end the feed early.
   silently returns zero rows. Filter by an explicit id, or order by `updated_at` /
   `created_at` and take the most recent rows.
 - Say what the diff is before pushing. Every push to main deploys to production.
-- api/send-inquiry.js has an `esc()` HTML-escaping helper. It is a security fix,
+- The tour and question emails (api/_inquiry.js, sent by api/send-inquiry.js)
+  have an `esc()` HTML-escaping helper on every value. It is a security fix,
   not debug instrumentation — never remove it.
+- api/send-inquiry.js must never send for a caller it has not verified, and
+  never take an address or email text from the request. Tests:
+  `npm run test:inquiry`.
 - `preferred_times` in `inquiries` is jsonb, not a Postgres array.
 - `inquiries.kind` is 'tour' (default) or 'question' (34-saved-alerts.sql). A
   question has a message and no tour_type.
@@ -671,7 +701,10 @@ order is reversed: the `inquiries` row is inserted FIRST, so the database rate
 limit (inquiries_rate_limit, 34-saved-alerts.sql) can refuse it before any email
 leaves; a refused row means no email, and a failed email leaves a row the
 poster still sees on the dashboard. AskQuestion.jsx (kind = 'question') works
-the same way.
+the same way. The email is then built by the server from that saved row
+(api/send-inquiry.js reads it by id), so a row that did not save can never be
+emailed, and both forms show "saved, email not sent" for any answer that is
+not ok.
 
 Read the actual file before answering questions about behavior. Reasoning about
 what the code probably does is what made the privacy-toggle debug take as long

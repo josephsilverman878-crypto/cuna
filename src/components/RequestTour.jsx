@@ -7,6 +7,7 @@ import { APPLICATIONS_ENABLED, getMyApplication, snapshotOf } from '../lib/appli
 import { PHONE_ON, myPhone } from '../lib/phone'
 import { tourPhone } from '../lib/phoneShare'
 import { markFirst } from '../lib/firsts'
+import { inquiryEmailRequest, newInquiryId } from '../lib/inquiryEmail'
 import { ROUTES } from '../lib/nav'
 import { Button, Celebration, Chip, Field, IconBadge, Segmented, Sheet, Toggle } from './ui'
 import '../styles/pages/contact.css'
@@ -53,6 +54,8 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   // plain success, and without a second send that would save a second row).
   const [sent, setSent] = useState(false)
   const [error, setError] = useState(null)
+  // False when the agent's email went out but the renter's own copy did not.
+  const [copySent, setCopySent] = useState(true)
   const [party, setParty] = useState(false)
   const [tourType, setTourType] = useState('in_person')
   // Times the person has added (each one a chip), and the one still in the
@@ -239,8 +242,8 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     }
     // Last line of defence. The callers disable their buttons when poster
     // contact is missing, but this component is rendered from three places, so
-    // it refuses here too rather than sending a payload api/send-inquiry.js
-    // will reject with a 400 after the renter has filled the form.
+    // it refuses here too rather than saving a request api/send-inquiry.js
+    // cannot email (it finds no poster) after the renter has filled the form.
     if (!listing?.profiles?.email) {
       setError({ text: 'This listing is no longer accepting tour requests.', retry: false })
       return
@@ -258,31 +261,18 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
           hour: 'numeric', minute: '2-digit',
         }))
 
-      const emailPayload = {
-        listingAddress: listing.address,
-        listingPrice: listing.price,
-        posterName: listing.profiles?.name,
-        posterEmail: listing.profiles?.email,
-        renterName: profile?.name,
-        renterEmail: profile?.email,
-        listingUrl: window.location.origin + '/listing/' + listing.id,
-        tourType,
-        times: cleanTimes,
-        message: message.trim(),
-        // Only toggled-on fields; renterPhone is included here or not at all.
-        ...shared,
-        // A yes/no only: the application itself never goes by email.
-        applicationShared: Boolean(APPLICATIONS_ENABLED && shareApplication && application),
-      }
-
       // The inquiry row goes in FIRST, so the database rate limit
       // (inquiries_rate_limit, 34-saved-alerts.sql) can refuse it before any
       // email leaves. This reverses the old order (email, then row): the old
       // way could never be limited, and a failed row left the poster with an
       // email and no dashboard entry. Now a refused row means no email, and
       // a failed email leaves a row the poster can still see on the dashboard.
-      // The snapshot columns record exactly what was shared at this moment.
+      // The snapshot columns record exactly what was shared at this moment,
+      // and they are ALL the agent's email can show: the server builds the
+      // email from this row (api/_inquiry.js), not from anything sent below.
+      const inquiryId = newInquiryId()
       const insertPayload = {
+        id: inquiryId,
         listing_id: listing.id,
         renter_id: user.id,
         poster_id: listing.poster_id,
@@ -310,12 +300,13 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
       saved = true
       onSent?.(listing)
 
-      const resp = await fetch('/api/send-inquiry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(emailPayload),
-      })
+      // The email: the sign-in token and the id of the row just saved, and
+      // nothing else. No token (signed out meanwhile) is refused by the server.
+      const { data: auth } = await supabase.auth.getSession()
+      const resp = await fetch('/api/send-inquiry', inquiryEmailRequest(inquiryId, auth?.session?.access_token))
       if (!resp.ok) throw new Error('Your request was saved for the agent, but the email could not be sent')
+      const result = await resp.json().catch(() => ({}))
+      if (mounted.current) setCopySent(result?.renterCopy !== false)
 
       setSent('sent')
       // The first tour request ever gets one small celebration. Only while
@@ -366,7 +357,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
                 : `Your tour request for ${listing.address} is saved and the agent can see it on Cuna, but the email to them did not go out. You do not need to send it again.`}
             </p>
             <ul className="ct-next">
-              {emailed && <li><Mail size={15} aria-hidden="true" /><span>A copy is on its way to {profile?.email || 'your email'}.</span></li>}
+              {emailed && copySent && <li><Mail size={15} aria-hidden="true" /><span>A copy is on its way to {profile?.email || 'your email'}.</span></li>}
               <li><MessageCircle size={15} aria-hidden="true" /><span>The agent replies to you directly by email{shared.renterPhone ? ' or phone' : ''}.</span></li>
               <li><CalendarCheck size={15} aria-hidden="true" /><span>Nothing is booked until the two of you agree on a time.</span></li>
             </ul>
