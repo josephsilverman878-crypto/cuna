@@ -620,10 +620,10 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   // Agent verification is off here, so its "Checked once" card is not drawn.
   assert.equal(cards(html), items.length - 1)
   assert.match(html, /a person approves the account before a listing can go live/)
-  assert.doesNotMatch(html, /Cuna checks your license with New York State before/)
+  assert.doesNotMatch(html, /license with New York State, and a person checks owners/)
   const on = (await load({ flags: { verify: true } })).page(false)
   assert.equal(cards(on), items.length - 1)
-  assert.match(on, /Cuna checks your license with New York State before a listing can go live\./)
+  assert.match(on, /Cuna checks an agent(&#x27;|')s license with New York State, and a person checks owners, before a listing can go live\./)
   assert.doesNotMatch(on, /a person approves the account/)
   // 9 renter prompts (the poster group's are not a visitor's to press).
   assert.equal(tries(html), GROUPS[0].items.filter(i => i.prompt).length)

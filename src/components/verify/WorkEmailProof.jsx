@@ -8,9 +8,14 @@ import { COPY, codeSentLine, enterWorkEmailLine, workEmailRefusal, wrongCodeLine
 // name in the mailbox, the limits); this only shows its answers. When the
 // answer is "a person has to check you", the button to ask for that is
 // right under the sentence.
-export default function WorkEmailProof({ firmName, onVerified, onPerson, onBack, personBusy = false }) {
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(null)       // { to, seconds, wait, at }
+export default function WorkEmailProof({ firmName, onVerified, onPerson, onBack, personBusy = false, sent: sentProp, onSent }) {
+  const [email, setEmail] = useState(() => sentProp?.email || '')
+  // { email, to, seconds, wait, at }. The page may hold it (sent / onSent), so that
+  // leaving this step and coming back still shows the code field.
+  const [sentOwn, setSentOwn] = useState(null)
+  const held = typeof onSent === 'function'
+  const sent = held ? (sentProp || null) : sentOwn
+  const setSent = held ? onSent : setSentOwn
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState(null)       // { text, toPerson }
@@ -34,7 +39,7 @@ export default function WorkEmailProof({ firmName, onVerified, onPerson, onBack,
       setNote({ text: special?.text || out.message, toPerson: Boolean(special?.toPerson) })
       return
     }
-    setSent({ to: out.sent_to || '', seconds: out.expires_in_seconds || 600, wait: out.wait_seconds || 60, at: Date.now() })
+    setSent({ email: email.trim(), to: out.sent_to || '', seconds: out.expires_in_seconds || 600, wait: out.wait_seconds || 60, at: Date.now() })
     setNow(Date.now())
     setCode('')
   }
@@ -84,7 +89,7 @@ export default function WorkEmailProof({ firmName, onVerified, onPerson, onBack,
       <p className="ac-vtext" role="status">{codeSentLine(sent.to, sent.seconds)}</p>
       <Field
         label={COPY.workEmail.codeLabel} name="work_email_code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]*" maxLength={10}
-        placeholder="123456" inputClassName="ac-vcode" data-autofocus
+        placeholder="123456" inputClassName="ac-vcode" autoFocus
         value={code} onChange={e => setCode(e.target.value.replace(/[^\d ]/g, ''))}
       />
       {problem}
@@ -92,6 +97,7 @@ export default function WorkEmailProof({ firmName, onVerified, onPerson, onBack,
       {left > 0
         ? <p className="ac-sub">You can ask for another code in {left} seconds.</p>
         : <Button variant="text" block disabled={busy} onClick={() => send()}>{COPY.workEmail.again}</Button>}
+      <Button variant="text" block disabled={busy} onClick={() => { setSent(null); setNote(null); setCode('') }}>{COPY.workEmail.otherAddress}</Button>
       <Button variant="text" block onClick={onBack}>{COPY.workEmail.back}</Button>
     </form>
   )

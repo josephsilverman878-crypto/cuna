@@ -50,12 +50,15 @@ export function licenseLine(v) {
 }
 
 // The three lines on top of /get-verified. status: 'done', 'todo' or 'look'.
-export function checklistFor(stage, v) {
+export function checklistFor(stage, v, { emailConfirmed = true } = {}) {
+  const email = emailConfirmed
+    ? { id: 'email', status: 'done', label: 'Email confirmed' }
+    : { id: 'email', status: 'todo', label: 'Confirm your email address' }
   if (stage === 'owner' || v?.track === 'owner') {
     const person = stage === 'verified' ? { status: 'done', label: 'A person at Cuna checked your account' }
       : stage === 'in_review' ? { status: 'look', label: 'A person at Cuna is looking' }
       : { status: 'todo', label: 'A person at Cuna checks your account' }
-    return [{ id: 'email', status: 'done', label: 'Email confirmed' }, { id: 'person', ...person }]
+    return [email, { id: 'person', ...person }]
   }
   const hasLicense = Boolean(v?.license_tail)
   const license = !hasLicense ? { status: 'todo', label: 'License matched with New York State' }
@@ -65,7 +68,7 @@ export function checklistFor(stage, v) {
     : stage === 'in_review' ? { status: 'look', label: 'A person at Cuna is looking' }
     : { status: 'todo', label: 'Confirm it is you' }
   return [
-    { id: 'email', status: 'done', label: 'Email confirmed' },
+    email,
     { id: 'license', ...license },
     { id: 'you', ...you },
   ]
@@ -85,6 +88,7 @@ export const COPY = {
     licenseLabel: 'License number',
     licenseHint: 'The number on your New York license. Also called your Unique ID.',
     licenseMissing: 'Enter your license number.',
+    nameHint: 'As it appears on your license.',
     licenseShape: 'A New York license number is 8 to 12 letters and numbers. Check the number on your license.',
     ownerLine: 'Owners and property managers are checked by a person at Cuna for now, usually within 1 business day.',
     answerFirst: 'Tell us if this is you before you continue.',
@@ -96,7 +100,7 @@ export const COPY = {
     yes: 'Yes, this is me',
     no: 'No, that is not me',
     confirmed: 'Thanks. We will check this with New York State when you sign in.',
-    nameDiffers: 'The State lists this license under a different name. If your name changed, continue and a person at Cuna will look.',
+    nameDiffers: 'This is not the name you typed above. If this is you, change your name above to match your license. If your name changed, continue and a person at Cuna will look.',
     loading: 'Looking up this license with New York State.',
   },
   // Under the license field on the signed-out sign-up screen. The preview
@@ -114,7 +118,8 @@ export const COPY = {
     other: 'Use a different license number',
     stateName: 'New York State has',
     accountName: 'Your account has',
-    nameDiffers: 'The State lists this license under a different name. A person at Cuna can look.',
+    nameDiffers: 'The State lists this license under a different name. If you typed a short name, change it on your Profile to match your license, then check again. Otherwise a person at Cuna can look.',
+    again: 'Check again',
   },
   proof: {
     why: 'License numbers are public, so we need one more step to tie this license to you.',
@@ -135,6 +140,7 @@ export const COPY = {
     checking: 'Checking',
     again: 'Send a new code',
     back: 'Pick another way',
+    otherAddress: 'Use a different address',
     tooMany: 'Too many tries. Ask for a new code, or pick another way.',
   },
   review: {
@@ -150,13 +156,13 @@ export const COPY = {
     toast: 'You are verified',
   },
   banner: { button: 'Get verified' },
-  post: { title: 'Get verified to publish', text: 'It takes a few minutes for most agents.', button: 'Get verified' },
+  post: { title: 'Get verified to publish', text: 'Most agents finish in a few minutes. Some are checked by a person at Cuna, usually within 1 business day.', button: 'Get verified' },
   pill: { label: 'Licensed agent', title: 'Licensed agent' },
   down: 'That did not work. Please try again in a few minutes.',
 }
 
 export function enterWorkEmailLine(firmName) {
-  return firmName ? `Enter your email at ${firmName}.` : 'Enter your email at your brokerage.'
+  return firmName ? `Enter your email at your brokerage. New York State lists it as ${firmName}.` : 'Enter your email at your brokerage.'
 }
 
 export function codeSentLine(maskedAddress, seconds = 600) {
@@ -175,7 +181,7 @@ export function wrongCodeLine(triesLeft) {
 export function workEmailRefusal(code, firmName) {
   const firm = firmName || 'your brokerage'
   if (code === 'unknown_domain') return { text: `We do not have this address on file for ${firm} yet. A person at Cuna can check you instead.`, toPerson: true }
-  if (code === 'surname') return { text: `This address shows you are at ${firm}. We need one more step to show which agent you are.`, toPerson: true }
+  if (code === 'surname') return { text: 'We could not match this address to your name. A person at Cuna can check you instead.', toPerson: true }
   if (code === 'free_mail' || code === 'individual_broker' || code === 'referral' || code === 'address_used' || code === 'license_taken' || code === 'off') return { text: '', toPerson: true }
   if (code === 'too_many') return { text: COPY.workEmail.tooMany, toPerson: false }
   return null
@@ -184,7 +190,7 @@ export function workEmailRefusal(code, firmName) {
 export function refusedLine(reasonKey) {
   const reason = REFUSE_REASONS[reasonKey]
   return reason
-    ? `We could not verify this account. Reason: ${reason}. ${COPY.refused.tail}`
+    ? `We could not verify your Cuna account because ${reason}. ${COPY.refused.tail}`
     : `We could not verify this account. ${COPY.refused.tail}`
 }
 

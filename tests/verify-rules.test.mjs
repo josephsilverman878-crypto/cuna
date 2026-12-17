@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import {
   DATASET_ID, FRANCHISE_DOMAINS, REFUSE_REASONS, emailParts, isReferralFirm, licenseKey, licenseTypeLabel, maskEmail,
   nameTokens, normKey, pickLicenseRow, proofLine, recheckCompare, recheckSourceFault, snapshotFromRow,
-  surnameInMailbox, typedNameMatches, workEmailVerdict,
+  ROLE_MAILBOXES, surnameInMailbox, typedNameMatches, workEmailVerdict,
 } from '../src/lib/verifyRules.js'
 
 const JANE = {
@@ -142,4 +142,57 @@ test('re-check: compare and the source-fault rule', () => {
   assert.equal(recheckSourceFault({ prevCount: null, count: 10, checked: 5, missing: 5 }), false, 'too few to judge')
   assert.equal(recheckSourceFault({ prevCount: null, count: 10, checked: 20, missing: 2 }), true)
   assert.equal(recheckSourceFault({ prevCount: null, count: 10, checked: 20, missing: 1 }), false)
+})
+
+// Review finding (blocking): the rule used to take the LAST word the person
+// typed as a surname. A typed name is in any order the person likes, so
+// "Public Jane" made JANE the surname and janet.doe@ passed as Jane Public.
+test('the surname rule: a given name is never the surname, whatever order the name was typed in', () => {
+  const cases = [
+    ['janet.doe', 'Public Jane', 'PUBLIC JANE Q'],
+    ['jane', 'Public Jane', 'PUBLIC JANE Q'],
+    ['john.doe', 'Smith John', 'SMITH JOHN'],
+    ['mark.jones', 'John Smith Mark', 'SMITH JOHN MARK'],
+    ['john.doe', 'Mark John', 'SMITH JOHN MARK'],
+    ['john.doe', 'Mark Smith John', 'SMITH JOHN MARK'],
+    ['ann.jones', 'Lee Ann', 'LEE ANN'],
+    ['wei', 'Ming Du Wei', 'DU WEI MING'],
+    ['anh', 'Le Anh', 'LE ANH'],
+  ]
+  for (const [local, typed, state] of cases) assert.equal(surnameInMailbox(local, typed, state), false, `${local} / ${typed}`)
+  // The same through the verdict, with a name the name check accepts.
+  const snapshot = snapshotFromRow(JANE)
+  assert.ok(typedNameMatches('Public Jane', snapshot.holder_name))
+  assert.equal(workEmailVerdict({ address: 'janet.doe@compass.com', typedName: 'Public Jane', snapshot }), 'surname')
+  assert.equal(workEmailVerdict({ address: 'jpublic@compass.com', typedName: 'Public Jane', snapshot }), 'ok')
+})
+
+test('the surname rule: a shared mailbox or somebody else\'s name does not carry it', () => {
+  const no = [
+    ['listings', 'TING AMY'], ['listings', 'LIST ANN'], ['marketing', 'MARK JOHN'], ['sales', 'SALES ANA'],
+    ['bookings', 'KING BOB'], ['support', 'PORT ALAN'], ['gretchen.m', 'CHEN LI'], ['parker.j', 'PARK SUE'],
+    ['republic', 'PUBLIC JANE Q'], ['xpublic', 'PUBLIC JANE Q'], ['publication', 'PUBLIC JANE Q'],
+    ['office', 'OFFICE DANA'], ['team.sales', 'SALES ANA'],
+  ]
+  for (const [local, state] of no) assert.equal(surnameInMailbox(local, '', state), false, `${local} / ${state}`)
+  const yes = [
+    ['ana.sales', 'SALES ANA'], ['asales', 'SALES ANA'], ['janepublic', 'PUBLIC JANE Q'], ['jqpublic', 'PUBLIC JANE Q'],
+    ['public.jane', 'PUBLIC JANE Q'], ['j.public', 'PUBLIC JANE Q'],
+  ]
+  for (const [local, state] of yes) assert.equal(surnameInMailbox(local, '', state), true, `${local} / ${state}`)
+  for (const word of ['INFO', 'SALES', 'LISTINGS', 'LEASING', 'RENTALS', 'MARKETING', 'SUPPORT', 'BOOKINGS', 'OFFICE', 'ADMIN', 'TEAM', 'HELLO', 'CONTACT']) {
+    assert.ok(ROLE_MAILBOXES.has(word), word)
+  }
+})
+
+test('the surname rule: a surname of several words', () => {
+  const yes = (local, state) => surnameInMailbox(local, '', state)
+  assert.ok(yes('maria.delacruz', 'DE LA CRUZ MARIA'))
+  assert.ok(yes('mcruz', 'DE LA CRUZ MARIA'))
+  assert.ok(yes('m.de.la.cruz', 'DE LA CRUZ MARIA'))
+  assert.ok(!yes('maria', 'DE LA CRUZ MARIA'))
+  assert.ok(yes('jmcdonald', 'MC DONALD JOHN'))
+  // A particle with only a given name after it is the whole surname.
+  assert.ok(!yes('david', 'DE DAVID'))
+  assert.ok(yes('anh.le', 'LE ANH'))
 })

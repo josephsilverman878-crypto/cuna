@@ -63,6 +63,7 @@ export function fakeStore({ now = () => Date.parse('2026-12-17T15:00:00Z') } = {
       if (!u || u.role !== 'poster') return { ok: false, code: 'not_poster' }
       if (!u.confirmed) return { ok: false, code: 'email_unconfirmed' }
       if (s.rows.get(id)?.state === 'refused') return { ok: false, code: 'refused' }
+      if (s.rows.get(id)?.state === 'in_review') return { ok: false, code: 'already' }
       if (recent('license_check', 'started', e => e.profile === id) >= maxDay) return { ok: false, code: 'limit' }
       ev(id, 'license_check', 'started')
       return { ok: true, code: 'ok', email: u.email, name: u.name, typed_owner: u.license_type === 'owner' }

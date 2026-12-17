@@ -52,8 +52,7 @@ export function renderRefused({ reason }) {
   const subject = 'About your Cuna verification'
   const why = 'You get this email because you asked to be verified on Cuna.'
   const lines = [
-    'We could not verify this account.',
-    `Reason: ${reason || 'we could not confirm the details'}.`,
+    `We could not verify your Cuna account because ${reason || 'we could not confirm the details'}.`,
     'If this is wrong, reply to this email and a person will look again.',
   ]
   const html = shell(h('About your Cuna verification') + lines.map(l => p(l)).join(''), why)

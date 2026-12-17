@@ -3,7 +3,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { RECHECK_BATCH, recheckDryRun, recheckOn, run, runFromCron } from '../api/_verify-recheck.js'
+import { RECHECK_BATCH, RECHECK_DEADLINE_MS, recheckDryRun, recheckOn, run, runFromCron } from '../api/_verify-recheck.js'
 
 const num = (i) => '104' + String(i).padStart(8, '0')
 const stateRow = (i, over = {}) => ({ license_number: num(i), license_holder_name: 'PUBLIC JANE ' + i, license_type: 'REAL ESTATE SALESPERSON', business_name: 'COMPASS', ...over })
@@ -122,4 +122,29 @@ test('the cron calls it after the freshness check and before the alert-emails re
   assert.match(code, /if \(licenseRecheck\) \{/)
   // The cron secret check still comes first.
   assert.ok(code.indexOf('CRON_SECRET') < fresh)
+})
+
+// Review finding: a slow State (each read may wait 8 seconds, twelve reads
+// in a row) could use up the cron's 60 seconds, and the alerts digest after
+// it would never run.
+test('a State that does not answer ends the re-check at its deadline, and nothing is recorded', async () => {
+  const w = world()
+  let release
+  w.state.licenses = () => new Promise((resolve) => { release = () => resolve([]) })
+  const real = console.error
+  console.error = () => {}
+  try {
+    const started = Date.now()
+    assert.deepEqual(await runFromCron(LIVE, w.make, 30), { error: 'timeout' })
+    assert.ok(Date.now() - started < 2000)
+    // The read answers late: still nothing is written.
+    release()
+    await new Promise(r => setTimeout(r, 20))
+    assert.equal(w.recorded.length, 0)
+  } finally { console.error = real }
+  assert.ok(RECHECK_DEADLINE_MS <= 25000)
+  // In time: the deadline changes nothing.
+  const ok = world()
+  assert.equal((await runFromCron(LIVE, ok.make, 5000)).checked, 3)
+  assert.equal(ok.recorded.length, 1)
 })

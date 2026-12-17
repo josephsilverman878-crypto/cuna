@@ -126,7 +126,8 @@ test('work email: the two answers that send an agent to a person say why', () =>
   assert.equal(unknown.text, 'We do not have this address on file for COMPASS yet. A person at Cuna can check you instead.')
   assert.equal(unknown.toPerson, true)
   const surname = workEmailRefusal('surname', 'COMPASS')
-  assert.equal(surname.text, 'This address shows you are at COMPASS. We need one more step to show which agent you are.')
+  // It does not say the address is at the firm: nothing has shown that yet.
+  assert.equal(surname.text, 'We could not match this address to your name. A person at Cuna can check you instead.')
   assert.equal(surname.toPerson, true)
   // These keep the server's own sentence and add the button to a person.
   for (const code of ['free_mail', 'individual_broker', 'referral', 'address_used', 'license_taken']) {
@@ -140,7 +141,7 @@ test('work email: the two answers that send an agent to a person say why', () =>
 })
 
 test('work email: the lines around the code', () => {
-  assert.equal(enterWorkEmailLine('COMPASS'), 'Enter your email at COMPASS.')
+  assert.equal(enterWorkEmailLine('COMPASS'), 'Enter your email at your brokerage. New York State lists it as COMPASS.')
   assert.equal(enterWorkEmailLine(''), 'Enter your email at your brokerage.')
   assert.equal(codeSentLine('j***@compass.com', 600), 'We sent a 6 digit code to j***@compass.com. It works for 10 minutes.')
   assert.equal(wrongCodeLine(3), 'That code did not match. You have 3 tries left.')
@@ -154,7 +155,7 @@ test('work email: the lines around the code', () => {
 test('a refusal names its reason and where to write', () => {
   for (const key of Object.keys(REFUSE_REASONS)) {
     const line = refusedLine(key)
-    assert.ok(line.startsWith('We could not verify this account. Reason: ' + REFUSE_REASONS[key] + '. '), key)
+    assert.ok(line.startsWith('We could not verify your Cuna account because ' + REFUSE_REASONS[key] + '. '), key)
     assert.ok(line.endsWith('If this is wrong, write to hello@hellocuna.com and a person will look again.'))
   }
   assert.equal(refusedLine('made_up'), 'We could not verify this account. If this is wrong, write to hello@hellocuna.com and a person will look again.')
@@ -365,7 +366,9 @@ test('the banner and the admin queue render nothing and ask for nothing with the
   assert.deepEqual(mounts, ['src/pages/Admin.jsx'])
   // The work-email choice needs its own flag.
   const page = src('src/pages/GetVerified.jsx')
-  assert.match(page, /\{WORK_EMAIL_ON && \(/)
+  assert.match(page, /const offerWorkEmail = WORK_EMAIL_ON && /)
+  assert.match(page, /const personFirst = WORK_EMAIL_ON && /)
+  assert.match(page, /\{offerWorkEmail && \(/)
   assert.match(page, /mode === 'work_email' && WORK_EMAIL_ON \?/)
 })
 
@@ -383,4 +386,34 @@ test('new styles: tokens only, in the two page-group files, under the right pref
     if (!/^(au|ac|ad)-/.test(cls)) continue
     assert.ok(account.includes('.' + cls) || admin.includes('.' + cls), cls + ' has no style')
   }
+})
+
+// ---------------------------------------------------------------- review findings
+
+test('review: the checklist does not say the email is confirmed when the server said it is not', () => {
+  assert.deepEqual(checklistFor('need_license', null)[0], { id: 'email', status: 'done', label: 'Email confirmed' })
+  assert.deepEqual(checklistFor('need_license', null, { emailConfirmed: false })[0], { id: 'email', status: 'todo', label: 'Confirm your email address' })
+  assert.equal(checklistFor('owner', null, { emailConfirmed: false })[0].status, 'todo')
+})
+
+test('review: a short name is told how to pass, and no screen promises minutes to everyone', () => {
+  assert.match(COPY.card.nameDiffers, /change your name above to match your license/)
+  assert.match(COPY.license.nameDiffers, /change it on your Profile to match your license, then check again/)
+  assert.equal(COPY.license.again, 'Check again')
+  assert.equal(COPY.signup.nameHint, 'As it appears on your license.')
+  assert.match(COPY.post.text, /Some are checked by a person at Cuna/)
+  const signup = src('src/components/verify/RegisterProVerify.jsx')
+  assert.match(signup, /hint=\{owner \? undefined : COPY\.signup\.nameHint\}/)
+})
+
+test('review: the code screen survives "Pick another way", and the code field takes focus', () => {
+  const proof = src('src/components/verify/WorkEmailProof.jsx')
+  assert.doesNotMatch(proof, /data-autofocus/)
+  assert.match(proof, /inputClassName="ac-vcode" autoFocus/)
+  assert.match(proof, /const sent = held \? \(sentProp \|\| null\) : sentOwn/)
+  const page = src('src/pages/GetVerified.jsx')
+  assert.match(page, /sent=\{sentCode\} onSent=\{setSentCode\}/)
+  // A person is offered first when the sign-up address already failed.
+  assert.match(page, /\{personFirst && \(/)
+  assert.match(page, /out\.code === 'refused' \|\| out\.code === 'already'/)
 })

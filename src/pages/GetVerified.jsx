@@ -8,7 +8,7 @@ import { Bone, Button, Card, EmptyState, Field } from '../components/ui'
 import WorkEmailProof from '../components/verify/WorkEmailProof'
 import { WORK_EMAIL_ON, claimLicense, requestReview, useMyVerification } from '../lib/verify'
 import { licenseKey } from '../lib/verifyRules'
-import { COPY, STATUS_WORD, checklistFor, oldFlowLine, refusedLine, verifyStage } from '../lib/verifyCopy'
+import { COPY, STATUS_WORD, checklistFor, oldFlowLine, refusedLine, verifyStage, workEmailRefusal } from '../lib/verifyCopy'
 import '../styles/pages/account.css'
 
 const ICON = { done: CheckCircle2, todo: Circle, look: Clock }
@@ -46,6 +46,13 @@ export default function GetVerified() {
   const [asking, setAsking] = useState(false)
   const [note, setNote] = useState('')
   const autoTried = useRef(false)
+  // Why the sign-up address did not confirm this person, when the server
+  // said so: then "Have a person at Cuna check" comes first.
+  const [autoWhy, setAutoWhy] = useState(null)       // null | { code, text }
+  // The code that was sent stays here, so "Pick another way" and back again
+  // still shows the field for the code that is already in the inbox.
+  const [sentCode, setSentCode] = useState(null)
+  const [emailUnconfirmed, setEmailUnconfirmed] = useState(false)
 
   const stage = verifyStage(profile, v)
 
@@ -66,10 +73,14 @@ export default function GetVerified() {
     setClaiming(false)
     if (!out.ok) {
       setLicenseError(out.message)
-      if (out.code === 'refused') reload()
+      setEmailUnconfirmed(out.code === 'email_unconfirmed')
+      // The account is refused, or a person is already looking: show that.
+      if (out.code === 'refused' || out.code === 'already') { setMode(null); reload() }
       return
     }
-    setMode(null); setNumber('')
+    setEmailUnconfirmed(false)
+    setMode(null); setNumber(''); setSentCode(null)
+    setAutoWhy(out.auto_code ? { code: out.auto_code, text: workEmailRefusal(out.auto_code, out.verification?.business_name)?.text || out.auto_message || '' } : null)
     if (out.verification?.level >= 2 && out.verification?.state === 'open') becameVerified(out.verification)
     else if (out.verification) setV(out.verification)
     else reload()
@@ -121,6 +132,11 @@ export default function GetVerified() {
   const keepLine = oldFlowLine(profile, v, stage)
   const changing = mode === 'change_license'
   const showLicenseForm = stage === 'need_license' || changing
+  // The sign-up address already failed for a reason another address at the
+  // same brokerage cannot fix (or, for a broker in their own name or a
+  // referral company, no address can): the person comes first.
+  const personFirst = WORK_EMAIL_ON && Boolean(autoWhy)
+  const offerWorkEmail = WORK_EMAIL_ON && !['individual_broker', 'referral'].includes(autoWhy?.code)
   const personButton = (variant = 'primary') => (
     <Button variant={variant} block loading={asking} onClick={askPerson}>{asking ? COPY.proof.asking : COPY.proof.personTitle}</Button>
   )
@@ -132,7 +148,7 @@ export default function GetVerified() {
         {keepLine && <p className="au-note">{keepLine}</p>}
 
         <Card className="ac-card">
-          <Checklist items={checklistFor(stage, v)} />
+          <Checklist items={checklistFor(stage, v, { emailConfirmed: !emailUnconfirmed })} />
 
           <div className="ac-vstep">
             {showLicenseForm && (claiming ? (
@@ -157,7 +173,7 @@ export default function GetVerified() {
                 </dl>
                 <p className="ac-vtext">{COPY.license.nameDiffers}</p>
                 {personButton()}
-                <Button variant="text" block onClick={() => setMode('change_license')}>{COPY.license.other}</Button>
+                <Button variant="text" block onClick={() => { setNumber(profile?.license_number || ''); setMode('change_license') }}>{COPY.license.again}</Button>
               </>
             )}
 
@@ -168,22 +184,31 @@ export default function GetVerified() {
               </>
             ) : mode === 'work_email' && WORK_EMAIL_ON ? (
               <WorkEmailProof
-                firmName={v.business_name} personBusy={asking}
+                firmName={v.business_name} personBusy={asking} sent={sentCode} onSent={setSentCode}
                 onVerified={becameVerified} onPerson={askPerson} onBack={() => setMode(null)}
               />
             ) : (
               <>
                 <p className="ac-vtext">{COPY.proof.why}</p>
-                {WORK_EMAIL_ON && (
+                {personFirst && autoWhy.text && <p className="ac-vtext">{autoWhy.text}</p>}
+                {personFirst && (
                   <div className="ac-vchoice">
-                    <Button block onClick={() => { setNote(''); setMode('work_email') }}>{COPY.proof.emailTitle}</Button>
+                    {personButton('primary')}
+                    <p className="ac-sub">{COPY.proof.personText}</p>
+                  </div>
+                )}
+                {offerWorkEmail && (
+                  <div className="ac-vchoice">
+                    <Button variant={personFirst ? 'secondary' : 'primary'} block onClick={() => { setNote(''); setMode('work_email') }}>{COPY.proof.emailTitle}</Button>
                     <p className="ac-sub">{COPY.proof.emailText}</p>
                   </div>
                 )}
-                <div className="ac-vchoice">
-                  {personButton(WORK_EMAIL_ON ? 'secondary' : 'primary')}
-                  <p className="ac-sub">{COPY.proof.personText}</p>
-                </div>
+                {!personFirst && (
+                  <div className="ac-vchoice">
+                    {personButton(offerWorkEmail ? 'secondary' : 'primary')}
+                    <p className="ac-sub">{COPY.proof.personText}</p>
+                  </div>
+                )}
                 <Button variant="text" block onClick={() => setMode('change_license')}>{COPY.license.other}</Button>
               </>
             ))}

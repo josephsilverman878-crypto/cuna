@@ -274,11 +274,35 @@ are exactly the old ones, and nothing calls a table or function of 60.
   mail, franchise-wide domains, individual brokers and referral firms always
   go to a person. A wrong "no" costs an agent a day; a wrong "yes" verifies
   an impostor. Don't loosen it to raise the pass rate.
+- The surname comes from the STATE's name only (its first word, or a short
+  run that opens with a particle such as DE or MC), never from the name the
+  person typed: typed word order is theirs to choose, and "Public Jane"
+  once made JANE a surname. It must be a whole part of the mailbox, alone
+  or with the person's own given name or initials (jpublic, jane.public,
+  janepublic); a shared mailbox word (ROLE_MAILBOXES: sales, listings...)
+  never counts by itself.
+- While a person at Cuna is looking (in_review), verify_claim_gate answers
+  `already`: the license on file cannot be changed between the admin
+  reading the card and pressing Approve.
+- When the sign-up address did not confirm the person for a reason another
+  try cannot fix, license_claim says so (`auto_code`) and /get-verified
+  puts "Have a person at Cuna check" first.
 - One license verifies one account, one mailbox verifies one account (unique
   indexes; the +tag is dropped before hashing).
 - Addresses and codes are stored only as keyed hashes (verifyHash: the key
   is VERIFY_HASH_SECRET, or one derived from SUPABASE_SERVICE_ROLE_KEY).
-  Never log an email address, a code, or a hash of either.
+  Never log an email address, a code, or a hash of either. Choose the key
+  ONCE, before the first proof: setting or changing VERIFY_HASH_SECRET, or
+  rotating the service-role key while it is derived from it, changes every
+  hash, so "one mailbox, one account" forgets every address already used
+  and codes that are waiting stop working.
+- The sign-up address pass trusts auth.users.email_confirmed_at, so it
+  needs Supabase's "Confirm email" setting ON. And while
+  INQUIRY_TEST_RECIPIENT is set in Production every code goes to that
+  inbox, not to the agent: clear it before the work-email flag goes on.
+- verification_events has no foreign key on purpose: the audit rows (license
+  number, the State's name for it, the address hash) stay after an account
+  is deleted. Say so in docs/delete-account-policy.md before 58 goes on.
 - Emails: the code, "You are verified on Cuna", "About your Cuna
   verification" (refused, with one of REFUSE_REASONS), and "someone is
   waiting for review" to VERIFY_ADMIN_EMAIL (no address of the person
@@ -287,7 +311,12 @@ are exactly the old ones, and nothing calls a table or function of 60.
   the cron in api/alerts-digest.js. A DRY RUN unless
   LICENSE_RECHECK_DRY_RUN=false: it counts same / changed / missing and
   writes nothing. Even live it never pauses, emails or un-verifies anyone,
-  and records nothing when the State's file itself looks wrong.
+  and records nothing when the State's file itself looks wrong. The whole
+  run has RECHECK_DEADLINE_MS (20 seconds) so a slow State cannot use up the
+  cron's time before the alerts digest; past it the answer is `timeout`.
+- The 30-day grace of an old-flow account ends only when poster_recompute
+  next runs for it: at a verification step, or by the LIVE re-check
+  (LICENSE_RECHECK_DRY_RUN=false). In a dry run nobody's grace ends.
 - The people badge says "Licensed agent" (LicensedAgentPill, from
   poster_badge()), with State data, not what the agent typed. The listing
   chip "Verified" is a different thing and is not touched.

@@ -274,7 +274,7 @@ export const GROUPS = [
         // the State by machine; a person is involved only when asked.
         id: 'checked-state', icon: 'shield', needs: 'licenseCheck',
         title: 'Checked once',
-        text: 'Cuna checks your license with New York State before a listing can go live.',
+        text: 'Cuna checks an agent\'s license with New York State, and a person checks owners, before a listing can go live.',
       },
     ],
   },

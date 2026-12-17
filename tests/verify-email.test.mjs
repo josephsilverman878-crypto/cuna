@@ -26,7 +26,7 @@ test('the bodies say what the contract says', () => {
   assert.match(ok.text, /^You are verified on Cuna\. You can publish now\./)
   assert.match(ok.text, /https:\/\/hellocuna\.com\/post-listing/)
   assert.match(ok.html, /href="https:\/\/hellocuna\.com\/post-listing"/)
-  assert.match(no.text, /^We could not verify this account\.\nReason: the name on the account does not match the license\.\nIf this is wrong, reply to this email and a person will look again\./)
+  assert.match(no.text, /^We could not verify your Cuna account because the name on the account does not match the license\.\nIf this is wrong, reply to this email and a person will look again\./)
   assert.match(review.text, /Account name: Jane Public/)
   assert.match(review.text, /Licensed Real Estate Salesperson/)
   assert.match(review.text, /The name matches\./)

@@ -75,7 +75,7 @@ export const VERIFY_MESSAGES = {
   not_poster: 'Only agent and owner accounts can be verified.',
   refused: 'We could not verify this account. If this is wrong, write to hello@hellocuna.com and a person will look again.',
   limit: 'That is a lot of tries for one day. Please try again tomorrow.',
-  not_found: 'We could not find an active New York license with this number. Check the number on your license. A license issued or renewed in the last few days may not be listed yet.',
+  not_found: 'We could not find an active New York license with this number. Check the number on your license. A license issued or renewed in the last few days may not be listed yet. Try again in a few days, or write to hello@hellocuna.com.',
   office: 'This number belongs to an office, not a person. Enter your own license number.',
   no_brokerage: 'New York State lists this license without a brokerage. Ask your broker to add you with the State, then try again.',
   state_down: "We cannot reach the State's records right now. Nothing was changed. Please try again in a few minutes.",
@@ -85,7 +85,7 @@ export const VERIFY_MESSAGES = {
   free_mail: 'We need an address at your brokerage, not a personal or franchise-wide one. ' + PERSON,
   individual_broker: 'Brokers licensed in their own name are checked by a person at Cuna.',
   referral: 'Agents at a referral company are checked by a person at Cuna.',
-  surname: 'This address shows you are at your brokerage. We need one more step to show which agent you are. ' + PERSON,
+  surname: 'We could not match this address to your name. ' + PERSON,
   not_l1: 'Check your license first, then confirm it is you.',
   unknown_domain: 'We do not have this address on file for your brokerage yet. ' + PERSON,
   address_used: 'This address already confirmed another Cuna account. ' + PERSON,
@@ -158,6 +158,11 @@ async function sendVerified({ profileId, to, at }, { mailer, env, now }) {
   } catch { return false }
 }
 
+// The sign-up address answers that are told to the screen. A free-mail
+// address is the ordinary case (the agent types a work address next) and is
+// not one of them.
+const AUTO_CODES = new Set(['surname', 'unknown_domain', 'individual_broker', 'referral'])
+
 // ---------------------------------------------------------------- actions
 // Each takes ({ user: { id, email }, ...fields }, { store, state, mailer, env, now })
 // and returns the JSON answer. A refusal is an answer, not an error.
@@ -184,15 +189,22 @@ export async function licenseClaim({ user, license_number: typed }, deps) {
   const nameMatch = typedNameMatches(gate.name, snapshot.holder_name)
   let verification = await store.licenseStore(user.id, snapshot, nameMatch, null)
   let auto = null
+  // Why the sign-up address did not confirm the person, when that is worth
+  // saying: the screen then leads with "Have a person at Cuna check"
+  // instead of asking for the same address again.
+  let autoCode = null
 
   // The sign-up address may already prove the person. Anything short of a
   // clean "ok" leaves the account where it is and is not an error.
   if (workEmailOn(env) && verification?.level === 1 && verification.state === 'open' && !verification.taken) {
     try {
       const parts = emailParts(gate.email)
-      if (parts && workEmailVerdict({ address: gate.email, typedName: gate.name, snapshot }) === 'ok') {
+      const verdict = workEmailVerdict({ address: gate.email, typedName: gate.name, snapshot })
+      if (parts && AUTO_CODES.has(verdict)) autoCode = verdict
+      if (parts && verdict === 'ok') {
         const address = parts.local + '@' + parts.domain
         const pass = await store.workEmailPass(user.id, verifyHash('address', address, env), parts.domain)
+        if (AUTO_CODES.has(pass)) autoCode = pass
         if (pass === 'ok') {
           const row = await store.row(user.id)
           if (row?.level === 2) {
@@ -206,7 +218,10 @@ export async function licenseClaim({ user, license_number: typed }, deps) {
       console.error('Verify: sign-up address step failed:', err.message)
     }
   }
-  return { ok: true, result: nameMatch ? 'matched' : 'name_differs', auto, verification }
+  return {
+    ok: true, result: nameMatch ? 'matched' : 'name_differs', auto, verification,
+    ...(autoCode && !auto ? { auto_code: autoCode, auto_message: VERIFY_MESSAGES[autoCode] } : {}),
+  }
 }
 
 export async function workEmailSend({ user, email }, deps) {

@@ -97,21 +97,72 @@ export function emailParts(address) {
   return { local, domain }
 }
 
-// Does the mailbox name carry this person's surname? See the contract for
-// the rule; a wrong "yes" verifies the wrong agent at a real firm.
-export function surnameInMailbox(local, typedName, stateName) {
-  const state = nameTokens(stateName)
-  const typed = nameTokens(typedName)
+// Shared mailboxes. One of these words is never taken as a surname by
+// itself ("sales@" for an agent called Sales proves nothing).
+export const ROLE_MAILBOXES = new Set([
+  'INFO', 'SALES', 'LISTINGS', 'LEASING', 'RENTALS', 'MARKETING', 'SUPPORT', 'BOOKINGS', 'OFFICE', 'ADMIN',
+  'TEAM', 'HELLO', 'CONTACT',
+])
+
+// Words that start a surname of several words ("DE LA CRUZ", "MC DONALD"),
+// and the ones that may follow such a start. Kept short on purpose: a word
+// that can be a whole surname by itself (LE, DU, VAN) is not in here,
+// because the word after it may be the given name.
+const SURNAME_START = new Set(['DE', 'DEL', 'DELA', 'DELLA', 'DI', 'DOS', 'VON', 'ST', 'MC'])
+const SURNAME_MORE = new Set(['LA', 'LOS', 'LAS', 'DER', 'DEN'])
+
+// The State writes a name surname first: "PUBLIC JANE Q". The surname is
+// the first word, or a short run of words that opens with a particle. At
+// least one word is always left over as the given name.
+function surnameOf(stateName) {
+  const all = normKey(stateName).split(' ').filter(Boolean)
+  const words = all.filter(t => t.length > 1)
+  if (words.length === 0) return null
+  let end = 1
+  if (SURNAME_START.has(words[0])) {
+    while (end < words.length - 1 && SURNAME_MORE.has(words[end])) end += 1
+    if (end < words.length - 1) end += 1
+  }
+  const run = words.slice(0, end)
+  const rest = all.slice(all.indexOf(run[run.length - 1]) + 1)
+  const candidates = [...new Set([run[run.length - 1], run.join('')])]
+  return { candidates, given: rest.filter(t => t.length > 1), initials: new Set(rest.map(t => t[0])) }
+}
+
+// Does the mailbox name carry this person's surname? A wrong "yes" verifies
+// the wrong agent at a real firm, so this is strict and a "no" only sends
+// the agent to a person at Cuna.
+//
+// The surname comes from the STATE's name only. The name the person typed
+// is not used: its word order is theirs to choose, so "Public Jane" would
+// turn a given name into a surname and verify janet.doe@ as Jane Public.
+//
+// A surname of 4 letters or more must be a whole part of the mailbox
+// (parts are split on . _ - and digits), or the whole mailbox, alone or
+// with the person's own given name or initials on one side: public,
+// jane.public, jpublic, publicj, janepublic. A shorter one must be a whole
+// part with nothing added. "listings@" does not carry TING, "gretchen@" does
+// not carry CHEN and "parker@" does not carry PARK.
+export function surnameInMailbox(local, _typedName, stateName) {
+  const who = surnameOf(stateName)
+  if (!who) return false
   const box = String(local ?? '').toUpperCase()
-  const letters = box.replace(/[^A-Z]/g, '')
   const segments = box.split(/[._\-0-9]+/).map(x => x.replace(/[^A-Z]/g, '')).filter(Boolean)
-  const candidates = [typed[typed.length - 1], state[0]]
-    .filter(c => c && state.includes(c))
-    .map(c => c.replace(/[^A-Z]/g, ''))
-    .filter(Boolean)
-  return candidates.some(c => (
-    c.length >= 4 ? letters.includes(c) : (c === letters || segments.includes(c))
-  ))
+  const units = [...new Set([...segments, box.replace(/[^A-Z]/g, '')])].filter(Boolean)
+  const own = (extra) => who.given.includes(extra) || (extra.length <= 2 && [...extra].every(ch => who.initials.has(ch)))
+  return who.candidates.some(c => {
+    if (!c) return false
+    if (c.length < 4) return segments.includes(c)
+    return units.some(u => {
+      if (u === c) {
+        // A role word needs the person next to it: ana.sales@, not sales@.
+        return !ROLE_MAILBOXES.has(c) || segments.some(x => x !== c && own(x))
+      }
+      if (u.endsWith(c)) return own(u.slice(0, -c.length))
+      if (u.startsWith(c)) return own(u.slice(c.length))
+      return false
+    })
+  })
 }
 
 export function isReferralFirm(businessName) {

@@ -504,7 +504,7 @@ test('admin_decide: approve verifies and emails; refuse needs a real reason and 
   assert.deepEqual(res.body, { ok: true, result: 'refused', emailed: true })
   assert.equal(w.store.s.verified.get(JANE_ID), false)
   assert.equal(w.mailer.sent[1].subject, 'About your Cuna verification')
-  assert.match(w.mailer.sent[1].text, /Reason: the name on the account does not match the license\./)
+  assert.match(w.mailer.sent[1].text, /because the name on the account does not match the license\./)
   assert.match(w.mailer.sent[1].idempotencyKey, new RegExp('^verify-no-' + JANE_ID + '-\\d+$'))
 
   // Refused accounts cannot start again by themselves.
@@ -590,4 +590,79 @@ test('the State lookup: one number, letters and digits only, a token when set, e
   await assert.rejects(() => makeState({}, ok({})).version())
   assert.equal(await makeState({}, ok([{ count: '412345' }])).count(), 412345)
   await assert.rejects(() => makeState({}, ok([])).count())
+})
+
+// ---------------------------------------------------------------- review findings
+
+test('review: a colleague at the firm is not verified as the license holder by typing the name backwards', async () => {
+  // Sign-up address, no code.
+  const w = world()
+  Object.assign(w.store.s.users.get(JANE_ID), { name: 'Public Jane', email: 'janet.doe@compass.com' })
+  const res = await w.post({ action: 'license_claim', license_number: '10401234567' })
+  assert.equal(res.body.result, 'matched')
+  assert.equal(res.body.auto, null)
+  assert.equal(res.body.auto_code, 'surname')
+  assert.equal(res.body.verification.level, 1)
+  assert.equal(w.store.s.verified.get(JANE_ID), false)
+  assert.ok(!w.store.s.calls.includes('workEmailPass'))
+  // The code path, after renaming the profile.
+  const w2 = world()
+  await w2.post({ action: 'license_claim', license_number: '10401234567' })
+  w2.store.s.users.get(JANE_ID).name = 'Public Jane'
+  const send = await w2.post({ action: 'work_email_send', email: 'janet.doe@compass.com' })
+  assert.equal(send.body.code, 'surname')
+  assert.equal(send.body.message, 'We could not match this address to your name. A person at Cuna can check you instead.')
+  assert.equal(w2.mailer.sent.length, 0)
+  assert.equal(w2.store.s.codes.size, 0)
+})
+
+test('review: the claim says why the sign-up address did not confirm the person', async () => {
+  const cases = [
+    ['jane@compass.com', {}, 'surname'],
+    ['jpublic@corcoran.com', {}, 'unknown_domain'],
+    ['jpublic@compass.com', { license_type: 'INDIVIDUAL BROKER' }, 'individual_broker'],
+    // Free mail is the ordinary case: nothing to say, the agent types a work address next.
+    ['jane.reader@gmail.com', {}, undefined],
+  ]
+  for (const [email, rowOver, code] of cases) {
+    const w = world({ rows: [{ ...JANE_ROW, ...rowOver }] })
+    w.store.s.users.get(JANE_ID).email = email
+    const res = await w.post({ action: 'license_claim', license_number: '10401234567' })
+    assert.equal(res.body.ok, true, email)
+    assert.equal(res.body.auto, null, email)
+    assert.equal(res.body.auto_code, code, email)
+    assert.equal(res.body.auto_message, code ? VERIFY_MESSAGES[code] : undefined, email)
+    assert.doesNotMatch(JSON.stringify(res.body), /@/, 'no address in the answer')
+  }
+  // Verified at once: nothing to explain.
+  const ok = world()
+  ok.store.s.users.get(JANE_ID).email = 'jpublic@compass.com'
+  const res = await ok.post({ action: 'license_claim', license_number: '10401234567' })
+  assert.equal(res.body.auto, 'work_email')
+  assert.equal('auto_code' in res.body, false)
+  // With the work-email flag off nothing is said either.
+  const off = world({ env: { ...ENV, POSTER_WORK_EMAIL_ENABLED: 'false' } })
+  off.store.s.users.get(JANE_ID).email = 'jane@compass.com'
+  assert.equal('auto_code' in (await off.post({ action: 'license_claim', license_number: '10401234567' })).body, false)
+})
+
+test('review: the license on file cannot be swapped while a person at Cuna is looking', async () => {
+  const OTHER_ROW = { ...JANE_ROW, license_number: '10407654321', license_holder_name: 'SOMEONE ELSE', business_name: 'CORCORAN' }
+  const w = world({ rows: [JANE_ROW, OTHER_ROW] })
+  await w.post({ action: 'license_claim', license_number: '10401234567' })
+  assert.equal((await w.post({ action: 'review_request' })).body.ok, true)
+  const asked = w.state.st.asked.length
+  const swap = await w.post({ action: 'license_claim', license_number: '10407654321' })
+  assert.deepEqual([swap.code, swap.body.ok, swap.body.code], [200, false, 'already'])
+  assert.equal(swap.body.message, VERIFY_MESSAGES.already)
+  // The State was not asked and the stored license is the one the admin saw.
+  assert.equal(w.state.st.asked.length, asked)
+  assert.equal(w.store.s.rows.get(JANE_ID).dos_license_number, '10401234567')
+  const res = await w.post({ action: 'admin_decide', profile_id: JANE_ID, decision: 'approve' }, ADMIN_ID)
+  assert.equal(res.body.result, 'approved')
+  assert.equal(w.store.s.rows.get(JANE_ID).proof_license_key, '10401234567')
+})
+
+test('review: a license that is not listed yet says what to do next', () => {
+  assert.match(VERIFY_MESSAGES.not_found, /Try again in a few days, or write to hello@hellocuna\.com\.$/)
 })

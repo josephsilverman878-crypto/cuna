@@ -110,7 +110,7 @@ export default function RegisterProVerify() {
         <FormAlert>{problem}</FormAlert>
         <Field
           label="Full name" name="name" type="text" required autoComplete="name" placeholder="Your full name"
-          data-missing="Enter your name."
+          data-missing="Enter your name." hint={owner ? undefined : COPY.signup.nameHint}
           value={form.name} onChange={e => update('name', e.target.value)} error={errors.name}
         />
         <Field
