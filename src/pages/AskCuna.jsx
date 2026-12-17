@@ -32,10 +32,10 @@ export default function AskCuna({ mode = 'home' }) {
       )}
       <ChatShell
         starters={guide ? STARTERS.neighborhoods : undefined}
-        greeting={guide ? 'New to New York?' : 'Find the space where you belong'}
+        greeting={guide ? 'New to New York?' : undefined}
         sub={guide
           ? 'Tell Cuna your budget, the size you need and where you have to get to. It suggests neighborhoods from public data, with the source of every figure.'
-          : 'Tell Cuna what you are looking for. It suggests neighborhoods, finds homes on Cuna, and looks on the web when Cuna has no match.'}
+          : undefined}
         footer={footer}
       />
     </div>

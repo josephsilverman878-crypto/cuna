@@ -7,8 +7,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pageKind, hasStreetAddress, buildingPage, titleAddress, saysGone } from '../api/_chat-pages.js'
-import { webCards, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
-import { runTool, toolsFor, lastResortCard, contextNote } from '../api/_chat-tools.js'
+import { webCards, homeCandidates, MAX_ITEMS, MAX_CARDS, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
+import { runTool, toolsFor, lastResortCard, alertCard, ALERT_NOTE, contextNote } from '../api/_chat-tools.js'
 import { runChat, CHAT_RULES } from '../api/_chat.js'
 import { STREETEASY_LABEL, PRICE_ON_SITE } from '../src/lib/chatNotes.js'
 
@@ -196,7 +196,11 @@ test('show_web_listings: the group carries the availability line; a list page co
   const none = await runTool({ ...ctx, turn: undefined }, 'show_web_listings', { listings: [{ ...ITEM, url: LIST }] })
   assert.equal(none.cards.length, 0)
   assert.match(none.text, /No listing card was shown/)
-  assert.doesNotMatch(none.text, /5,895|Broadway/)
+  // What was dropped is never described. (The list of left-over single-home
+  // results that follows is another matter: titles and links the search
+  // itself returned, tested below.)
+  assert.doesNotMatch(none.text.split("Cuna's search also returned")[0], /5,895|Broadway/)
+  assert.doesNotMatch(none.text, /5,895/)
 })
 
 // ---------------------------------------------------------------- the rules the model reads
@@ -547,11 +551,16 @@ test('a card with a confirmed price is what it was, and comes before the ones wi
   assert.equal('price_on_site' in card, false)
   const r = webCards([{ url: CORCORAN }, { url: CORCORAN_2 }, ITEM], found(CORCORAN_PAGE, CORCORAN_2_PAGE, HOME_PAGE))
   assert.deepEqual(r.cards.map(c => c.url), [HOME, CORCORAN, CORCORAN_2])
-  // six at most, the priced ones kept
-  const many = Array.from({ length: 8 }, (_, i) => ({ url: `https://www.corcoran.com/listing/for-rent/${10 + i}-wall-street-${i}a-manhattan-ny-10005/2289${1000 + i}/regionId/1`, title: `${10 + i} Wall Street #${i}A | Corcoran`, cited: [] }))
+  // ten at most, the priced ones kept (a limit, not a check)
+  assert.equal(MAX_CARDS, 10); assert.equal(MAX_ITEMS, 24)
+  const many = Array.from({ length: 12 }, (_, i) => ({ url: `https://www.corcoran.com/listing/for-rent/${10 + i}-wall-street-${i}a-manhattan-ny-10005/2289${1000 + i}/regionId/1`, title: `${10 + i} Wall Street #${i}A | Corcoran`, cited: [] }))
   const capped = webCards([...many.map(p => ({ url: p.url })), ITEM], found(...many, HOME_PAGE))
-  assert.equal(capped.cards.length, 6); assert.equal(capped.cards[0].url, HOME)
-  assert.equal(capped.cards.filter(c => c.price_on_site).length, 5)
+  assert.equal(capped.cards.length, 10); assert.equal(capped.cards[0].url, HOME)
+  assert.equal(capped.cards.filter(c => c.price_on_site).length, 9)
+  // up to 24 items are read from one call; the 25th is not looked at
+  const lots = Array.from({ length: 25 }, (_, i) => ({ url: `https://www.corcoran.com/listing/for-rent/${10 + i}-wall-street-${i}a-manhattan-ny-10005/2289${1000 + i}/regionId/1`, title: `${10 + i} Wall Street #${i}A | Corcoran`, cited: [] }))
+  const read = webCards(lots.map(p => ({ url: p.url })), found(...lots))
+  assert.equal(read.cards.length, 10); assert.equal(read.dropped, 0)
 })
 
 test('two homes without a price are two homes; the same home twice is one, and the copy with a price wins', () => {
@@ -681,4 +690,136 @@ test('review: the note back to the model does not invent an "other" card or a bu
   const two = await runTool({ ...ctx, turn: undefined, webStats: undefined }, 'show_web_listings', { listings: [{ url: CORCORAN }, { url: CORCORAN_2 }] })
   assert.match(two.text, /None of these shows a price: each shows no price/)
   assert.doesNotMatch(contextNote(one.cards), /  /)
+})
+
+// ---------------------------------------------------------------- a search shows more homes
+test('homeCandidates: the single-home results not on a card yet; never a list, a Cuna page, a gone home or one already asked for', () => {
+  const GONE = { url: 'https://www.corcoran.com/listing/for-rent/1-wall-street-9z-manhattan-ny-10005/22890001/regionId/1', title: '1 Wall Street #9Z - Rented | Corcoran', cited: [] }
+  const CUNA = { url: 'https://hellocuna.com/listing/00000000-0000-4000-8000-000000000001', title: '12 Test St #1', cited: [] }
+  const results = found(HOME_PAGE, LIST_PAGE, CORCORAN_PAGE, CORCORAN_2_PAGE, GONE, CUNA)
+  assert.deepEqual(homeCandidates(results).map(c => c.url), [HOME, CORCORAN, CORCORAN_2])
+  assert.deepEqual(homeCandidates(results)[1], { url: CORCORAN, title: '88 Greenwich Street #1201 | Corcoran' })
+  // already shown or already asked for, by link or by key
+  assert.deepEqual(homeCandidates(results, { shown: [HOME, urlKey(CORCORAN)] }).map(c => c.url), [CORCORAN_2])
+  assert.deepEqual(homeCandidates(results, { max: 1 }).map(c => c.url), [HOME])
+  assert.deepEqual(homeCandidates(new Map()), [])
+  assert.deepEqual(homeCandidates(null), [])
+  // a title that fails the wording scan is left blank; the link stays
+  const worded = found({ url: CORCORAN, title: '88 Greenwich Street #1201, perfect for young professionals | Corcoran', cited: [] })
+  assert.deepEqual(homeCandidates(worded), [{ url: CORCORAN, title: '' }])
+  // it is a list for the model, never a card: nothing here has a price, beds or a date
+  for (const c of homeCandidates(results)) assert.deepEqual(Object.keys(c), ['url', 'title'])
+})
+
+test('show_web_listings hands the left-over single homes back once: never twice, never on the last round, never a page already dropped', async () => {
+  const ctx = { webResults: found(HOME_PAGE, LIST_PAGE, CORCORAN_PAGE, CORCORAN_2_PAGE), env: {}, role: 'renter', webSearch: true, personText: '3 bed in fidi' }
+  const first = await runTool(ctx, 'show_web_listings', { listings: [ITEM, { url: 'https://www.corcoran.com/not-in-results' }] })
+  assert.match(first.text, /Cuna's search also returned 2 more pages that are one home each and are not on a card yet:\n- 88 Greenwich Street #1201 \| Corcoran: https:\/\/www\.corcoran\.com\/listing\/for-rent\/88-greenwich[^\n]+\n- 15 Broad Street #2410 \| Corcoran: [^\n]+\nFor each one that fits what the person asked \(size, area, rent or sale, and budget as far as the result shows\), call show_web_listings once more with its details exactly as that result states them\. Leave out any that do not fit\. Do not search again for this\.$/)
+  assert.doesNotMatch(first.text.split("Cuna's search also returned")[1], /zumper/i, 'the home already on a card is not offered')
+  assert.equal(ctx.turn.offered, 2); assert.equal(ctx.webStats.offered, 2)
+  // The second call makes its cards through the same check, and gets no second list.
+  const second = await runTool(ctx, 'show_web_listings', { listings: [{ url: CORCORAN }] })
+  assert.deepEqual(second.cards[0].items.map(i => i.url), [CORCORAN])
+  assert.equal(second.cards[0].items[0].price_on_site, true)
+  assert.doesNotMatch(second.text, /Cuna's search also returned/)
+  assert.equal(ctx.webStats.offered, 2)
+  // Nearly out of time or rounds: no list, there is no round left to use it.
+  const late = { ...ctx, turn: { asked: false, cuna: 0, web: 0, criteria: null, noOffer: true }, webStats: undefined }
+  assert.doesNotMatch((await runTool(late, 'show_web_listings', { listings: [ITEM] })).text, /Cuna's search also returned/)
+  // A page that was asked for and dropped is not offered again.
+  const dropped = { ...ctx, turn: undefined, webStats: undefined, webResults: found(HOME_PAGE, CORCORAN_PAGE) }
+  const r = await runTool(dropped, 'show_web_listings', { listings: [{ url: CORCORAN, address: '1 Made Up Street' }] })
+  assert.equal(r.cards.length, 0)
+  assert.match(r.text, /1 more page that is one home and is not on a card yet/)
+  assert.doesNotMatch(r.text.split("Cuna's search also returned")[1], /corcoran/i)
+  // One sentence in the rules tells the model what the list is for.
+  assert.match(CHAT_RULES, /When Cuna lists single-home results you left off, go through that list once and make a card for each one that fits\./)
+})
+
+test('a web search turn with a left-over home: the model\'s second call makes the card, its lines for the check are never shown, and the count is reported', async () => {
+  const BOTH = { type: 'web_search_tool_result', tool_use_id: 's1', content: [
+    { type: 'web_search_result', url: HOME, title: HOME_PAGE.title, page_age: null, encrypted_content: 'x' },
+    { type: 'web_search_result', url: CORCORAN, title: CORCORAN_PAGE.title, page_age: null, encrypted_content: 'x' },
+  ] }
+  const { cards, text, client, events } = await chat([
+    streamOf([
+      SEARCH, BOTH,
+      { type: 'text', text: '233 Broadway #12A: $5,895 a month, 3 bed.', citations: [cite(HOME, HOME_PAGE.title, '$5,895 per month. 3 beds, 2 baths.')] },
+      toolUse('show_web_listings', { listings: [{ url: HOME, price: '$5,895/mo', beds: '3 bed', address: '233 Broadway #12A' }] }, 1),
+    ], { stop: 'tool_use' }),
+    streamOf([
+      { type: 'text', text: '88 Greenwich Street #1201: no price on the page.' },
+      toolUse('show_web_listings', { listings: [{ url: CORCORAN, address: '88 Greenwich Street #1201' }] }, 2),
+    ], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'I found two homes and put them on cards below. One shows its price on the other site.' }]),
+  ], '3 bed in the Financial District')
+  assert.match(client.calls[1].messages.at(-1).content[0].content, /Cuna's search also returned 1 more page that is one home/)
+  assert.deepEqual(cards.filter(c => c.type === 'web').flatMap(c => c.items.map(i => i.url)), [HOME, CORCORAN])
+  assert.equal(text, 'I found two homes and put them on cards below. One shows its price on the other site.')
+  assert.doesNotMatch(events.filter(e => e.t === 'text').map(e => e.d).join(''), /Greenwich|Broadway/)
+  assert.equal(events.find(e => e.t === 'web_stats').offered, 1)
+  assert.equal(events.find(e => e.t === 'web_stats').homes, 2)
+  // If the model writes an answer instead of a second call, its words are the answer.
+  const plain = await chat([
+    streamOf([SEARCH, BOTH, toolUse('show_web_listings', { listings: [{ url: CORCORAN, address: '88 Greenwich Street #1201' }] }, 1)], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'I found one home and put it on a card below.' }]),
+  ], '3 bed in the Financial District')
+  assert.equal(plain.text, 'I found one home and put it on a card below.')
+})
+
+// ---------------------------------------------------------------- the "Get an alert" card appears by itself
+test('"Get an alert": the server adds the card when a Cuna search found nothing, from its own reading of the criteria', async () => {
+  const none = await chat([
+    streamOf([toolUse('search_cuna_listings', { beds_min: 2, price_max: 9000, listing_type: 'rent', neighborhoods: ['Astoria'] })], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'Cuna has no listing that matches right now.' }]),
+  ], '2 bed rental under $9,000 in Astoria', { env: {} })
+  const alert = none.cards.find(c => c.type === 'action')
+  assert.deepEqual(alert, { type: 'action', action: 'save_search', auto: true, search: { filters: { listing_type: 'rent', price_max: '9000', beds_min: '2' }, neighborhoods: [{ id: 'h-as', name: 'Astoria' }] } })
+  // After the tools' cards, before "Search this on StreetEasy".
+  assert.deepEqual(none.cards.map(c => c.type), ['action', 'streeteasy'])
+  assert.match(none.events.at(-1).context, new RegExp(ALERT_NOTE))
+  // The model is told not to ask and not to make the card.
+  assert.match(CHAT_RULES, /Cuna's app then puts a "Get an alert" card under your answer by itself\. Do not ask whether they want one, and do not call propose_action for it\./)
+  assert.doesNotMatch(CHAT_RULES, /Want an alert when a match is posted/)
+})
+
+test('"Get an alert": not when a Cuna home was shown, not without a criterion, not twice in a chat, not on top of the model\'s own card, never for a poster', async () => {
+  const search = { filters: { beds_min: '2' }, neighborhoods: [] }
+  const turn = (over = {}) => ({ asked: true, cuna: 0, web: 0, criteria: null, search, ...over })
+  assert.deepEqual(alertCard({ role: 'renter', turn: turn() }), { type: 'action', action: 'save_search', search, auto: true })
+  assert.equal(alertCard({ role: null, turn: turn() }).auto, true, 'a visitor gets it too: the card asks them to create an account')
+  assert.equal(alertCard({ role: 'poster', turn: turn() }), null)
+  assert.equal(alertCard({ role: 'renter', turn: turn({ cuna: 1 }) }), null)
+  assert.equal(alertCard({ role: 'renter', turn: turn({ proposedSave: true }) }), null)
+  assert.equal(alertCard({ role: 'renter', turn: turn({ search: { filters: {}, neighborhoods: [] } }) }), null)
+  assert.equal(alertCard({ role: 'renter', turn: turn({ search: null }) }), null)
+  assert.equal(alertCard({ role: 'renter', alertShown: true, turn: turn() }), null)
+  assert.equal(alertCard({ role: 'renter' }), null)
+  // A Cuna search that found homes: no card.
+  const some = await chat([
+    streamOf([toolUse('search_cuna_listings', { beds_min: 3 })], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'Two homes fit.' }]),
+  ], '3 bed', { rows: [ROW(1), ROW(2)], env: {} })
+  assert.equal(some.cards.some(c => c.type === 'action'), false)
+  // The model made the card itself (the person asked for an alert): one card, not two.
+  const asked = await chat([
+    streamOf([toolUse('search_cuna_listings', { beds_min: 2, neighborhoods: ['Astoria'] }), toolUse('propose_action', { action: 'save_search', search: { beds_min: 2, neighborhoods: ['Astoria'] } }, 2)], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'Nothing on Cuna yet. I put a card below to confirm.' }]),
+  ], 'tell me when a 2 bed in Astoria is posted', { env: {} })
+  assert.equal(asked.cards.filter(c => c.type === 'action').length, 1)
+  assert.equal(asked.cards.find(c => c.type === 'action').auto, undefined)
+  // An earlier answer of this chat already carried one: not again.
+  const calls = []
+  const client = { calls, beta: { messages: { stream(p) { calls.push(p); return queue.shift() } } } }
+  const queue = [
+    streamOf([toolUse('search_cuna_listings', { beds_min: 1, neighborhoods: ['Astoria'] })], { stop: 'tool_use' }),
+    streamOf([{ type: 'text', text: 'Still nothing on Cuna.' }]),
+  ]
+  const events = []
+  await runChat({ client, store: fakeStore(), env: {}, actor: { kind: 'user', key: 'u:x', userId: 'u1' }, role: 'renter', requestId: 'r1', db: fakeDb([]), city: CITY }, { messages: [
+    { role: 'user', content: '2 bed in Astoria' },
+    { role: 'assistant', content: 'Nothing on Cuna yet.', context: contextNote([{ type: 'action', action: 'save_search', auto: true, search }]) },
+    { role: 'user', content: 'and a 1 bed?' },
+  ] }, e => events.push(e))
+  assert.equal(events.some(e => e.t === 'card' && e.card.type === 'action'), false)
 })

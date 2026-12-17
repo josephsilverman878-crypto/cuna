@@ -238,9 +238,15 @@ test('under the web cards: Cuna cannot confirm they are still available', async 
   assert.equal(WEB_AVAILABILITY, "Cuna found these on other sites and can't confirm they're still available.")
   const html = await render(WEB, { outside: false })
   assert.equal(count(html, /Cuna found these on other sites and can&#x27;t confirm they&#x27;re still available\./g), 1)
-  // After the row of cards, with the standing warning.
-  assert.ok(html.indexOf('ck-warning-lead') > html.lastIndexOf('</article>'))
-  assert.match(text(html), /still available\. Found on the web, not verified by Cuna\. Confirm a home is real and available/)
+  // After the row of cards: ONE quiet paragraph, the three fixed sentences word for word and in order.
+  assert.ok(html.indexOf('ck-web-note') > html.lastIndexOf('</article>'))
+  assert.equal(count(html, /<p class="ck-web-note">/g), 1)
+  assert.match(text(html), /Cuna found these on other sites and can't confirm they're still available\. Found on the web, not verified by Cuna\. Confirm a home is real and available, and never send money before you've seen it\./)
+  // Not a yellow box: small and muted, no fill and no border, and the old box is gone.
+  assert.doesNotMatch(html, /ck-warning/); assert.doesNotMatch(CSS, /\.ck-warning/); assert.doesNotMatch(CARDS_SRC, /ck-warning/)
+  const note = /\.ck-web-note \{([^}]*)\}/.exec(CSS)[1]
+  assert.match(note, /font-size: var\(--text-xs\)/); assert.match(note, /color: var\(--text-muted\)/)
+  assert.doesNotMatch(note, /background|border/)
   // A chat saved before the server sent the line still gets it: the rule is "under web cards".
   const old = await render({ type: 'web', items: [{ url: HOME.url, source: 'Zumper', price: '$5,895/mo', beds: '3 bed', area: 'Financial District', kind: 'rent' }] }, { outside: false })
   assert.equal(count(old, /Cuna found these on other sites and can&#x27;t confirm they&#x27;re still available\./g), 1)
@@ -323,7 +329,7 @@ test('a page of many homes is a "browse" card: a labelled link, never a home', a
   assert.match(html, /target="_blank" rel="noopener noreferrer nofollow"/)
   assert.match(html, /<span class="ck-browse-label">Browse 3-bedrooms in Manhattan on Zumper<\/span>/)
   assert.match(html, /\(opens in a new tab\)/)
-  assert.match(text(html), /Pages with many homes on other sites\. Not one home, and not checked by Cuna\./)
+  assert.match(text(html), /More to look through on other sites\. Cuna has not checked these pages\./)
   // Clearly not a home: none of a home card's parts, no price, no address, no agent button.
   assert.doesNotMatch(html, /ck-web\b|ck-web-price|ck-web-date|<article|<button|\$\d|Message agent|still available|From the web/)
   // The server's label is shown as it is; extra fields are never drawn.
@@ -446,6 +452,39 @@ test('"Search this on StreetEasy" is only a link, built in the browser from the 
   for (const src of [CARDS_SRC, read('src/lib/streetEasyLink.js')]) assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|<iframe|<img/)
 })
 
+// ---------------------------------------------------------------- the "Get an alert" card
+const ALERT = { type: 'action', action: 'save_search', auto: true, search: { filters: { listing_type: 'rent', beds_min: '2', price_max: '9000' }, neighborhoods: [{ id: 'h1', name: 'Tribeca' }] } }
+
+test('"Get an alert": what it covers in plain words, one Confirm, and nothing saved until it is tapped', async () => {
+  const html = await render(ALERT)
+  const words = text(html)
+  assert.match(html, /<span class="ck-confirm-name">Get an alert<\/span>/)
+  assert.match(words, /Cuna tells you when a home like this is posted on Cuna: .*Tribeca.*\. It does not cover other sites\. Agents do not see it\./)
+  // Terms says "only after you tap Confirm on a card": the button keeps that word.
+  assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Confirm', 'Cancel'])
+  assert.doesNotMatch(words, /What will happen|What is shared|saved search is added to your profile/)
+  // The save happens only inside confirm(), behind the button.
+  assert.match(CARDS_SRC, /async function confirm\(\) \{[\s\S]*createSavedSearch\(user\.id/)
+  assert.match(CARDS_SRC, /onChange\(\{ done: 'Alert on\. Cuna will tell you when a match is posted on Cuna\.' \}\)/)
+  // Once confirmed the card is one line.
+  assert.match(text(await render({ ...ALERT, done: 'Alert on. Cuna will tell you when a match is posted on Cuna.' })), /Alert on\. Cuna will tell you when a match is posted on Cuna\./)
+  // A poster never sees it.
+  assert.equal(await render(ALERT, { auth: POSTER }), '')
+})
+
+test('a visitor\'s confirmation card: "Create a free account" first, "Sign in" beside it, and the chat is kept', async () => {
+  const html = await render(ALERT, { auth: { user: null, profile: null } })
+  assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Create a free account', 'Sign in', 'Cancel'])
+  assert.match(text(html), /This chat will still be here\./)
+  assert.doesNotMatch(html, />Confirm</)
+  // New people land on Create account; the plain link goes to Sign in. Both come back to this page.
+  assert.match(CARDS_SRC, /navigate\(\(door === 'login' \? '\/login' : '\/register'\) \+ '\?next=' \+ encodeURIComponent\(location\.pathname \+ location\.search\)\)/)
+  assert.match(CARDS_SRC, /const join = useSignIn\(\)\n  const signIn = useSignIn\('login'\)/)
+  // A card that still waits is marked, so the chat can scroll to it after sign-up.
+  assert.match(html, /data-ck-pending=""/)
+  assert.doesNotMatch(await render({ ...ALERT, done: 'Alert on.' }), /data-ck-pending/)
+})
+
 // ---------------------------------------------------------------- the rest
 test('a card type the browser does not know draws nothing', async () => {
   assert.equal(await render({ type: 'something_new', text: 'x' }), '')
@@ -461,7 +500,9 @@ test('copy and style rules: plain words, no em dash, tokens only, no inline styl
   assert.doesNotMatch(CSS, /rgba?\(/)
   // The fixed sentences on the new cards pass the fair-housing scan.
   const words = [
-    'Pages with many homes on other sites. Not one home, and not checked by Cuna.',
+    'More to look through on other sites. Cuna has not checked these pages.',
+    'Get an alert', 'It does not cover other sites. Agents do not see it.', 'Alert on. Cuna will tell you when a match is posted on Cuna.',
+    'Create a free account', 'This chat will still be here.',
     'A home you found somewhere else',
     'This is what you told Cuna. Cuna has not opened the other site or checked the home. Nothing is sent until you see the message and tap Send.',
     'Want to look further?',

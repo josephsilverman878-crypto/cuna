@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { PenLine } from 'lucide-react'
 import { aiFeature, aiRequest } from '../lib/ai'
 import AiLabel from './AiLabel'
 import { Button } from './ui'
@@ -45,7 +45,7 @@ export default function DraftDescription({ form, onUse }) {
   return (
     <div className="pl-stack">
       <div className="pl-actions">
-        <Button variant="secondary" size="sm" icon={Sparkles} loading={busy} onClick={run}>
+        <Button variant="secondary" size="sm" icon={PenLine} loading={busy} onClick={run}>
           {busy ? 'Drafting...' : draft ? 'Draft again' : 'Draft description'}
         </Button>
       </div>

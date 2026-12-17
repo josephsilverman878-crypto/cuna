@@ -1,13 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  ArrowUp, Square, RotateCcw, X, MapPin, Search, LogIn, Camera, Receipt, Wallet, ListChecks, PenLine, CalendarCheck,
-  PawPrint, TrainFront, KeyRound, Compass, Map as MapIcon, ClipboardPaste,
-} from 'lucide-react'
+import { ArrowUp, Square, RotateCcw, X, MapPin } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_SMALL_PRINT, CHAT_FULL_PRINT, CHAT_WAITING, CHAT_RESTING, MAX_INPUT, STARTERS, POSTER_NOTES_STARTER } from '../../lib/chat'
 import { ROUTES } from '../../lib/nav'
-import { Button, Card, IconButton, Sheet } from '../ui'
+import { Button, IconButton, Sheet } from '../ui'
 import UsageRing, { useUsage } from './UsageRing'
 import ChatCard, { CopyButton, Sources, useSignIn } from './ChatCards'
 import ExamplePrompts from './ExamplePrompts'
@@ -62,40 +59,19 @@ function Mark() {
   return <div className="ck-mark" aria-hidden="true">c</div>
 }
 
-// The picture on a starter card, chosen from its words (the starters are
-// plain sentences in src/lib/chat.js, and a page can pass its own).
-const STARTER_ICONS = [
-  [/notes/i, ClipboardPaste],
-  [/photo/i, Camera],
-  [/disclose|fees?\b/i, Receipt],
-  [/check one/i, ListChecks],
-  [/draft|description/i, PenLine],
-  [/tour/i, CalendarCheck],
-  [/\b(pets?|cats?|dogs?)\b/i, PawPrint],
-  [/new to new york/i, Compass],
-  [/neighborhoods?|compare/i, MapIcon],
-  [/subway|train|station|near the\b/i, TrainFront],
-  [/for sale|\bbuy\b|co-op/i, KeyRound],
-  [/cost|rent for|budget/i, Wallet],
-]
-function starterIcon(text) {
-  for (const [re, Icon] of STARTER_ICONS) if (re.test(text)) return Icon
-  return Search
-}
-
 function Dots() {
   return <span className="ck-dots" aria-hidden="true"><i /><i /><i /></span>
 }
 
-// What to do when today's allowance is used up or Ask Cuna is paused.
-// /feed is for signed-in renters only, so a visitor is pointed at the
-// public neighborhood pages instead of a link that lands on the sign-in page.
+// What to do when today's questions are used up or Ask Cuna is paused.
+// A visitor is offered a free account (a larger daily allowance) and the
+// public neighborhood pages; /feed is for signed-in renters only.
 function NextSteps({ onSignIn }) {
   const { signedIn, role, closePanel } = useChat()
   if (signedIn && role === 'poster') return null
   return (
     <div className="ck-actions">
-      {!signedIn && <Button variant="secondary" size="sm" icon={LogIn} onClick={onSignIn}>Sign in for more</Button>}
+      {!signedIn && <Button size="sm" onClick={onSignIn}>Create a free account</Button>}
       {signedIn
         ? <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse homes</Link>
         : <Link className="btn-text btn-sm" to={ROUTES.neighborhoods} onClick={closePanel}>Explore neighborhoods</Link>}
@@ -158,7 +134,7 @@ function ThreadSkeleton() {
 export default function ChatView({ variant = 'page', starters, greeting, sub, focusOnMount = false }) {
   const chat = useChat()
   const signIn = useSignIn()
-  const { messages, busy, statusLine, draft, setDraft, send, stop, retry, markCard, listing, role, signedIn, loadingChat, saving } = chat
+  const { messages, busy, statusLine, draft, setDraft, send, stop, retry, markCard, listing, role, signedIn, loadingChat, saving, returned } = chat
   const [useListing, setUseListing] = useState(true)
   const [about, setAbout] = useState(false)
   const scroller = useRef(null)
@@ -181,6 +157,19 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
     if (newest?.local && newest.id !== seenLocal.current) { seenLocal.current = newest.id; pinned.current = true }
     if (el && pinned.current) el.scrollTop = el.scrollHeight
   }, [messages, statusLine])
+  // Back from creating an account: the confirmation card the person tapped
+  // is still in the chat, and its button works now. Bring the newest one
+  // that still waits into view, once.
+  const jumped = useRef(false)
+  useEffect(() => {
+    if (!returned || !signedIn || jumped.current) return
+    const waiting = scroller.current?.querySelectorAll('[data-ck-pending]')
+    const card = waiting?.[waiting.length - 1]
+    if (!card) return
+    jumped.current = true
+    pinned.current = false
+    card.scrollIntoView({ block: 'center' })
+  }, [returned, signedIn, messages])
   function onScroll() {
     const el = scroller.current
     pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
@@ -216,7 +205,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
     ? `${context.address}. Ask about the price, fees, pets, the subway, or request a tour.`
     : role === 'poster'
       ? 'Paste your notes and Cuna fills the listing form, drafts a description, checks a listing, or answers a posting question.'
-      : 'Tell Cuna what you are looking for. It suggests neighborhoods, finds homes on Cuna, and looks on the web when Cuna has no match.')
+      : 'Say it in your own words. Cuna searches its listings and the web.')
   const empty = messages.length === 0 && !loadingChat
   // A card the person closed leaves nothing behind.
   const shown = messages.filter(m => !(m.local && m.cards.length > 0 && m.cards.every(c => c.dismissed)))
@@ -280,7 +269,6 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
     return (
       <div className={`ck-view ck-${variant} ck-empty`}>
         <div className="ck-empty-inner">
-          <div className="ck-eyebrow">Ask Cuna</div>
           <Hello className="ck-hello">{hello}</Hello>
           <p className="ck-hello-sub">{helloSub}</p>
           {composer}
@@ -292,17 +280,11 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
             <>
               <h2 className="ck-prompts-label" id={inputId + '-try'}>Try asking</h2>
               <ul className="ck-prompts" aria-labelledby={inputId + '-try'}>
-                {list.map(s => {
-                  const Icon = starterIcon(s)
-                  return (
-                    <li key={s}>
-                      <Card as="button" variant="outline" padding="sm" interactive className="ck-prompt" onClick={() => pick(s)}>
-                        <span className="ck-prompt-icon" aria-hidden="true"><Icon size={18} /></span>
-                        <span className="ck-prompt-text">{s.replace(/:\n$/, '…')}</span>
-                      </Card>
-                    </li>
-                  )
-                })}
+                {list.map(s => (
+                  <li key={s}>
+                    <button type="button" className="ck-prompt" onClick={() => pick(s)}>{s.replace(/:\n$/, '…')}</button>
+                  </li>
+                ))}
               </ul>
             </>
           ) : (
@@ -329,7 +311,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
           {!loadingChat && !signedIn && !busy && messages.length >= 2 && (
             <div className="ck-save-hint">
               <span>This chat is kept in this browser tab only.</span>
-              <Button variant="text" size="sm" icon={LogIn} onClick={signIn}>Sign in to save this chat</Button>
+              <Button variant="text" size="sm" onClick={signIn}>Create a free account to save it</Button>
             </div>
           )}
           {!loadingChat && signedIn && saving === 'off' && messages.length >= 2 && !busy && <div className="ck-save-hint"><span>Saved chats are not switched on yet, so this chat is not kept.</span></div>}

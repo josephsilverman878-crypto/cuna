@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { X, PenSquare, ArrowUp } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
+import { takeCarriedPanel } from '../../lib/chat'
 import ChatView from './ChatView'
 import { useShell } from '../shell/ShellContext'
 import { Button, Chip, IconButton } from '../ui'
@@ -19,11 +20,16 @@ import { Button, Chip, IconButton } from '../ui'
 export default function AskCunaLauncher() {
   const chat = useChat()
   const shell = useShell()
-  // Back from signing in with the panel open: open it again.
+  // Back from signing in with the panel open: open it again. The tab's own
+  // flag covers a sign-in in this tab; the carried copy covers the new tab a
+  // confirmation link opens (src/lib/chatCarry.js). Each answers once.
   useEffect(() => {
+    let reopen = false
     try {
-      if (sessionStorage.getItem('cuna_chat_panel') === '1') { sessionStorage.removeItem('cuna_chat_panel'); chat?.openPanel() }
+      if (sessionStorage.getItem('cuna_chat_panel') === '1') { sessionStorage.removeItem('cuna_chat_panel'); reopen = true }
     } catch { /* private mode */ }
+    if (chat?.enabled && takeCarriedPanel()) reopen = true
+    if (reopen) chat?.openPanel()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!chat?.panelOpen) return

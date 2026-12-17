@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { CHAT_ENABLED, streamChat, titleFrom, loadTabChat, saveTabChat, clearTabChat } from '../lib/chat'
+import { CHAT_ENABLED, streamChat, titleFrom, loadTabChat, saveTabChat, clearTabChat, carryTabChat, dropCarriedChat, claimCarriedChat } from '../lib/chat'
+import { isCarryPath } from '../lib/chatCarry'
 import * as store from '../lib/chatStore'
 
 // Ask Cuna: the one conversation the whole app shares. The chat page, the
@@ -9,7 +11,10 @@ import * as store from '../lib/chatStore'
 //
 // Signed in: chats, messages and folders are saved to the person's account
 // (src/lib/chatStore.js). Signed out: the chat is kept in this browser tab
-// only, and is carried into the account when they sign in.
+// only, and is carried into the account when they sign in. So that it also
+// survives a confirmation email (whose link opens a new tab), a copy is kept
+// in this browser for up to 24 hours once the visitor opens a sign-in or
+// sign-up page (src/lib/chatCarry.js). The server never holds it.
 
 const ChatContext = createContext(null)
 let localId = 0
@@ -24,7 +29,10 @@ function forServer(messages) {
 export function ChatProvider({ children }) {
   const { user, profile } = useAuth()
   const userId = user?.id || null
-  const [messages, setMessages] = useState(() => (CHAT_ENABLED ? loadTabChat()?.messages || [] : []))
+  const { pathname } = useLocation()
+  const [start] = useState(() => (CHAT_ENABLED ? loadTabChat() : null))
+  const [messages, setMessages] = useState(() => start?.messages || [])
+  const [returned, setReturned] = useState(false)  // this chat came back through a sign-in
   const [chatId, setChatId] = useState(null)       // the saved chat's id, when there is one
   const [chats, setChats] = useState([])
   const [folders, setFolders] = useState([])
@@ -41,6 +49,7 @@ export function ChatProvider({ children }) {
   const messagesRef = useRef(messages)
   const chatIdRef = useRef(chatId)
   const importedFor = useRef(null)
+  const carriedId = useRef(start?.carriedId || null)
   messagesRef.current = messages
   chatIdRef.current = chatId
 
@@ -57,6 +66,14 @@ export function ChatProvider({ children }) {
     if (!CHAT_ENABLED || userId || busy) return
     saveTabChat(messages.filter(m => !m.streaming))
   }, [messages, userId, busy])
+
+  // On the way to an account (a sign-in or sign-up page): keep a copy that a
+  // new tab can read, because a confirmation link opens one.
+  useEffect(() => {
+    if (!CHAT_ENABLED || userId || !isCarryPath(pathname)) return
+    const id = carryTabChat(messagesRef.current, { panel: panelOpen, id: carriedId.current || '' })
+    if (id) carriedId.current = id
+  }, [pathname, userId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const refreshLists = useCallback(async () => {
     const [c, f] = await Promise.all([store.listChats(), store.listFolders()])
@@ -82,13 +99,25 @@ export function ChatProvider({ children }) {
       const ok = await refreshLists()
       const carried = messagesRef.current.filter(m => !m.streaming && !m.error && (m.content || m.cards?.length))
       if (!ok || chatIdRef.current || carried.length === 0) return
+      // A chat that was carried through a sign-in page may be open in two
+      // tabs (the one left on "Check your email" and the one the link
+      // opened). Only one saves it; the other lets go of its copy and finds
+      // the chat in the list.
+      const id = carriedId.current
+      if (!claimCarriedChat(id)) {
+        clearTabChat(); carriedId.current = null
+        update(() => [])
+        return
+      }
+      const putBack = () => { if (id) carryTabChat(carried, { id }) }
       const { data, error } = await store.createChat(titleFrom(carried.find(m => m.role === 'user')?.content))
-      if (error || !data) { console.error('Chat could not be saved:', error?.code); return }
+      if (error || !data) { console.error('Chat could not be saved:', error?.code); putBack(); return }
       const res = await store.addMessages(data.id, carried)
-      if (res.error) { console.error('Chat messages could not be saved:', res.error.code); return }
-      clearTabChat()
+      if (res.error) { console.error('Chat messages could not be saved:', res.error.code); putBack(); return }
+      clearTabChat(); carriedId.current = null
       setChatId(data.id)
       setChats(prev => [data, ...prev])
+      setReturned(true)
     })()
   }, [userId, refreshLists])
 
@@ -189,7 +218,8 @@ export function ChatProvider({ children }) {
     update(() => [])
     setChatId(null); chatIdRef.current = null
     setDraft('')
-    if (!userId) clearTabChat()
+    setReturned(false)
+    if (!userId) { clearTabChat(); dropCarriedChat(); carriedId.current = null }
   }, [update, userId])
 
   const openChat = useCallback(async (id) => {
@@ -259,7 +289,7 @@ export function ChatProvider({ children }) {
   const value = useMemo(() => ({
     enabled: CHAT_ENABLED,
     role: profile?.role === 'poster' ? 'poster' : userId ? 'renter' : 'visitor',
-    signedIn: Boolean(userId), saving,
+    signedIn: Boolean(userId), saving, returned,
     messages, busy, statusLine, loadingChat, chatId, chats, folders,
     draft, setDraft,
     send, stop, retry, addLocalCard, markCard,
@@ -267,7 +297,7 @@ export function ChatProvider({ children }) {
     panelOpen, openPanel: () => setPanelOpen(true), closePanel: () => setPanelOpen(false),
     listing, setListing,
     inline: inline > 0, showInline: () => setInline(n => n + 1), hideInline: () => setInline(n => Math.max(0, n - 1)),
-  }), [inline, profile?.role, userId, saving, messages, busy, statusLine, loadingChat, chatId, chats, folders, draft, send, stop, retry, addLocalCard, markCard,
+  }), [inline, profile?.role, userId, saving, returned, messages, busy, statusLine, loadingChat, chatId, chats, folders, draft, send, stop, retry, addLocalCard, markCard,
     newChat, openChat, renameChat, moveChat, removeChat, removeAllChats, addFolder, renameFolder, removeFolder, panelOpen, listing])
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>

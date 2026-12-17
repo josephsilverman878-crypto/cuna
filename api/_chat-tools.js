@@ -19,7 +19,7 @@ import { listingFacts } from './_ai-listing-qa.js'
 import { HELP_TEXT } from './_ai-help.js'
 import { fillNotes } from './_ai-fill.js'
 import { draft } from './_ai-draft.js'
-import { webCards, WEB_AVAILABILITY, PRICE_ON_SITE, urlKey, siteName, bedCounts, addressStands, pageEvidence } from './_chat-check.js'
+import { webCards, homeCandidates, WEB_AVAILABILITY, PRICE_ON_SITE, urlKey, siteName, bedCounts, addressStands, pageEvidence } from './_chat-check.js'
 import { pageKind, hasStreetAddress, knownListingSite } from './_chat-pages.js'
 import { readIntent } from './_chat-intent.js'
 import { cardToken, outsideOn, typedHomeUrl, isTypedUrl, nameTokens, TYPED_SITE } from './_outside.js'
@@ -317,10 +317,15 @@ async function searchListings(ctx, input) {
   if (c.unmatched.length) notes.push(`Not a Cuna neighborhood name, so not used: ${c.unmatched.join(', ')}.`)
   if (c.lines.length) notes.push(`"Near the ${c.lines.join(', ')}" means: in a neighborhood with a ${c.lines.join(' or ')} station inside its boundary (${c.lineHoods.length} neighborhoods).`)
   if (fit.length === 0) {
+    // What Cuna read, kept for the "Get an alert" card the server adds under
+    // the answer (alertCard). The same shape propose_action builds.
+    const hoods = [...c.matched]
+    for (const h of c.lineHoods.slice(0, 40)) if (!hoods.some(m => m.id === h.id)) hoods.push({ id: h.id, name: h.name })
+    turn.search = { filters: c.filters, neighborhoods: hoods.slice(0, 40) }
     return {
       text: `Searched Cuna for: ${criteriaWords(c)}.\nNo active listing on Cuna matches. ${notes.join(' ')}\nSay so plainly. Do not suggest any Cuna listing.` +
         (ctx.webSearch ? ' You may search the web for homes on other sites and show them with show_web_listings.' : '') +
-        (ctx.role === 'poster' ? '' : ' Then offer: "Want an alert when a match is posted on Cuna?" (propose_action with action save_search, if they say yes).'),
+        (alertCard(ctx) ? ' Cuna\'s app puts a "Get an alert" card under your answer by itself. Do not ask whether they want one, and do not call propose_action for it.' : ''),
       cards: [],
     }
   }
@@ -422,6 +427,7 @@ async function proposeAction(ctx, input) {
     const hoods = [...c.matched]
     for (const h of c.lineHoods.slice(0, 40)) if (!hoods.some(m => m.id === h.id)) hoods.push({ id: h.id, name: h.name })
     if (Object.keys(c.filters).length === 0 && hoods.length === 0) return { text: 'A saved search needs at least one criterion. Ask what to watch for.', cards: [] }
+    turnOf(ctx).proposedSave = true
     return {
       text: `A confirmation card is shown for saving this search: ${criteriaWords(c)}. Nothing is saved until the person taps Confirm.`,
       cards: [{ type: 'action', action, search: { filters: c.filters, neighborhoods: hoods.slice(0, 40) } }],
@@ -470,12 +476,31 @@ function showWebListings(ctx, input) {
   if (reasons.link) why.push(`${reasons.link} had a link that is not in this message's search results, or repeated another card`)
   if (reasons.wording) why.push(`${reasons.wording} used wording that is not allowed`)
   const left = dropped ? `${dropped} ${dropped === 1 ? 'was' : 'were'} not shown (${why.join('; ')}). ` : ''
+  // Every link asked for in this message, kept or dropped: a page that was
+  // dropped is not offered again.
+  const askedFor = turn.webAsked || (turn.webAsked = new Set())
+  for (const it of Array.isArray(input.listings) ? input.listings : []) { const k = urlKey(it?.url); if (k) askedFor.add(k) }
+  for (const c of cards) { const k = urlKey(c.url); if (k) askedFor.add(k) }
+  // The single-home results the model left off, handed back to it ONCE. It
+  // reads the list and calls this tool again for the ones that fit; those
+  // cards pass through webCards() like any other. Never on the last round.
+  let more = ''
+  if (!turn.offered && !turn.noOffer) {
+    const rest = homeCandidates(ctx.webResults, { shown: [...askedFor] })
+    if (rest.length) {
+      turn.offered = rest.length
+      st.offered = (st.offered || 0) + rest.length
+      more = `\nCuna's search also returned ${rest.length} more page${rest.length === 1 ? '' : 's'} that ${rest.length === 1 ? 'is one home' : 'are one home each'} and ${rest.length === 1 ? 'is' : 'are'} not on a card yet:\n` +
+        rest.map(r => `- ${r.title || 'One home'}: ${r.url}`).join('\n') +
+        '\nFor each one that fits what the person asked (size, area, rent or sale, and budget as far as the result shows), call show_web_listings once more with its details exactly as that result states them. Leave out any that do not fit. Do not search again for this.'
+    }
+  }
   const browseText = browse.length ? `${browse.length} "Browse" link${browse.length === 1 ? ' is' : 's are'} shown for pages of many homes (${browse.map(b => b.source).join(', ')}), with no price or address. ` : ''
   if (cards.length === 0) {
     return {
       text: `No listing card was shown. ${left}${browseText}Do not describe those homes or state their prices. Say plainly what you could and could not find` +
         (browse.length ? ', and that the Browse link opens the other site\'s own list.' : '.') +
-        ' Cuna also shows a "Search this on StreetEasy" button under your answer; do not write a link yourself.',
+        ' Cuna also shows a "Search this on StreetEasy" button under your answer; do not write a link yourself.' + more,
       cards: out,
     }
   }
@@ -496,7 +521,7 @@ function showWebListings(ctx, input) {
       'Cuna cannot confirm any of these is still available; each card shows the date its page states, or "Date not shown". ' +
       (outside
         ? 'Cuna cannot send a tour request for these. Each card has "Message agent" and "Ask if it\'s still available" buttons the person can tap themselves; you cannot send anything, and never state an agent\'s email address.'
-        : 'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.'),
+        : 'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.') + more,
     cards: out,
     facts: cards.map(c => c.price).join(' '),
   }
@@ -580,6 +605,23 @@ export function lastResortCard(ctx) {
   }
 }
 
+// "Get an alert", by itself. When a Cuna search in this message found no
+// home, the app puts the save-search confirmation card under the answer
+// without the model asking. Built from the server's own reading of the
+// criteria (turn.search), never from the model's words. Not for a poster,
+// not when a Cuna home was shown, not without a criterion, not when the
+// model already made the card, and once per chat (ctx.alertShown: an
+// earlier answer's note already carries one). Nothing is saved until the
+// person taps Confirm.
+export const ALERT_NOTE = 'A "Get an alert" card was shown'
+export function alertCard(ctx) {
+  const turn = ctx.turn
+  const s = turn?.search
+  if (!s || ctx.role === 'poster' || turn.cuna > 0 || turn.proposedSave || ctx.alertShown) return null
+  if (Object.keys(s.filters || {}).length === 0 && (s.neighborhoods || []).length === 0) return null
+  return { type: 'action', action: 'save_search', search: s, auto: true }
+}
+
 // ---------------------------------------------------------------- posters
 function childCtx(ctx) { return { ...ctx, requestId: newRequestId(), startedAt: Date.now() } }
 
@@ -645,7 +687,7 @@ export async function runTool(ctx, name, input) {
   if (!fn || !allowed) return { text: 'That tool is not available here.', cards: [], error: true }
   try {
     const r = await fn(ctx, input && typeof input === 'object' ? input : {})
-    return { text: String(r.text || '').slice(0, 9000), cards: r.cards || [], facts: r.facts || '' }
+    return { text: String(r.text || '').slice(0, 14000), cards: r.cards || [], facts: r.facts || '' }
   } catch (err) {
     console.error('Chat tool failed:', name, err?.code || err?.name || 'error', String(err?.message || '').slice(0, 120))
     return { text: 'That could not be read just now. Say so and offer to try again.', cards: [], error: true }
@@ -681,6 +723,7 @@ export function contextNote(cards) {
     else if (c.type === 'found_home') out.push(`A "Find the agent" card was shown for a home the person found elsewhere (${c.item.typed.address || c.item.typed.agent}). Nothing is looked up or sent unless they tap it and then tap Send.`)
     else if (c.type === 'streeteasy') out.push('A "Search this on StreetEasy" button was shown (a link only; Cuna reads nothing from StreetEasy).')
     else if (c.type === 'search') out.push('A search card was offered (applied only if they tapped it).')
+    else if (c.type === 'action' && c.action === 'save_search') out.push(`${ALERT_NOTE} for a search (an alert is set only if they tapped Confirm).`)
     else if (c.type === 'action') out.push(`A confirmation card was offered: ${c.action}${c.listing ? ' for ' + c.listing.address + ', id ' + c.listing.id : ''} (done only if they tapped Confirm).`)
     else if (c.type === 'fill') out.push('A fill-from-notes card was shown with the form values found.')
     else if (c.type === 'draft') out.push('A description draft card was shown: ' + clean(c.text, 400))
