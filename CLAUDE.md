@@ -134,7 +134,28 @@ role and writes nothing. The rules and the wording are in api/_inquiry.js:
 - The agent's address is the poster's `profiles.email`, and it gets mail only
   when the poster's own sign-in record shows that same address confirmed.
   Don't drop that check: profiles.email is whatever was typed at sign-up.
-- The price follows the listing: a sale never says /mo.
+- The price follows the listing: a sale never says /mo, and the person
+  asking about a sale is a "buyer", never a "renter".
+- The wording (renderInquiryEmails()): the first sentence says who wants
+  which home and how ("Jane Roe would like to see 123 Main St #4B (2 bed,
+  $3,200/mo) in person."), then the times, the note, what was shared, and
+  "Reply to this email to reach Jane directly". No heading, no button, one
+  small line at the foot. Every email has a plain-text part that says the
+  same thing. Beds and rent-or-sale are facts about the LISTING, read from
+  `listings`; they share nothing about the person.
+- Subjects are made in src/lib/leadSubjects.js (pure, no imports), which the
+  "Email" link under Leads (src/lib/leads.js) uses too, so the two cannot
+  drift: "Tour request: [address] · [name] · [first time] (+N more)" and
+  "Question about [address] from [name]". The renter's copy is "Sent: your
+  tour request for [address]" / "Sent: your question about [address]".
+- The agent's email is From "[Name] via Cuna" at hello@hellocuna.com with
+  Reply-To set to the renter's own confirmed address. The renter's copy is
+  From "Cuna" with Reply-To set to the poster's address. Don't change where
+  a reply goes without changing the sentence in the email that says so.
+- preferred_times are short pieces of text written by the renter's browser in
+  its own time zone ("Sat, Dec 19, 2:00 PM"). The row does not say which
+  zone, so the email prints them as saved and names no zone. Don't reformat
+  them or add "New York time" until the times are stored as real times.
 - Every value in both emails comes from the database: the `inquiries` row, its
   listing (`listings`), the listing's poster and the caller's own name
   (`profiles`), and the caller's address from their sign-in record. The link
@@ -412,9 +433,15 @@ One conversation per renter per listing; only a renter can start one.
   api/_messaging-store.js. The email is built from the saved messages read
   back with the service role, never from what the browser sends. Outside
   Production, mail goes only to INQUIRY_TEST_RECIPIENT.
-- Emails go BOTH ways: the poster gets "New lead from Cuna: ...", the renter
-  gets "[Name] replied about ...". One switch for both roles: Profile →
-  "Email me new messages" (email_opt_outs, kind 'messages').
+- Emails go BOTH ways: the poster gets "Message about [beds] at [address]
+  from [Name]", the renter gets "[Name] replied about [beds] at [address]"
+  (messageSubject() in api/_messaging.js). The body opens with who wrote
+  about which home, then the message, then "Reply to this email to answer
+  [first name]." and one sentence saying where that reply goes (the Cuna
+  conversation, or the other person's own address). With no address a reply
+  could go to (replyMode 'app') the email does not offer one. One switch
+  for both roles: Profile → "Email me new messages" (email_opt_outs, kind
+  'messages').
 - One email per burst (54-message-batches.sql, conversation_email_batches):
   queueNotification() hands the email to Resend as a SCHEDULED send (two quiet
   minutes after the sender's last message, five minutes at most after the
@@ -430,7 +457,15 @@ One conversation per renter per listing; only a renter can start one.
   only once its newest unread message is two minutes old (or its oldest five).
   The inbox itself is instant. conversation_messages.notified_at is unused.
 - Emails in one conversation share a subject and Message-ID / In-Reply-To /
-  References headers (threadHeaders()), so they thread.
+  References headers (threadHeaders()), so they thread. The subject is
+  worked out from the listing and the sender's name only, never from the
+  messages, so it is the same for every email in a conversation. Keep it
+  that way: Gmail threads on the subject as well as the headers. The
+  poster's subject was "New lead from Cuna: ..." until 2026-12-17: a
+  conversation started before then gets one new thread in Gmail on the
+  poster's side (other mail apps follow the headers and keep one thread);
+  nothing is lost. The same one-time split happens when a sender changes
+  their profile name, because the name is in the subject.
 - Replies by email are behind a second flag, MESSAGING_REPLY_BY_EMAIL (and
   VITE_MESSAGING_REPLY_BY_EMAIL), plus MESSAGING_INBOUND_DOMAIN and
   RESEND_WEBHOOK_SECRET. On: From is "[Name] via Cuna" at
@@ -513,6 +548,18 @@ Design and status: docs/messaging-web-listings.md.
   saved message read back with the service role. The renter's address is
   never in it; the agent's address is never shown in the inbox or in an
   email to the renter. Every value goes through esc().
+- It reads as one person's question about one listing, to a stranger:
+  subject "Question about your [beds] listing in [area] (seen on [Site])"
+  (outsideSubject(), from the saved labels and the site name the server
+  worked out from the link, so every email in the conversation gets the
+  same one); then who wrote about which listing and where it was seen, the
+  message, the link, "Reply to this email to answer [first name]", one line
+  saying Cuna passed this on at no cost to either side and is not that
+  person's agent or broker (passedOnLine()), the stop link, the postal
+  address (OUTSIDE_POSTAL_ADDRESS). No invitation to sign up, no "lead", no
+  heading, no button. A typed-in home says "a home at [address]" and has no
+  "seen on" and no link. Rent or sale is not saved with the conversation,
+  so this email never says "renter" or "buyer".
 - Nothing from another site is stored beyond the listing's link and short
   labels (beds, area, site name). No description, no photo, no price.
 - Later emails reuse stage 1 batching through the compose/addressFor hooks

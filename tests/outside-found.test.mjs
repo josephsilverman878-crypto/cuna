@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  checkCardToken, checkProof, cleanCard, isTypedUrl, typedHomeUrl, outsideSubject, renderOutsideLeadEmail, renderOutsideReplyEmail, verifyContact, TYPED_SITE,
+  cardToken, checkCardToken, checkProof, cleanCard, isTypedUrl, typedHomeUrl, outsideSubject, renderOutsideLeadEmail, renderOutsideReplyEmail, verifyContact, TYPED_SITE,
 } from '../api/_outside.js'
 import { findAgentContact } from '../api/_chat-contact.js'
 import { sendFirstContact } from '../api/_outside-store.js'
@@ -25,6 +25,11 @@ const ENV = {
 }
 const OFF = { ...ENV, OUTSIDE_MESSAGING_ENABLED: 'false' }
 const RENTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+// The clock the lookup and the send are given below. It is a fixed moment on
+// purpose, and nothing in this file depends on what today's date is: a card
+// the tool makes is signed with the real clock (the tool has no other), so
+// cardFor() checks that signature against the real clock and then signs the
+// same card again for this moment. Every check after that runs at NOW.
 const NOW = Date.parse('2026-12-15T15:00:00Z')
 const SAID = 'I found a place on another site: 350 West 42nd Street Apt 12B, a 2 bed. The agent is Jane Roe at Example Realty. Can you reach her?'
 const AGENT_PAGE = 'https://www.examplerealty.com/agents/jane-roe'
@@ -154,7 +159,15 @@ function setup(queue, { pre = { ok: true, reason: null, agent: null }, blocked =
   const outside = { prechecks: [], async precheck(...a) { outside.prechecks.push(a); return pre }, async blocked() { return blocked } }
   return { client, store, outside, ctx: { env: ENV, client, store, outside, role: 'renter', requestId: 'r', now: () => NOW, actor: actor === undefined ? { kind: 'user', key: 'u', userId: RENTER } : actor } }
 }
-const cardFor = async (input, over) => (await tool(input, over)).cards[0].item
+const cardFor = async (input, over) => {
+  const item = (await tool(input, over)).cards[0].item
+  // The tool's own signature is good right now, whatever day the tests run ...
+  assert.equal(checkCardToken(item, ENV), true)
+  // ... and the same card, signed at the tests' own clock, is what the rest uses.
+  const card = { ...item, msg: cardToken(item, ENV, NOW) }
+  assert.equal(checkCardToken(card, ENV, NOW), true)
+  return card
+}
 
 test('lookup, agent and firm typed: no search for who it is, the same checks on the address, and a proof', async () => {
   const card = await cardFor({ address: '350 West 42nd Street Apt 12B', agent_name: 'Jane Roe', brokerage: 'Example Realty' })
@@ -247,25 +260,26 @@ test('the lookup sends nothing; the send needs the card, the proof and the perso
   assert.equal(begun[0].card.source, TYPED_SITE); assert.equal(begun[0].card.area, '350 West 42nd Street Apt 12B')
   assert.equal(begun[0].limits.renterDaily, 5, 'the same limits are passed to the database')
   // the email: the typed address as the label, no link to a page that does not exist
-  assert.equal(sent[0].subject, 'New lead from Cuna: Home at 350 West 42nd Street Apt 12B')
-  assert.doesNotMatch(sent[0].html + sent[0].text, /hellocuna\.com\/found|View the listing/)
-  assert.match(sent[0].text, /The renter found this home on another site\./)
-  assert.match(sent[0].text, /a question about a home you advertise/)
+  assert.equal(sent[0].subject, 'Question about a home at 350 West 42nd Street Apt 12B')
+  assert.doesNotMatch(sent[0].subject + sent[0].html + sent[0].text, /hellocuna\.com\/found|The listing on|seen on|another site/)
+  assert.match(sent[0].text, /^Riley Renter wrote about a home at 350 West 42nd Street Apt 12B:\n\n/)
+  assert.match(sent[0].text, /Reply to this email to answer Riley\./)
+  assert.match(sent[0].text, /passed this on for Riley at no cost to either of you\. Cuna is not Riley's agent or broker\./)
   assert.match(sent[0].text, /Don't email me again/)
   assert.doesNotMatch(sent[0].html + sent[0].text, /riley@example\.com/)
 })
 
-test('emails about a typed-in home read plainly, and an ordinary web card\'s email is unchanged', () => {
+test('emails about a typed-in home read plainly, and an ordinary web card\'s email names its site and links to it', () => {
   const typedUrl = typedHomeUrl({ agent: 'Jane Roe', brokerage: 'Example Realty' }, ENV)
-  assert.equal(outsideSubject({ url: typedUrl, site: TYPED_SITE, beds: '', area: '' }), 'New lead from Cuna: a question about your listing')
+  assert.equal(outsideSubject({ url: typedUrl, site: TYPED_SITE, beds: '', area: '' }), 'Question about one of your listings')
   const reply = renderOutsideReplyEmail({ agentName: 'Jane Roe', messages: [{ body: 'Yes, it is.', created_at: new Date(NOW).toISOString() }], listing: { url: typedUrl, site: TYPED_SITE, beds: '', area: '' }, threadUrl: 'https://hellocuna.com/inbox/x', unsubscribe: 'https://hellocuna.com/u' })
   assert.equal(reply.subject, 'Jane Roe replied to your message')
   assert.match(reply.text, /answered your message about a home you found on another site\./)
   const web = { url: 'https://streeteasy.com/building/a/1', site: 'StreetEasy', beds: '2 bed', area: 'Astoria' }
-  assert.equal(outsideSubject(web), 'New lead from Cuna: 2 bed at Astoria')
+  assert.equal(outsideSubject(web), 'Question about your 2 bed listing in Astoria (seen on StreetEasy)')
   const lead = renderOutsideLeadEmail({ renterName: 'Riley Renter', messages: [{ body: 'Hi', created_at: new Date(NOW).toISOString() }], listing: web, stopUrl: 'https://hellocuna.com/stop' })
-  assert.match(lead.text, /View the listing on StreetEasy: https:\/\/streeteasy\.com\/building\/a\/1/)
-  assert.match(lead.text, /about your listing on StreetEasy/)
+  assert.match(lead.text, /The listing on StreetEasy: https:\/\/streeteasy\.com\/building\/a\/1/)
+  assert.match(lead.text, /^Riley Renter wrote about your 2 bed listing in Astoria, seen on StreetEasy:/)
 })
 
 // ---------------------------------------------------------------- "Ask if it's still available"
