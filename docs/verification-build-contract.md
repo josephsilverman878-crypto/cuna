@@ -440,3 +440,12 @@ The scripts are in the private `cuna-security/` folder (not in git), under the n
 8. `poster_badge` reads at most the first 200 ids and ignores the rest.
 9. The 61 guard, while the switch is on, also refuses the service role and the auth service an INSERT of a profile that is already verified, and treats an empty license field and no value as the same (a form that sends the fields back untouched still saves).
 10. `60-verify-agents-rollback.sql` stops while 61 is applied (roll 61 back first). `61-verify-harden-rollback.sql` also sets the switch to off.
+
+## 14. What the integrator changed (2026-12-17)
+
+Joined after the three builders committed. Where this section and an earlier one differ, this one is what the code and the SQL do.
+
+1. **A refused account with no license check can start again.** As written, an account approved under the old flow and then refused in /admin (the Verified tab's "Revoke verification" with the flag on) had a refused row with no license: `license_claim` answered `refused` and Approve answered `no_check`, so only SQL could bring it back. Now `verify_admin_decide(..., 'approve', ...)` on a row that is `refused`, on the agent track and has no stored license sets `state 'open'`, clears `state_reason`, writes `admin_decision` / `reopened` and answers `{ code: 'reopened', email, name, at, reason: null }`. Nobody is verified by it (level stays 0, `l2_due_by` stays empty). `admin_decide` answers `{ ok: true, result: 'reopened', emailed: false }` and sends no email; the admin sees "[name] can start again. They are not verified until they check a license." The 60 test has two more probes (212, 213), so its report reads "213 lines, 0 FAIL".
+2. **`src/lib/capabilities.js`** has two "Checked once" cards, `checked` (needs `personApproves`, today's text) and `checked-state` (needs `licenseCheck`, "Cuna checks your license with New York State before a listing can go live."). `WhatCunaDoes.jsx` sets `personApproves: VERIFY_ON !== true` and `licenseCheck: VERIFY_ON === true`, so exactly one shows and with the flag off the page is today's.
+3. Still to do before the flags go on for good (section 12, item 15 stands): the landing page line "a person approves the account" (`src/lib/landingContent.js`), Terms 4A, Help and the listing chip sheet.
+

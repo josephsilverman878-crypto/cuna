@@ -134,7 +134,15 @@ export function fakeStore({ now = () => Date.parse('2026-12-17T15:00:00Z') } = {
       const u = s.users.get(id)
       let r = s.rows.get(id)
       if (decision === 'approve') {
-        if (!r || (r.track === 'agent' && !r.dos_license_number)) return { code: 'no_check' }
+        if (!r || (r.track === 'agent' && !r.dos_license_number)) {
+          // As the SQL: a refused account with no license goes back to the start.
+          if (r && r.state === 'refused') {
+            Object.assign(r, { state: 'open', state_reason: null, decided_by: actor, decided_at: iso() })
+            recompute(id)
+            return { code: 'reopened', email: u.email, name: u.name, at: r.decided_at, reason: null }
+          }
+          return { code: 'no_check' }
+        }
         if (r.track === 'agent' && takenBy(id, r.dos_license_number)) return { code: 'license_taken' }
         Object.assign(r, { level: 2, person_proof: 'admin', person_proved_at: iso(), proof_license_key: r.dos_license_number ?? null, state: 'open', decided_by: actor, decided_at: iso() })
         recompute(id)

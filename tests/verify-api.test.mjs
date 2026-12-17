@@ -521,6 +521,24 @@ test('admin_decide: the decision stands when the email cannot go out', async () 
   assert.equal(w.store.s.verified.get(JANE_ID), true)
 })
 
+test('admin_decide: approve on a refused account with no license only puts it back to the start', async () => {
+  const w = world()
+  // An account approved under the old flow, with no verification row yet.
+  w.store.s.verified.set(JANE_ID, true)
+  let res = await w.post({ action: 'admin_decide', profile_id: JANE_ID, decision: 'refuse', reason: 'no_answer' }, ADMIN_ID)
+  assert.equal(res.body.result, 'refused')
+  assert.equal(w.store.s.verified.get(JANE_ID), false)
+  const mails = w.mailer.sent.length
+
+  res = await w.post({ action: 'admin_decide', profile_id: JANE_ID, decision: 'approve' }, ADMIN_ID)
+  assert.deepEqual(res.body, { ok: true, result: 'reopened', emailed: false })
+  // Nobody is verified by that, and no email says so.
+  assert.equal(w.store.s.verified.get(JANE_ID), false)
+  assert.equal(w.mailer.sent.length, mails)
+  // The person can check a license again.
+  assert.equal((await w.post({ action: 'license_claim', license_number: '10401234567' })).body.ok, true)
+})
+
 test('an old-flow verified poster keeps publishing after a claim', async () => {
   const w = world()
   w.store.s.verified.set(JANE_ID, true)

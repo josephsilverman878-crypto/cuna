@@ -294,6 +294,10 @@ export async function adminDecide({ user, profile_id: profileId, decision, reaso
 
   // The database decides who is an admin; the id comes from the token.
   const out = await store.adminDecide(user.id, profileId, decision, decision === 'refuse' ? reason : null)
+  // Approve on a refused account that has no license check only puts it back
+  // to the start (the person can check a license again). Nobody is verified
+  // by that, so no email says so.
+  if (out?.code === 'reopened') return { ok: true, result: 'reopened', emailed: false }
   if (out?.code !== 'approved' && out?.code !== 'refused') return refuse(out?.code)
 
   let emailed = false

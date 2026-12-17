@@ -52,7 +52,8 @@ const routes = new Set([...MAIN.matchAll(/path="([^"]+)"/g)].map(m => m[1]))
 const MOUNTED = routes.has(PAGE.path)
 
 const ALL_ON = { AI_ENABLED: true, CHAT_ENABLED: true, MESSAGING_ON: true }
-const ALL_NEEDS = { maps: true, posterTools: true, webSearch: true, outsideMessaging: true }
+// personApproves / licenseCheck: exactly one is true (agent verification off / on).
+const ALL_NEEDS = { maps: true, posterTools: true, webSearch: true, outsideMessaging: true, personApproves: true, licenseCheck: false }
 // '/feed?map=1' is the page '/feed'.
 const pathOf = (to) => to.split('?')[0]
 
@@ -208,7 +209,11 @@ test('every flag name is a real switch in src/lib/ai.js or src/lib/messaging.js'
 
 test('an item whose switch is off is hidden, and an unknown switch hides it too', () => {
   const ids = (flags, role = 'renter', needs = ALL_NEEDS) => capabilityGroups(role, flags, needs).flatMap(g => g.items.map(i => i.id))
-  assert.equal(ids(ALL_ON).length, items.length)
+  // One of the two "Checked once" cards shows, never both.
+  assert.equal(ids(ALL_ON).length, items.length - 1)
+  assert.ok(ids(ALL_ON, 'poster').includes('checked') && !ids(ALL_ON, 'poster').includes('checked-state'))
+  const verifyOn = { ...ALL_NEEDS, personApproves: false, licenseCheck: true }
+  assert.ok(ids(ALL_ON, 'poster', verifyOn).includes('checked-state') && !ids(ALL_ON, 'poster', verifyOn).includes('checked'))
   assert.equal(new Set(items.map(i => i.id)).size, items.length)
   assert.ok(ids(ALL_ON).includes('message'))
   assert.ok(!ids({ ...ALL_ON, MESSAGING_ON: false }).includes('message'))
@@ -280,7 +285,7 @@ test('every card has something to press for the person it is written for', () =>
     const chatOn = flags.CHAT_ENABLED === true
     const out = []
     for (const g of capabilityGroups(role, flags, needs).filter(x => isAudience(x, role))) for (const i of g.items) {
-      if (i.id === 'checked') continue   // describes a step; opens nothing
+      if (i.id === 'checked' || i.id === 'checked-state') continue   // describes a step; opens nothing
       if (!showsPrompt(i, g, { role, chatOn }) && !showsLink(i, g, { role })) out.push(i.id)
     }
     return out
@@ -539,6 +544,7 @@ const STUBS = {
   'lib/mapbox': `export const mapsEnabled = () => globalThis.__wcd.flags.maps`,
   'lib/messaging': `export const MESSAGING_ON = globalThis.__wcd.flags.messaging`,
   'lib/outside': `export const OUTSIDE_ON = globalThis.__wcd.flags.outside`,
+  'lib/verify': `export const VERIFY_ON = globalThis.__wcd.flags.verify === true`,
   'lib/nav': `export * from ${JSON.stringify(fileURLToPath(new URL('../src/lib/nav.js', import.meta.url)))}
     export const WHAT_CUNA_DOES_READY = true`,
   'components/chat/UsageRing': `export const useUsage = () => globalThis.__wcd.usage`,
@@ -611,7 +617,14 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   assert.match(html, /<h1 class="wcd-h1">What can Cuna do\?<\/h1>/)
   assert.match(html, /Your AI home-finder/)
   assert.match(html, /href="\/login\?next=%2Fwhat-cuna-does"/)
-  assert.equal(cards(html), items.length)
+  // Agent verification is off here, so its "Checked once" card is not drawn.
+  assert.equal(cards(html), items.length - 1)
+  assert.match(html, /a person approves the account before a listing can go live/)
+  assert.doesNotMatch(html, /Cuna checks your license with New York State before/)
+  const on = (await load({ flags: { verify: true } })).page(false)
+  assert.equal(cards(on), items.length - 1)
+  assert.match(on, /Cuna checks your license with New York State before a listing can go live\./)
+  assert.doesNotMatch(on, /a person approves the account/)
   // 9 renter prompts (the poster group's are not a visitor's to press).
   assert.equal(tries(html), GROUPS[0].items.filter(i => i.prompt).length)
   for (const i of GROUPS[0].items.filter(x => x.link)) assert.ok(html.includes(`href="${i.link.to}"`), i.link.to)

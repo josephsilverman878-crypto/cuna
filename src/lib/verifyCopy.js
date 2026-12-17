@@ -244,7 +244,8 @@ export function refuseOptions(track) {
 
 export const ADMIN_COPY = {
   waitingNote: 'People who asked for a person at Cuna to check them. Look at the State record, then approve or refuse. Each decision is recorded and the person is emailed.',
-  refusedNote: 'Accounts you refused. Approve puts one back.',
+  refusedNote: 'Accounts you refused. Approve puts one back. An account with no license on file goes back to the start, and the person checks a license again.',
+  reopened: ' can start again. They are not verified until they check a license. No email went out.',
   emptyWaiting: { title: 'Nobody is waiting', text: 'You are all caught up. Agents who ask for a person to check them show here.' },
   emptyRefused: { title: 'No refused accounts', text: 'An account shows here after you refuse it.' },
   domainsTitle: 'Brokerage email domains',

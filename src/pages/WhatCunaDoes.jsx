@@ -10,6 +10,7 @@ import * as ai from '../lib/ai'
 import { mapsEnabled } from '../lib/mapbox'
 import { MESSAGING_ON } from '../lib/messaging'
 import { OUTSIDE_ON } from '../lib/outside'
+import { VERIFY_ON } from '../lib/verify'
 import { ROUTES } from '../lib/nav'
 import {
   PAGE, POSTER_CTA, pageCopy, groupsFor, limitsFor, closingFor, isAudience, showsPrompt, showsLink, promptLabel, tryPlan,
@@ -46,7 +47,10 @@ const FLAGS = { AI_ENABLED, CHAT_ENABLED, MESSAGING_ON }
 // outsideMessaging: "Found a place somewhere else?" needs the chat and
 // messages to agents on other sites (OUTSIDE_ON). Off, Cuna cannot do it,
 // so the page does not say it can.
-const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster'), webSearch: CHAT_ENABLED && SWITCHES.WEB_SEARCH_ENABLED === true, outsideMessaging: CHAT_ENABLED && OUTSIDE_ON === true }
+// personApproves / licenseCheck: which "Checked once" card is true. With
+// agent verification off (VERIFY_ON) a person approves every account; on,
+// the license is checked with New York State.
+const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster'), webSearch: CHAT_ENABLED && SWITCHES.WEB_SEARCH_ENABLED === true, outsideMessaging: CHAT_ENABLED && OUTSIDE_ON === true, personApproves: VERIFY_ON !== true, licenseCheck: VERIFY_ON === true }
 
 // The page's own title and description while it is open; the ones the site
 // came with are put back on the way out.

@@ -228,6 +228,23 @@ are exactly the old ones, and nothing calls a table or function of 60.
 - Levels: 0 nothing proved, 1 the license is on the State's active list
   under the account's name, 2 the person is proved (work email, or a person
   at Cuna). Only level 2 publishes. States: open, in_review, refused.
+  An account approved before this flow keeps publishing for 30 days after
+  it first checks its license (l2_due_by); it is not touched until then.
+- A refused account comes back only by an admin's Approve in /admin, Review,
+  Refused. With a license on file that verifies it; with none (an old-flow
+  account whose verification was removed) it only goes back to the start
+  (`reopened`), and the person checks a license again.
+- Browser: src/lib/verify.js is the ONLY file in src/ that reads the two
+  flags, calls /api/verify or names a function of 60; every caller in it
+  returns early with the flag off. The words and the step a poster is on
+  (verifyStage) are in src/lib/verifyCopy.js (pure). Screens:
+  src/pages/GetVerified.jsx (/get-verified), src/components/verify/*
+  (sign-up form, "Is this you?" card, work-email step, banner, pill) and
+  src/components/AdminVerify.jsx (the Review tab and the brokerage email
+  domains). Styles: the au-you / ac-v rules in account.css, ad-firm in
+  admin.css.
+- /what-cuna-does has two "Checked once" cards in capabilities.js
+  (`personApproves` / `licenseCheck`); exactly one shows, by VERIFY_ON.
 - One route, api/verify.js (license_claim, work_email_send,
   work_email_check, review_request, admin_decide), signed in only, 404 with
   the flag off before anything is read. It took the place of the old

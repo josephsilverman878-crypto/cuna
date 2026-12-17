@@ -239,8 +239,12 @@ export default function AdminVerify() {
     setBusyId(null)
     setRefusing(null)
     if (!out.ok) { toast.error(ADMIN_DECIDE_ERRORS[out.code] || out.message); return }
-    const done = out.result === 'refused' ? ' is refused' : ' is approved'
-    toast.success((p.name || 'This account') + done + (out.emailed ? ' and has been emailed' : '. No email went out.'))
+    if (out.result === 'reopened') {
+      toast.success((p.name || 'This account') + ADMIN_COPY.reopened)
+    } else {
+      const done = out.result === 'refused' ? ' is refused' : ' is approved'
+      toast.success((p.name || 'This account') + done + (out.emailed ? ' and has been emailed' : '. No email went out.'))
+    }
     setRows(prev => (prev || []).filter(r => r.profile_id !== p.profile_id))
   }
 
