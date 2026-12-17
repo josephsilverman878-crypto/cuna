@@ -21,9 +21,41 @@ import { readOptionalPhone, PHONE_MAX_LENGTH } from '../lib/optionalPhone'
 import { ROUTES } from '../lib/nav'
 import { PageHeader, useShell } from '../components/shell'
 import { Badge, Bone, Button, Card, Field, Segmented, Toggle } from '../components/ui'
+import VerifyBanner from '../components/verify/VerifyBanner'
+import { VERIFY_ON, useMyVerification } from '../lib/verify'
+import { licenseTypeLabel } from '../lib/verifyRules'
+import { bannerFor } from '../lib/verifyCopy'
 import '../styles/pages/account.css'
 
 const SAVE_FAILED = 'That did not save. Please try again.'
+
+// "License and verification" with agent verification on: what New York
+// State has for this license, read only, and the banner that leads to
+// /get-verified. There are no license fields to edit here; a different
+// number is entered on that screen and checked with the State again.
+function VerifiedLicenseCard({ profile }) {
+  const { v, loaded } = useMyVerification(profile)
+  const done = loaded && v?.level >= 2 && v?.state === 'open'
+  return (
+    <Card className="ac-card">
+      <div className="ac-card-head">
+        <h2 className="ac-h">License and verification</h2>
+        {done && <Badge tone="success" icon={Check}>Verified</Badge>}
+      </div>
+      {v?.license_tail && (
+        <dl className="ac-dl">
+          <div className="ac-dl-row"><dt>Name</dt><dd>{v.holder_name}</dd></div>
+          <div className="ac-dl-row"><dt>License</dt><dd>{licenseTypeLabel(v.license_type)}, ending {v.license_tail}</dd></div>
+          {v.business_name && <div className="ac-dl-row"><dt>Brokerage</dt><dd>{v.business_name}</dd></div>}
+        </dl>
+      )}
+      {v?.license_tail && <p className="ac-sub">This is what New York State lists for your license. It cannot be edited here.</p>}
+      {done && !v?.license_tail && <p className="ac-sub">A person at Cuna checked your account. You can post listings.</p>}
+      {/* One request for the card and its banner. */}
+      <VerifyBanner banner={loaded || !profile?.verified ? bannerFor(profile, v) : null} />
+    </Card>
+  )
+}
 
 // The foot of a section: its own Save button, and beside it what happened
 // ("Not saved yet", "Saved", or what went wrong).
@@ -492,6 +524,8 @@ export default function Profile() {
 
             {isPoster && (
               <>
+                {VERIFY_ON && <VerifiedLicenseCard profile={profile} />}
+                {!VERIFY_ON && (
                 <Card className="ac-card">
                   <div>
                     <div className="ac-card-head">
@@ -529,6 +563,7 @@ export default function Profile() {
                   </div>
                   <SaveRow label="Save license details" busy={savingPoster} dirty={licenseUi.dirty} saved={licenseUi.saved} error={licenseUi.error} onSave={savePosterProfile} />
                 </Card>
+                )}
 
                 <Card className="ac-card">
                   <div>

@@ -20,6 +20,8 @@ import { DEST } from '../lib/nav'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
 import { Button, Badge, Card, Menu, Segmented, ConfirmDialog, EmptyState, Bone, RowListSkeleton } from '../components/ui'
+import VerifyBanner, { useVerifyBanner } from '../components/verify/VerifyBanner'
+import { VERIFY_ON } from '../lib/verify'
 import '../styles/pages/poster.css'
 
 // The tabs of /dashboard. The address bar holds the open one (?tab=listings),
@@ -167,6 +169,11 @@ export default function PosterDashboard() {
     />
   )
 
+  // With agent verification on, the notice is the verify banner (one
+  // sentence for the step the poster is on). Off: null, and today's notice.
+  // A hook, so it sits above the early returns below.
+  const verifyBanner = useVerifyBanner(profile)
+
   if (loading) {
     return (
       <div className="pd-page">
@@ -203,7 +210,7 @@ export default function PosterDashboard() {
   const activeCount = listings.filter(l => l.status === 'active').length
   const offMarket = listings.filter(l => l.status === 'off_market')
   const unverified = Boolean(profile && !profile.verified)
-  const calm = !unverified && !leadsFailed && newLeads === 0 && offMarket.length === 0
+  const calm = !(VERIFY_ON ? verifyBanner : unverified) && !leadsFailed && newLeads === 0 && offMarket.length === 0
 
   function inquiryCountFor(listingId) {
     return inquiries.filter(i => i.listing_id === listingId).length
@@ -270,7 +277,8 @@ export default function PosterDashboard() {
                 <p className="pd-calm"><CheckCircle2 size={16} aria-hidden="true" /> You are all caught up.</p>
               ) : (
                 <ul className="pd-notices">
-                  {unverified && (
+                  {VERIFY_ON && <VerifyBanner as="li" banner={verifyBanner} />}
+                  {!VERIFY_ON && unverified && (
                     <li className="pd-notice pd-notice-warm">
                       <span className="pd-notice-icon"><Clock size={20} aria-hidden="true" /></span>
                       <div className="pd-notice-text">

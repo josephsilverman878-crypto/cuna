@@ -71,7 +71,12 @@ export function pageCopy({ aiOn = false, chatOn = false } = {}) {
 //   outsideMessaging  Cuna can pass a message to an agent on another site:
 //                the chat is on and so is OUTSIDE_ON (src/lib/outside.js).
 //                Off, the card that promises it is hidden.
-export const NEEDS = ['maps', 'posterTools', 'webSearch', 'outsideMessaging']
+//   personApproves  agent verification is off (VERIFY_ON in src/lib/verify.js
+//                is false): a person approves every account in /admin.
+//   licenseCheck    agent verification is on: the license is checked with
+//                New York State and a person is not always involved. Exactly
+//                one of these two is true, so one "Checked once" card shows.
+export const NEEDS = ['maps', 'posterTools', 'webSearch', 'outsideMessaging', 'personApproves', 'licenseCheck']
 
 export const GROUPS = [
   {
@@ -257,9 +262,17 @@ export const GROUPS = [
       },
       {
         // Posters cannot publish until verified (a database trigger); /admin approves.
-        id: 'checked',
+        // Shown while agent verification is off (`personApproves`).
+        id: 'checked', needs: 'personApproves',
         title: 'Checked once',
         text: 'Cuna checks your license or property record against public data, and a person approves the account before a listing can go live.',
+      },
+      {
+        // Agent verification on (api/verify.js): the license is checked with
+        // the State by machine; a person is involved only when asked.
+        id: 'checked-state', needs: 'licenseCheck',
+        title: 'Checked once',
+        text: 'Cuna checks an agent\'s license with New York State, and a person checks owners, before a listing can go live.',
       },
     ],
   },

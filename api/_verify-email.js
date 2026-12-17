@@ -1,0 +1,105 @@
+// Agent verification: the four emails, and the mailer that sends them.
+//
+//   1. the code, to the work address the agent typed
+//   2. "You are verified on Cuna", to the agent
+//   3. "About your Cuna verification" (refused), to the agent
+//   4. "someone is waiting for review", to the admin
+//
+// Every value goes through esc(). Outside Production mail goes only to
+// INQUIRY_TEST_RECIPIENT (recipientFor in _links.js). Nothing here logs an
+// address or a code. A leading underscore keeps Vercel from exposing this
+// file as a route.
+
+import { COMPANY_FOOTER, baseUrl, esc, recipientFor } from './_links.js'
+import { licenseTypeLabel } from '../src/lib/verifyRules.js'
+
+const FROM = 'Cuna <hello@hellocuna.com>'
+
+function shell(inner, why) {
+  return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">${inner}
+    <div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:14px;color:#9B8E88;font-size:12px;line-height:1.6">
+      <p style="margin:0">${esc(COMPANY_FOOTER)}</p>
+      <p style="margin:4px 0 0">${esc(why)}</p>
+    </div></div>`
+}
+const p = (text, style = '') => `<p style="margin:0 0 12px;${style}">${esc(text)}</p>`
+const h = (text) => `<h2 style="color:#C4714A;margin:0 0 12px">${esc(text)}</h2>`
+const button = (href, label) => `<p style="margin:0 0 12px"><a href="${esc(href)}" style="display:inline-block;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;background:#C4714A;color:#ffffff">${esc(label)}</a></p>`
+
+export function renderCode({ code, licenseTail, minutes = 10 }) {
+  const subject = 'Your Cuna confirmation code'
+  const why = 'You get this email because someone typed this address on Cuna.'
+  const lines = [
+    `Your Cuna code is ${code}. It works for ${minutes} minutes.`,
+    `Someone asked Cuna to confirm New York real estate license ending ${licenseTail} with this address. If that was not you, ignore this email. Nothing happens without the code.`,
+  ]
+  const html = shell(
+    h('Your Cuna code') +
+    `<p style="margin:0 0 12px;font-size:28px;font-weight:bold;letter-spacing:4px">${esc(code)}</p>` +
+    p(`It works for ${minutes} minutes.`) + p(lines[1], 'color:#6B5E57;font-size:14px'), why)
+  return { subject, html, text: [...lines, '', COMPANY_FOOTER].join('\n') }
+}
+
+export function renderVerified(env = process.env) {
+  const subject = 'You are verified on Cuna'
+  const url = baseUrl(env) + '/post-listing'
+  const why = 'You get this email because you asked to be verified on Cuna.'
+  const html = shell(h('You are verified on Cuna') + p('You can publish now.') + button(url, 'Post a listing'), why)
+  return { subject, html, text: ['You are verified on Cuna. You can publish now.', '', 'Post a listing: ' + url, '', COMPANY_FOOTER].join('\n') }
+}
+
+export function renderRefused({ reason }) {
+  const subject = 'About your Cuna verification'
+  const why = 'You get this email because you asked to be verified on Cuna.'
+  const lines = [
+    `We could not verify your Cuna account because ${reason || 'we could not confirm the details'}.`,
+    'If this is wrong, reply to this email and a person will look again.',
+  ]
+  const html = shell(h('About your Cuna verification') + lines.map(l => p(l)).join(''), why)
+  return { subject, html, text: [...lines, '', COMPANY_FOOTER].join('\n') }
+}
+
+// To the admin. Public State fields and the account name only: no email
+// address of the person waiting.
+export function renderReview({ name, owner, holderName, licenseType, businessName, nameMatch }, env = process.env) {
+  const subject = 'Cuna: someone is waiting for review'
+  const url = baseUrl(env) + '/admin'
+  const lines = owner && !holderName
+    ? [`Account name: ${name || '(none)'}`, 'Owner or property manager (no license).']
+    : [
+        `Account name: ${name || '(none)'}`,
+        `New York State lists: ${holderName || '(no license on file)'}`,
+        `Type: ${licenseType ? licenseTypeLabel(licenseType) : '(unknown)'}`,
+        `Brokerage: ${businessName || '(none)'}`,
+        nameMatch === true ? 'The name matches.' : 'The name does NOT match.',
+      ]
+  const html = shell(h('Someone is waiting for review') + lines.map(l => p(l, 'margin-bottom:6px')).join('') + button(url, 'Open the review queue'),
+    'Sent to the Cuna admin address when an account asks for a person to check it.')
+  return { subject, html, text: [...lines, '', 'Review: ' + url, '', COMPANY_FOOTER].join('\n') }
+}
+
+// send({ to, subject, html, text, idempotencyKey }) -> { ok, skipped? }.
+// Never throws. No test inbox outside Production means nothing is sent.
+export function makeMailer(env = process.env, fetchImpl = fetch) {
+  return async ({ to, subject, html, text, idempotencyKey }) => {
+    const recipient = recipientFor(to, env)
+    if (!recipient) return { ok: false, skipped: 'no_recipient' }
+    if (!env.RESEND_API_KEY) return { ok: false, skipped: 'no_key' }
+    try {
+      const resp = await fetchImpl('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + env.RESEND_API_KEY,
+          'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
+        body: JSON.stringify({ from: FROM, to: [recipient], subject, html, text }),
+      })
+      if (!resp.ok) console.error('Verify email failed:', resp.status)
+      return { ok: !!resp.ok }
+    } catch {
+      console.error('Verify email failed: no answer')
+      return { ok: false }
+    }
+  }
+}

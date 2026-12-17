@@ -1,8 +1,9 @@
 # Listing feed import (XML) — design and stub
 
-Status: **design only**. `api/feed-import.js` is a stub that answers 501 unless
-`FEED_IMPORT_ENABLED=true` is set in Vercel, and even then only validates.
-Nothing imports. See "Needs Joseph" in `audit-build-progress.md` (NJ-5).
+Status: **design only**. The stub route `api/feed-import.js` is gone (its place
+among the 12 routes went to `api/verify.js`, 2026-12-17); when the feed is built
+it becomes an action on another route. Nothing imports. See "Needs Joseph" in
+`audit-build-progress.md` (NJ-5).
 
 ## What a feed import is for
 

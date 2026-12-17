@@ -6,10 +6,18 @@ import toast from 'react-hot-toast'
 import CheckEmail from '../components/CheckEmail'
 import AuthLayout, { DoorLink, FormAlert, PasswordField, TermsCheck, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
 import { Button, Field } from '../components/ui'
+import RegisterProVerify from '../components/verify/RegisterProVerify'
+import { VERIFY_ON } from '../lib/verify'
 
 const TERMS_MESSAGE = 'Please tick the box to agree to the Terms of Service and Privacy Policy.'
 
+// With agent verification on (VERIFY_ON) the sign-up is the shorter form in
+// RegisterProVerify. With it off, this is today's form, unchanged.
 export default function RegisterPro() {
+  return VERIFY_ON ? <RegisterProVerify /> : <RegisterProClassic />
+}
+
+function RegisterProClassic() {
   const navigate = useNavigate()
   const { signUp } = useAuth()
   const [loading, setLoading] = useState(false)

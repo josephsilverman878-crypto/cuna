@@ -249,6 +249,123 @@ page that filters down to fewer than 10 rows does not end the feed early.
 - Signed links in emails use api/_links.js. The key is LINK_SIGNING_SECRET,
   or one derived from SUPABASE_SERVICE_ROLE_KEY. Server only.
 
+## Agent verification (behind POSTER_VERIFY_ENABLED / VITE_POSTER_VERIFY_ENABLED)
+An agent is checked by machine before a listing can go live: the license
+with New York State, then one proof that ties the license to the person.
+Design: docs/verification-design.md. What was built, name by name:
+docs/verification-build-contract.md (it wins where the two differ; its
+section 12 lists what was left out). OFF until 60-verify-agents.sql is
+applied; with the flags off /register/pro, /admin approval and the badge
+are exactly the old ones, and nothing calls a table or function of 60.
+
+- Levels: 0 nothing proved, 1 the license is on the State's active list
+  under the account's name, 2 the person is proved (work email, or a person
+  at Cuna). Only level 2 publishes. States: open, in_review, refused.
+  An account approved before this flow keeps publishing for 30 days after
+  it first checks its license (l2_due_by); it is not touched until then.
+- A refused account comes back only by an admin's Approve in /admin, Review,
+  Refused. With a license on file that verifies it; with none (an old-flow
+  account whose verification was removed) it only goes back to the start
+  (`reopened`), and the person checks a license again.
+- Browser: src/lib/verify.js is the ONLY file in src/ that reads the two
+  flags, calls /api/verify or names a function of 60; every caller in it
+  returns early with the flag off. The words and the step a poster is on
+  (verifyStage) are in src/lib/verifyCopy.js (pure). Screens:
+  src/pages/GetVerified.jsx (/get-verified), src/components/verify/*
+  (sign-up form, "Is this you?" card, work-email step, banner, pill) and
+  src/components/AdminVerify.jsx (the Review tab and the brokerage email
+  domains). Styles: the au-you / ac-v rules in account.css, ad-firm in
+  admin.css.
+- /what-cuna-does has two "Checked once" cards in capabilities.js
+  (`personApproves` / `licenseCheck`); exactly one shows, by VERIFY_ON.
+- One route, api/verify.js (license_claim, work_email_send,
+  work_email_check, review_request, admin_decide), signed in only, 404 with
+  the flag off before anything is read. It took the place of the old
+  feed-import stub, so api/ still has 12 routes. Decisions are in
+  api/_verify.js, database calls and the State lookup in
+  api/_verify-store.js, emails in api/_verify-email.js.
+- The rules are ONE pure file used by server and browser:
+  src/lib/verifyRules.js (license format, name match, which State row to
+  use, the surname rule, free-mail and franchise domains). Don't copy a rule
+  into another file, and keep normKey() equal to SQL verify_norm_key().
+- poster_recompute() is the ONE writer of profiles.verified in the new
+  flow. Every other change goes through a verify_* function that calls it
+  and writes a verification_events row. With the flag on, /admin approves
+  and revokes through admin_decide, never by updating profiles.
+- Tables (60): poster_verification, verification_events, work_email_codes,
+  dos_firm_domains, verification_settings. No grant or policy for anon or
+  authenticated: the browser reads through my_verification(),
+  poster_badge() and the admin_* functions (all in src/lib/verify.js).
+- The State lookup is data.ny.gov yg7h-zjbf, read again on the server. Only
+  the number a signed-in person typed is looked up; never build a list of
+  agents. The State not answering verifies nothing and stores nothing. The
+  browser's own preview on the sign-up page proves nothing.
+- Work-email proof (second flag, POSTER_WORK_EMAIL_ENABLED): the domain must
+  be on file for that exact State firm name (dos_firm_domains, added by an
+  admin in /admin; it ships EMPTY, so until then everyone goes to a person)
+  AND the mailbox must carry the agent's surname (surnameInMailbox). Free
+  mail, franchise-wide domains, individual brokers and referral firms always
+  go to a person. A wrong "no" costs an agent a day; a wrong "yes" verifies
+  an impostor. Don't loosen it to raise the pass rate.
+- The surname comes from the STATE's name only (its first word, or a short
+  run that opens with a particle such as DE or MC), never from the name the
+  person typed: typed word order is theirs to choose, and "Public Jane"
+  once made JANE a surname. It must be a whole part of the mailbox, alone
+  or with the person's own given name or initials (jpublic, jane.public,
+  janepublic); a shared mailbox word (ROLE_MAILBOXES: sales, listings...)
+  never counts by itself.
+- While a person at Cuna is looking (in_review), verify_claim_gate answers
+  `already`: the license on file cannot be changed between the admin
+  reading the card and pressing Approve.
+- When the sign-up address did not confirm the person for a reason another
+  try cannot fix, license_claim says so (`auto_code`) and /get-verified
+  puts "Have a person at Cuna check" first.
+- One license verifies one account, one mailbox verifies one account (unique
+  indexes; the +tag is dropped before hashing).
+- Addresses and codes are stored only as keyed hashes (verifyHash: the key
+  is VERIFY_HASH_SECRET, or one derived from SUPABASE_SERVICE_ROLE_KEY).
+  Never log an email address, a code, or a hash of either. Choose the key
+  ONCE, before the first proof: setting or changing VERIFY_HASH_SECRET, or
+  rotating the service-role key while it is derived from it, changes every
+  hash, so "one mailbox, one account" forgets every address already used
+  and codes that are waiting stop working.
+- The sign-up address pass trusts auth.users.email_confirmed_at, so it
+  needs Supabase's "Confirm email" setting ON. And while
+  INQUIRY_TEST_RECIPIENT is set in Production every code goes to that
+  inbox, not to the agent: clear it before the work-email flag goes on.
+- verification_events has no foreign key on purpose: the audit rows (license
+  number, the State's name for it, the address hash) stay after an account
+  is deleted. Say so in docs/delete-account-policy.md before 58 goes on.
+- Emails: the code, "You are verified on Cuna", "About your Cuna
+  verification" (refused, with one of REFUSE_REASONS), and "someone is
+  waiting for review" to VERIFY_ADMIN_EMAIL (no address of the person
+  waiting in it). Outside Production only to INQUIRY_TEST_RECIPIENT.
+- Daily re-check (LICENSE_RECHECK_ENABLED): api/_verify-recheck.js, run from
+  the cron in api/alerts-digest.js. A DRY RUN unless
+  LICENSE_RECHECK_DRY_RUN=false: it counts same / changed / missing and
+  writes nothing. Even live it never pauses, emails or un-verifies anyone,
+  and records nothing when the State's file itself looks wrong. The whole
+  run has RECHECK_DEADLINE_MS (20 seconds) so a slow State cannot use up the
+  cron's time before the alerts digest; past it the answer is `timeout`.
+- The 30-day grace of an old-flow account ends only when poster_recompute
+  next runs for it: at a verification step, or by the LIVE re-check
+  (LICENSE_RECHECK_DRY_RUN=false). In a dry run nobody's grace ends.
+- The people badge says "Licensed agent" (LicensedAgentPill, from
+  poster_badge()), with State data, not what the agent typed. The listing
+  chip "Verified" is a different thing and is not touched.
+- Wording: "license". Never "suspended", "revoked", "background checked",
+  "vetted", "trusted", "guaranteed", and nothing about a phone.
+- 61-verify-harden.sql (later, with 61-verify-switch.sql) makes the database
+  refuse any other writer of profiles.verified and locks the typed license
+  fields. Until then that is a rule of the code, not of the database. Turn
+  the switch off together with the flags.
+- Settings (server, defaults): VERIFY_CLAIMS_PER_DAY 10,
+  WORK_EMAIL_CODES_PER_ACCOUNT_DAY 5, WORK_EMAIL_CODES_PER_ADDRESS_DAY 3,
+  WORK_EMAIL_CODES_PER_DOMAIN_DAY 20, WORK_EMAIL_MAX_WRONG 5,
+  WORK_EMAIL_CODE_TTL_SECONDS 600, WORK_EMAIL_RESEND_WAIT_SECONDS 60,
+  SOCRATA_APP_TOKEN (optional).
+- Tests: `npm run test:verify` (fake State, fake store, fake mailer).
+
 ## Hard rules
 - Never use a VITE_ prefix for secrets. Vite bakes those into the browser bundle.
   Server-side keys go in Vercel env vars and are read only inside /api/ functions.
@@ -295,6 +412,9 @@ read at build time, so changing one needs a redeploy.
 | Phone verification | PHONE_VERIFY_ENABLED | VITE_PHONE_VERIFY_ENABLED |
 | Delete my account | none (the database function is the gate) | VITE_ACCOUNT_DELETE_ENABLED |
 | Availability check | LISTING_FRESHNESS_ENABLED | none |
+| Agent verification | POSTER_VERIFY_ENABLED | VITE_POSTER_VERIFY_ENABLED |
+| Work-email proof | POSTER_WORK_EMAIL_ENABLED | VITE_POSTER_WORK_EMAIL_ENABLED |
+| Daily license re-check | LICENSE_RECHECK_ENABLED (LICENSE_RECHECK_DRY_RUN, on unless set to false) | none |
 | Installable app | none | VITE_PWA_ENABLED (on unless set to false) |
 
 `WHAT_CUNA_DOES_READY` in src/lib/nav.js is a constant, not an env flag: it
