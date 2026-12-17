@@ -421,3 +421,22 @@ The design asks for a hand-built list of about 50 firms. Nobody at Cuna has chec
 15. Wording changes outside the people pill (Terms 4A, Help, landing, the listing chip sheet) are left for the step that turns the flag on for good, because with the flag off they must read as today.
 16. No `status` action: the browser reads `my_verification()`.
 17. Owners with the flag on are reviewed by a person through the same queue and get no pill.
+
+## 13. The SQL as written (added by the SQL builder)
+
+The scripts are in the private `cuna-security/` folder (not in git), under the names in section 1, plus two build parts (`60-verify-agents-change.sqlpart`, `61-verify-harden-change.sqlpart`) that the apply script and its test are both cut from, so the tested change is the applied change. Nothing has been run. Where the SQL differs from sections 3.1 to 3.4:
+
+1. Three helper functions that section 3.2 does not list:
+   - `verify_object(p_profile uuid) returns jsonb` (60, `service_role` only): builds V. `my_verification()` and `verify_license_store()` return it.
+   - `verify_work_email_gate(p_profile uuid, p_address_hash text, p_domain text) returns text` (60, EXECUTE for nobody): the four tests `not_l1`, `license_taken`, `unknown_domain`, `address_used`, shared by "send a code" and the grant.
+   - `verify_guard_on() returns boolean` (61, `authenticated` and `service_role`, not `anon`): the 61 guard runs as the person making the change, who may not read `verification_settings`, so it asks through this. It answers the one switch value.
+   60 therefore creates 21 functions; 61 creates 1 and replaces 1.
+2. `dos_business_key` is always made in the database with `verify_norm_key(business_name)`. The `business_key` in the snapshot is ignored, so the key a domain is matched on is made by one function on both sides.
+3. `verify_license_store`: when the level ends below 2 the `proof_*` fields and `person_proof` are cleared (the work address is free again). A repeat check of the SAME license with `p_name_match` false keeps level 2 when the proof is an admin's (the admin already settled the name).
+4. `verify_review_request`: a new owner row gets the same 30 days (`l2_due_by`) as a new agent row when `profiles.verified` is true at that moment. A non-poster gets `no_license`. On `ok` the answer also carries `track`, `name`, `holder_name`, `license_type`, `business_name`, `name_match` (no address).
+5. `verify_claim_gate` counts only `license_check` / `started` events toward the daily limit (a `not_found` written by `verify_event` does not count twice).
+6. `admin_firm_domain_add` also answers `bad_domain` for a short list of free-mail and franchise domains (a second lock behind the form).
+7. `verify_recheck_record` answers `{ same, changed, missing, grace_passed, grace_unverified }` and writes one `recheck` / `recorded` event per run, plus one per changed or missing license.
+8. `poster_badge` reads at most the first 200 ids and ignores the rest.
+9. The 61 guard, while the switch is on, also refuses the service role and the auth service an INSERT of a profile that is already verified, and treats an empty license field and no value as the same (a form that sends the fields back untouched still saves).
+10. `60-verify-agents-rollback.sql` stops while 61 is applied (roll 61 back first). `61-verify-harden-rollback.sql` also sets the switch to off.
