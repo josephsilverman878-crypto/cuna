@@ -56,26 +56,34 @@ export function templateCsv() {
 export function parseCsv(text) {
   const rows = []
   let row = [], field = '', inQuotes = false
+  // `line` is the line of the FILE being read, so the Row number on the page
+  // is the one a spreadsheet or a text editor shows, blank lines and cells
+  // with a line break in them included. A row is numbered by where it starts.
+  let line = 1, startLine = 1
   const src = String(text || '').replace(/^﻿/, '')
   for (let i = 0; i < src.length; i++) {
     const ch = src[i]
     if (inQuotes) {
       if (ch === '"') {
         if (src[i + 1] === '"') { field += '"'; i++ } else inQuotes = false
-      } else field += ch
+      } else {
+        field += ch
+        if (ch === '\n' || (ch === '\r' && src[i + 1] !== '\n')) line++
+      }
     } else if (ch === '"') inQuotes = true
     else if (ch === ',') { row.push(field); field = '' }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && src[i + 1] === '\n') i++
-      row.push(field); rows.push(row); row = []; field = ''
+      row.push(field); row.line = startLine; rows.push(row); row = []; field = ''
+      line++; startLine = line
     } else field += ch
   }
-  if (field !== '' || row.length) { row.push(field); rows.push(row) }
+  if (field !== '' || row.length) { row.push(field); row.line = startLine; rows.push(row) }
   const nonEmpty = rows.filter(r => r.some(c => String(c).trim() !== ''))
   if (!nonEmpty.length) return { header: [], records: [] }
   const header = nonEmpty[0].map(h => h.trim().toLowerCase())
-  const records = nonEmpty.slice(1).map((r, idx) => {
-    const o = { _line: idx + 2 }
+  const records = nonEmpty.slice(1).map((r) => {
+    const o = { _line: r.line }
     header.forEach((h, j) => { o[h] = (r[j] ?? '').trim() })
     return o
   })
@@ -87,17 +95,21 @@ function splitList(v) {
   return String(v || '').split('|').map(s => s.trim()).filter(Boolean)
 }
 
-// A dollar column (a fee, or a monthly cost on a sale). Returns
-// { value, problem }: `value` is plain digits ("3400", "20.50") ready for
-// Number(), or '' for an empty cell. Anything that is not a number is a
-// problem and is never turned into an empty cell: "one month" used to be
-// saved as no fee at all. "$3,400" and "3,400.00" are read as what they say.
+// A dollar column (the price, a fee, or a monthly cost on a sale). Returns
+// { value, problem }: `value` is plain digits ("3400") ready for Number(), or
+// '' for an empty cell. Anything that is not a number is a problem and is
+// never turned into an empty cell: "one month" used to be saved as no fee at
+// all. "$3,400" and "3,400.00" are read as what they say. Whole dollars only,
+// like the single form: "20.50" is refused, not rounded behind the poster's back.
 export function readMoney(raw) {
   const text = String(raw ?? '').trim()
   if (text === '') return { value: '', problem: null }
   const cleaned = text.replace(/^\$\s*/, '')
-  if (/^\d+(\.\d{1,2})?$/.test(cleaned)) return { value: cleaned, problem: null }
-  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(cleaned)) return { value: cleaned.replace(/,/g, ''), problem: null }
+  const hit = /^(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/.exec(cleaned)
+  if (hit) {
+    if (hit[2] && Number(hit[2]) !== 0) return { value: text, problem: 'cents' }
+    return { value: hit[1].replace(/,/g, ''), problem: null }
+  }
   if (/^-/.test(cleaned)) return { value: text, problem: 'negative' }
   return { value: text, problem: /[a-z]/i.test(text) ? 'words' : 'format' }
 }
@@ -109,6 +121,8 @@ const MONEY_LABELS = {
 
 function moneyMessage(key, raw, problem) {
   const shown = String(raw).trim().slice(0, 40)
+  if (problem === 'cents') return `${key}: "${shown}" has cents. Write whole dollars, like ${key === 'application_fee' ? '20' : '3400'}.`
+  if (key === 'price') return `price: "${shown}" is not a number we can read. Write the price in dollars, like 3400.`
   if (problem === 'negative') return `${key}: "${shown}" is below zero. Write the ${MONEY_LABELS[key]} as a number, 0 if there is none.`
   if (problem === 'words') return `${key}: "${shown}" is words, not a number. Write the ${MONEY_LABELS[key]} in dollars, like 3400, or 0 if there is none.`
   return `${key}: "${shown}" is not a number we can read. Write the ${MONEY_LABELS[key]} in dollars, like 3400, or 0 if there is none.`
@@ -171,6 +185,10 @@ export function validateRow(rec, today = new Date()) {
     if (read.problem) errors.push(moneyMessage(key, rec[key], read.problem))
     else form[key] = read.value
   })
+  // The price is read the same way, so "$3,200" is 3200 and not two errors.
+  const price = readMoney(rec.price)
+  if (price.problem) errors.push(moneyMessage('price', rec.price, price.problem))
+  else form.price = price.value
   const date = readDate(rec.available_date, today)
   if (date.problem) errors.push(dateMessage('available_date', rec.available_date, date.problem))
   else form.available_date = date.value
@@ -186,7 +204,7 @@ export function validateRow(rec, today = new Date()) {
     errors.push('city must be a New York City borough')
   }
   if (form.zip_code && !/^\d{5}$/.test(form.zip_code)) errors.push('zip_code must be 5 digits')
-  if (!/^\d+$/.test(String(form.price))) errors.push('price must be digits only')
+
   if (!/^\d+$/.test(String(form.bedrooms))) errors.push('bedrooms must be a whole number')
   if (!/^\d+(\.5)?$/.test(String(form.bathrooms))) errors.push('bathrooms must be a number like 1 or 1.5')
   if (form.sqft && !/^\d+$/.test(form.sqft)) errors.push('sqft must be digits only')
@@ -202,7 +220,8 @@ export function validateRow(rec, today = new Date()) {
   const unknownAmenities = splitList(rec.amenities).filter(a => !AMENITY_WORDS.some(w => w.toLowerCase() === a.toLowerCase()))
   if (unknownAmenities.length) errors.push(`unknown amenities: ${unknownAmenities.join(', ')} (allowed: ${AMENITY_WORDS.join(', ')})`)
 
-  validateListing({ form, photoCount: photos.length }).forEach(e => errors.push(e.message))
+  // An unreadable price already has its own line above; "Enter a price." after it says nothing new.
+  validateListing({ form, photoCount: photos.length }).forEach(e => { if (!(price.problem && e.message === 'Enter a price.')) errors.push(e.message) })
   return { form, photos, amenities: splitList(rec.amenities).map(a => AMENITY_WORDS.find(w => w.toLowerCase() === a.toLowerCase())).filter(Boolean), errors }
 }
 

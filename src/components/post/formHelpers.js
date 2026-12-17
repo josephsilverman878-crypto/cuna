@@ -82,6 +82,22 @@ export function boroughOptions(current) {
   const c = String(current ?? '').trim()
   return c && !BOROUGHS.includes(c) ? [...BOROUGHS, c] : BOROUGHS
 }
+// What an option reads as. A value that is not a borough ("Astoria" on an
+// older listing) says so, because the form will not save until it is changed.
+export function boroughLabel(value) {
+  return isBorough(value) ? value : `${value} (choose a borough)`
+}
+
+// The pattern for "is a live listing already at this address?", asked before
+// anything is saved (the database index compares the address the same way:
+// trimmed, single spaces, any capitals). '' when the address cannot be asked
+// about safely; the database still refuses the duplicate later.
+export function duplicatePattern(address) {
+  const text = String(address ?? '').trim().replace(/\s+/g, ' ')
+  // PostgREST reads * as "anything" in this kind of filter and it cannot be escaped.
+  if (!text || text.includes('*')) return ''
+  return text.replace(/[\\%_]/g, '\\$&')
+}
 
 // An "other fee" row that is half filled in. A row with a name and no amount
 // used to be dropped without a word, so the fee never reached the listing.

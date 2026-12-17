@@ -744,15 +744,21 @@ Post listing and Edit listing share src/components/post/* (FormShell,
 ListingSections, FormBits, formHelpers.js). The rules below are pure and
 tested; keep them out of the pages.
 
-- Address: the lookup's house number must be the one typed
-  (src/lib/houseNumber.js: Queens hyphens, spans like 123-125, 12A). A
-  mismatch is "not found" and nothing is pinned. Don't go back to taking
-  the first result that has any number.
+- Address: the lookup's house number must be the one typed, in the borough
+  chosen (src/lib/houseNumber.js: Queens hyphens, 12A; a typed span like
+  123-125 is looked up by its first number). A mismatch is "not found" and
+  nothing is pinned. Don't go back to taking the first result that has any
+  number.
 - Never live with no photos: PostListing inserts the row as `off_market`
   and sets `active` in the same write that attaches the photos (that is
   when the saved-search alert trigger fires). EditListing turns a listing
-  that is off market with zero photos Active when photos are saved, and its
-  status menu refuses Active / In contract with no saved photos.
+  that is off market with zero photos Active when photos are saved. Every
+  status control (EditListing, PosterDashboard, Team) asks
+  needsPhotosFirst() in src/lib/listingStatus.js before it writes. The
+  database does not enforce this; a new status control must ask too.
+- scanDescription() also catches stated tenant preferences ("quiet adults
+  preferred"). scanAssistantOutput() and the agent bio pass
+  `{ preferences: false }`: those patterns are for listing descriptions only.
 - Photos are made smaller in the browser first (src/lib/photoResize.js);
   a file the browser cannot open is uploaded as it is. The first photo is
   the cover ("Make cover" in Thumbs).

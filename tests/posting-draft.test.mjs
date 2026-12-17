@@ -153,7 +153,7 @@ test('leaving with unsaved work asks first, on both forms', () => {
   assert.match(shell, /onBack=\{guard\.onBack\}/)
   for (const f of ['src/pages/PostListing.jsx', 'src/pages/EditListing.jsx']) {
     assert.match(read(f), /\n\s+dirty=\{/, f + ' tells the shell when there is unsaved work')
-    assert.match(read(f), /leaveMessage="/)
+    assert.match(read(f), /leaveMessage=["{]/)
   }
 })
 
@@ -166,8 +166,8 @@ test('a listing is never live with no photos', () => {
   assert.match(post, /saved but off market, because the photos did not upload/)
   const edit = read('src/pages/EditListing.jsx')
   assert.match(edit, /data\.status === 'off_market' && \(data\.photos \|\| \[\]\)\.length === 0/)
-  assert.match(edit, /const goLive = held && allPhotos\.length > 0/)
-  assert.match(edit, /isPublicStatus\(newStatus\) && loaded\.current\.photoCount === 0/, 'the status menu cannot make an empty listing live')
+  assert.match(edit, /const goLive = held && status === 'off_market' && allPhotos\.length > 0/)
+  assert.match(edit, /needsPhotosFirst\(\{ photos: new Array\(loaded\.current\.photoCount\) \}, newStatus\)/, 'the status menu cannot make an empty listing live')
 })
 
 test('"Listing updated" is said only when a row really came back', () => {

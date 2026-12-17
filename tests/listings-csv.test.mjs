@@ -143,7 +143,6 @@ test('lease term and free months must be numbers', () => {
 
 test('the rules a row already had still hold', () => {
   assert.ok(check({ city: 'Hoboken' }).errors.includes('city must be a New York City borough'))
-  assert.ok(check({ price: '3,400' }).errors.includes('price must be digits only'))
   assert.ok(check({ pets_policy: 'dogs' }).errors.includes('pets_policy must be allowed, cats_only or none'))
   assert.ok(check({ photo_urls: 'https://example.com/1.jpg' }).errors.some(e => /at least 3 photos/.test(e)))
   assert.ok(check({ security_deposit: '9000' }).errors.some(e => /caps the security deposit/.test(e)))
@@ -174,6 +173,39 @@ test('a buyer is called a buyer on a lead card', () => {
   assert.ok(!inbox.includes("|| 'Renter'"))
   assert.ok(!inbox.includes('Rental application (shared by the renter)'))
   const detail = read('src/pages/ListingDetail.jsx')
-  assert.match(detail, /Only buyer accounts can request tours/)
-  assert.match(detail, /Only buyer accounts can ask questions/)
+  // Cuna has no "buyer account" to send a poster to, so the page does not name one.
+  assert.ok(!/buyer accounts/i.test(detail))
+  assert.match(detail, /listing_type === 'sale' \? 'This account is for posting listings, so it cannot request tours' : 'Only renter accounts can request tours'/)
+  assert.match(detail, /listing_type === 'sale' \? 'This account is for posting listings, so it cannot ask questions'/)
+  const bar = read('src/components/listing/detail/StickyActionBar.jsx')
+  assert.match(bar, /listing\.listing_type === 'sale' \? 'Buyers' : 'Renters'/)
+  const post = read('src/pages/PostListing.jsx')
+  assert.ok(!/>Nice work\. Renters can find/.test(post), 'a sale is found by buyers')
+})
+
+// Found in review.
+test('the price is read like a fee: "$3,200" is 3200, and an unreadable one gets one plain reason', () => {
+  assert.deepEqual(check({ price: '$3,400' }).errors, [])
+  assert.equal(check({ price: '3,400.00' }).form.price, '3400')
+  assert.deepEqual(check({ price: 'call for price' }).errors, ['price: "call for price" is not a number we can read. Write the price in dollars, like 3400.'])
+  assert.deepEqual(check({ price: '3400/mo' }).errors.filter(e => /price/i.test(e)).length, 1)
+  assert.ok(check({ price: '' }).errors.includes('price is required'))
+})
+
+test('cents are refused, never rounded or sent to the database as a decimal', () => {
+  assert.deepEqual(readMoney('20.50'), { value: '20.50', problem: 'cents' })
+  assert.deepEqual(readMoney('$3,400.00'), { value: '3400', problem: null })
+  assert.deepEqual(readMoney('20.0'), { value: '20', problem: null })
+  assert.match(check({ application_fee: '20.50' }).errors.join('\n'), /application_fee: "20.50" has cents\. Write whole dollars, like 20\./)
+  assert.match(check({ price: '3400.75' }).errors.join('\n'), /price: "3400.75" has cents/)
+  const row = rowToInsert(check({ security_deposit: '$3,400.00', application_fee: '20.00' }), 'p1', null, null)
+  assert.equal(row.security_deposit, 3400)
+  assert.equal(row.application_fee, 20)
+  assert.ok(Number.isInteger(row.price))
+})
+
+test('the Row number is the line of the file, blank lines and multi-line cells included', () => {
+  const head = 'address,city,price'
+  const { records } = parseCsv(head + '\n1 A St,Queens,1\n\n2 B St,Queens,2\r\n"3 C St\nrear",Queens,3\n4 D St,Queens,4\n')
+  assert.deepEqual(records.map(r => [r.address.split('\n')[0], r._line]), [['1 A St', 2], ['2 B St', 4], ['3 C St', 5], ['4 D St', 7]])
 })

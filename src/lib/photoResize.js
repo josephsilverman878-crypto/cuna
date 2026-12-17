@@ -78,11 +78,13 @@ function drawInBrowser(source, width, height, quality) {
 
 // file -> a smaller JPEG File, or the same file when it cannot or need not
 // be made smaller. Never throws.
-export async function resizePhoto(file, { max = MAX_SIDE, quality = JPEG_QUALITY, open = openInBrowser, draw = drawInBrowser } = {}) {
+// onUnopened(file) is told when the browser could not open the picture at all
+// (some HEIC, a damaged file): it is still added, and the page says so.
+export async function resizePhoto(file, { max = MAX_SIDE, quality = JPEG_QUALITY, open = openInBrowser, draw = drawInBrowser, onUnopened } = {}) {
   let opened = null
   try {
-    opened = await open(file)
-    if (!opened?.width || !opened?.height) return file
+    try { opened = await open(file) } catch { opened = null }
+    if (!opened?.width || !opened?.height) { onUnopened?.(file); return file }
     const size = fitWithin(opened.width, opened.height, max)
     const blob = await draw(opened.source, size.width, size.height, quality)
     if (!blob || blob.type !== 'image/jpeg') return file
@@ -105,6 +107,35 @@ export async function resizePhotos(files, { onProgress, ...options } = {}) {
     out.push(await resizePhoto(list[i], options))
   }
   return out
+}
+
+// What a poster picked or dropped, cut down to what can be added:
+//   files      the pictures to add, at most `room` of them
+//   notImages  how many were not pictures at all (a PDF dropped on the box)
+//   extra      how many pictures did not fit
+// A file with no type is kept when its name says it is a picture (some phones
+// hand over HEIC that way).
+const IMAGE_NAME = /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp|tiff?)$/i
+export function pickImages(files, room) {
+  const all = Array.from(files || [])
+  const images = all.filter(f => (f?.type ? String(f.type).toLowerCase().startsWith('image/') : IMAGE_NAME.test(String(f?.name || ''))))
+  const keep = images.slice(0, Math.max(0, room))
+  return { files: keep, notImages: all.length - images.length, extra: images.length - keep.length }
+}
+
+// The plain sentences to show after adding: nothing is dropped without a word.
+//   what: 'photos' or 'floor plans'; max: how many a listing holds
+export function addNotes({ notImages = 0, extra = 0, added = 0, unopened = [], what = 'photos', max }) {
+  const notes = []
+  if (notImages > 0) notes.push(notImages === 1 ? 'One file was not a picture, so it was not added.' : `${notImages} files were not pictures, so they were not added.`)
+  if (extra > 0) notes.push(added > 0
+    ? `Only the first ${added} ${added === 1 ? 'was' : 'were'} added. A listing holds up to ${max} ${what}.`
+    : `You can add up to ${max} ${what}.`)
+  if (unopened.length > 0) {
+    const names = unopened.slice(0, 2).map(f => f?.name || 'a file').join(' and ')
+    notes.push(`We could not open ${names}${unopened.length > 2 ? ` and ${unopened.length - 2} more` : ''}. ${unopened.length === 1 ? 'It was added as it is. If it looks broken, remove it' : 'They were added as they are. If they look broken, remove them'} and use a JPG or PNG.`)
+  }
+  return notes
 }
 
 // The order photos are saved in when a listing already has some: the saved

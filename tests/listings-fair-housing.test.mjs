@@ -84,9 +84,48 @@ test('the forms refuse a blocked preference and let a flag through', () => {
   assert.deepEqual(msgs('Student housing nearby.'), [])
 })
 
-test('the assistant scan inherits the new rules and still passes plain home facts', () => {
-  assert.equal(scanAssistantOutput('This one is ideal for students.').ok, false)
-  assert.equal(scanAssistantOutput('The owner prefers a mature couple.').ok, false)
-  assert.equal(scanAssistantOutput('I found 3 homes in Astoria under $3,000. Two are a couple of blocks from the N train.').ok, true)
-  assert.equal(scanAssistantOutput('Are you looking for a one-bedroom or a studio?').ok, true)
+// Found in review: "a professional", "a couple" and "a senior" were read as a
+// person whatever came next, so ordinary sentences could not be posted.
+test('a group word followed by a thing is not a tenant preference', () => {
+  const fine = [
+    'Looking for a couple more reasons to love it? There is a roof deck.',
+    'Looking for a professional photographer? Photos by request.',
+    "If you are looking for a professional chef's kitchen, this is it.",
+    'Looking for a professional kitchen? Viking range and a pot filler.',
+    'Looking for a professional office space?',
+    'Looking for an adult lifestyle building?',
+    'Seeking a senior lender? Financing allowed up to 80 percent.',
+    'Great for a couple more guests: the sofa pulls out.',
+    'Ideal for a student budget.',
+    'Kitchen designed for a professional cook.',
+    'Perfect for couples massage? The spa is on the second floor.',
+  ]
+  for (const text of fine) {
+    const s = scanDescription(text)
+    assert.deepEqual([s.blocked, s.flagged], [[], []], text)
+  }
+  // The real thing is still caught, at the end of a thought or before "who", "to", "only".
+  for (const text of ['Looking for a professional couple.', 'Seeking quiet adults to rent the top floor', 'Looking for students who study nearby', 'We prefer a retiree', 'Employed applicants preferred.']) {
+    assert.ok(blocked(text).length > 0, text)
+  }
+  assert.deepEqual(flagged('Ideal for students attending NYU'), ['ideal for students'])
+})
+
+// The patterns are for listing descriptions. The chat's scan and an agent's
+// bio keep the list they had before, so ordinary answers are not redone.
+test('the assistant scan does not use the listing-description patterns', () => {
+  for (const text of [
+    'Looking for a couple more options? I can widen the search.',
+    'I found two homes. Are you looking for a couple more?',
+    'If you are looking for a single person studio, here are three.',
+    'These are great for a couple, with two closets.',
+    'Are you looking for a one-bedroom or a studio?',
+    'I found 3 homes in Astoria under $3,000. Two are a couple of blocks from the N train.',
+  ]) assert.equal(scanAssistantOutput(text).ok, true, text)
+  // What the assistant scan caught before this change, it still catches.
+  assert.equal(scanAssistantOutput('This one is perfect for students.').ok, false)
+  assert.equal(scanAssistantOutput('Adults only, no vouchers.').ok, false)
+  assert.equal(scanAssistantOutput('It is a safe area, popular with students.').ok, false)
+  // An agent bio (Profile) is scanned the same way.
+  assert.deepEqual(scanDescription("If you're looking for a professional who knows Brooklyn, call me.", { preferences: false }).blocked, [])
 })

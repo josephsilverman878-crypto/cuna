@@ -6,7 +6,7 @@ import { MIN_PHOTOS } from '../../lib/listingQuality'
 import LocationCheck from '../LocationCheck'
 import DraftDescription from '../DraftDescription'
 import FairHousingNotice from '../FairHousingNotice'
-import { AMENITIES, boroughOptions, totalDueAtSigning } from './formHelpers'
+import { AMENITIES, boroughLabel, boroughOptions, totalDueAtSigning } from './formHelpers'
 import { ChoiceList, DropZone, FhHit, FormCard, Notice, Thumbs } from './FormBits'
 
 // The cards of the listing form, shared by Post listing and Edit listing so
@@ -33,7 +33,7 @@ export function LocationCard({ form, update, filled, errors = {}, geo, setGeo })
           hint="Cuna is New York City only, so the state is always NY."
           onChange={e => update('city', e.target.value)} inputClassName={ring(filled, 'city')} error={errors.city}>
           <option value="">Choose one</option>
-          {boroughOptions(form.city).map(b => <option key={b} value={b}>{b}</option>)}
+          {boroughOptions(form.city).map(b => <option key={b} value={b}>{boroughLabel(b)}</option>)}
         </Field>
         <Field label="Zip code" optional placeholder="11215" inputMode="numeric" value={form.zip_code}
           onChange={e => update('zip_code', e.target.value)} inputClassName={ring(filled, 'zip_code')} />

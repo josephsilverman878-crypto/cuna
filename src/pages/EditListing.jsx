@@ -24,8 +24,8 @@ import {
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
 } from '../components/post/ListingSections'
 import { amenityFlags, amenityNames, cleanOtherFees, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
-import { moveToFront, orderPhotos, resizePhotos } from '../lib/photoResize'
-import { isPublicStatus } from '../lib/listingStatus'
+import { addNotes, moveToFront, orderPhotos, pickImages, resizePhotos } from '../lib/photoResize'
+import { needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import '../styles/pages/post.css'
 
 export default function EditListing() {
@@ -201,16 +201,17 @@ export default function EditListing() {
   // Each file is made smaller first (src/lib/photoResize.js); one the browser
   // cannot open is added as it is.
   async function shrink(files, label) {
-    const small = await resizePhotos(files, { onProgress: (i, n) => setPreparing(`Getting ${label} ${i + 1} of ${n} ready...`) })
+    const unopened = []
+    const small = await resizePhotos(files, { onProgress: (i, n) => setPreparing(`Getting ${label} ${i + 1} of ${n} ready...`), onUnopened: f => unopened.push(f) })
     setPreparing('')
-    return small.map(file => ({ file, preview: URL.createObjectURL(file) }))
+    return { items: small.map(file => ({ file, preview: URL.createObjectURL(file) })), unopened }
   }
 
+  // Nothing picked is dropped without a word (src/lib/photoResize.js, addNotes).
   async function addFiles(files) {
-    const remaining = MAX_PHOTOS - existingPhotos.length - photos.length
-    if (remaining <= 0) { toast.error(`You can add up to ${MAX_PHOTOS} photos.`); return }
-    const toAdd = Array.from(files).slice(0, remaining)
-    const newPhotos = await shrink(toAdd, 'photo')
+    const picked = pickImages(files, MAX_PHOTOS - existingPhotos.length - photos.length)
+    const { items: newPhotos, unopened } = await shrink(picked.files, 'photo')
+    addNotes({ ...picked, added: newPhotos.length, unopened, what: 'photos', max: MAX_PHOTOS }).forEach(n => toast.error(n))
     setPhotos(prev => [...prev, ...newPhotos].slice(0, Math.max(0, MAX_PHOTOS - existingPhotos.length)))
   }
 
@@ -229,10 +230,9 @@ export default function EditListing() {
   // Floor plans: up to 4 in total, kept under a floorplans/ folder so they
   // never mix with the photo carousel.
   async function addFloorPlans(files) {
-    const remaining = MAX_FLOOR_PLANS - existingFloorPlans.length - floorPlans.length
-    if (remaining <= 0) { toast.error(`You can add up to ${MAX_FLOOR_PLANS} floor plans.`); return }
-    const toAdd = Array.from(files).slice(0, remaining)
-    const added = await shrink(toAdd, 'floor plan')
+    const picked = pickImages(files, MAX_FLOOR_PLANS - existingFloorPlans.length - floorPlans.length)
+    const { items: added, unopened } = await shrink(picked.files, 'floor plan')
+    addNotes({ ...picked, added: added.length, unopened, what: 'floor plans', max: MAX_FLOOR_PLANS }).forEach(n => toast.error(n))
     setFloorPlans(prev => [...prev, ...added].slice(0, Math.max(0, MAX_FLOOR_PLANS - existingFloorPlans.length)))
   }
   function removeFloorPlan(i) {
@@ -331,7 +331,8 @@ export default function EditListing() {
       // A listing held off market for having no photos goes Active in the
       // same write that gives it photos (that is the moment renters with a
       // matching saved search are told). Any other status is left alone.
-      const goLive = held && allPhotos.length > 0
+      // A status the poster chose on this page since it loaded (Rented, De-listed) is theirs and stays.
+      const goLive = held && status === 'off_market' && allPhotos.length > 0
       const save = (extra) => supabase.from('listings').update({
         ...extra,
         months_free: monthsFree,
@@ -438,8 +439,8 @@ export default function EditListing() {
   async function changeStatus(newStatus) {
     if (!newStatus || newStatus === status) return
     // Never live with no photos. Photos count once they are saved.
-    if (isPublicStatus(newStatus) && loaded.current.photoCount === 0) {
-      toast.error('Add at least 3 photos and press Save changes first. A listing with no photos cannot be shown to renters.')
+    if (needsPhotosFirst({ photos: new Array(loaded.current.photoCount) }, newStatus)) {
+      toast.error(`${NEEDS_PHOTOS_MESSAGE} Add at least 3 and press Save changes.`)
       jumpToSection('photos')
       return
     }
@@ -555,7 +556,7 @@ export default function EditListing() {
           children: (
             <>
               {todo && !submitting && <Button variant="text" onClick={() => jumpToSection(todo.id)}>Go to {todo.label}</Button>}
-              <Button onClick={handleSubmit} disabled={!fhAck} loading={submitting}>{submitting ? 'Saving...' : 'Save changes'}</Button>
+              <Button onClick={handleSubmit} disabled={!fhAck || Boolean(preparing)} loading={submitting}>{submitting ? 'Saving...' : 'Save changes'}</Button>
             </>
           ),
         }}
@@ -564,7 +565,7 @@ export default function EditListing() {
           Status and open houses save as soon as you change them. Everything else saves when you press Save changes.
         </p>
 
-        {held && (
+        {held && status === 'off_market' && (
           <Notice tone="warning" role="status" title="Off market: this listing has no photos">
             Renters cannot find it yet. Add at least 3 photos and press Save changes, and it goes live.
             <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={() => jumpToSection('photos')}>Go to photos</Button></div>

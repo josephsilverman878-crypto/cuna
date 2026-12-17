@@ -194,6 +194,11 @@ const GROUP = '(?:' + [
   `(?:a|an|one)\\s+(?:${ADJ}\\s+)*${SING}`,
   `(?:(?:a|an|one)\\s+)?(?:${ADJ}\\s+)*${DEMO}\\s+(?:${ADJ}\\s+)*(?:${PERSON}|${SING})`,
 ].join('|') + ')' + NOT_A_THING
+// After "looking for ..." or "ideal for ...", the group must END the thought:
+// "looking for a professional couple." is a preference, while "looking for a
+// couple more options", "a professional kitchen" and "a senior lender" are not
+// about a tenant at all.
+const ENDS = '(?=\\s*(?:[.,;:!?)]|$|(?:to|for|or|and|only|who|that|with|looking|seeking|attending|studying|working|in|at)\\b))'
 
 const PREFERENCE_EXPLAIN = 'A listing cannot say what kind of person you want as a tenant. Age, ' +
   'family, marital status and lawful occupation are all protected in New York City. Describe ' +
@@ -206,17 +211,21 @@ const PATTERN_RULES = [
   },
   {
     severity: 'block', label: 'Tenant preference', explain: PREFERENCE_EXPLAIN,
-    regex: new RegExp(`\\b(?:prefer|prefers|preferring|preference\\s+for|preference\\s+given\\s+to|looking\\s+for|seeking|seeks)\\s+${GROUP}`, 'i'),
+    regex: new RegExp(`\\b(?:prefer|prefers|preferring|preference\\s+for|preference\\s+given\\s+to|looking\\s+for|seeking|seeks)\\s+${GROUP}${ENDS}`, 'i'),
   },
   {
     severity: 'flag', label: 'Who the home suits',
     explain: 'Saying who a home is ideal for can read as a preference for that kind of tenant. ' +
       'Say what the home has, and let people decide if it suits them.',
-    regex: new RegExp(`\\b(?:ideal|perfect|great|best|good|suited|suitable|designed|meant|made)\\s+for\\s+${GROUP}`, 'i'),
+    regex: new RegExp(`\\b(?:ideal|perfect|great|best|good|suited|suitable|designed|meant|made)\\s+for\\s+${GROUP}${ENDS}`, 'i'),
   },
 ]
 
-export function scanDescription(text) {
+// preferences: false leaves out the tenant-preference patterns above. They are
+// for what a poster writes about a home. Cuna's own answers in the chat and an
+// agent's bio are not listing descriptions ("Looking for a couple more
+// options?" is an ordinary sentence there), so those keep the fixed lists only.
+export function scanDescription(text, { preferences = true } = {}) {
   const result = { blocked: [], flagged: [] }
   if (!text) return result
 
@@ -236,7 +245,7 @@ export function scanDescription(text) {
     }
   }
 
-  for (const rule of PATTERN_RULES) {
+  for (const rule of preferences ? PATTERN_RULES : []) {
     const m = rule.regex.exec(text)
     if (!m) continue
     const phrase = m[0].replace(/\s+/g, ' ').toLowerCase()
@@ -287,7 +296,7 @@ const STEERING_RULES = STEERING_PHRASES.map(phrase => ({ phrase, regex: phraseTo
 export function scanAssistantOutput(text) {
   const hits = []
   if (!text) return { ok: true, hits }
-  const base = scanDescription(text)
+  const base = scanDescription(text, { preferences: false })
   for (const h of [...base.blocked, ...base.flagged]) hits.push({ label: h.label, phrase: h.phrase })
   const seen = new Set(hits.map(h => h.phrase))
   for (const rule of STEERING_RULES) {

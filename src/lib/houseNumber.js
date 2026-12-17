@@ -33,7 +33,12 @@ export function typedHouseNumber(address) {
   // "12 A Street" is number 12 on A Street, not building 12A.
   const spacedLetter = /^\s*\d+\s+[A-Za-z]\s/.test(text)
   const m = (spacedLetter ? /^\s*(\d+)(?=\s)/ : NUMBER).exec(text)
-  return m ? m[0].trim().replace(/\s*-\s*/, '-').replace(/\s+/g, ' ') : ''
+  if (m) return m[0].trim().replace(/\s*-\s*/, '-').replace(/\s+/g, ' ')
+  // A shape the pattern does not know ("9999-B 9th Street", "123B-125 Main"):
+  // the digits it starts with are still the building number, so the check is
+  // not skipped. "5th Avenue" and "1st Ave" start with a street name, not a number.
+  const loose = /^\s*(\d+)(?=[^A-Za-z0-9]|[A-Za-z]\s*-)/.exec(text)
+  return loose ? loose[1] : ''
 }
 
 const digits = (n) => String(parseInt(n, 10))
@@ -48,6 +53,11 @@ function suffixOk(a, b) {
 // Does the number the lookup found (`matched`) stand for the building number
 // that was typed (`typed`)? `queens` says the match is in Queens, where a
 // hyphenated number is one number and never a span.
+//
+// A span that was TYPED ("123-125") never matches a plain number here: the
+// lookup reads "123-125 West 4th Street" as 125 West 123rd Street, and 125 is
+// inside the span. The caller looks the span's first number up instead
+// (spanStartAddress below) and compares plain numbers.
 export function houseNumbersMatch(typed, matched, { queens = false } = {}) {
   const a = parseHouseNumber(typed)
   const b = parseHouseNumber(matched)
@@ -56,23 +66,47 @@ export function houseNumbersMatch(typed, matched, { queens = false } = {}) {
   // The same number, with or without the hyphen: "30-15" and "3015".
   if (joined(a) === joined(b)) return true
   if (queens) return false
-  // A span on one side and a plain number on the other: inside the span.
-  const span = a.second !== null ? a : b.second !== null ? b : null
-  const plain = span === a ? b : a
-  if (!span || plain.second !== null) return false
-  const low = parseInt(span.first, 10), high = parseInt(span.second, 10), n = parseInt(plain.first, 10)
+  // The lookup knows the building as a span and a number inside it was typed.
+  if (a.second !== null || b.second === null) return false
+  const low = parseInt(b.first, 10), high = parseInt(b.second, 10), n = parseInt(a.first, 10)
   return low < high && n >= low && n <= high
+}
+
+// The borough a typed city stands for, in the lookup's own spelling, or ''
+// when it does not name one ("New York" on an older listing, or nothing).
+const BOROUGH_NAMES = { manhattan: 'Manhattan', brooklyn: 'Brooklyn', queens: 'Queens', bronx: 'Bronx', 'the bronx': 'Bronx', 'staten island': 'Staten Island' }
+export function boroughOf(city) {
+  return BOROUGH_NAMES[String(city ?? '').trim().toLowerCase()] || ''
+}
+const sameBorough = (f, borough) => String(f?.properties?.borough || '').trim().toLowerCase() === borough.toLowerCase()
+
+// "123-125 Court St" -> "123 Court St": the address to look up when a span of
+// numbers was typed. '' when the number is not a span: a plain number, a
+// number that would run backwards ("30-15"), or anything in Queens, where the
+// hyphen is part of one number.
+export function spanStartAddress(address, { borough = '' } = {}) {
+  if (borough === 'Queens') return ''
+  const text = String(address ?? '')
+  const m = /^\s*(\d+)\s*-\s*(\d+)[A-Za-z]?(?=\s|,|$)/.exec(text)
+  if (!m || parseInt(m[1], 10) >= parseInt(m[2], 10)) return ''
+  return (m[1] + text.slice(m[0].length)).trim()
 }
 
 // The first lookup result that is the typed building. features are GeoSearch
 // features; one counts only when it has a house number and a point.
-//   { feature }             the building that was typed
-//   { feature: null, near } no such building; near is the closest guess, for the message
-export function pickBuilding(features, address) {
+// `borough` is the borough the poster chose (boroughOf), or '' for no choice.
+//   { feature }                  the building that was typed
+//   { feature: null, near }      no such building; near is the closest guess, for the message
+//   { feature: null, elsewhere } that number exists, but only in another borough
+export function pickBuilding(features, address, { borough = '' } = {}) {
   const list = (Array.isArray(features) ? features : []).filter(f => f?.properties?.housenumber && f?.geometry?.coordinates)
   const typed = typedHouseNumber(address)
   // No number typed ("One Penn Plaza"): nothing to compare, take the best match as before.
-  if (!typed) return { feature: list[0] || null, near: null, typed }
-  const feature = list.find(f => houseNumbersMatch(typed, f.properties.housenumber, { queens: /queens/i.test(f.properties.borough || '') }))
-  return { feature: feature || null, near: feature ? null : (list[0] || null), typed }
+  if (!typed) return { feature: list[0] || null, near: null, elsewhere: null, typed }
+  // Queens rules apply when the match is in Queens OR Queens is what was chosen,
+  // so "15-30 Main St, Queens" is never read as "15 to 30" on a Brooklyn guess.
+  const matches = list.filter(f => houseNumbersMatch(typed, f.properties.housenumber, { queens: borough === 'Queens' || sameBorough(f, 'Queens') }))
+  const feature = (borough ? matches.find(f => sameBorough(f, borough)) : matches[0]) || null
+  const elsewhere = !feature && matches.length ? matches[0] : null
+  return { feature, near: feature || elsewhere ? null : (list[0] || null), elsewhere, typed }
 }

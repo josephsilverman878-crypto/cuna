@@ -163,7 +163,7 @@ export default function ListingDetail() {
   // means two fast taps cannot race into a UNIQUE(renter_id, listing_id) error.
   async function handleToggleSave() {
     if (!user) { requireLogin(); return }
-    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'Only buyer accounts can save listings' : 'Only renter accounts can save listings'); return }
+    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot save homes' : 'Only renter accounts can save listings'); return }
     if (saving) return
     const next = !saved
     setSaving(true)
@@ -199,7 +199,7 @@ export default function ListingDetail() {
 
   function handleRequestTour() {
     if (!user) { requireLogin(); return }
-    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'Only buyer accounts can request tours' : 'Only renter accounts can request tours'); return }
+    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot request tours' : 'Only renter accounts can request tours'); return }
     if (!canRequestTour) { toast.error('The agent for this listing cannot be reached right now'); return }
     setShowTour(true)
   }
@@ -207,7 +207,7 @@ export default function ListingDetail() {
   // Same gates as a tour: signed in, renter, reachable agent. Any status.
   function handleAskQuestion() {
     if (!user) { requireLogin(); return }
-    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'Only buyer accounts can ask questions' : 'Only renter accounts can ask questions'); return }
+    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot ask questions' : 'Only renter accounts can ask questions'); return }
     if (!canRequestTour) { toast.error('The agent for this listing cannot be reached right now'); return }
     setShowQuestion(true)
   }
