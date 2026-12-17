@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { PanelLeft, PenSquare } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { PanelLeft, PenSquare, User } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
+import { DEST, headerButton } from '../../lib/nav'
 import { useChat } from '../../context/ChatContext'
 import ChatSidebar from './ChatSidebar'
 import ChatView from './ChatView'
@@ -17,9 +20,15 @@ import NotificationBell from '../NotificationBell'
 //   a phone               a sheet (ui/Sheet: focus stays inside it, Escape
 //                         closes it), opened from the bar above the chat
 export default function ChatShell({ starters, greeting, sub, footer }) {
-  const { chats, chatId, newChat, showInline, hideInline } = useChat()
+  const { chats, chatId, messages, newChat, showInline, hideInline } = useChat()
   const [listOpen, setListOpen] = useState(false)
   const shell = useShell()
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // The same round button a page header has on a phone: Profile for a
+  // renter, the alerts bell for a poster (headerButton in src/lib/nav.js).
+  const corner = headerButton({ role: profile?.role, tabs: shell.tabs, pathname })
   const ownList = !shell.side
   const column = ownList && shell.desktop
   // While a full chat screen is showing, the floating button stays away.
@@ -41,9 +50,10 @@ export default function ChatShell({ starters, greeting, sub, footer }) {
           <div className="ck-bar">
             <IconButton label="Your chats" icon={PanelLeft} aria-haspopup="dialog" onClick={() => setListOpen(true)} />
             <span className="ck-bar-title ck-clip">{title}</span>
-            <IconButton label="New chat" icon={PenSquare} onClick={newChat} />
-            {/* A phone has no Alerts tab: the bell and its unread count sit here. */}
-            {shell.tabs && <NotificationBell />}
+            {/* Nothing to replace in an empty chat: one icon fewer to guess at. */}
+            {messages.length > 0 && <IconButton label="New chat" icon={PenSquare} onClick={newChat} />}
+            {corner === 'bell' && <NotificationBell />}
+            {corner === 'profile' && <IconButton className="hd-profile" label={DEST.profile.label} icon={User} onClick={() => navigate(DEST.profile.path)} />}
           </div>
         )}
         <ChatView variant="page" starters={starters} greeting={greeting} sub={sub} />

@@ -1,8 +1,10 @@
-import { useState } from 'react'
-import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Navigate, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { Building2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { useChat } from '../context/ChatContext'
 import { safeNextPath } from '../lib/safeNext'
+import { browserStorage, doorFor, hasAccount, rememberReturn } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
 import OAuthButtons from '../components/OAuthButtons'
 import CheckEmail from '../components/CheckEmail'
@@ -15,8 +17,16 @@ export default function Register() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { signUp } = useAuth()
+  const chat = useChat()
   // Same contract as Login: return the new account to where they started.
   const next = safeNextPath(searchParams.get('next'))
+  const loginHref = next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`
+  // Someone who has signed in on this browser before and tapped something
+  // that needs an account wants the sign-in page. Read once, so the flag
+  // being set by this very sign-up does not move the page.
+  const [door] = useState(() => doorFor({
+    hasNext: next !== '/', known: hasAccount(browserStorage()), wantsNew: searchParams.get('new') === '1',
+  }))
   const [loading, setLoading] = useState(false)
   const [accepted, setAccepted] = useState(false)
   // Set when the account needs its email confirmed before it can sign in.
@@ -24,6 +34,10 @@ export default function Register() {
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [errors, setErrors] = useState({})
   const [problem, setProblem] = useState('')
+
+  // A new person is coming back to a page: the welcome tour waits for the
+  // next visit instead of covering it (OnboardingHost reads this once).
+  useEffect(() => { if (door === 'register' && next !== '/') rememberReturn(browserStorage(), next) }, [door, next])
 
   function update(field, value) {
     setForm(f => ({ ...f, [field]: value }))
@@ -40,8 +54,10 @@ export default function Register() {
     setLoading(true)
     try {
       const data = await signUp({ ...form, role: 'renter', accepted_terms_at: new Date().toISOString(), next })
-      if (!data?.session) { setConfirmEmail(form.email); return }
-      toast.success('Welcome to Cuna!')
+      // A confirmation link opens a new tab: keep the chat for this address
+      // so it is there after the link (src/lib/chatCarry.js).
+      if (!data?.session) { chat?.keepForSignUp?.(form.email); setConfirmEmail(form.email); return }
+      toast.success("You're in.")
       navigate(next)
     } catch (err) {
       setProblem(friendlyAuthError(err, 'We could not create your account. Please try again.'))
@@ -50,20 +66,22 @@ export default function Register() {
     }
   }
 
-  if (confirmEmail) return <CheckEmail email={confirmEmail} onWrongAddress={() => setConfirmEmail('')} />
+  if (door === 'login') return <Navigate to={loginHref} replace />
+  if (confirmEmail) return <CheckEmail email={confirmEmail} next={next} onWrongAddress={() => setConfirmEmail('')} />
 
   return (
     <AuthLayout
       wide
-      title="Find your next home"
-      promise="Create your account and meet Cuna, your AI home-finder."
+      title="Create your account"
+      promise="Free for renters and buyers. Takes a minute."
       footer={(
         <>
-          <span>Already have an account? <Link to="/login" className="au-link">Sign in</Link></span>
+          <span>Already have an account? <Link to={loginHref} className="au-link">Sign in</Link></span>
           <DoorLink to="/register/pro" icon={Building2} title="Listing a property?" text="Create an agent or landlord account" />
         </>
       )}
     >
+      <OAuthButtons next={next} first />
       <form onSubmit={handleSubmit} className="au-form" noValidate>
         <FormAlert>{problem}</FormAlert>
         <Field
@@ -87,7 +105,6 @@ export default function Register() {
         />
         <Button type="submit" block loading={loading}>{loading ? 'Creating your account' : 'Create account'}</Button>
       </form>
-      <OAuthButtons next={next} />
     </AuthLayout>
   )
 }

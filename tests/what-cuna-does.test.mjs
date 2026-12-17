@@ -9,7 +9,7 @@ import {
   isAudience, showsPrompt, showsLink, promptLabel, fillsOnly, tryPlan,
 } from '../src/lib/capabilities.js'
 import {
-  PROMPT_GROUPS, FILL_FROM_NOTES, PROMPTS_LABEL, MORE_LINK, groupsFor, defaultGroup, tabForKey, promptLabel as chipLabel, cardLabel,
+  PROMPT_GROUPS, FILL_FROM_NOTES, PROMPTS_LABEL, MORE_LINK, groupsFor, shownGroups, defaultGroup, tabForKey, promptLabel as chipLabel, cardLabel,
 } from '../src/lib/examplePrompts.js'
 import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from '../src/lib/chatNotes.js'
 import { ROUTES, DEST, WHAT_CUNA_DOES_READY, isPublicPath } from '../src/lib/nav.js'
@@ -32,8 +32,8 @@ const closings = Object.values(CLOSING)
 
 // Every word a person can read, from both files.
 const capabilityWords = [
-  PAGE.title, PAGE.description, PAGE.eyebrow, PAGE.heading, PAGE.intro, PAGE.introClassic, PAGE.tryLabel, PAGE.limitsTitle, PAGE.limitsText,
-  PAGE.descriptionPlain, PAGE.eyebrowPlain, PAGE.introPlain,
+  PAGE.title, PAGE.description, PAGE.heading, PAGE.intro, PAGE.introClassic, PAGE.tryLabel, PAGE.limitsTitle, PAGE.limitsText,
+  PAGE.descriptionPlain, PAGE.introPlain,
   ...GROUPS.flatMap(g => [g.title, g.text]),
   ...items.flatMap(i => [i.title, i.text, i.prompt, i.link?.label]),
   ...LIMITS.map(l => l.text),
@@ -79,15 +79,15 @@ test('wording: Cuna is never a broker or an agent, never "the assistant", and th
 test('"your AI home-finder" is how the page describes Cuna, and it does not say AI when AI is switched off', () => {
   for (const chatOn of [true, false]) {
     const c = pageCopy({ aiOn: true, chatOn })
-    for (const w of [c.description, c.eyebrow, c.intro]) assert.match(w, /your AI home-finder/i, w)
+    for (const w of [c.description, c.intro]) assert.match(w, /your AI home-finder/i, w)
   }
   // Only the chat's intro asks the person to tell Cuna something.
   assert.match(pageCopy({ aiOn: true, chatOn: true }).intro, /Tell it what you want/)
   assert.doesNotMatch(pageCopy({ aiOn: true, chatOn: false }).intro, /tell (it|cuna)/i)
-  // The kill switch: no "AI" in the title, the description, the eyebrow or the intro.
+  // The kill switch: no "AI" in the title, the description or the intro.
   for (const chatOn of [true, false]) {
     const c = pageCopy({ aiOn: false, chatOn })
-    for (const w of [c.title, c.description, c.eyebrow, c.intro]) {
+    for (const w of [c.title, c.description, c.intro]) {
       assert.doesNotMatch(w, /\bAI\b/, w)
       assert.doesNotMatch(w, /tell (it|cuna)/i, w)
     }
@@ -97,6 +97,10 @@ test('"your AI home-finder" is how the page describes Cuna, and it does not say 
   assert.match(PAGE_SRC, /pageCopy\(\{ aiOn: AI_ENABLED, chatOn \}\)/)
   assert.match(PAGE_SRC, /usePageMeta\(copy\.title, copy\.description\)/)
   assert.doesNotMatch(PAGE_SRC, /PAGE\.(eyebrow|intro|description)/)
+  // No small label above the headline: the page has none, in the data or on the screen.
+  assert.equal('eyebrow' in PAGE, false); assert.equal('eyebrow' in pageCopy({ aiOn: true, chatOn: true }), false)
+  assert.doesNotMatch(PAGE_SRC, /eyebrow/)
+  assert.doesNotMatch(read('src/styles/what-cuna-does.css'), /eyebrow|text-transform|letter-spacing/)
 })
 
 test('every string passes the fair-housing scan, and the scan is live', () => {
@@ -336,14 +340,21 @@ test('prompts are unique and under 80 characters', () => {
   }
 })
 
-test('five groups for the empty chat, three or four prompts each, an icon for every group', () => {
+test('five groups for the empty chat, three or four prompts each, and no pictures: plain text to press', () => {
   assert.deepEqual(PROMPT_GROUPS.map(g => g.label), ['Find a home', 'Explore neighborhoods', 'Moving to New York', 'Tours and alerts', 'For agents and owners'])
   for (const g of PROMPT_GROUPS) assert.ok(g.prompts.length >= 3 && g.prompts.length <= 4, g.label)
   for (const role of ['poster', 'renter', 'visitor']) {
     for (const g of groupsFor(role)) assert.ok(g.prompts.length >= 3 && g.prompts.length <= 4, `${role}: ${g.label}`)
   }
-  for (const g of PROMPT_GROUPS) assert.match(PROMPTS_SRC, new RegExp(`\\b${g.icon}: [A-Z]`), g.icon)
-  for (const i of items) assert.match(PAGE_SRC, new RegExp(`\\b${i.icon}: [A-Z]`), i.icon)
+  // No icon in a circle beside a prompt or a card, and no sparkle anywhere:
+  // the data names no icon, and each file draws one arrow on its links only.
+  for (const g of PROMPT_GROUPS) assert.equal('icon' in g, false, g.label)
+  for (const i of items) assert.equal('icon' in i, false, i.id)
+  for (const src of [PAGE_SRC, PROMPTS_SRC]) {
+    assert.match(src, /import \{ ArrowRight \} from 'lucide-react'/)
+    assert.doesNotMatch(src, /Sparkles|-icon\b/)
+  }
+  for (const f of ['src/styles/what-cuna-does.css', 'src/styles/example-prompts.css']) assert.doesNotMatch(read(f), /-icon\b|text-transform|letter-spacing/, f)
 })
 
 test('role-aware: a poster starts on the agents group; nobody else is shown it', () => {
@@ -414,7 +425,7 @@ test('"Found a place somewhere else?" is the exact sentence, and shows only whil
   assert.deepEqual(PROMPT_GROUPS.flatMap(g => g.prompts).filter(p => p.outside).map(p => p.label), [LINE])
   assert.match(PROMPTS_SRC, /import \{ OUTSIDE_ON \} from '\.\.\/\.\.\/lib\/outside'/)
   assert.match(PROMPTS_SRC, /const OUTSIDE = \{ outside: OUTSIDE_ON === true \}/)
-  assert.match(PROMPTS_SRC, /groupsFor\(role, OUTSIDE\)/)
+  assert.match(PROMPTS_SRC, /shownGroups\(role, OUTSIDE\)/)
   assert.match(PROMPTS_SRC, /defaultGroup\(role, OUTSIDE\)/)
   // The server offers the tool under the same condition.
   assert.match(TOOLS, /name: 'found_elsewhere'/)
@@ -448,8 +459,8 @@ test('the prompts match what the chat really has', () => {
   }
 })
 
-test('the existing starters in src/lib/chat.js are untouched', () => {
-  for (const s of ["'2 bed under $4,000 near the L'", "'Compare Astoria and Park Slope for renting a one-bedroom'", "'How many photos does a listing need?'", "'I would like to tour this home'"]) {
+test('the starters in src/lib/chat.js: a renter\'s follow the example prompts (rentals first, one sale); a poster\'s and a listing\'s are untouched', () => {
+  for (const s of ["'2 bed with a doorman in Tribeca'", "'Compare the Upper West Side and the Upper East Side for renting a 2 bed'", "'How many photos does a listing need?'", "'I would like to tour this home'"]) {
     assert.ok(CHAT.includes(s), s)
   }
   for (const key of ['home', 'neighborhoods', 'poster', 'listing']) assert.match(CHAT, new RegExp(`\\n  ${key}: \\[`))
@@ -600,7 +611,7 @@ async function load({ auth = { user: null, profile: null }, chat = true, flags =
 test.after(() => { if (bundles) rmSync(bundles.dir, { recursive: true, force: true }) })
 
 const count = (html, re) => (html.match(re) || []).length
-const cards = (html) => count(html, /<li class="card card-outline card-pad-sm wcd-card">/g)
+const cards = (html) => count(html, /<li class="wcd-card">/g)
 const tries = (html) => count(html, /<button type="button" class="wcd-try">/g)
 const RENTER = { user: { id: 'u1' }, profile: { role: 'renter' } }
 const POSTER = { user: { id: 'u2' }, profile: { role: 'poster' } }
@@ -609,7 +620,9 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   const html = (await load()).page(false)
   assert.equal(count(html, /<h1/g), 1)
   assert.match(html, /<h1 class="wcd-h1">What can Cuna do\?<\/h1>/)
-  assert.match(html, /Your AI home-finder/)
+  assert.match(html, /your AI home-finder/)
+  // Plain text: no label above the headline, no picture, no boxed card.
+  assert.doesNotMatch(html, /eyebrow|<svg[^>]*sparkle|wcd-icon|card-outline/)
   assert.match(html, /href="\/login\?next=%2Fwhat-cuna-does"/)
   assert.equal(cards(html), items.length)
   // 9 renter prompts (the poster group's are not a visitor's to press).
@@ -640,7 +653,7 @@ test('rendered for a poster: their group comes first with its links and prompts,
   assert.equal(tries(html), GROUPS[1].items.filter(i => i.prompt).length)
   assert.match(html, /Fill a listing from my notes…/)
   for (const to of ['/post-listing', '/leads', '/demand', '/inbox', '/dashboard?tab=listings']) assert.ok(html.includes(`href="${to}"`), to)
-  for (const to of ['/feed', '/history', '/alerts', '/feed?map=1']) assert.ok(!html.includes(`href="${to}"`), to)
+  for (const to of ['/feed', '/history', '/alerts', '/inbox?tab=updates', '/feed?map=1']) assert.ok(!html.includes(`href="${to}"`), to)
   assert.doesNotMatch(html, /Create a free poster account|How posting works/)
   assert.match(html, /<a class="btn-primary" href="\/post-listing">Post a listing<\/a>/)
 })
@@ -650,7 +663,7 @@ test('rendered with the chat off: no prompt button, no chat card, no link to /as
   assert.equal(tries(html), 0)
   assert.doesNotMatch(html, /href="\/ask"/)
   assert.doesNotMatch(html, /Tell it what you want|Find a home by describing it|Look beyond Cuna|Ask about a listing/)
-  assert.match(html, /Your AI home-finder/)
+  assert.match(html, /your AI home-finder/)
   // Every renter card left still opens something.
   const left = capabilityGroups('visitor', { AI_ENABLED: true, CHAT_ENABLED: false, MESSAGING_ON: true }, { maps: true, posterTools: true })[0].items
   for (const i of left) assert.ok(html.includes(`href="${i.link.to}"`), i.id)
@@ -659,7 +672,7 @@ test('rendered with the chat off: no prompt button, no chat card, no link to /as
 test('rendered with every AI switch off: the page never says AI, and the web and AI notes are gone', async () => {
   const html = (await load({ flags: { ai: false, chat: true, messaging: false, maps: false } })).page(false)
   assert.doesNotMatch(html.replace(/<[^>]+>/g, ' '), /\bAI\b/)
-  assert.match(html, /Your home-finder/)
+  assert.match(html, /your home-finder/)
   assert.equal(tries(html), 0)
   assert.doesNotMatch(html, /can be wrong|found on the web|href="\/inbox"|href="\/feed\?map=1"/)
   assert.match(html, /A like is a private save/)
@@ -685,11 +698,21 @@ test('rendered, signed in with no profile yet: one way forward, and no sign-up p
   assert.doesNotMatch(html, /href="\/feed"/)
 })
 
-test('rendered prompts: a tab row with one tab chosen, the role decides which, and every prompt is a button', async () => {
+test('rendered prompts: a renter and a visitor get four plain rows and no tabs; a poster gets a tab row', async () => {
   const m = await load()
+  // Nothing to learn: the "Find a home" prompts alone, no tab row, one quiet link to the rest.
+  for (const role of ['renter', 'visitor']) {
+    const html = m.prompts({ role })
+    assert.doesNotMatch(html, /role="tab(list|panel)?"|xp-tabs|xp-tab"/, role)
+    assert.match(html, /<ul class="xp-list" aria-label="Things to ask">/)
+    const cards = [...html.matchAll(/<button type="button" class="xp-card">([^<]+)<\/button>/g)].map(c => c[1])
+    assert.deepEqual(cards, groupsFor(role).find(g => g.id === 'find').prompts.map(p => p.text), role)
+    assert.equal(cards.length, 4)
+    assert.match(html, /<a href="\/what-cuna-does">What can Cuna do\? /)
+    assert.deepEqual(shownGroups(role).map(g => g.id), ['find'])
+  }
+  assert.deepEqual(shownGroups('poster').map(g => g.label), ['For agents and owners', 'Find a home', 'Explore neighborhoods', 'Moving to New York'])
   for (const [role, first, labels] of [
-    ['renter', 'Find a home', ['Find a home', 'Explore neighborhoods', 'Moving to New York', 'Tours and alerts']],
-    ['visitor', 'Find a home', ['Find a home', 'Explore neighborhoods', 'Moving to New York', 'Tours and alerts']],
     ['poster', 'For agents and owners', ['For agents and owners', 'Find a home', 'Explore neighborhoods', 'Moving to New York']],
   ]) {
     const html = m.prompts({ role })

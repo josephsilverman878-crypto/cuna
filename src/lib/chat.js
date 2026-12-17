@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { CHAT_ENABLED, AI_LABEL, reportUsage } from './ai'
+import { writeCarry, readCarry, dropCarry, claimCarry } from './chatCarry.js'
 
 // Ask Cuna, browser side. The model is only ever called from the server
 // (/api/chat); the browser holds no key.
@@ -30,19 +31,19 @@ const GENERIC = 'Cuna could not answer just now. Please try again in a moment.'
 
 export const STARTERS = {
   home: [
-    '2 bed under $4,000 near the L',
-    'Which neighborhoods fit a $3,500 budget and a Midtown commute?',
-    "I'm new to New York, where should I look?",
-    'What do one-bedrooms rent for in Astoria?',
-    'Homes for sale under $800,000 in Brooklyn',
-    'Rentals that allow cats and have a dishwasher',
+    '2 bed with a doorman in Tribeca',
+    '3 bed in a full-service building on the Upper West Side',
+    '1 bed with outdoor space in the West Village under $7,000',
+    'What do two-bedrooms rent for in Tribeca?',
+    'Which neighborhoods fit a $7,000 budget and a Midtown commute?',
+    '2 bed condo for sale in Brooklyn Heights',
   ],
   neighborhoods: [
     "I'm new to New York, where should I look?",
-    'Which neighborhoods fit a $3,500 budget and a Midtown commute?',
-    'Compare Astoria and Park Slope for renting a one-bedroom',
-    'Which neighborhoods have the G train?',
-    'I want to buy a co-op for under $700,000. Where should I look?',
+    'Which neighborhoods fit a $7,000 budget and a Midtown commute?',
+    'Compare the Upper West Side and the Upper East Side for renting a 2 bed',
+    'Which neighborhoods have the 1, 2 and 3 trains?',
+    'Which subway lines run through the West Village?',
   ],
   poster: [
     'How many photos does a listing need?',
@@ -155,9 +156,25 @@ export function takeSearch() {
 }
 
 // The signed-out conversation: this browser tab only, never the server.
+//
+// One exception, for signing up: when a visitor with a chat creates an
+// account that needs its email confirmed, a copy stamped with that email
+// address is also kept in this browser's localStorage for up to 24 hours
+// (src/lib/chatCarry.js), because the link in a confirmation email opens a
+// new tab where the tab's own copy is not there. Only that account, once
+// signed in, gets it back.
 const TAB_KEY = 'cuna_chat_tab'
+const CARRIED_KEY = 'cuna_chat_carried'   // this tab's chat was carried, under this id
+const local = () => { try { return window.localStorage } catch { return null } }
+
+// The tab's own copy, and nothing else. A signed-out tab never reads the
+// carried copy. `carriedId` is set when this tab's chat has a carried copy.
 export function loadTabChat() {
-  try { const v = JSON.parse(sessionStorage.getItem(TAB_KEY) || 'null'); return Array.isArray(v?.messages) ? v : null } catch { return null }
+  try {
+    const v = JSON.parse(sessionStorage.getItem(TAB_KEY) || 'null')
+    if (Array.isArray(v?.messages)) return { messages: v.messages, carriedId: sessionStorage.getItem(CARRIED_KEY) || null }
+  } catch { /* no chat */ }
+  return null
 }
 export function saveTabChat(messages) {
   try {
@@ -166,5 +183,22 @@ export function saveTabChat(messages) {
   } catch { /* private mode or full: the chat still works for this page */ }
 }
 export function clearTabChat() {
-  try { sessionStorage.removeItem(TAB_KEY) } catch { /* nothing to clear */ }
+  try { sessionStorage.removeItem(TAB_KEY); sessionStorage.removeItem(CARRIED_KEY) } catch { /* nothing to clear */ }
 }
+// The sign-up form, once a confirmation email is on its way: keep the copy
+// that survives a new tab, for that address only.
+// Returns the chat's carry id, or null when nothing was kept.
+export function carryTabChat(messages, { panel = false, id = '', email = '' } = {}) {
+  const kept = writeCarry(local(), messages, { id, panel, email })
+  if (!kept) return null
+  try { sessionStorage.setItem(CARRIED_KEY, kept.id) } catch { /* private mode */ }
+  return kept.id
+}
+// A signed-in tab with no chat of its own: the copy carried for this
+// account's address, or null.
+export function readCarriedChat(email) { return readCarry(local(), { email }) }
+// "New chat" while signed out, and sign-out: the carried copy goes.
+export function dropCarriedChat() { dropCarry(local()) }
+// Before the chat is added to the account: false means another tab of this
+// browser already saved it.
+export function claimCarriedChat(id) { return claimCarry(local(), id) }

@@ -51,6 +51,11 @@
 .br-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--text-sm-plus); color: var(--color-text-soft); }
 .br-end { text-align: center; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
 .br-save-text { margin-bottom: var(--space-4); }
+/* Quiet text links: "Explore neighborhoods" above the list, "Ask Cuna" under it. */
+.br-explore { font-size: var(--text-sm); line-height: var(--leading-normal); }
+.br-link { display: inline-flex; align-items: center; min-height: var(--control-h); color: var(--color-primary-text); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.br-end .br-link { display: inline; min-height: 0; }
+.br-explore + .empty { padding-top: var(--space-6); }
 
 /* The map pane. On a phone it takes the place of the list (both stay
    mounted; data-view on the page says which one shows). */
@@ -101,7 +106,6 @@
 
 /* The little drawings in the empty screens. */
 .br-art .br-art-fill { fill: currentColor; fill-opacity: 0.18; }
-.br-art .br-art-door { fill: var(--color-surface); }
 
 /* ---------- Saved ---------- */
 .br-saved {
@@ -128,7 +132,7 @@
 .fs-search-box svg { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 .fs-search-box input { padding-left: calc(var(--space-7) + var(--space-1)); }
 .fs-hoods { max-height: 260px; overflow-y: auto; padding: var(--space-1) 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.fs-borough { padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--text-2xs); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-muted); }
+.fs-borough { padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
 .fs-hood { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h); padding: 0 var(--space-3); font-size: var(--text-sm-plus); color: var(--color-text); cursor: pointer; }
 .fs-hood:hover { background: var(--color-bg); }
 .fs-hood.is-on { color: var(--color-primary-text); font-weight: 600; }

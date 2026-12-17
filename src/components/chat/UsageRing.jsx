@@ -4,7 +4,7 @@ import { useChat } from '../../context/ChatContext'
 import { Button } from '../ui'
 import { useSignIn } from './ChatCards'
 
-// The small ring under the Ask Cuna composer: how much of today's AI
+// The small ring under the Ask Cuna composer: how much of today's
 // allowance is used. A percentage only, never a dollar or token figure.
 // Pressing it (or hovering, with a mouse, or reaching it with Tab) opens a
 // short plain note above it; Escape or a press elsewhere closes it.
@@ -79,7 +79,7 @@ export default function UsageRing({ usage }) {
         <span className="ck-ring-tip" id={tipId} role="tooltip">
           <span className="ck-ring-tip-main">{line}</span>
           <span className="ck-ring-tip-sub">It starts fresh at midnight, New York time.</span>
-          {!chat?.signedIn && <Button variant="text" size="sm" className="ck-ring-tip-link" onClick={signIn}>Sign in for more</Button>}
+          {!chat?.signedIn && <Button variant="text" size="sm" className="ck-ring-tip-link" onClick={signIn}>Create a free account</Button>}
         </span>
       )}
     </span>

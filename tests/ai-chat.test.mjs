@@ -194,10 +194,13 @@ test('search_cuna_listings returns only real active rows that match, as cards bu
   assert.deepEqual(r.cards[0].items[0].photos, ['https://img.example/a.jpg'], 'the photos are the row\'s own')
   assert.equal(r.cards[0].items[0].listed_at, '2026-11-11', 'falls back to created_at when the row has no listed_at')
   assert.match(r.text, /2 active listings match/)
-  const lines = await runTool(ctx, 'search_cuna_listings', { subway_lines: ['L train'] })
+  // (a new message: nothing of Cuna's has been shown on this turn)
+  const lines = await runTool({ ...ctx, turn: undefined }, 'search_cuna_listings', { subway_lines: ['L train'] })
   assert.equal(lines.cards.length, 0)
   assert.match(lines.text, /No active listing on Cuna matches/)
-  assert.match(lines.text, /Want an alert when a match is posted on Cuna\?/)
+  // The model is told the app adds the alert card by itself, and not to ask.
+  assert.doesNotMatch(lines.text, /Want an alert/)
+  assert.match(lines.text, /puts a "Get an alert" card under your answer by itself\. Do not ask whether they want one, and do not call propose_action for it\./)
   assert.equal((await runTool(ctx, 'web_search', {})).error, true)
   assert.equal((await runTool(ctx, 'fill_from_notes', {})).error, true, 'poster tools are not open to renters')
 })
@@ -322,7 +325,7 @@ test('web finds: only links from the search results become cards, cited pages ar
     streamOf([
       { type: 'text', text: 'Cuna has no listing that matches right now. ' },
       { type: 'text', text: 'I found one on the web at $3,900 a month.', citations: [{ type: 'web_search_result_location', url: 'https://streeteasy.com/building/a/1', title: 'A', cited_text: '2 bed for $3,900' }] },
-      { type: 'text', text: ' Want an alert when a match is posted on Cuna?' },
+      { type: 'text', text: ' The price is on the other site.' },
     ]),
   ])
   const store = fakeStore()
@@ -332,7 +335,11 @@ test('web finds: only links from the search results become cards, cited pages ar
   assert.equal(web.items[0].source, 'StreetEasy')
   assert.match(client.calls[2].messages.at(-1).content[0].content, /1 link card is shown.*1 was not shown/)
   assert.deepEqual(events.find(e => e.t === 'sources').items, [{ url: 'https://streeteasy.com/building/a/1', title: 'A' }])
-  assert.match(text, /Want an alert when a match is posted on Cuna\?$/)
+  assert.match(text, /The price is on the other site\.$/)
+  // The alert card is the server's own, after the web cards: the model did not ask, and did not make it.
+  const alert = cards.find(c => c.type === 'action')
+  assert.equal(alert.action, 'save_search'); assert.equal(alert.auto, true)
+  assert.ok(cards.indexOf(alert) > cards.indexOf(web))
   assert.equal(text.includes('1 A Street'), false, 'what is written between a search and show_web_listings is never shown')
   assert.equal(web.note, "Cuna found these on other sites and can't confirm they're still available.")
   assert.equal(events.some(e => e.t === 'debug'), false, 'no cost figures outside a preview')
@@ -343,7 +350,7 @@ test('web finds: only links from the search results become cards, cited pages ar
 test('a used-up allowance makes no model call; a refusal and an error are friendly', async () => {
   const none = fakeClient([])
   const lim = await chat(ctxOf(none, { store: fakeStore({ ok: false }), actor: { kind: 'ip', key: 'ip:x' }, role: null }), say('hi'))
-  assert.equal(lim.events[0].t, 'limit'); assert.match(lim.events[0].message, /resets at midnight/); assert.equal(none.calls.length, 0)
+  assert.equal(lim.events[0].t, 'limit'); assert.match(lim.events[0].message, /reset at midnight\. A free account gets a larger daily allowance\.$/); assert.equal(none.calls.length, 0)
   const refused = await chat(ctxOf(fakeClient([streamOf([], { stop: 'refusal' })])), say('hi'))
   assert.equal(refused.text, CHAT_FALLBACK)
   const store = fakeStore()

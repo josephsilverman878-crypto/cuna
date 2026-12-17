@@ -4,8 +4,8 @@ import { tourScreens, tourFinish, stepLabel, TOUR_LABEL, TOUR_BUTTONS } from '..
 import TourArt from './TourArt'
 import '../../styles/onboarding.css'
 
-// The welcome tour: three or four short screens, one set for renters and
-// one for posters (the words are in src/lib/tourContent.js). It is a
+// The welcome tour: one screen for a renter, three or four short ones for a
+// poster (the words are in src/lib/tourContent.js). It is a
 // ui/Sheet, so it is a bottom sheet on a phone and a centered dialog on a
 // desktop, keeps the keyboard inside it and closes on Escape.
 //
@@ -52,14 +52,16 @@ export default function WelcomeTour({ open, role, chat = false, messaging = fals
         <div className="ob-tour-art"><TourArt name={screen.art} /></div>
         <div className="ob-tour-words" aria-live="polite" aria-atomic="true">
           <div className="ob-tour-step" key={index}>
-            <p className="sr-only">{stepLabel(index + 1, screens.length)}</p>
+            {screens.length > 1 && <p className="sr-only">{stepLabel(index + 1, screens.length)}</p>}
             <h3 className="ob-tour-title">{screen.title}</h3>
             <p className="ob-tour-text">{screen.text}</p>
           </div>
         </div>
-        <ol className="ob-dots" aria-hidden="true">
-          {screens.map((s, i) => <li key={s.title} className={'ob-dot' + (i === index ? ' is-on' : '')} />)}
-        </ol>
+        {screens.length > 1 && (
+          <ol className="ob-dots" aria-hidden="true">
+            {screens.map((s, i) => <li key={s.title} className={'ob-dot' + (i === index ? ' is-on' : '')} />)}
+          </ol>
+        )}
       </div>
     </Sheet>
   )

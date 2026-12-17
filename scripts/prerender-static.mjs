@@ -25,8 +25,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { LANDING, BROKERS, landingMeta, brokersMeta, heroCopy, howSteps, whyPoints, honestLine, brokersSub, pickGrid, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
-import { DEMO } from '../src/lib/landingDemo.js'
+import { LANDING, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, countOn, brokersSub, pickGrid, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = resolve(ROOT, 'dist')
@@ -43,11 +42,17 @@ function loadEnv() {
 
 export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+// Inline styles: this HTML shows for a moment before the app's own CSS and
+// React take over, so it is drawn to look like the page that follows (the
+// dark field, the same type, the same order). The colours are the tokens'.
 const WRAP = "font-family:'DM Sans',system-ui,sans-serif;color:#2C2420;background:#F5F0E8;min-height:100vh"
-const H1 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(38px,6.4vw,68px);line-height:1.05;margin:0 0 16px"
-const H2 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:32px;margin:40px 0 12px"
-const P = 'font-size:16px;line-height:1.6;color:#4A3F3A'
+const H1 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(36px,6vw,64px);line-height:1.05;max-width:15em;margin:0 0 20px"
+const H2 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(28px,3.6vw,36px);line-height:1.2;margin:0 0 24px"
+const H3 = 'font-size:18px;margin:16px 0 4px'
+const P = 'font-size:16px;line-height:1.5;color:#4A3F3A;max-width:560px'
 const A = 'color:#8F4726'
+const COL = 'max-width:1120px;margin:0 auto;padding:72px 20px 0'
+const LIST = 'list-style:none;padding:0;margin:0;font-size:18px;line-height:1.5'
 // The solid button: white on the darker terracotta (4.6:1), 12px corners, as in the app.
 const CTA = 'display:inline-block;background:#B0603A;color:#FFFFFF;padding:13px 26px;border-radius:12px;font-weight:600;text-decoration:none'
 
@@ -68,58 +73,75 @@ function topBar() {
 }
 
 function footer() {
-  return `<footer style="max-width:1040px;margin:0 auto;padding:22px 20px 28px;font-size:13px;color:#6F625C;border-top:1px solid #EDE6D6">
+  return `<footer style="max-width:1120px;margin:0 auto;padding:72px 20px 28px;font-size:13px;color:#6F625C">
+      <p style="font-size:16px;color:#4A3F3A;margin:0 0 12px">${esc(FOOTER_QUESTIONS)} <a href="mailto:${CONTACT_EMAIL}" style="${A}">${CONTACT_EMAIL}</a>.</p>
       ${esc(FOOTER_COPYRIGHT)} · ${FOOTER_LINKS.map(([to, label]) => `<a href="${to}" style="color:#6F625C">${esc(label)}</a>`).join(' · ')} · <a href="mailto:${CONTACT_EMAIL}" style="color:#6F625C">${esc(FOOTER_CONTACT)}</a>
     </footer>`
 }
 
 // chatOn: is Ask Cuna switched on for this build? With it off the page has
-// no chat link, no starters and no example chat, and the words that are
-// only true with the chat are swapped (landingContent.js).
-export function landingBody(hoods, messagingOn, chatOn = true) {
+// no chat link and no example searches, and the words that are only true
+// with the chat are swapped (landingContent.js). The same words in the same
+// order as src/pages/Landing.jsx. "On Cuna now" is live data and is drawn
+// by the app only. `photos` is landingPhotos(): nothing is drawn for none.
+export function landingBody(hoods, chatOn = true, photos = landingPhotos()) {
   const hero = heroCopy(chatOn)
+  const onDark = 'color:#FDFBF8'
   return `<div style="${WRAP}">${topBar()}
-    <main style="max-width:760px;margin:0 auto;padding:48px 20px 20px">
-      <div style="text-align:center">
-        <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8F4726;margin:0 0 14px">${esc(hero.eyebrow)}</p>
-        <h1 style="${H1}">${esc(hero.headline)}</h1>
-        <p style="${P};max-width:560px;margin:0 auto 20px">${esc(hero.sub)}</p>
-        ${chatOn
-          ? `<p><a href="/ask" style="${CTA}">Ask Cuna</a></p>
-        <ul style="list-style:none;padding:0;${P}">${LANDING.starters.map(s => `<li>“${esc(s)}”</li>`).join('')}</ul>
-        <p style="${P};color:#6F625C;font-size:14px">${esc(DEMO.summary)}</p>`
-          : `<p><a href="/new-to-ny" style="${CTA}">${esc(hero.primaryCta)}</a></p>`}
+    <main>
+      <div style="position:relative;background:#2C2420;${onDark}">
+        ${photos.hero ? `<img src="${esc(photos.hero.src)}" alt="${esc(photos.hero.alt)}" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover" /><div style="position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(44,36,32,0.55)"></div>` : ''}
+        <div style="position:relative;max-width:${photos.hero ? 1120 : 760}px;margin:0 auto;padding:72px 20px">
+          <h1 style="${H1}">${esc(hero.headline)}</h1>
+          <p style="font-size:18px;line-height:1.5;max-width:560px;margin:0 0 32px;color:#C5BBB7">${esc(hero.sub)}</p>
+          ${chatOn
+            ? `<p style="margin:0"><a href="/ask" style="${CTA}">Ask Cuna</a></p>
+          <ul aria-label="${esc(LANDING.examplesLabel)}" style="list-style:none;padding:0;margin:24px 0 0;font-size:15px;line-height:2;${onDark}">${LANDING.examples.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`
+            : `<p style="margin:0"><a href="/new-to-ny" style="${CTA}">${esc(hero.primaryCta)}</a> <a href="/register" style="display:inline-block;padding:13px 26px;font-weight:600;${onDark}">${esc(hero.secondaryCta)}</a></p>`}
+        </div>
       </div>
-      <h2 style="${H2}">${esc(LANDING.howTitle)}</h2>
-      <ol style="${P}">${howSteps(messagingOn, chatOn).map(s => `<li><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>
-      <h2 style="${H2}">${esc(LANDING.whyTitle)}</h2>
-      ${whyPoints(chatOn).map(w => `<h3 style="font-size:18px;margin:16px 0 4px">${esc(w.title)}</h3><p style="${P};margin:0">${esc(w.text)}</p>`).join('')}
-      <p style="${P};color:#6F625C">${esc(honestLine(chatOn))}</p>
-      <h2 style="${H2}">${esc(LANDING.brokersHeadline)}</h2>
-      <p style="${P}">${esc(LANDING.brokersEyebrow)}. ${esc(LANDING.brokersText)} <a href="/for-brokers" style="${A}">${esc(LANDING.brokersCta)}</a></p>
-      <h2 style="${H2}">${esc(LANDING.hoodsTitle)}</h2>
-      <p style="${P}">${esc(LANDING.hoodsText)}</p>
-      <ul style="${P}">${hoods.map(n => `<li><a href="/neighborhoods/${esc(n.slug)}" style="${A}">${esc(n.name)}</a>, ${esc(n.borough)}</li>`).join('')}<li><a href="/neighborhoods" style="${A}">${esc(LANDING.hoodsAll)}</a></li></ul>
+      ${photos.bands.map(p => `<figure style="margin:72px 0 0"><img src="${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy" style="display:block;width:100%;aspect-ratio:21/9;object-fit:cover" />${p.caption ? `<figcaption style="max-width:1120px;margin:0 auto;padding:12px 20px 0;font-size:13px;color:#6F625C">${esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}
+      <div style="${COL}">
+        <h2 style="${H2}">${esc(LANDING.countTitle)}</h2>
+        <ul style="${LIST};max-width:560px">${countOn(chatOn).map(line => `<li style="margin:0 0 16px">${esc(line)}</li>`).join('')}</ul>
+      </div>
+      <div style="${COL}">
+        <h2 style="${H2}">${esc(LANDING.hoodsTitle)}</h2>
+        <p style="${P};margin:-12px 0 24px">${esc(LANDING.hoodsText)}</p>
+        <ul style="${LIST};columns:2 220px">${hoods.map(n => `<li style="padding:8px 0"><a href="/neighborhoods/${esc(n.slug)}" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;color:#2C2420;text-decoration:none">${esc(n.name)}</a> <small style="font-size:13px;color:#6F625C">${esc(n.borough)}</small></li>`).join('')}<li style="padding:8px 0"><a href="/neighborhoods" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;${A};text-decoration:none">${esc(LANDING.hoodsAll)}</a></li></ul>
+      </div>
+      <div style="${COL}">
+        <h2 style="${H3};margin:0 0 8px">${esc(LANDING.brokersHeadline)}</h2>
+        <p style="${P};margin:0 0 24px">${esc(LANDING.brokersText)}</p>
+        <p style="margin:0"><a href="/for-brokers" style="${A};font-weight:600">${esc(LANDING.brokersCta)}</a></p>
+      </div>
     </main>${footer()}</div>`
 }
 
 export function brokersBody(sections, chatOn = true) {
   const filled = sections.filter(s => s.rows.length > 0)
   return `<div style="${WRAP}">${topBar()}
-    <main style="max-width:760px;margin:0 auto;padding:48px 20px 20px">
-      <p style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#8F4726;margin:0 0 14px">${esc(BROKERS.eyebrow)}</p>
-      <h1 style="${H1}">${esc(BROKERS.headline)}</h1>
-      <p style="${P}">${esc(brokersSub(chatOn))}</p>
-      <p><a href="/register/pro" style="${CTA}">${esc(BROKERS.cta)}</a></p>
-      <h2 style="${H2}">${esc(BROKERS.pointsTitle)}</h2>
-      ${BROKERS.points.map(p => `<h3 style="font-size:18px;margin:16px 0 4px">${esc(p.title)}</h3><p style="${P};margin:0">${esc(p.text)}</p>`).join('')}
-      <h2 style="${H2}">${esc(BROKERS.stepsTitle)}</h2>
-      <ol style="${P}">${BROKERS.steps.map(s => `<li><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>
-      <h2 style="${H2}">${esc(BROKERS.demandTitle)}</h2>
-      <p style="${P};color:#6F625C">${esc(BROKERS.demandNote)}</p>
-      ${filled.length === 0
-        ? `<p style="${P}">${esc(BROKERS.demandEmpty)}</p>`
-        : filled.map(s => `<h3 style="font-size:18px;margin:16px 0 4px">${esc(s.title)}</h3><ul style="${P};margin:0">${s.rows.slice(0, 8).map(r => `<li>${esc(r.label)}${r.sub ? ' (' + esc(r.sub) + ')' : ''}: ${r.count} saved searches</li>`).join('')}</ul>`).join('')}
+    <main>
+      <div style="${COL}">
+        <h1 style="${H1}">${esc(BROKERS.headline)}</h1>
+        <p style="${P};font-size:18px;margin:0 0 32px">${esc(brokersSub(chatOn))}</p>
+        <p style="margin:0"><a href="/register/pro" style="${CTA}">${esc(BROKERS.cta)}</a></p>
+      </div>
+      <div style="${COL}">
+        <h2 style="${H2}">${esc(BROKERS.pointsTitle)}</h2>
+        ${BROKERS.points.map(p => `<h3 style="${H3}">${esc(p.title)}</h3><p style="${P};margin:0">${esc(p.text)}</p>`).join('')}
+      </div>
+      <div style="${COL}">
+        <h2 style="${H2}">${esc(BROKERS.stepsTitle)}</h2>
+        <ol style="${P};padding-left:20px;margin:0">${BROKERS.steps.map(s => `<li style="margin:0 0 12px"><strong>${esc(s.title)}.</strong> ${esc(s.text)}</li>`).join('')}</ol>
+      </div>
+      <div style="${COL}">
+        <h2 style="${H2}">${esc(BROKERS.demandTitle)}</h2>
+        <p style="${P};color:#6F625C;margin:-12px 0 24px">${esc(BROKERS.demandNote)}</p>
+        ${filled.length === 0
+          ? `<p style="${P};margin:0">${esc(BROKERS.demandEmpty)}</p>`
+          : filled.map(s => `<h3 style="${H3}">${esc(s.title)}</h3><ul style="${P};margin:0">${s.rows.slice(0, 8).map(r => `<li>${esc(r.label)}${r.sub ? ' (' + esc(r.sub) + ')' : ''}: ${r.count} saved searches</li>`).join('')}</ul>`).join('')}
+      </div>
     </main>${footer()}</div>`
 }
 
@@ -167,9 +189,8 @@ async function main() {
     } catch (err) { console.warn('[prerender-static] data fetch failed:', err.message) }
   } else console.warn('[prerender-static] no Supabase env: pages written without the neighborhood grid or demand counts')
 
-  const messagingOn = String(process.env.VITE_MESSAGING_ENABLED || '') === 'true'
   try {
-    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(hoods, messagingOn, chatOn), HIDE_FOR_SIGNED_IN))
+    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(hoods, chatOn), HIDE_FOR_SIGNED_IN))
     mkdirSync(resolve(DIST, 'for-brokers'), { recursive: true })
     writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(brokersMeta(chatOn), '/for-brokers'), brokersBody(demandSections(demand), chatOn)))
     const sitemap = resolve(DIST, 'sitemap.xml')

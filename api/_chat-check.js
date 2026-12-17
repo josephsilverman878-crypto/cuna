@@ -10,6 +10,10 @@
 //                   page's own title or cited passages. A price that does
 //                   not stand there is never shown: the card says "See the
 //                   price on [site]" instead
+//   homeCandidates  the single-home pages of this message's search results
+//                   that are not on a card yet, handed back to the model
+//                   once so it can make cards for the ones that fit. The
+//                   server never makes a card from this list by itself
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
 // (api/_outside.js imports this file too. Neither uses the other while
 // loading, only inside functions, so the circle is harmless.)
@@ -415,7 +419,8 @@ export function browseLabel({ beds, area, kind, source }) {
 // card is dropped. The unconfirmed figure is thrown away here: it is not on
 // the card under any name. On a card without a price, bedrooms that do not
 // stand on the page are left blank.
-// Cards with a confirmed price come first; six cards at most.
+// Cards with a confirmed price come first; ten cards at most, read from up
+// to 24 items a call. Those two numbers are limits, not checks.
 // The card's link is the search result's own URL, never the model's spelling
 // of it. When the same home is on a portal and on a brokerage's own site,
 // the brokerage's page is the one kept, unless only the portal's copy has a
@@ -424,6 +429,8 @@ export function browseLabel({ beds, area, kind, source }) {
 // link with no price and no address.
 //   -> { cards: [{ url, source, price, beds, area, kind, ..., price_on_site? }],
 //        browse: [{ url, source, label, kind }], dropped, reasons }
+export const MAX_ITEMS = 24   // items read from one show_web_listings call
+export const MAX_CARDS = 10   // cards kept in one group
 const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'The Bronx', 'Bronx', 'Staten Island', 'New York City', 'NYC']
 export function webCards(items, results, { browse = [], personText = '', areas = [] } = {}) {
   let cards = []
@@ -431,7 +438,7 @@ export function webCards(items, results, { browse = [], personText = '', areas =
   let dropped = 0
   const reasons = { link: 0, list: 0, unchecked: 0, wording: 0, gone: 0 }
   const drop = (why) => { dropped++; reasons[why]++ }
-  for (const it of Array.isArray(items) ? items.slice(0, 12) : []) {
+  for (const it of Array.isArray(items) ? items.slice(0, MAX_ITEMS) : []) {
     const key = urlKey(it?.url)
     const page = key ? pageOf(results.get(key)) : null
     const url = page?.url
@@ -558,7 +565,7 @@ export function webCards(items, results, { browse = [], personText = '', areas =
     return true
   })
   // Confirmed prices first, each group in the order asked.
-  cards = [...cards.filter(c => c.price), ...cards.filter(c => !c.price)].slice(0, 6)
+  cards = [...cards.filter(c => c.price), ...cards.filter(c => !c.price)].slice(0, MAX_CARDS)
 
   const links = []
   const sites = new Set()
@@ -583,4 +590,31 @@ export function webCards(items, results, { browse = [], personText = '', areas =
     if (links.length >= 3) break
   }
   return { cards, browse: links, dropped, reasons }
+}
+
+// The single-home pages this message's searches returned that are not on a
+// card yet. The model picks which results to put on cards, and most pages
+// of one home were never offered to the check; this is the list the server
+// hands back to it, once (showWebListings in api/_chat-tools.js). It is a
+// list of titles and links for the model to read, never a card: a card is
+// still made only by webCards(), from details that stand on the page.
+//   results: Map(urlKey -> page)    shown: links (or url keys) already on a
+//   card or already asked for in this message
+//   -> [{ url, title }]   a title that fails the wording scan is left blank
+export function homeCandidates(results, { shown = [], max = 12 } = {}) {
+  const taken = new Set()
+  for (const v of shown || []) { taken.add(String(v)); const k = urlKey(v); if (k) taken.add(k) }
+  const out = []
+  for (const [key, raw] of results instanceof Map ? results : []) {
+    if (out.length >= max) break
+    const page = pageOf(raw)
+    if (!page?.url || taken.has(key)) continue
+    let cuna = true
+    try { cuna = isCunaPage(page.url) } catch { cuna = true }
+    if (cuna || pageKind(page.url, page.title) !== 'home') continue
+    if (saysGone(buildingPage(page.url) ? page.title : pageEvidence(page))) continue
+    const title = basic(page.title, 160)
+    out.push({ url: page.url, title: title && scanAssistantOutput(title).ok ? title : '' })
+  }
+  return out
 }

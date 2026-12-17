@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -36,7 +36,8 @@ import { factsLine, locationLine } from '../lib/listingChips'
 import { getMySwipe, setLiked } from '../lib/swipes'
 import { recordView } from '../lib/stats'
 import { markFirst } from '../lib/firsts'
-import { ROUTES } from '../lib/nav'
+import { ROUTES, homePath } from '../lib/nav'
+import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
 import { MapPin, CalendarClock, Flag, Home as HomeIcon, WifiOff } from 'lucide-react'
 import '../styles/pages/listing.css'
@@ -105,7 +106,7 @@ export default function ListingDetail() {
   }, [listing?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleReport() {
-    if (!user) { requireLogin(); return }
+    if (!user) { requireAccount(); return }
     setShowReport(true)
   }
 
@@ -152,8 +153,39 @@ export default function ListingDetail() {
     }
   }
 
-  function requireLogin() {
-    navigate('/login?next=' + encodeURIComponent('/listing/' + id))
+  // A visitor tapped something that needs an account. The tap is remembered
+  // in this browser (src/lib/keepPlace.js) and they go to Create account,
+  // or to Sign in when this browser has had an account. When they are back
+  // on this page, the effect below opens the same thing again.
+  function requireAccount(action) {
+    const here = '/listing/' + id
+    if (action) rememberTap(browserStorage(), { path: here, action, id: String(id) })
+    navigate(signUpDoor(here))
+  }
+
+  // Back from creating an account or signing in: open what was tapped. It
+  // only opens a form (each still waits for its own Send); a save is the
+  // renter's own private row. An action in the address bar does nothing:
+  // only a tap this browser remembered counts.
+  const reopened = useRef('')
+  useEffect(() => {
+    if (!user || profile?.role !== 'renter' || !listing || String(listing.id) !== String(id)) return
+    if (reopened.current === id) return
+    reopened.current = id
+    const tap = takeTap(browserStorage(), '/listing/' + id, { actions: ['tour', 'question', 'save'], id: String(id) })
+    if (!tap) return
+    if (tap.action === 'tour') handleRequestTour()
+    else if (tap.action === 'question') handleAskQuestion()
+    else if (tap.action === 'save') saveAfterSignUp()
+  }, [user?.id, profile?.role, listing?.id, id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function saveAfterSignUp() {
+    const { error } = await setLiked(user.id, id, true)
+    if (error) { console.error('Save failed:', error); toast.error('We could not save this home. Please try again.'); return }
+    setSaved(true)
+    setJustSaved(true)
+    markFirst(user.id, 'first_save')
+    toast.success('Saved. Find it under Saved.')
   }
 
   // The heart saves and unsaves. Both go through setLiked() in
@@ -162,7 +194,7 @@ export default function ListingDetail() {
   // survives (`hidden` is deliberately not passed either way). An upsert also
   // means two fast taps cannot race into a UNIQUE(renter_id, listing_id) error.
   async function handleToggleSave() {
-    if (!user) { requireLogin(); return }
+    if (!user) { requireAccount('save'); return }
     if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot save homes' : 'Only renter accounts can save listings'); return }
     if (saving) return
     const next = !saved
@@ -175,7 +207,7 @@ export default function ListingDetail() {
         setJustSaved(true)
         if (markFirst(user.id, 'first_save')) {
           setParty(true)
-          toast.success('Your first saved home! Find it under Saved.')
+          toast.success('Your first saved home. Find it under Saved.')
         } else {
           toast.success('Saved. Find it under Saved.')
         }
@@ -198,7 +230,7 @@ export default function ListingDetail() {
   const canRequestTour = hasPosterContact(listing)
 
   function handleRequestTour() {
-    if (!user) { requireLogin(); return }
+    if (!user) { requireAccount('tour'); return }
     if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot request tours' : 'Only renter accounts can request tours'); return }
     if (!canRequestTour) { toast.error('The agent for this listing cannot be reached right now'); return }
     setShowTour(true)
@@ -206,7 +238,7 @@ export default function ListingDetail() {
 
   // Same gates as a tour: signed in, renter, reachable agent. Any status.
   function handleAskQuestion() {
-    if (!user) { requireLogin(); return }
+    if (!user) { requireAccount('question'); return }
     if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot ask questions' : 'Only renter accounts can ask questions'); return }
     if (!canRequestTour) { toast.error('The agent for this listing cannot be reached right now'); return }
     setShowQuestion(true)
@@ -221,11 +253,14 @@ export default function ListingDetail() {
         {loadError ? (
           <EmptyState icon={WifiOff} tone="alert" title="We could not load this home" text="Check your connection and try again. If Cuna was resting, it can take a few seconds to wake up.">
             <Button onClick={fetchListing}>Try again</Button>
-            <Button variant="secondary" onClick={() => navigate('/')}>Go to Cuna</Button>
+            <Button variant="secondary" onClick={() => navigate(homePath(profile?.role, CHAT_ENABLED))}>Go home</Button>
           </EmptyState>
         ) : (
           <EmptyState icon={HomeIcon} tone="quiet" title="This listing is no longer available" text="It may have been rented, sold or taken down.">
-            <Button onClick={() => navigate('/')}>Go to Cuna</Button>
+            {CHAT_ENABLED && <Button onClick={() => navigate(ROUTES.ask)}>Find similar with Ask Cuna</Button>}
+            {profile?.role === 'renter'
+              ? <Button variant={CHAT_ENABLED ? 'secondary' : 'primary'} onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+              : <Button variant={CHAT_ENABLED ? 'secondary' : 'primary'} onClick={() => navigate(ROUTES.neighborhoods)}>Explore neighborhoods</Button>}
           </EmptyState>
         )}
       </div>

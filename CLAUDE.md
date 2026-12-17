@@ -53,6 +53,18 @@ One look, built from a few shared files. Read them before adding a style.
   destination, label and "which bar shows where" rule is in src/lib/nav.js
   (pure, tested). A page never draws its own bottom bar or second logo
   header; it uses PageHeader.
+- A renter's phone has four tabs: Ask Cuna, Browse, Saved, Inbox. Profile is
+  the round button at the top right (`headerButton()`); a poster keeps five
+  tabs and the bell. A renter's Inbox (/inbox) holds Messages and Updates
+  (the rows of `notifications`; /alerts sends a renter there) under ONE
+  unread number, `inboxCount()`: my_unread_conversations, the outside
+  conversations and the unread notifications, added in the browser. With
+  messaging off it is Updates alone. A poster's /inbox is "Messages" and
+  their /alerts page stays. The updates list is
+  src/components/inbox/UpdatesList.jsx. Saved (/history) is Homes and
+  Searches; hidden homes are the "Homes you hid" link.
+- No sparkle icons, no small capital labels above headings, no uppercase or
+  letter-spacing. Ask Cuna's icon is the round "c" mark.
 - One CSS file per page group in src/styles/pages/, each with its own
   prefix, imported by the pages and components that use it:
   browse.css (br-, fs-, ss-: Browse, Saved, Alerts, filters),
@@ -404,6 +416,22 @@ server-side only. Don't add a third model endpoint.
   (src/components/chat/ExamplePrompts.jsx, the lists in
   src/lib/examplePrompts.js). A chat about one listing, and a page that
   passes its own `starters`, keep the short starter cards.
+- Signing up keeps the chat: when a visitor with a chat creates an account
+  that needs its email confirmed, Register.jsx keeps a copy in the browser
+  for up to 24 hours, stamped with the email typed (src/lib/chatCarry.js,
+  localStorage key `cuna_chat_carry`; Privacy says so). Only a signed-in tab
+  whose account has that email reads it; a signed-out tab never does, and
+  opening a sign-in page writes nothing. Don't loosen either: on a shared
+  browser that hands one person's chat to the next. It is removed when the
+  chat is added to the account, on "New chat" and at sign-out. Still never
+  stored on the server.
+- The empty chat draws four plain prompts for a renter or visitor and the
+  tabbed groups for a poster (`shownGroups()` in src/lib/examplePrompts.js).
+- When a Cuna search finds nothing, the server adds the "Get an alert" card
+  itself (`alertCard()` in api/_chat-tools.js, once per chat); the model is
+  told not to ask. Single-home web results the model left off are handed
+  back to it once (`homeCandidates()` in api/_chat-check.js); every card
+  still passes webCards().
 - State of the build: docs/chat-build-progress.md.
 
 ## Messaging (behind MESSAGING_ENABLED / VITE_MESSAGING_ENABLED)
@@ -681,13 +709,20 @@ person.
   attribute: `tip` on ui/Menu, ui/Segmented (the group, or one option) and
   FormCard; `tipIds={{ heart, menu }}` on ListingCard, passed only to the
   feed's first card. Where the anchors are: Feed.jsx (heart, "..." menu,
-  Rent / Buy, Save this search), SwipeHistory.jsx (Hidden tab), Profile.jsx
+  Rent / Buy, Save this search), SwipeHistory.jsx (the "Homes you hid" link), Profile.jsx
   (the sharing section's heading), Inbox.jsx (the conversation menu, only
   when it holds "Share my contact info"), FillFromNotes.jsx,
   ListingCheckup.jsx, PosterDashboard.jsx (the Leads tab).
 - The tour and tips wait while any dialog, sheet or the chat panel is open
   (OVERLAY_SELECTOR in src/lib/tipPlace.js, plus any window-sized fixed
   layer). A new kind of overlay needs `role="dialog"` or `aria-modal`.
+- Signed-out action buttons go to /register?next=... (`signUpDoor()` in
+  src/lib/keepPlace.js, pure). It remembers the page and one word (tour,
+  save, question, message), never anything typed, for one hour, so the thing
+  tapped reopens after sign-up; sign-out clears it. Nothing is sent by this.
+  The welcome tour waits one visit when a person came back to a place
+  (`takeReturn()`). A renter's welcome tour is ONE screen; a poster's is
+  three or four.
 - Profile has "Show tips again" (src/components/onboarding/ShowTipsAgain.jsx).
 - Onboarding copy never promises a reply from an agent, and never says
   anything is emailed. A test bans those phrases.
@@ -699,12 +734,17 @@ A public page that lists everything Cuna helps with, for renters and for
 posters. The list is data: src/lib/capabilities.js (each card names the
 flags it needs, so the page never shows a feature that is off, and never
 says "AI" with the AI switch off). The page is src/pages/WhatCunaDoes.jsx.
-Linked from the sidebar and footers (nav.js), Help, Profile and under the
-chat's example prompts. When a feature is added or removed, update
+Linked from a poster's sidebar and the footers (nav.js), Help, Profile and
+under the chat's example prompts. When a feature is added or removed, update
 capabilities.js in the same change. Tests: `npm run test:capabilities`.
-The landing page and its looped example chat are src/pages/Landing.jsx,
-src/components/landing/* and src/lib/landingContent.js
-(`npm run test:landing`).
+The landing page is src/pages/Landing.jsx, src/components/landing/* and
+src/lib/landingContent.js (`npm run test:landing`). There is no example
+chat and no made-up home on it. `LANDING_PHOTOS` in landingContent.js is the
+one photo slot: the owner's own or licensed photos only, empty until he adds
+them, and the page looks finished without. "On Cuna now" (src/lib/featured.js)
+draws Cuna's own active rentals that have a photo, highest rent first, through
+ListingCard, and renders nothing when there are none. scripts/prerender-static.mjs writes the
+static copy from the same landingContent.js; keep the two in step.
 
 ## iPhone app
 The iOS project in ios/ is a thin wrapper around hellocuna.com (see

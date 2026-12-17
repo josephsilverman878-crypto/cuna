@@ -23,7 +23,9 @@ export default function Login() {
 
   // Was unvalidated: any absolute URL in `next` would have been followed.
   const next = safeNextPath(searchParams.get('next'))
-  const registerHref = next === '/' ? '/register' : `/register?next=${encodeURIComponent(next)}`
+  // new=1: this person asked for a new account, so the sign-up page must not
+  // send them back here (it does that for a browser that has had a sign-in).
+  const registerHref = next === '/' ? '/register' : `/register?next=${encodeURIComponent(next)}&new=1`
 
   useEffect(() => {
     if (user) navigate(next, { replace: true })
@@ -65,8 +67,8 @@ export default function Login() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      promise="Sign in to pick up where you left off."
+      title="Sign in"
+      promise="Pick up where you left off."
       footer={(
         <>
           <span>New to Cuna? <Link to={registerHref} className="au-link">Create an account</Link></span>

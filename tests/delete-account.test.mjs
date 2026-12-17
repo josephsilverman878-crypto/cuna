@@ -184,7 +184,13 @@ test('checkMayDelete says yes only to the confirm refusal', async () => {
 test('order: the question, emails, then files, then the function, then sign out', async () => {
   const db = fakeSupabase({ files: { ...RENTER_FILES, ...POSTER_FILES } })
   const order = []
-  const local = fakeStorageArea({ 'sb-abc-auth-token': '{}', cuna_newtony_answers: '{}', 'cuna:view-session': 'keep', other: 'keep' })
+  // The keep-your-place keys (src/lib/keepPlace.js, src/lib/chatCarry.js) go
+  // with the account: the page to come back to, the "has had a sign-in"
+  // flag, and a signed-out chat carried across sign-up.
+  const local = fakeStorageArea({
+    'sb-abc-auth-token': '{}', cuna_newtony_answers: '{}', cuna_keep_place: '{}', cuna_has_account: '1', cuna_chat_carry: '{}',
+    'cuna:view-session': 'keep', other: 'keep',
+  })
   const session = fakeStorageArea({ cuna_chat_tab: '{}', cuna_chat_search: '{}', unrelated: 'keep' })
   const out = await deleteAccount({
     supabase: db, userId: ME, typed: 'DELETE', local, session,

@@ -3,56 +3,78 @@
 // scripts/prerender-static.mjs, which writes the same words into static
 // HTML for search engines. Change copy here and both follow.
 //
-// Rules for this copy: plain and short, no promise of inventory or of a
-// feature Cuna does not have, nothing about who lives anywhere, Cuna is
+// Rules for this copy: plain and short, facts about homes only (doorman,
+// outdoor space, a full-service building), nothing about who lives anywhere
+// or who a home suits, no promise of a feature Cuna does not have. Cuna is
 // "your AI home-finder" (never a broker or an agent), and the chat is
-// "Ask Cuna". Anything that is only true while a switch is on comes from a
-// function that takes the switch (chatOn, messagingOn), so the page stays
-// honest with it off. tests/landing.test.mjs checks these rules.
+// "Ask Cuna". Anything that is only true while Ask Cuna is on comes from a
+// function that takes the switch (chatOn), so the page stays honest with it
+// off. tests/landing.test.mjs checks these rules.
 //
 // One switch this file cannot see: web search. Every line that says Cuna
-// searches the web (the title's description, the hero, step two, the first
-// "Why Cuna" point, the honest line, and the example chat in
-// landingDemo.js) is true only while AI_WEB_SEARCH_ENABLED is on. That
-// switch is server-only (api/_ai-config.js) and has no browser copy, the
-// same assumption AI_LABEL in src/lib/ai.js makes. It is on in Production.
-// If it is ever turned off while Ask Cuna stays on, these lines must change
-// with it.
+// searches the web (the description, the hero, the first "count on" line)
+// is true only while AI_WEB_SEARCH_ENABLED is on. That switch is
+// server-only (api/_ai-config.js) and has no browser copy, the same
+// assumption AI_LABEL in src/lib/ai.js makes. It is on in Production. If it
+// is ever turned off while Ask Cuna stays on, these lines must change with it.
 import { ROUTES, DEST, WHAT_CUNA_DOES_READY } from './nav.js'
 
 export const CONTACT_EMAIL = 'hello@hellocuna.com'
 
+// The front page's photographs. The owner's own or licensed photos only.
+// Files live in public/photos/. Never a link to another site, never a stock
+// or generated image.
+// { src: '/photos/<file>', alt: '<what is in the picture>', slot: 'hero' | 'band', caption?: '<a fact about the place>' }
+// Empty: the hero is a plain colour field and no picture is drawn anywhere.
+// White type sits on the left of the hero under a dark layer, so pick a
+// hero picture that is mid-toned or dark there; a bright white wall behind
+// the words makes the small lines hard to read.
+// The first 'hero' photo covers the hero; up to three 'band' photos each
+// run the full width of the page under the featured homes.
+export const LANDING_PHOTOS = []
+export const MAX_BAND_PHOTOS = 3
+export function landingPhotos(list = LANDING_PHOTOS) {
+  const ok = (list || []).filter(p => p && typeof p.src === 'string' && p.src.startsWith('/photos/') && String(p.alt || '').trim())
+  return { hero: ok.find(p => p.slot === 'hero') || null, bands: ok.filter(p => p.slot === 'band').slice(0, MAX_BAND_PHOTOS) }
+}
+
 export const LANDING = {
   title: 'Cuna | Your AI home-finder for New York City',
-  description: 'Cuna is your AI home-finder for New York City. Say what you want. Cuna searches its listings and the web, and alerts you when a match is posted.',
-  eyebrow: 'Meet Cuna',
-  headline: 'Your AI home-finder for New York City',
-  sub: 'Tell Cuna what you want in your own words. It searches its own listings and the web, makes it easy to tour a home on Cuna, and alerts you when a new match is posted.',
+  description: 'Cuna is your AI home-finder for New York City. Say what you want. Cuna searches its listings and the web and helps you reach the agent.',
+  headline: 'Tell Cuna the apartment you want.',
+  sub: 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.',
   placeholder: 'What are you looking for?',
-  startersLabel: 'Try one of these',
-  starters: [
-    '2 bed under $4,000 near the L',
-    'Which neighborhoods fit a $3,500 budget and a Midtown commute?',
-    "I'm new to New York, where should I look?",
+  // Rentals first, and at most one sale.
+  examplesLabel: 'Example searches',
+  examples: [
+    '2 bed with a doorman in Tribeca',
+    '3 bed in a full-service building on the Upper West Side',
+    '1 bed with outdoor space in the West Village under $7,000',
+    '2 bed condo for sale in Brooklyn Heights',
   ],
   continueChat: 'Continue your chat',
-  howTitle: 'How it works',
-  whyTitle: 'Why Cuna',
-  brokersEyebrow: 'For brokers, agents and owners',
-  brokersHeadline: 'Post free. Leads land in your inbox.',
-  brokersText: 'List rentals and sales at no cost. Every fee is shown up front, and tour requests and questions reach you by email.',
-  brokersCta: 'See what people are looking for',
+  // Shown behind "More" under the box, after the chat's own full wording.
+  aboutTitle: "About Cuna's answers",
+  aboutMore: 'More',
+  aboutMoreLabel: "More about Cuna's answers",
+  aboutLast: 'Nothing is saved, sent or booked until you confirm it yourself.',
+  aboutClose: 'Got it',
+  featuredTitle: 'On Cuna now',
+  featuredMore: 'More homes by neighborhood',
+  countTitle: 'The rules here',
   hoodsTitle: 'Explore by neighborhood',
-  hoodsText: 'Subway, schools, hospitals and recorded sales for every New York City neighborhood, from public records.',
+  hoodsText: 'Subway lines, public schools and recorded sales, from city records.',
   hoodsAll: 'All neighborhoods',
-  hoodsAllSub: 'Every borough',
+  brokersHeadline: 'Agents and owners: post free.',
+  brokersText: 'Tour requests and questions reach you by email. Every fee is shown up front.',
+  brokersCta: 'See what people are looking for',
+  signUp: 'Sign up free',
 }
 
 // The hero with Ask Cuna switched off: no chat to point at, so no AI claim.
 const HERO_NO_CHAT = {
-  eyebrow: 'New York City homes',
   headline: 'Find your home in New York City',
-  sub: 'Browse rentals and homes for sale from screened agents and owners, read up on any neighborhood, and get an alert when a new match is posted.',
+  sub: 'Rentals and homes for sale from agents and owners Cuna has checked, with every fee on the page.',
   primaryCta: 'Find your neighborhood',
   secondaryCta: 'Create a free account',
 }
@@ -67,58 +89,34 @@ export function landingMeta(chatOn = true) {
 }
 
 export function heroCopy(chatOn = true) {
-  return chatOn ? { eyebrow: LANDING.eyebrow, headline: LANDING.headline, sub: LANDING.sub } : HERO_NO_CHAT
+  return chatOn ? { headline: LANDING.headline, sub: LANDING.sub } : HERO_NO_CHAT
 }
 
-// Three steps. Step three depends on whether messaging is switched on for
-// this build; steps one and two on whether Ask Cuna is.
-export function howSteps(messagingOn, chatOn = true) {
-  const reach = messagingOn
-    ? { title: 'Message the agent, get alerts', text: 'Message the agent of a Cuna listing or request a tour, and save your search so Cuna tells you when a new match appears.' }
-    : { title: 'Reach the agent, get alerts', text: 'Request a tour or ask the agent of a Cuna listing a question, and save your search so Cuna tells you when a new match appears.' }
-  if (!chatOn) {
-    return [
-      { title: 'Search your way', text: 'Filter by price, size and neighborhood to see the homes that fit.' },
-      { title: 'Save what you like', text: 'Tap the heart to save a home. Cuna tells you if its price or status changes.' },
-      reach,
-    ]
-  }
+// "The rules here": four plain lines, only things Cuna does today.
+// The first is about Ask Cuna's results, so it changes with the switch.
+export function countOn(chatOn = true) {
   return [
-    { title: 'Tell Cuna what you want', text: 'Say it the way you would to a friend: your budget, the size, where you need to get to, what you cannot live without.' },
-    { title: 'Cuna searches for you', text: 'First its own listings, then the web. Homes from the web are link cards, marked as not verified by Cuna.' },
-    reach,
+    chatOn ? 'Every result links to where it came from.' : 'Homes and neighborhood facts in one place.',
+    'No tenant-paid broker fee on any Cuna listing, and every other fee is on the page.',
+    'Agents and owners are checked against public license or property records, and a person approves each one.',
+    'Neighborhood figures come from city records, with the source beside each one.',
   ]
 }
-
-// "Why Cuna": only things the product does today.
-export function whyPoints(chatOn = true) {
-  return [
-    chatOn
-      ? { title: 'One search, not ten tabs', text: 'Ask once. Cuna looks through its own listings and searches the web, and shows what it finds in one place. Every web result links to its source.' }
-      : { title: 'Homes and neighborhoods together', text: 'Browse the listings on Cuna and read up on any neighborhood: subway, schools, hospitals and recorded sales.' },
-    { title: 'Numbers with a source', text: 'Neighborhood figures come from public records, and each one says where it comes from.' },
-    { title: 'Screened posters', text: 'Every agent and owner who posts on Cuna is checked against public license or property records and approved by a person before a listing can go live.' },
-    { title: 'Every fee up front', text: 'Listings on Cuna show every fee, and no listing may charge a tenant a broker fee.' },
-  ]
-}
-
-export function honestLine(chatOn = true) {
-  return chatOn
-    ? 'Cuna is new, so its own listings are still few. That is why it searches the web too, labels what it has not verified, and alerts you when a match is posted on Cuna.'
-    : 'Cuna is new, so its own listings are still few. Save a search and Cuna alerts you when a match is posted.'
-}
-
-// The Ask Cuna wording under its old names (tests/growth-landing.test.mjs).
-LANDING.why = whyPoints(true)
-LANDING.honest = honestLine(true)
 
 // The neighborhood grid: these slugs, in this order, as far as they exist
-// in the neighborhoods table. Chosen to spread across the boroughs; the
-// "All neighborhoods" link covers the rest.
+// in the neighborhoods table, twelve at most. It leads with the places the
+// example searches above it name, then spreads across the boroughs; the
+// "All neighborhoods" link covers the rest. A slug the table does not have
+// is skipped without an error, so a place is listed under each spelling the
+// table may use (city tabulation areas join names, as in
+// "tribeca-civic-center"). Check the list on the preview after a change.
 export const GRID_SLUGS = [
-  'williamsburg', 'astoria', 'park-slope', 'harlem', 'long-island-city', 'bushwick-west',
-  'upper-west-side', 'east-village', 'greenpoint', 'crown-heights-north', 'sunnyside', 'washington-heights-south',
-  'carroll-gardens', 'upper-east-side', 'chelsea', 'fort-greene', 'jackson-heights', 'mott-haven-port-morris',
+  'tribeca', 'tribeca-civic-center', 'west-village', 'soho', 'soho-little-italy-hudson-square',
+  'upper-west-side', 'upper-west-side-central', 'upper-east-side', 'upper-east-side-carnegie-hill',
+  'chelsea', 'chelsea-hudson-yards', 'brooklyn-heights', 'dumbo', 'downtown-brooklyn-dumbo-boerum-hill',
+  'williamsburg', 'park-slope', 'long-island-city', 'greenpoint',
+  'carroll-gardens', 'fort-greene', 'east-village', 'astoria', 'harlem', 'bushwick-west',
+  'crown-heights-north', 'sunnyside', 'washington-heights-south', 'jackson-heights', 'mott-haven-port-morris',
 ]
 export function pickGrid(all, max = 12) {
   const bySlug = new Map((all || []).map(n => [n.slug, n]))
@@ -130,19 +128,20 @@ export function pickGrid(all, max = 12) {
 // (WHAT_CUNA_DOES_READY in src/lib/nav.js); nothing else needs changing.
 export const FOOTER_LINKS = [
   ...(WHAT_CUNA_DOES_READY ? [[ROUTES.whatCunaDoes, DEST.whatCunaDoes.label]] : []),
-  ['/neighborhoods', 'Neighborhoods'], ['/market', 'Market'], ['/for-brokers', 'For brokers'],
+  ['/neighborhoods', 'Neighborhoods'], ['/market', 'Market'], ['/for-brokers', 'For agents and owners'],
   ['/help', 'Help'], ['/terms', 'Terms'], ['/privacy', 'Privacy'],
 ]
 export const FOOTER_COPYRIGHT = '© 2026 Cuna LLC'
 export const FOOTER_CONTACT = 'Contact'
+// One line above the footer links; the address is CONTACT_EMAIL.
+export const FOOTER_QUESTIONS = 'Questions? A person reads'
 
 export const BROKERS = {
   title: 'For brokers and owners | Post free on Cuna',
   description: 'List New York City rentals and sales on Cuna, an AI home-finder, at no cost. Leads reach you by email, and you can see what people are searching for.',
-  eyebrow: 'For brokers, agents and owners',
   headline: 'Post free. Leads land in your inbox.',
   sub: 'Cuna is an AI home-finder for New York City. Renters and buyers tell Cuna what they want. When your listing fits, Cuna shows it to them and sends you the lead.',
-  cta: 'Create a free poster account',
+  cta: 'Create a free account to post',
   ctaPoster: 'Post a listing',
   ctaHelp: 'Posting help',
   pointsTitle: 'What you get',
@@ -159,7 +158,7 @@ export const BROKERS = {
   ],
   demandTitle: 'What people are looking for right now',
   demandNote: 'Counts of searches people have saved on Cuna to be alerted about. A group is shown only once 3 or more searches fall in it, and nothing here says who is searching.',
-  demandEmpty: 'Saved searches are just starting to come in. A count appears here once three or more people are looking for the same thing, so check back soon.',
+  demandEmpty: 'A count shows here once three or more people are looking for the same thing.',
   demandLoading: 'Loading what people are looking for',
   closingTitle: 'Ready to post?',
   closingText: 'Signing up is free and takes a few minutes. A person approves your account before your first listing goes live.',

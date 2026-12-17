@@ -9,7 +9,7 @@
 .au-page {
   flex: 1; min-height: 100dvh; min-width: 0; display: flex; align-items: center; justify-content: center;
   padding: var(--space-6) var(--space-4);
-  background: linear-gradient(160deg, var(--sand) 0%, var(--sand-dark) 100%);
+  background: var(--color-bg);
 }
 .au-col { width: 100%; max-width: 420px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
 .au-col-wide { max-width: 480px; }
@@ -70,6 +70,7 @@
 .au-divider::before, .au-divider::after { content: ''; flex: 1; height: 1px; background: var(--color-border); }
 .au-oauth .btn-secondary { color: var(--color-text); border-color: var(--color-control); }
 .au-oauth .au-small { text-align: center; }
+.au-oauth-first { margin-top: 0; margin-bottom: var(--space-5); }
 
 /* The other door: renter <-> agent or landlord. */
 .au-door {

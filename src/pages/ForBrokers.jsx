@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeDollarSign, Receipt, Inbox, UserCheck, ImagePlus, Mail } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { CHAT_ENABLED } from '../lib/ai'
@@ -14,11 +13,10 @@ import SiteFooter from '../components/landing/SiteFooter'
 // demand_buckets_public() (53-growth-landing.sql): the same buckets the
 // signed-in Demand page shows, only groups of 3 or more, no identities,
 // readable without an account. If the function is missing or empty the page
-// says so in one calm line instead of showing an error.
+// says so in one calm line instead of showing an error. Plain sections on
+// the page background: no icons, no numbered circles, no boxes.
 // The words are in src/lib/landingContent.js (BROKERS); the same ones are
 // written into static HTML by scripts/prerender-static.mjs.
-const POINT_ICONS = [BadgeDollarSign, Receipt, Inbox]
-const STEP_ICONS = [UserCheck, ImagePlus, Mail]
 
 export default function ForBrokers() {
   const { user, profile } = useAuth()
@@ -55,50 +53,37 @@ export default function ForBrokers() {
       </PublicHeader>
 
       <main>
-        <section className="lp-hero lp-hero-short" aria-labelledby="fb-title">
-          <div className="lp-hero-text">
-            <p className="lp-eyebrow">{BROKERS.eyebrow}</p>
-            <h1 id="fb-title" className="lp-h1">{BROKERS.headline}</h1>
-            <p className="lp-sub">{brokersSub(CHAT_ENABLED)}</p>
-            <div className="lp-cta-row">
-              {mainCta}
-              <Link className="btn-secondary" to={ROUTES.help}>{BROKERS.ctaHelp}</Link>
-            </div>
+        <section className="lp-top" aria-labelledby="fb-title">
+          <h1 id="fb-title" className="lp-h1">{BROKERS.headline}</h1>
+          <p className="lp-sub">{brokersSub(CHAT_ENABLED)}</p>
+          <div className="lp-cta-row">
+            {mainCta}
+            <Link className="btn-secondary" to={ROUTES.help}>{BROKERS.ctaHelp}</Link>
           </div>
         </section>
 
         <section className="lp-section" aria-labelledby="fb-points">
           <h2 id="fb-points" className="lp-h2">{BROKERS.pointsTitle}</h2>
-          <ul className="lp-grid lp-grid3">
-            {BROKERS.points.map((p, i) => {
-              const Icon = POINT_ICONS[i]
-              return (
-                <li key={p.title} className="lp-tile">
-                  <div className="lp-tile-top"><span className="lp-icon"><Icon size={20} aria-hidden="true" /></span></div>
-                  <h3>{p.title}</h3>
-                  <p>{p.text}</p>
-                </li>
-              )
-            })}
+          <ul className="lp-cols">
+            {BROKERS.points.map(p => (
+              <li key={p.title}>
+                <h3>{p.title}</h3>
+                <p>{p.text}</p>
+              </li>
+            ))}
           </ul>
         </section>
 
-        <section className="lp-section lp-band" aria-labelledby="fb-steps">
-          <div className="lp-section-in">
-            <h2 id="fb-steps" className="lp-h2">{BROKERS.stepsTitle}</h2>
-            <ol className="lp-grid lp-grid3">
-              {BROKERS.steps.map((s, i) => {
-                const Icon = STEP_ICONS[i]
-                return (
-                  <li key={s.title} className="lp-tile">
-                    <div className="lp-tile-top"><span className="lp-num" aria-hidden="true">{i + 1}</span><span className="lp-icon"><Icon size={20} aria-hidden="true" /></span></div>
-                    <h3>{s.title}</h3>
-                    <p>{s.text}</p>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
+        <section className="lp-section" aria-labelledby="fb-steps">
+          <h2 id="fb-steps" className="lp-h2">{BROKERS.stepsTitle}</h2>
+          <ol className="lp-cols">
+            {BROKERS.steps.map(s => (
+              <li key={s.title}>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
+              </li>
+            ))}
+          </ol>
         </section>
 
         <section className="lp-section" aria-labelledby="fb-demand">
@@ -109,11 +94,11 @@ export default function ForBrokers() {
           ) : filled.length === 0 ? (
             <p className="lp-empty-line" role="status">{BROKERS.demandEmpty}</p>
           ) : (
-            <div className="lp-grid lp-grid3 lp-demand">
+            <div className="lp-cols lp-demand">
               {filled.map(s => {
                 const max = Math.max(1, ...s.rows.map(r => r.count))
                 return (
-                  <div key={s.title} className="lp-tile">
+                  <div key={s.title}>
                     <h3>{s.title}</h3>
                     {s.rows.slice(0, 8).map(r => (
                       <div key={r.label + r.sub} className="lp-bar">
@@ -129,15 +114,11 @@ export default function ForBrokers() {
         </section>
 
         <section className="lp-section" aria-labelledby="fb-closing">
-          <div className="lp-brokers">
-            <div>
-              <h2 id="fb-closing" className="lp-h2 lp-left">{BROKERS.closingTitle}</h2>
-              <p>{BROKERS.closingText}</p>
-            </div>
-            {poster
-              ? <Link className="btn-primary lp-link-btn" to={ROUTES.post}>{BROKERS.ctaPoster}</Link>
-              : <Link className="btn-primary lp-link-btn" to={ROUTES.registerPro}>{BROKERS.cta}</Link>}
-          </div>
+          <h2 id="fb-closing" className="lp-h2">{BROKERS.closingTitle}</h2>
+          <p className="lp-lead">{BROKERS.closingText}</p>
+          {poster
+            ? <Link className="btn-primary" to={ROUTES.post}>{BROKERS.ctaPoster}</Link>
+            : <Link className="btn-primary" to={ROUTES.registerPro}>{BROKERS.cta}</Link>}
         </section>
       </main>
 

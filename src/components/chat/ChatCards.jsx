@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Heart, CalendarCheck, ExternalLink, Search, BellPlus, Copy, Check, ClipboardPaste, ListChecks, LogIn, Globe, FileText, LayoutList, MapPinned } from 'lucide-react'
+import { Heart, CalendarCheck, ExternalLink, Search, BellPlus, Copy, Check, ClipboardPaste, ListChecks, Globe, FileText, LayoutList, MapPinned } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
@@ -33,15 +33,18 @@ import AgentContact from './AgentContact'
 
 const money = (n) => '$' + Math.round(Number(n)).toLocaleString('en-US')
 
-// Sign in and come back to this chat. The chat is kept in this tab and
-// carried into the account on sign-in.
-export function useSignIn() {
+// The way to an account, and back to this chat. A signed-out tap opens
+// Create account (/register, which sends someone who already has an account
+// in this browser on to Sign in); `door: 'login'` is the plain "Sign in"
+// link beside it. The chat is kept in this tab, copied for a new tab once
+// the sign-up page opens (ChatContext), and added to the account on sign-in.
+export function useSignIn(door = 'register') {
   const navigate = useNavigate()
   const location = useLocation()
   const chat = useChat()
   return () => {
     try { if (chat?.panelOpen) sessionStorage.setItem('cuna_chat_panel', '1') } catch { /* private mode */ }
-    navigate('/login?next=' + encodeURIComponent(location.pathname + location.search))
+    navigate((door === 'login' ? '/login' : '/register') + '?next=' + encodeURIComponent(location.pathname + location.search))
   }
 }
 
@@ -52,9 +55,11 @@ function searchSummary(filters, neighborhoods = [], lines = []) {
 }
 
 // A small titled panel: confirmations, the search card and the poster cards.
-function Panel({ icon: Icon, title, right, label, children }) {
+// `pending` marks a confirmation that still waits for the person's tap, so
+// the chat can scroll to it when they come back from signing up.
+function Panel({ icon: Icon, title, right, label, pending = false, children }) {
   return (
-    <div className="ck-confirm" role="group" aria-label={label || title}>
+    <div className="ck-confirm" role="group" aria-label={label || title} data-ck-pending={pending ? '' : undefined}>
       <div className="ck-confirm-title">
         {Icon && <Icon size={17} aria-hidden="true" />}
         <span className="ck-confirm-name">{title}</span>
@@ -191,11 +196,10 @@ function WebCards({ card }) {
           )
         })}
       </div>
-      <div className="ck-warning">
-        {/* Under every group of web cards, a chat saved before the server sent the line included. */}
-        <p className="ck-warning-lead">{(typeof card.note === 'string' && card.note.trim()) || WEB_AVAILABILITY}</p>
-        <p>{WEB_LABEL} {WEB_WARNING}</p>
-      </div>
+      {/* One quiet line under every group of web cards (a chat saved before
+          the server sent the first sentence included): the three fixed
+          sentences, word for word, in this order. */}
+      <p className="ck-web-note">{(typeof card.note === 'string' && card.note.trim()) || WEB_AVAILABILITY} {WEB_LABEL} {WEB_WARNING}</p>
     </div>
   )
 }
@@ -208,7 +212,7 @@ function BrowseCards({ card }) {
   if (items.length === 0) return null
   return (
     <div className="ck-browse" role="group" aria-label="Pages of homes on other sites">
-      <p className="ck-fine">Pages with many homes on other sites. Not one home, and not checked by Cuna.</p>
+      <p className="ck-fine">More to look through on other sites. Cuna has not checked these pages.</p>
       <ul className="ck-browse-list">
         {items.map(b => (
           <li key={b.url}>
@@ -315,7 +319,8 @@ function SearchCard({ card }) {
 function ActionCard({ card, onChange }) {
   const { user, profile } = useAuth()
   const { role } = useChat()
-  const signIn = useSignIn()
+  const join = useSignIn()
+  const signIn = useSignIn('login')
   const [working, setWorking] = useState(false)
   const [tour, setTour] = useState(null)
   const [fresh, setFresh] = useState(false)   // confirmed just now: the tick pops once
@@ -352,10 +357,10 @@ function ActionCard({ card, onChange }) {
         name, filters: normalizeFilters({ ...EMPTY_FILTERS, ...card.search.filters }), neighborhoodIds: card.search.neighborhoods.map(n => n.id),
       })
       setWorking(false)
-      if (error) { console.error('Chat save search failed:', error); toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one in Profile first.' : 'Could not save the search. Please try again.'); return }
+      if (error) { console.error('Chat save search failed:', error); toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one under Saved first.' : 'Could not save the search. Please try again.'); return }
       await logAiAction({ kind: 'save_search', savedSearchId: data?.id || null, summary: `Saved the search "${name}".` })
       setFresh(true)
-      onChange({ done: 'Search saved. Cuna will tell you when a matching home is posted.' })
+      onChange({ done: 'Alert on. Cuna will tell you when a match is posted on Cuna.' })
     } else {
       // The tour form needs the full row and the agent's contact, read with
       // this person's own session.
@@ -367,22 +372,25 @@ function ActionCard({ card, onChange }) {
     }
   }
 
-  const title = card.action === 'save_listing' ? 'Save this home?' : card.action === 'save_search' ? 'Get an alert for this search?' : 'Request a tour?'
+  const title = card.action === 'save_listing' ? 'Save this home?' : card.action === 'save_search' ? 'Get an alert' : 'Request a tour?'
   const Icon = card.action === 'save_listing' ? Heart : card.action === 'save_search' ? BellPlus : CalendarCheck
   return (
-    <Panel icon={Icon} title={title}>
+    <Panel icon={Icon} title={title} pending>
       {card.action === 'save_listing' && (
-        <p><strong>What will happen:</strong> {l.address} is added to your saved homes.<br /><strong>What is shared:</strong> nothing. Saves are private; the agent is not told.</p>
+        <p>{l.address} goes into your saved homes. Saves are private. The agent is not told.</p>
       )}
       {card.action === 'save_search' && (
-        <p><strong>What will happen:</strong> a saved search is added to your profile: {summary}. Cuna tells you when a matching home is posted.<br /><strong>What is shared:</strong> nothing. Agents do not see saved searches.</p>
+        <p>Cuna tells you when a home like this is posted on Cuna: {summary}. It does not cover other sites. Agents do not see it.</p>
       )}
       {card.action === 'tour_request' && (
-        <p><strong>What will happen:</strong> the Request a tour form opens for {l.address} ({money(l.price)}{l.listing_type === 'sale' ? '' : '/mo'}). You pick times and see exactly what the agent will receive.<br /><strong>Nothing is sent</strong> until you tap Send on that form.{card.message ? <><br /><strong>Your note:</strong> {card.message}</> : null}</p>
+        <p>The Request a tour form opens for {l.address} ({money(l.price)}{l.listing_type === 'sale' ? '' : '/mo'}). You pick times and see exactly what the agent will receive. Nothing is sent until you tap Send on that form.{card.message ? <><br /><strong>Your note:</strong> {card.message}</> : null}</p>
       )}
       <div className="ck-actions">
         {!user ? (
-          <Button size="sm" icon={LogIn} onClick={signIn}>Sign in to continue</Button>
+          <>
+            <Button size="sm" onClick={join}>Create a free account</Button>
+            <Button variant="text" size="sm" onClick={signIn}>Sign in</Button>
+          </>
         ) : profile?.role !== 'renter' ? (
           <span className="ck-fine">Only renter accounts can do this.</span>
         ) : (
@@ -392,7 +400,7 @@ function ActionCard({ card, onChange }) {
         )}
         <Button variant="text" size="sm" onClick={() => onChange({ dismissed: true })}>Cancel</Button>
       </div>
-      {!user && <p className="ck-fine ck-after">This chat stays here while you sign in.</p>}
+      {!user && <p className="ck-fine ck-after">This chat will still be here.</p>}
       {tour && (
         <RequestTour
           listing={tour}

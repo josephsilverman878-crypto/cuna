@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle, Ban, Check, ChevronLeft, ChevronRight, Contact, Flag, Home, Mail, MessageCircle, MoreVertical, Send,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
-import { PageHeader } from '../components/shell'
-import { Badge, Button, ConfirmDialog, EmptyState, Field, IconButton, Menu, RowListSkeleton, Sheet, Toggle } from '../components/ui'
+import { PageHeader, useBack } from '../components/shell'
+import { Badge, Button, ConfirmDialog, EmptyState, Field, IconButton, Menu, RowListSkeleton, Segmented, Sheet, Toggle } from '../components/ui'
+import UpdatesList, { MarkAllRead, useUpdates } from '../components/inbox/UpdatesList'
+import { CHAT_ENABLED } from '../lib/ai'
+import { ROUTES, inboxOpensOn, inboxSections } from '../lib/nav'
 import {
-  REPLY_BY_EMAIL_ON, REPORT_REASONS, fetchMessages, markRead, messageError, myConversations, reportConversation,
+  MESSAGING_ON, REPLY_BY_EMAIL_ON, REPORT_REASONS, fetchMessages, markRead, messageError, myConversations, reportConversation,
   notifyMessage, sendMessage, setBlocked, timeLabel,
 } from '../lib/messaging'
 import { PHONE_ON, contactShares, myPhone, shareContact } from '../lib/phone'
@@ -47,20 +50,43 @@ function priceLabel(conv) {
 
 const nameOf = (c) => c.other_name || (c.outside || c.other_is_poster ? 'Agent' : 'Renter')
 
-// /inbox and /inbox/:id: the conversation list and one thread. On a phone
-// they are two screens (the shell hides the tab bar inside a conversation);
-// when the page is wide enough they sit side by side. Only the two people in
-// a conversation can read it (RLS on the tables; the list comes from
+// /inbox and /inbox/:id.
+//
+// A renter's Inbox holds two sections under ONE unread number (the rule is
+// inboxSections() and inboxCount() in src/lib/nav.js): "Messages", their
+// conversations with agents, and "Updates", the rows of `notifications`
+// (what the bell used to show). With messaging off the page is Updates
+// alone, with no switch and no word about messages. /inbox?tab=updates
+// opens Updates, which is where /alerts sends a renter.
+//
+// A poster's /inbox is "Messages" only, as before; their alerts keep their
+// own page. With messaging off a poster has nothing here and goes to Alerts.
+//
+// Messages: the conversation list and one thread. On a phone they are two
+// screens (the shell hides the tab bar inside a conversation); when the page
+// is wide enough they sit side by side. Only the two people in a
+// conversation can read it (RLS on the tables; the list comes from
 // my_conversations(), which is pinned to the caller).
 export default function Inbox() {
   const { id } = useParams()
   const { user, profile } = useAuth()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const [rows, setRows] = useState(null)
   const [failed, setFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
+  const [picked, setPicked] = useState(null)   // the section chosen on this visit
+
+  const poster = profile?.role === 'poster'
+  const sections = inboxSections({ role: profile?.role, messaging: MESSAGING_ON })
+  const hasMessages = sections.includes('messages')
+  const hasUpdates = sections.includes('updates')
+  const both = hasMessages && hasUpdates
+  const updates = useUpdates(hasUpdates ? user?.id : null)
 
   const load = useCallback(async () => {
+    // Messaging is off: there are no conversations to ask for.
+    if (!hasMessages) { setRows([]); return }
     // Conversations with agents who are not on Cuna (homes found on the web)
     // join the list only when outside messaging is on. With it off nothing
     // extra is asked for and the list is exactly Cuna's own conversations.
@@ -80,7 +106,7 @@ export default function Inbox() {
     }
     setFailed(false)
     setRows(outside ? mergeConversations(mine, outside.data) : mine)
-  }, [])
+  }, [hasMessages])
 
   const retry = useCallback(async () => {
     setRetrying(true)
@@ -102,21 +128,62 @@ export default function Inbox() {
     return () => clearInterval(timer)
   }, [load])
 
+  // Which section shows. Inside a conversation it is Messages. Otherwise
+  // the one named in the address, then the one picked on this visit, then
+  // (once both lists have loaded) Messages, or Updates when only updates
+  // are unread. Until that is known the page shows its loading rows.
+  const unreadMessages = rows ? rows.filter(r => r.unread).length : 0
+  const unreadUpdates = Math.max(updates.unread, (updates.items || []).filter(n => !n.read_at).length)
+  const asked = params.get('tab') || ''
+  const known = rows !== null && (!hasUpdates || updates.items !== null)
+  useEffect(() => {
+    if (!both || picked || !known) return
+    setPicked(inboxOpensOn({ sections, unreadMessages, unreadUpdates }))
+  }, [both, picked, known]) // eslint-disable-line react-hooks/exhaustive-deps
+  const tab = id ? 'messages' : both ? (sections.includes(asked) ? asked : picked) : sections[0]
+  const choose = (next) => {
+    setPicked(next)
+    if (id || asked) navigate(ROUTES.inbox, { replace: !id })
+  }
+
+  if (sections.length === 0) return <Navigate to={ROUTES.alerts} replace />
+  if (id && !hasMessages) return <Navigate to={ROUTES.inbox} replace />
+
   const current = id && rows ? rows.find(r => r.id === id) : null
-  const poster = profile?.role === 'poster'
   const none = rows !== null && rows.length === 0
   const pageClass = ['ms-page', id && 'ms-has-thread', none && !id && 'ms-none'].filter(Boolean).join(' ')
+  const counted = (label, n) => <>{label}<Badge count={n} label="unread" /></>
 
   return (
     <div className={pageClass}>
       <PageHeader
         className="ms-top"
-        title="Messages"
-        subtitle={poster ? 'Conversations about your listings' : 'Your conversations with agents and owners'}
+        title={poster ? 'Messages' : 'Inbox'}
+        subtitle={poster ? 'Conversations about your listings'
+          : tab === 'updates' ? 'Changes to homes you saved, and new matches'
+            : 'Your conversations with agents and owners'}
         back={false}
         sticky={false}
+        right={tab === 'updates' ? <MarkAllRead updates={updates} /> : undefined}
       />
 
+      {both && (
+        <div className="ms-tabs">
+          <Segmented
+            label="Messages or updates" value={tab || 'messages'} onChange={choose}
+            options={[
+              { value: 'messages', label: counted('Messages', unreadMessages) },
+              { value: 'updates', label: counted('Updates', unreadUpdates) },
+            ]}
+          />
+        </div>
+      )}
+
+      {!tab ? (
+        <div className="ms-updates"><div className="page-body"><RowListSkeleton count={5} /></div></div>
+      ) : tab === 'updates' ? (
+        <div className="ms-updates"><div className="page-body"><UpdatesList updates={updates} renter /></div></div>
+      ) : (
       <div className="ms-cols">
         <nav className="ms-list" aria-label="Conversations">
           {rows === null ? (
@@ -139,11 +206,12 @@ export default function Inbox() {
                 </EmptyState>
               ) : (
                 <EmptyState
-                  icon={MessageCircle}
                   title="No messages yet"
-                  text="Found a home you like? Tap Message on it to write to the person who listed it. Their answer shows up here."
+                  text="When you message an agent about a home on Cuna, the conversation shows here. Tour requests go to the agent by email and are not listed here."
                 >
-                  <Button onClick={() => navigate('/feed')}>Browse homes</Button>
+                  {CHAT_ENABLED
+                    ? <Button onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>
+                    : <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>}
                 </EmptyState>
               )}
             </div>
@@ -212,6 +280,7 @@ export default function Inbox() {
           )}
         </section>
       </div>
+      )}
     </div>
   )
 }
@@ -231,7 +300,8 @@ function ThreadSkeleton() {
 }
 
 function Thread({ conv, userId, onChanged }) {
-  const navigate = useNavigate()
+  // The shared back rule: the page they came from, else the inbox list.
+  const goBack = useBack(ROUTES.inbox)
   const [messages, setMessages] = useState(null)
   const [failed, setFailed] = useState(false)
   const [text, setText] = useState('')
@@ -350,7 +420,7 @@ function Thread({ conv, userId, onChanged }) {
     <>
       <header className="ms-thread-head">
         <div className="ms-head-row">
-          <IconButton className="ms-only-phone" label="All messages" icon={ChevronLeft} iconSize={24} onClick={() => navigate('/inbox')} />
+          <IconButton className="ms-only-phone" label="Back" icon={ChevronLeft} iconSize={24} onClick={goBack} />
           <h2 className="ms-who">
             {conv.other_is_poster
               ? <Link to={'/agent/' + conv.other_id}>{otherLabel}</Link>

@@ -316,16 +316,21 @@ test('tips are picked by role and page, one at a time, in list order', () => {
 })
 
 // ------------------------------------------------------------------ the tour's words
-test('each tour has 3 or 4 screens with a picture that exists', () => {
+test('a renter\'s tour is one screen, a poster\'s 3 or 4, each with a picture that exists', () => {
   const art = read('src/components/onboarding/TourArt.jsx')
   const keys = art.match(/const ART = \{([^}]+)\}/)[1].split(',').map(s => s.split(':')[0].trim())
   for (const role of ['renter', 'poster']) for (const chat of [true, false]) for (const messaging of [true, false]) {
     const screens = tourScreens(role, { chat, messaging })
-    assert.ok(screens.length >= 3 && screens.length <= 4, `${role} chat=${chat} messaging=${messaging}: ${screens.length}`)
+    // Nothing a first-time renter must learn: one screen, one button. No dots and no "Step 1 of 1".
+    if (role === 'renter') assert.equal(screens.length, 1, `renter chat=${chat} messaging=${messaging}`)
+    else assert.ok(screens.length >= 3 && screens.length <= 4, `${role} chat=${chat} messaging=${messaging}: ${screens.length}`)
     assert.equal(new Set(screens.map(s => s.title)).size, screens.length)
     for (const s of screens) assert.ok(keys.includes(s.art), `no drawing called ${s.art}`)
   }
   assert.deepEqual(tourScreens('admin'), [])
+  const tour = read('src/components/onboarding/WelcomeTour.jsx')
+  assert.match(tour, /\{screens\.length > 1 && \(\s+<ol className="ob-dots"/)
+  assert.match(tour, /\{screens\.length > 1 && <p className="sr-only">/)
   assert.equal(stepLabel(2, 4), 'Step 2 of 4')
 })
 
@@ -465,4 +470,29 @@ test('no database, no network: onboarding touches localStorage only', () => {
     'src/components/onboarding/WelcomeTour.jsx', 'src/components/onboarding/ShowTipsAgain.jsx']) {
     assert.doesNotMatch(read(file), /supabase|fetch\(|\/api\//, file)
   }
+})
+
+// ------------------------------------------------- renter round, 2026-12-17
+test('the shortened tips and the upmarket example say exactly this', () => {
+  assert.equal(tipById('feed-rent-buy').text, 'Rent or Buy. Switch any time.')
+  assert.equal(tipById('feed-hide').text, 'Hide takes a home out of Browse. It is in this menu.')
+  assert.equal(tipById('inbox-share-contact').text, 'To talk by phone or email, share your contact info from this menu. You pick what is sent.')
+  assert.equal(tipById('post-fill-notes').text, 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.')
+  const first = tourScreens('renter', { chat: true, messaging: true })[0]
+  assert.equal(first.title, 'Meet Cuna, your AI home-finder')
+  assert.equal(first.text, 'Tell Cuna what you want in plain words, like "2 bed with a doorman in Tribeca". Cuna does the searching for you.')
+  // No question asked of the reader in a tip, and no exclamation mark anywhere.
+  for (const t of TIPS) assert.doesNotMatch(t.text, /[?!]/, t.id)
+  for (const s of allTourStrings()) assert.doesNotMatch(s, /!/, s)
+})
+
+test('the tour waits while a person is back on the page they signed up from', () => {
+  const s = fakeStorage()
+  const base = { signedIn: true, role: 'renter', pathname: '/listing/abc', owner: A }
+  assert.equal(shouldShowTour({ ...base, busy: true }, s), false, 'held for this visit')
+  assert.equal(tourDone(A, s), false, 'and not marked as seen')
+  assert.equal(shouldShowTour(base, s), true, 'so it opens the next time')
+  const host = read('src/components/onboarding/OnboardingHost.jsx')
+  assert.match(host, /import \{ browserStorage, takeReturn \} from '\.\.\/\.\.\/lib\/keepPlace'/)
+  assert.match(host, /const held = cameBack !== false/)
 })

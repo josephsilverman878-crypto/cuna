@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LANDING, BROKERS, howSteps, pickGrid, demandSections, FOOTER_LINKS } from '../src/lib/landingContent.js'
+import { LANDING, BROKERS, heroCopy, countOn, pickGrid, demandSections, FOOTER_LINKS } from '../src/lib/landingContent.js'
 import { landingBody, brokersBody, page, esc } from '../scripts/prerender-static.mjs'
 import { scanDescription } from '../src/lib/fairHousing.js'
 
@@ -8,9 +8,8 @@ const TEMPLATE = '<html><head><title>Cuna</title></head><body><div id="root"></d
 
 test('landing copy passes the fair-housing scan', () => {
   const words = [
-    LANDING.headline, LANDING.sub, LANDING.honest, LANDING.brokersHeadline, LANDING.brokersText, LANDING.hoodsText,
-    ...LANDING.why.flatMap(w => [w.title, w.text]),
-    ...howSteps(true).flatMap(s => [s.title, s.text]), ...howSteps(false).flatMap(s => [s.title, s.text]),
+    LANDING.headline, LANDING.sub, LANDING.brokersHeadline, LANDING.brokersText, LANDING.hoodsText,
+    ...LANDING.examples, ...countOn(true), ...countOn(false), heroCopy(false).headline, heroCopy(false).sub,
     BROKERS.headline, BROKERS.sub, BROKERS.demandNote, BROKERS.demandEmpty, ...BROKERS.points.flatMap(p => [p.title, p.text]),
   ]
   for (const w of words) {
@@ -25,11 +24,12 @@ test('the scan itself is live (a known phrase is caught)', () => {
   assert.ok(found.blocked.length + found.flagged.length > 0)
 })
 
-test('three starters, three steps, and step three follows the messaging flag', () => {
-  assert.equal(LANDING.starters.length, 3)
-  assert.equal(howSteps(false).length, 3)
-  assert.match(howSteps(true)[2].title, /Message the agent/)
-  assert.doesNotMatch(howSteps(false)[2].title + howSteps(false)[2].text, /Message the agent/)
+test('four example searches, at most one of them a sale, and four lines to count on', () => {
+  assert.equal(LANDING.examples.length, 4)
+  assert.ok(LANDING.examples.filter(s => /for sale/i.test(s)).length <= 1)
+  assert.doesNotMatch(LANDING.examples[0], /for sale/i)
+  assert.equal(countOn(true).length, 4)
+  assert.equal(countOn(false).length, 4)
 })
 
 test('the footer has Help, Terms and Privacy', () => {
@@ -52,7 +52,7 @@ test('demand: buckets under 3 never show, and an error shows nothing', () => {
 })
 
 test('the static pages carry the words, escape data, and keep the app script', () => {
-  const html = page(TEMPLATE, '<title>t</title>', landingBody([{ slug: 'astoria', name: 'Astoria <b>', borough: 'Queens' }], false))
+  const html = page(TEMPLATE, '<title>t</title>', landingBody([{ slug: 'astoria', name: 'Astoria <b>', borough: 'Queens' }], true))
   assert.ok(html.includes(esc(LANDING.headline)))
   assert.ok(html.includes('/neighborhoods/astoria'))
   assert.ok(html.includes('Astoria &lt;b&gt;'))

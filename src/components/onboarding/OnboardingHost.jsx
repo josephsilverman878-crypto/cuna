@@ -10,6 +10,7 @@ import {
 } from '../../lib/onboarding'
 import { pickTip, tipsFor } from '../../lib/tips'
 import { nextView } from '../../lib/tipPlace'
+import { browserStorage, takeReturn } from '../../lib/keepPlace'
 import WelcomeTour from './WelcomeTour'
 import Tip, { anchorReady, dialogOpen } from './Tip'
 
@@ -17,7 +18,10 @@ import Tip, { anchorReady, dialogOpen } from './Tip'
 //   - when the welcome tour shows: the first time a signed-in renter or
 //     poster lands on an ordinary page. Never signed out, never on the
 //     sign-in, sign-up, "finish your profile", /admin or legal pages, and
-//     never on top of another dialog or the open chat panel.
+//     never on top of another dialog or the open chat panel. A person who
+//     created an account to finish something (a tour request, a chat) is
+//     back on that page with it open: the tour waits for their next visit
+//     (takeReturn() in src/lib/keepPlace.js).
 //   - which one-time tip shows: at most one at a time and one per page
 //     view, only after the tour is finished or skipped, and only when the
 //     page has the element the tip points at (data-tip="<id>").
@@ -56,7 +60,16 @@ export default function OnboardingHost() {
   useEffect(() => { if (user?.id) carryAnonToUser(user.id) }, [user?.id])
 
   // ------------------------------------------------------------ the tour
-  const wantsTour = shouldShowTour({ signedIn, loading, role, pathname, owner, remembers })
+  // Read once per page load, the first time someone is signed in.
+  const [cameBack, setCameBack] = useState(null)
+  const askedReturn = useRef(false)
+  useEffect(() => {
+    if (!signedIn || askedReturn.current) return
+    askedReturn.current = true
+    setCameBack(Boolean(takeReturn(browserStorage())))
+  }, [signedIn])
+  const held = cameBack !== false
+  const wantsTour = shouldShowTour({ signedIn, loading, role, pathname, owner, remembers, busy: held })
   const [tourOpen, setTourOpen] = useState(false)
   // One thing per page view: a view that showed the tour shows no tip.
   const usedView = useRef(null)

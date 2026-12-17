@@ -1,7 +1,10 @@
 // Example prompts for the empty chat, in groups. Plain data: no React, no
-// import.meta.env, no icons (an `icon` is a key that
-// src/components/chat/ExamplePrompts.jsx turns into a picture), so
+// import.meta.env, no icons (the prompts are plain rows of text), so
 // tests/what-cuna-does.test.mjs can read it.
+//
+// The examples lean to rentals and to the upper end of the market, with one
+// home for sale. Facts about a home only (doorman, outdoor space, a
+// full-service building), never who a home or an area suits.
 //
 // Every prompt is something the chat really handles (api/_chat-tools.js):
 //   search_cuna_listings   homes on Cuna by price, size, area, subway line,
@@ -37,29 +40,29 @@ export const FILL_FROM_NOTES = 'Fill a listing from my notes:\n'
 
 export const PROMPT_GROUPS = [
   {
-    id: 'find', label: 'Find a home', icon: 'search',
+    id: 'find', label: 'Find a home',
     prompts: [
-      { text: '2 bed under $4,000 near the L' },
-      { text: 'Rentals that allow cats and have a dishwasher' },
-      { text: 'Homes for sale under $800,000 in Brooklyn' },
-      { text: 'Where can I rent a studio for under $2,500?' },
+      { text: '2 bed with a doorman in Tribeca' },
+      { text: '3 bed in a full-service building on the Upper West Side' },
+      { text: '1 bed with outdoor space in the West Village under $7,000' },
+      { text: '2 bed condo for sale in Brooklyn Heights' },
     ],
   },
   {
-    id: 'explore', label: 'Explore neighborhoods', icon: 'pin',
+    id: 'explore', label: 'Explore neighborhoods',
     prompts: [
-      { text: 'What do one-bedrooms rent for in Astoria?' },
-      { text: 'Which subway lines run through Bushwick?' },
-      { text: 'Compare Astoria and Park Slope for renting a one-bedroom' },
-      { text: 'What have homes sold for in Park Slope?' },
+      { text: 'What do two-bedrooms rent for in Tribeca?' },
+      { text: 'Which subway lines run through the West Village?' },
+      { text: 'Compare the Upper West Side and the Upper East Side for renting a 2 bed' },
+      { text: 'Which neighborhoods have the 1, 2 and 3 trains?' },
     ],
   },
   {
-    id: 'moving', label: 'Moving to New York', icon: 'compass',
+    id: 'moving', label: 'Moving to New York',
     prompts: [
       { text: "I'm new to New York, where should I look?" },
       { text: 'I start a job near Grand Central. Where should I look?' },
-      { text: 'Which neighborhoods fit a $3,500 budget and a Midtown commute?' },
+      { text: 'Which neighborhoods fit a $7,000 budget and a Midtown commute?' },
     ],
   },
   {
@@ -67,16 +70,16 @@ export const PROMPT_GROUPS = [
     // person confirms. found_elsewhere (only with outside messaging on):
     // the person names a home they found on another site, and a card they
     // confirm reaches its agent. Nothing here sends by itself.
-    id: 'tours', label: 'Tours and alerts', icon: 'calendar',
+    id: 'tours', label: 'Tours and alerts',
     prompts: [
-      { text: 'Show me 2 beds in Bushwick and help me request a tour', seeker: true },
-      { text: 'Tell me when a 1 bed under $3,200 in Astoria is posted', seeker: true },
-      { text: 'Save a search for studios under $2,500 in Harlem', seeker: true },
+      { text: 'Show me 2 beds in Tribeca and help me request a tour', seeker: true },
+      { text: 'Tell me when a 2 bed under $9,000 in the West Village is posted', seeker: true },
+      { text: 'Save a search for 1 beds under $6,000 on the Upper West Side', seeker: true },
       { text: FOUND_ELSEWHERE_STARTER, label: FOUND_ELSEWHERE_LINE, seeker: true, outside: true },
     ],
   },
   {
-    id: 'posting', label: 'For agents and owners', icon: 'building', poster: true,
+    id: 'posting', label: 'For agents and owners', poster: true,
     prompts: [
       { text: FILL_FROM_NOTES },
       { text: 'Which fees do I have to disclose on a rental?' },
@@ -101,6 +104,15 @@ export function groupsFor(role, { outside = false } = {}) {
     .map(g => ({ ...g, prompts: g.prompts.filter(p => !(poster && p.seeker) && !(p.outside && outside !== true)) }))
     .filter(g => g.prompts.length > 0)
   return poster ? [...list.filter(g => g.poster), ...list.filter(g => !g.poster)] : list
+}
+
+// The groups the empty chat DRAWS. A poster gets all of theirs, as tabs. A
+// renter or a visitor gets the "Find a home" prompts alone, as plain rows
+// with no tabs to learn: the box is the point, and "What can Cuna do?"
+// under the rows covers the rest.
+export function shownGroups(role, opts) {
+  const all = groupsFor(role, opts)
+  return role === 'poster' ? all : all.slice(0, 1)
 }
 
 export function defaultGroup(role, opts) {

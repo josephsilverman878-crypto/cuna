@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ChevronLeft, User } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { CHAT_ENABLED } from '../../lib/ai'
-import { homePath } from '../../lib/nav'
+import { DEST, headerButton, homePath } from '../../lib/nav'
 import IconButton from '../ui/IconButton'
 import NotificationBell from '../NotificationBell'
 import { useShell } from './ShellContext'
@@ -27,15 +27,20 @@ export function useBack(fallback) {
 
 // The header of an inner page: back arrow top left, the title, and room on
 // the right for one or two actions. On a phone a signed-in person also gets
-// the alerts bell with its unread count, far right (there is no Alerts tab);
-// pass bell={false} to leave it out, as the Alerts page itself does.
+// one round button at the far right (the rule is headerButton() in
+// src/lib/nav.js): a renter gets Profile, which is not one of their tabs; a
+// poster gets the alerts bell with its unread count (there is no Alerts
+// tab). Pass bell={false} to leave it out, as the Alerts page itself does.
 //   <PageHeader title="Leads" subtitle="Tour requests and questions" />
 //   <PageHeader title="Alerts" right={<Button variant="text" size="sm">Mark all read</Button>} />
 //   <PageHeader title="Profile" back={false} large />     (a tab's own top page)
 export default function PageHeader({ title, subtitle, back = true, fallback, onBack, right, bell, sticky = true, large = false, className = '' }) {
   const goBack = useBack(fallback)
   const { tabs } = useShell()
-  const showBell = bell ?? tabs
+  const { profile } = useAuth()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const corner = bell === false ? null : headerButton({ role: profile?.role, tabs: bell ?? tabs, pathname })
   const cls = ['page-header', sticky && 'page-header-sticky', large && 'page-header-large', !back && 'page-header-noback', className]
     .filter(Boolean).join(' ')
   return (
@@ -45,7 +50,13 @@ export default function PageHeader({ title, subtitle, back = true, fallback, onB
         <h1 className="page-header-title">{title}</h1>
         {subtitle && <div className="page-header-sub">{subtitle}</div>}
       </div>
-      {(right || showBell) && <div className="page-header-right">{right}{showBell && <NotificationBell />}</div>}
+      {(right || corner) && (
+        <div className="page-header-right">
+          {right}
+          {corner === 'bell' && <NotificationBell />}
+          {corner === 'profile' && <IconButton className="hd-profile" label={DEST.profile.label} icon={User} onClick={() => navigate(DEST.profile.path)} />}
+        </div>
+      )}
     </header>
   )
 }

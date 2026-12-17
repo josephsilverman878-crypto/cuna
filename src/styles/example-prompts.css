@@ -19,23 +19,19 @@
 .xp-tab:hover { border-color: var(--color-primary); }
 .xp-tab[aria-selected="true"] { background: var(--color-tint-strong); border-color: var(--color-primary); color: var(--color-primary-text); font-weight: 600; }
 
-/* The prompts: one tidy card each. Two columns when there is room. */
-.xp-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+/* The prompts: a plain list, one hairline between rows, a full-height row
+   to press. No boxes and no pictures. */
+.xp-list { list-style: none; margin: 0; padding: 0; }
+.xp-list li + li { border-top: 1px solid var(--color-border); }
 .xp-card {
-  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: calc(var(--control-h) + var(--space-4)); padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md); border: 1px solid var(--color-border);
-  background: var(--color-surface); color: var(--color-text);
-  font-family: var(--font-body); font-size: var(--text-sm-plus); line-height: 1.4; text-align: left;
+  display: block; width: 100%; min-height: var(--control-h-lg); padding: var(--space-3) var(--space-1);
+  border: 0; border-radius: var(--radius-xs); background: none; color: var(--color-text);
+  font-family: var(--font-body); font-size: var(--text-md); line-height: var(--leading-normal); text-align: left; overflow-wrap: anywhere;
   cursor: pointer;
-  transition: border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease), transform var(--duration) var(--ease);
+  transition: color var(--duration) var(--ease);
 }
-.xp-card:hover:not(:disabled) { border-color: var(--color-primary); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+.xp-card:hover:not(:disabled) { color: var(--color-primary-text); }
 .xp-card:disabled { opacity: 0.5; cursor: not-allowed; }
-.xp-icon {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--control-h-sm); height: var(--control-h-sm);
-  border-radius: var(--radius-full); background: var(--color-tint-strong); color: var(--color-primary-text);
-}
-.xp-text { min-width: 0; overflow-wrap: anywhere; }
 
 .xp-more { margin-top: var(--space-4); text-align: center; font-size: var(--text-sm-plus); }
 .xp-more a {
@@ -44,15 +40,10 @@
 }
 .xp-more a:hover { text-decoration: underline; }
 
-@media (min-width: 620px) {
-  .xp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-/* The side panel is narrow whatever the window is: one column, tighter. */
+/* The side panel is narrow whatever the window is: tighter. */
 .ck-panel .xp { margin-top: var(--space-5); }
-.ck-panel .xp-list { grid-template-columns: minmax(0, 1fr); }
 .ck-panel .xp-tab { padding: var(--space-2) var(--space-3); }
 
 @media (prefers-reduced-motion: reduce) {
   .xp-card, .xp-tab { transition: none; }
-  .xp-card:hover:not(:disabled) { transform: none; }
 }

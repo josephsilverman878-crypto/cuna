@@ -60,6 +60,12 @@
   --color-overlay: rgba(44, 36, 32, 0.45);
   --color-tint: rgba(196, 113, 74, 0.08);
   --color-tint-strong: #F5E8E0;
+  /* A dark field (the front page hero) and the type on it. The muted text
+     on it is about 8:1. --color-scrim sits between a photo and white type. */
+  --color-inverse: var(--charcoal);
+  --color-on-inverse: var(--white);
+  --color-on-inverse-muted: var(--warm-gray-light);
+  --color-scrim: rgba(44, 36, 32, 0.55);
 
   /* Type */
   --font-display: 'Cormorant Garamond', Georgia, serif;
@@ -74,6 +80,9 @@
   --text-xl: 22px;
   --text-2xl: 28px;
   --text-3xl: 36px;
+  --text-4xl: 48px;
+  --text-5xl: 64px;
+  --leading-display: 1.05;
   --leading-tight: 1.2;
   --leading-normal: 1.5;
 
@@ -86,6 +95,8 @@
   --space-6: 24px;
   --space-7: 32px;
   --space-8: 48px;
+  --space-9: 72px;
+  --space-10: 96px;
 
   /* Radius. --radius (16px) and --radius-sm (10px) keep their old meaning. */
   --radius-xs: 8px;
@@ -93,6 +104,7 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 24px;
+  --radius-2xl: 28px;
   --radius-full: 999px;
   --radius: var(--radius-lg);
 
@@ -118,6 +130,7 @@
   /* Controls and motion */
   --control-h: 44px;
   --control-h-sm: 36px;
+  --control-h-lg: 52px;
   --duration-fast: 120ms;
   --duration: 200ms;
   --duration-slow: 320ms;
@@ -128,5 +141,15 @@
   --bottom-bar-h: 60px;
   --side-w: 272px;
   --side-w-collapsed: 68px;
+  /* Page width and the longest comfortable line of text. */
+  --page-max: 1120px;
+  --measure: 560px;
+  /* A narrow page column (the front page's hero with no photo), and the
+     widest the Ask Cuna box grows there. */
+  --page-narrow: 760px;
+  --ask-max: 640px;
+  /* How far an underline sits under a link: body text, and large serif names. */
+  --underline-offset: 3px;
+  --underline-offset-lg: 4px;
   --bp-desktop: 860px; /* for reference; media queries cannot read it */
 }
