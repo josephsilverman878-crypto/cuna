@@ -3,6 +3,7 @@ import { NEXT_KEY } from '../lib/confirmFlow'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { devPreview } from '../lib/devRole'
+import { browserStorage, clearAllDrafts } from '../lib/listingDraft'
 
 const AuthContext = createContext({})
 
@@ -120,6 +121,8 @@ export function AuthProvider({ children }) {
   async function signOut() {
     if (import.meta.env.DEV && preview) { preview.off(); window.location.assign('/'); return }
     await supabase.auth.signOut()
+    // A half-filled Post listing form kept on this device goes with the sign-out.
+    clearAllDrafts(browserStorage())
     setProfile(null)
   }
 

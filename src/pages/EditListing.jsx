@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -23,7 +23,9 @@ import {
   AmenitiesCard, DescriptionCard, FairHousingCard, FloorPlansCard, LocationCard, MAX_FLOOR_PLANS, MAX_PHOTOS,
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
 } from '../components/post/ListingSections'
-import { amenityFlags, amenityNames, fieldErrors, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { amenityFlags, amenityNames, cleanOtherFees, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { moveToFront, orderPhotos, resizePhotos } from '../lib/photoResize'
+import { isPublicStatus } from '../lib/listingStatus'
 import '../styles/pages/post.css'
 
 export default function EditListing() {
@@ -59,6 +61,18 @@ export default function EditListing() {
   // The map point (LocationCheck). Loaded from the row; re-looked-up when the
   // address changes. The neighborhood comes from it, never from typing.
   const [geo, setGeo] = useState(null)
+  // A new photo was made the cover, so it is saved ahead of the photos
+  // already on the listing (orderPhotos in src/lib/photoResize.js).
+  const [newFirst, setNewFirst] = useState(false)
+  // Photos being made smaller before they are added.
+  const [preparing, setPreparing] = useState('')
+  // The listing as it was loaded, to tell whether anything has changed
+  // (leaving asks first) and how many photos are really saved on it.
+  const loaded = useRef({ form: '', photos: '[]', plans: '[]', geo: '', photoCount: 0, held: false })
+  // Saved off market with no photos (the upload failed when it was posted):
+  // it goes Active by itself when photos are saved.
+  const [held, setHeld] = useState(false)
+  const geoKey = (g) => (g ? `${g.lat},${g.lng},${g.bbl || ''}` : '')
 
   const [form, setForm] = useState({
     address: '', city: '', state: 'NY', neighborhood: '', zip_code: '',
@@ -117,7 +131,10 @@ export default function EditListing() {
       neighborhoodLabel: data.neighborhood || null,
       neighborhoodKind: data.neighborhood_id ? 'neighborhood' : null,
     } : null)
-    setForm({
+    const isHeld = data.status === 'off_market' && (data.photos || []).length === 0
+    setHeld(isHeld)
+    setNewFirst(false)
+    const loadedForm = {
       address: data.address || '',
       city: data.city || '',
       state: data.state || 'NY',
@@ -146,7 +163,12 @@ export default function EditListing() {
       financing_allowed_pct: data.financing_allowed_pct != null ? String(Number(data.financing_allowed_pct)) : '',
       pets_policy: data.pets_policy || '',
       ...amenityFlags(amenities),
-    })
+    }
+    setForm(loadedForm)
+    loaded.current = {
+      form: JSON.stringify(loadedForm), photos: JSON.stringify(data.photos || []), plans: JSON.stringify(data.floor_plans || []),
+      geo: data.lat != null && data.lng != null ? geoKey(data) : '', photoCount: (data.photos || []).length, held: isHeld,
+    }
     setLoading(false)
   }
 
@@ -176,15 +198,28 @@ export default function EditListing() {
   }
 
   // ── NEW PHOTO HANDLING ──
-  function addFiles(files) {
+  // Each file is made smaller first (src/lib/photoResize.js); one the browser
+  // cannot open is added as it is.
+  async function shrink(files, label) {
+    const small = await resizePhotos(files, { onProgress: (i, n) => setPreparing(`Getting ${label} ${i + 1} of ${n} ready...`) })
+    setPreparing('')
+    return small.map(file => ({ file, preview: URL.createObjectURL(file) }))
+  }
+
+  async function addFiles(files) {
     const remaining = MAX_PHOTOS - existingPhotos.length - photos.length
     if (remaining <= 0) { toast.error(`You can add up to ${MAX_PHOTOS} photos.`); return }
     const toAdd = Array.from(files).slice(0, remaining)
-    const newPhotos = toAdd.map(file => ({ file, preview: URL.createObjectURL(file) }))
-    setPhotos(prev => [...prev, ...newPhotos])
+    const newPhotos = await shrink(toAdd, 'photo')
+    setPhotos(prev => [...prev, ...newPhotos].slice(0, Math.max(0, MAX_PHOTOS - existingPhotos.length)))
   }
 
+  // The first photo is the cover. It can be one already on the listing or a new one.
+  function coverFromSaved(i) { setExistingPhotos(prev => moveToFront(prev, i)); setNewFirst(false) }
+  function coverFromNew(i) { setPhotos(prev => moveToFront(prev, i)); setNewFirst(true) }
+
   function removeNewPhoto(i) {
+    if (i === 0) setNewFirst(false)
     setPhotos(prev => {
       URL.revokeObjectURL(prev[i].preview)
       return prev.filter((_, idx) => idx !== i)
@@ -193,11 +228,12 @@ export default function EditListing() {
 
   // Floor plans: up to 4 in total, kept under a floorplans/ folder so they
   // never mix with the photo carousel.
-  function addFloorPlans(files) {
+  async function addFloorPlans(files) {
     const remaining = MAX_FLOOR_PLANS - existingFloorPlans.length - floorPlans.length
     if (remaining <= 0) { toast.error(`You can add up to ${MAX_FLOOR_PLANS} floor plans.`); return }
     const toAdd = Array.from(files).slice(0, remaining)
-    setFloorPlans(prev => [...prev, ...toAdd.map(file => ({ file, preview: URL.createObjectURL(file) }))])
+    const added = await shrink(toAdd, 'floor plan')
+    setFloorPlans(prev => [...prev, ...added].slice(0, Math.max(0, MAX_FLOOR_PLANS - existingFloorPlans.length)))
   }
   function removeFloorPlan(i) {
     setFloorPlans(prev => { URL.revokeObjectURL(prev[i].preview); return prev.filter((_, idx) => idx !== i) })
@@ -265,6 +301,14 @@ export default function EditListing() {
       return
     }
 
+    // The borough is one of the five, and no "other fee" is half filled in.
+    const problem = formProblem(form)
+    if (problem) {
+      toast.error(problem.message)
+      setTab(problem.tab)
+      return
+    }
+
     // Listing quality rules (src/lib/listingQuality.js): price band, FARE
     // fee fields filled in, 3+ photos, fair-housing scan. New and edited
     // listings only; nothing already live is touched by these.
@@ -280,11 +324,16 @@ export default function EditListing() {
       const amenitiesArray = amenityNames(form)
 
       const newUrls = await uploadNewPhotos()
-      const allPhotos = [...existingPhotos, ...newUrls]
+      const allPhotos = orderPhotos(existingPhotos, newUrls, newFirst)
       const newPlanUrls = await uploadNewFloorPlans()
       const allFloorPlans = [...existingFloorPlans, ...newPlanUrls]
 
-      const { error } = await supabase.from('listings').update({
+      // A listing held off market for having no photos goes Active in the
+      // same write that gives it photos (that is the moment renters with a
+      // matching saved search are told). Any other status is left alone.
+      const goLive = held && allPhotos.length > 0
+      const save = (extra) => supabase.from('listings').update({
+        ...extra,
         months_free: monthsFree,
         lease_term_months: leaseTerm,
         video_url: form.video_url.trim() || null,
@@ -309,17 +358,25 @@ export default function EditListing() {
         security_deposit: !isSaleForm && form.security_deposit ? parseInt(form.security_deposit) : null,
         application_fee: !isSaleForm && form.application_fee ? parseInt(form.application_fee) : null,
         move_in_fee: !isSaleForm && form.move_in_fee ? parseInt(form.move_in_fee) : null,
-        other_fees: isSaleForm ? [] : form.other_fees
-          .filter(f => f.description && f.amount)
-          .map(f => ({ description: f.description, amount: parseInt(f.amount) })),
+        other_fees: isSaleForm ? [] : cleanOtherFees(form.other_fees),
         amenities: amenitiesArray,
         pets_policy: form.pets_policy,
         available_date: form.available_date || null,
         photos: allPhotos,
-      }).eq('id', id)
+      }).eq('id', id).select('id')
 
+      let { data: savedRows, error } = await save(goLive ? { status: 'active' } : {})
+      // A live listing already has this address and unit: save everything
+      // else, leave this one off market, and say why.
+      const duplicate = goLive && isDuplicateAddressError(error)
+      if (duplicate) ({ data: savedRows, error } = await save({}))
       if (error) throw error
-      toast.success('Listing updated!')
+      // The database answers "no error" when it changed nothing (a listing
+      // this person may no longer edit), so "updated" is said only for a row
+      // that really came back.
+      if (!savedRows || savedRows.length === 0) throw new Error('Nothing was saved. This listing may no longer be yours to edit. Reload the page and try again.')
+      if (duplicate) toast.error('Your changes are saved, but the listing stays off market. ' + DUPLICATE_ADDRESS_MESSAGE)
+      else toast.success(goLive ? 'Photos saved. Your listing is live now.' : 'Listing updated.')
       navigate('/dashboard')
     } catch (err) {
       const message = isDuplicateAddressError(err) ? DUPLICATE_ADDRESS_MESSAGE : (missingColumnMessage(err) || err.message || 'We could not save your changes. Check your connection and try again.')
@@ -344,6 +401,9 @@ export default function EditListing() {
     const endsAt = ohToIso(ohForm.date, ohForm.end)
     if (!startsAt || !endsAt) { toast.error('Pick a date, a start time and an end time'); return }
     if (new Date(endsAt) <= new Date(startsAt)) { toast.error('The end time must be after the start time'); return }
+    // No open houses in the past: a new one starts later than now, and one
+    // being changed must not already be over.
+    if (new Date(ohForm.id ? endsAt : startsAt).getTime() <= Date.now()) { toast.error('That time has already passed. Pick a later date or time.'); return }
     setOhSaving(true)
     const { data, error } = ohForm.id
       ? await updateOpenHouse(ohForm.id, startsAt, endsAt)
@@ -377,6 +437,12 @@ export default function EditListing() {
   // There is no delete. Every failure is shown with its reason.
   async function changeStatus(newStatus) {
     if (!newStatus || newStatus === status) return
+    // Never live with no photos. Photos count once they are saved.
+    if (isPublicStatus(newStatus) && loaded.current.photoCount === 0) {
+      toast.error('Add at least 3 photos and press Save changes first. A listing with no photos cannot be shown to renters.')
+      jumpToSection('photos')
+      return
+    }
     setStatusSaving(true)
     const { data, error } = await supabase
       .from('listings')
@@ -385,7 +451,7 @@ export default function EditListing() {
       .select('status')
       .maybeSingle()
     setStatusSaving(false)
-    if (error) { toast.error(`Could not change status: ${error.message}`); return }
+    if (error) { toast.error(isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : `Could not change status: ${error.message}`); return }
     if (!data) { toast.error('Could not change status: the listing was not updated'); return }
     setStatus(data.status)
     toast.success(`Marked ${statusLabel(data.status).toLowerCase()}`)
@@ -440,14 +506,23 @@ export default function EditListing() {
   const todo = sections.find(s => !s.done)
   const fees = { add: addOtherFee, change: updateOtherFee, remove: removeOtherFee }
   // In the order they are saved: the photos already on the listing, then the new ones.
-  const photoItems = [
-    ...existingPhotos.map((url, i) => ({
-      key: `saved-${i}-${url}`, src: url, alt: `Photo ${i + 1}`, name: `photo ${i + 1}`, isNew: false, onRemove: () => removeExistingPhoto(i),
+  // (A new photo made the cover goes first: orderPhotos.)
+  const photoItems = orderPhotos(
+    existingPhotos.map((url, i) => ({
+      key: `saved-${url}`, src: url, alt: `Photo ${i + 1}`, name: `photo ${i + 1}`, isNew: false, onRemove: () => removeExistingPhoto(i),
+      onMakeCover: () => coverFromSaved(i),
     })),
-    ...photos.map((p, i) => ({
+    photos.map((p, i) => ({
       key: p.preview, src: p.preview, alt: `New photo ${i + 1}`, name: `new photo ${i + 1}`, isNew: true, onRemove: () => removeNewPhoto(i),
+      onMakeCover: () => coverFromNew(i),
     })),
-  ]
+    newFirst,
+  )
+  const dirty = !submitting && (
+    JSON.stringify(form) !== loaded.current.form || photos.length > 0 || floorPlans.length > 0
+    || JSON.stringify(existingPhotos) !== loaded.current.photos || JSON.stringify(existingFloorPlans) !== loaded.current.plans
+    || geoKey(geo) !== loaded.current.geo
+  )
   const planItems = [
     ...existingFloorPlans.map((url, i) => ({
       key: `saved-${i}-${url}`, src: url, alt: `Floor plan ${i + 1}`, name: `floor plan ${i + 1}`, isNew: false, onRemove: () => removeExistingFloorPlan(i),
@@ -473,6 +548,8 @@ export default function EditListing() {
       <FormShell
         title="Edit listing" subtitle={form.address || undefined}
         sections={sections}
+        dirty={dirty}
+        leaveMessage="Your changes are not saved yet. If you leave now they are lost."
         bar={{
           text: barText,
           children: (
@@ -486,6 +563,13 @@ export default function EditListing() {
         <p className="pl-lede">
           Status and open houses save as soon as you change them. Everything else saves when you press Save changes.
         </p>
+
+        {held && (
+          <Notice tone="warning" role="status" title="Off market: this listing has no photos">
+            Renters cannot find it yet. Add at least 3 photos and press Save changes, and it goes live.
+            <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={() => jumpToSection('photos')}>Go to photos</Button></div>
+          </Notice>
+        )}
 
         <Group id="status" step={1} of={6} title="Status and open houses">
           <FormCard title="Status" aside={<Badge tone="success">Saves right away</Badge>}>
@@ -518,7 +602,7 @@ export default function EditListing() {
               </div>
             )}
             <div className="pl-row-3">
-              <Field label="Date" type="date" value={ohForm.date} onChange={e => setOhForm(f => ({ ...f, date: e.target.value }))} />
+              <Field label="Date" type="date" min={isoToNyFields(new Date().toISOString()).date} value={ohForm.date} onChange={e => setOhForm(f => ({ ...f, date: e.target.value }))} />
               <Field label="Starts" type="time" value={ohForm.start} onChange={e => setOhForm(f => ({ ...f, start: e.target.value }))} />
               <Field label="Ends" type="time" value={ohForm.end} onChange={e => setOhForm(f => ({ ...f, end: e.target.value }))} />
             </div>
@@ -558,7 +642,7 @@ export default function EditListing() {
         </Group>
 
         <Group id="photos" step={5} of={6} title="Photos and media">
-          <PhotosCard items={photoItems} onFiles={addFiles} error={errors.photos} flagNew progress={submitting ? uploadProgress : ''} />
+          <PhotosCard items={photoItems} onFiles={addFiles} error={errors.photos} flagNew progress={preparing || (submitting ? uploadProgress : '')} />
           <FloorPlansCard items={planItems} onFiles={addFloorPlans} flagNew />
           <MediaCard form={form} update={update} videoOk={videoOk} tourOk={tourOk} />
         </Group>

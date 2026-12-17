@@ -153,6 +153,8 @@ test('the invariants of the two pages are still in place', () => {
   const edit = read('src/pages/EditListing.jsx')
   assert.equal((post.match(/\.from\('listings'\)/g) || []).length, 2, 'Post: one insert and one photo update')
   assert.equal((edit.match(/\.from\('listings'\)/g) || []).length, 3, 'Edit: one read, one save, one status change')
+  // The row starts off market and turns active with its photos (tests/posting-draft.test.mjs).
+  assert.match(post, /status: 'off_market'/)
   assert.match(post, /status: 'active'/)
   assert.match(post, /profile && !profile\.verified/)
   assert.match(post, /markFirst\(user\.id, 'first_listing'\)/)

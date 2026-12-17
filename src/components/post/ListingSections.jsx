@@ -6,7 +6,7 @@ import { MIN_PHOTOS } from '../../lib/listingQuality'
 import LocationCheck from '../LocationCheck'
 import DraftDescription from '../DraftDescription'
 import FairHousingNotice from '../FairHousingNotice'
-import { AMENITIES, totalDueAtSigning } from './formHelpers'
+import { AMENITIES, boroughOptions, totalDueAtSigning } from './formHelpers'
 import { ChoiceList, DropZone, FhHit, FormCard, Notice, Thumbs } from './FormBits'
 
 // The cards of the listing form, shared by Post listing and Edit listing so
@@ -29,13 +29,15 @@ export function LocationCard({ form, update, filled, errors = {}, geo, setGeo })
       <Field label="Street address" required placeholder="123 Main St, Apt 4B" autoComplete="off" value={form.address}
         onChange={e => update('address', e.target.value)} inputClassName={ring(filled, 'address')} error={errors.address} />
       <div className="pl-row">
-        <Field label="City" required placeholder="New York" value={form.city}
-          onChange={e => update('city', e.target.value)} inputClassName={ring(filled, 'city')} error={errors.city} />
-        <Field label="State" required placeholder="NY" maxLength={2} value={form.state}
-          onChange={e => update('state', e.target.value.toUpperCase())} error={errors.state} />
+        <Field label="Borough" required as="select" value={form.city}
+          hint="Cuna is New York City only, so the state is always NY."
+          onChange={e => update('city', e.target.value)} inputClassName={ring(filled, 'city')} error={errors.city}>
+          <option value="">Choose one</option>
+          {boroughOptions(form.city).map(b => <option key={b} value={b}>{b}</option>)}
+        </Field>
+        <Field label="Zip code" optional placeholder="11215" inputMode="numeric" value={form.zip_code}
+          onChange={e => update('zip_code', e.target.value)} inputClassName={ring(filled, 'zip_code')} />
       </div>
-      <Field label="Zip code" optional placeholder="11215" inputMode="numeric" value={form.zip_code}
-        onChange={e => update('zip_code', e.target.value)} inputClassName={ring(filled, 'zip_code')} />
       <LocationCheck
         address={form.address} city={form.city} state={form.state} zip_code={form.zip_code}
         value={geo} onChange={setGeo}
@@ -111,7 +113,7 @@ export function RentCostsCards({ form, update, filled, errors = {}, fees, netPre
           onChange={e => update('move_in_fee', e.target.value)} inputClassName={ring(filled, 'move_in_fee')} error={errors.move_in_fee} />
       </FormCard>
 
-      <FormCard title="Other fees" hint="Anything else the renter pays, such as an amenity fee."
+      <FormCard title="Other fees" hint="Anything else the renter pays, such as an amenity fee. Each one needs a name and an amount."
         aside={<Button variant="secondary" size="sm" icon={Plus} onClick={fees.add}>Add a fee</Button>}>
         {form.other_fees.length === 0 && <p className="pl-sub">No other fees added.</p>}
         {filled?.other_fees && <p className="pl-filled-note">Added from your notes. Check each fee and its amount.</p>}
@@ -124,6 +126,7 @@ export function RentCostsCards({ form, update, filled, errors = {}, fees, netPre
             <IconButton label={`Remove fee ${i + 1}${fee.description ? `: ${fee.description}` : ''}`} icon={X} onClick={() => fees.remove(i)} />
           </div>
         ))}
+        {errors.other_fees && <InlineError>{errors.other_fees}</InlineError>}
       </FormCard>
 
       <FormCard label="Total due at signing">
@@ -188,7 +191,7 @@ export function PhotosCard({ items, onFiles, error, flagNew = false, progress })
   const left = MAX_PHOTOS - items.length
   return (
     <FormCard title="Photos" aside={<span className="pl-sub">{items.length} of {MAX_PHOTOS}</span>}
-      hint={`Add at least ${MIN_PHOTOS} and up to ${MAX_PHOTOS}. The first photo is the cover. JPG, PNG or HEIC.`}>
+      hint={`Add at least ${MIN_PHOTOS} and up to ${MAX_PHOTOS}. The first photo is the cover. Press Make cover under another photo to change it.`}>
       <Thumbs items={items} cover flagNew={flagNew} what="photo" />
       {progress && <p className="pl-status" role="status">{progress}</p>}
       {left > 0 && (

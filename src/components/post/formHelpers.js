@@ -65,6 +65,58 @@ export function totalDueAtSigning(form) {
 }
 
 const blank = (v) => v === null || v === undefined || String(v).trim() === ''
+
+// The borough is a fixed choice, the way bulk upload has always asked for
+// it. It is saved in the listing's city column; the state is always NY.
+export const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island']
+// Older listings may hold these in the city column; they stay valid.
+const OLD_CITY_NAMES = ['new york', 'the bronx']
+export function isBorough(city) {
+  const c = String(city ?? '').trim().toLowerCase()
+  return BOROUGHS.some(b => b.toLowerCase() === c) || OLD_CITY_NAMES.includes(c)
+}
+// The choices for the borough field: the five, plus whatever is already in
+// the form (an older listing, or a value from "Fill from notes") so it is
+// shown instead of silently dropped.
+export function boroughOptions(current) {
+  const c = String(current ?? '').trim()
+  return c && !BOROUGHS.includes(c) ? [...BOROUGHS, c] : BOROUGHS
+}
+
+// An "other fee" row that is half filled in. A row with a name and no amount
+// used to be dropped without a word, so the fee never reached the listing.
+// Returns what to fix, or null. A row with nothing in it is just ignored.
+export function otherFeeProblem(fees) {
+  const list = Array.isArray(fees) ? fees : []
+  for (let i = 0; i < list.length; i++) {
+    const name = String(list[i]?.description ?? '').trim()
+    const amount = String(list[i]?.amount ?? '').trim()
+    if (!name && !amount) continue
+    if (!amount) return `Other fee ${i + 1} (${name}) has no amount. Enter the amount, or remove the fee.`
+    if (!name) return `Other fee ${i + 1} has an amount but no name. Say what it is, or remove the fee.`
+    if (!Number.isFinite(Number(amount)) || Number(amount) < 0) return `Other fee ${i + 1} (${name}) needs an amount of 0 or more.`
+  }
+  return null
+}
+
+// The other fees as they are saved: complete rows only, amounts as whole dollars.
+export function cleanOtherFees(fees) {
+  return (Array.isArray(fees) ? fees : [])
+    .map(f => ({ description: String(f?.description ?? '').trim(), amount: String(f?.amount ?? '').trim() }))
+    .filter(f => f.description && f.amount !== '')
+    .map(f => ({ description: f.description, amount: parseInt(f.amount) }))
+}
+
+// Gates of the two forms that are not in validateListing (that one is shared
+// with bulk upload, which has its own checks for these): { tab, message } or null.
+export function formProblem(form) {
+  if (!blank(form.city) && !isBorough(form.city)) return { tab: 0, message: 'Choose one of the five boroughs.' }
+  if (form.listing_type !== 'sale') {
+    const fee = otherFeeProblem(form.other_fees)
+    if (fee) return { tab: 1, message: fee }
+  }
+  return null
+}
 const dollars = (v) => '$' + parseInt(v).toLocaleString()
 const plural = (n, word) => `${n} ${word}${n !== 1 ? 's' : ''}`
 
@@ -75,7 +127,8 @@ export function fieldErrors({ form, photoCount = 0 }) {
   const e = {}
   const isSale = form.listing_type === 'sale'
   if (blank(form.address)) e.address = 'Enter the street address.'
-  if (blank(form.city)) e.city = 'Enter the city.'
+  if (blank(form.city)) e.city = 'Choose the borough.'
+  else if (!isBorough(form.city)) e.city = 'Choose one of the five boroughs.'
   if (blank(form.state)) e.state = 'Enter the state.'
   const price = priceProblem(form.listing_type, form.price)
   if (price) e.price = price
@@ -90,6 +143,8 @@ export function fieldErrors({ form, photoCount = 0 }) {
     if (!blank(form.security_deposit) && Number(form.security_deposit) > Number(form.price)) {
       e.security_deposit = "New York caps the security deposit at one month's rent."
     }
+    const fee = otherFeeProblem(form.other_fees)
+    if (fee) e.other_fees = fee
     const monthsFree = parseFloat(form.months_free) || 0
     const leaseTerm = parseInt(form.lease_term_months) || 12
     if (leaseTerm < 1 || leaseTerm > 36) e.lease_term_months = 'Enter 1 to 36 months.'
@@ -102,7 +157,7 @@ export function fieldErrors({ form, photoCount = 0 }) {
 
 const SECTION_FIELDS = {
   details: ['address', 'city', 'state', 'price', 'bedrooms', 'bathrooms'],
-  costs: ['security_deposit', 'application_fee', 'move_in_fee', 'lease_term_months', 'months_free'],
+  costs: ['security_deposit', 'application_fee', 'move_in_fee', 'other_fees', 'lease_term_months', 'months_free'],
   amenities: ['pets_policy'],
   photos: ['photos'],
 }
@@ -131,7 +186,7 @@ export function reviewRows({ form, neighborhoodName, geo, photoCount = 0, planCo
   const rows = [
     ['Listing', isSale ? `For sale · ${typeName || 'property type not chosen'}` : 'For rent'],
     blank(form.address) ? none('Address') : ['Address', form.address + (neighborhoodName ? ` · ${neighborhoodName}` : '')],
-    ['City and state', `${form.city}, ${form.state} ${form.zip_code}`.trim()],
+    blank(form.city) ? none('Borough', 'Not chosen') : ['Borough', `${form.city}, ${form.state} ${form.zip_code}`.trim()],
     geo ? ['Map', geo.label || 'Placed on the map'] : none('Map', 'Not on the map: address not found'),
     isSale ? money('Asking price', form.price) : money('Rent', form.price, '/mo'),
     blank(form.bedrooms) ? none('Bedrooms') : ['Bedrooms', form.bedrooms],
@@ -152,7 +207,7 @@ export function reviewRows({ form, neighborhoodName, geo, photoCount = 0, planCo
     rows.push(money('Application fee', form.application_fee))
     rows.push(money('Move-in fee', form.move_in_fee))
     rows.push(['Other fees', (form.other_fees || []).length
-      ? form.other_fees.map(f => `${f.description}: $${parseInt(f.amount || 0).toLocaleString()}`).join(', ')
+      ? form.other_fees.map(f => `${f.description || 'No name'}: ${blank(f.amount) ? 'no amount' : '$' + parseInt(f.amount).toLocaleString()}`).join(', ')
       : 'None'])
     rows.push(['Broker fee', 'None paid by the renter'])
     rows.push(['Total at signing', `$${totalDueAtSigning(form).toLocaleString()}`])
@@ -169,7 +224,7 @@ export function reviewRows({ form, neighborhoodName, geo, photoCount = 0, planCo
 
 // A failed save in plain words. The database's own message for a missing
 // required column names the column, which is enough to say what to fill in.
-const COLUMN_WORDS = { address: 'the street address', city: 'the city', state: 'the state', price: 'the price', bedrooms: 'the bedrooms', bathrooms: 'the bathrooms', pets_policy: 'the pets policy' }
+const COLUMN_WORDS = { address: 'the street address', city: 'the borough', state: 'the state', price: 'the price', bedrooms: 'the bedrooms', bathrooms: 'the bathrooms', pets_policy: 'the pets policy' }
 export function missingColumnMessage(err) {
   if (!err || err.code !== '23502') return null
   const column = /column "([^"]+)"/.exec(err.message || '')?.[1]
