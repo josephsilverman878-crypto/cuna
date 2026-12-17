@@ -33,6 +33,15 @@ export function isPublicStatus(status) {
   return PUBLIC_STATUSES.includes(status)
 }
 
+// A listing with no photos is never shown to renters. Every place that lets a
+// poster change a status (the dashboard, Team, Edit listing) asks this first:
+// true means "refuse, and send them to add photos". Marking it rented,
+// off market or de-listed is always allowed.
+export function needsPhotosFirst(listing, newStatus) {
+  return isPublicStatus(newStatus) && !(Array.isArray(listing?.photos) && listing.photos.length > 0)
+}
+export const NEEDS_PHOTOS_MESSAGE = 'Add photos first. A listing with no photos cannot be shown to renters.'
+
 // 4/7/2026
 export function formatShortDate(iso) {
   if (!iso) return ''

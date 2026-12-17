@@ -155,7 +155,7 @@ export default function BulkUpload() {
         <Card className="pd-step">
           <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">1</span> Download the template</h2>
           <p className="pd-text">
-            One row per listing. The second row explains each column. You can delete it or leave it: it is ignored. Photos are links to images you already host (at least 3). Every fee column must be filled in for a rental, 0 when there is none. The FARE Act requires every cost to be disclosed.
+            One row per listing. The second row explains each column. You can delete it or leave it: it is ignored. Photos are links to images you already host (at least 3). Every fee column must be filled in for a rental, as a number: 3400, or 0 when there is none. A fee written in words, like "one month", is not accepted. The FARE Act requires every cost to be disclosed.
           </p>
           <Button variant="secondary" icon={Download} onClick={downloadTemplate}>Download the template (CSV)</Button>
         </Card>
@@ -200,7 +200,7 @@ export default function BulkUpload() {
                       <tr key={i} className={bad ? 'is-bad' : undefined}>
                         <td data-label="Row">{r.rec._line}</td>
                         <td data-label="Address">{r.form.address || '(no address)'}</td>
-                        <td data-label="Price" className="pd-num">{r.form.price ? `$${Number(r.form.price).toLocaleString()}` : ''}{r.form.listing_type === 'sale' ? '' : '/mo'}</td>
+                        <td data-label="Price" className="pd-num">{/^\d+$/.test(r.form.price) ? `$${Number(r.form.price).toLocaleString()}${r.form.listing_type === 'sale' ? '' : '/mo'}` : r.form.price}</td>
                         <td data-label="Result" className={bad ? 'pd-cell-wide' : undefined}>
                           {bad ? (
                             <>

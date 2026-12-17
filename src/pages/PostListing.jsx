@@ -18,7 +18,7 @@ import { POSTER_PHONE_REQUIRED, myPhone } from '../lib/phone'
 import { posterMayPublish } from '../lib/phoneShare'
 import { markFirst } from '../lib/firsts'
 import { Clock, Eye, Share2 } from 'lucide-react'
-import { Button, Celebration, EmptyState, Field, Segmented, Sheet } from '../components/ui'
+import { Button, Celebration, ConfirmDialog, EmptyState, Field, Segmented, Sheet } from '../components/ui'
 import { PageHeader } from '../components/shell'
 import FormShell, { jumpToSection } from '../components/post/FormShell'
 import { FormCard, Group, Notice } from '../components/post/FormBits'
@@ -26,8 +26,23 @@ import {
   AmenitiesCard, DescriptionCard, FairHousingCard, FloorPlansCard, LocationCard, MAX_FLOOR_PLANS, MAX_PHOTOS,
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
 } from '../components/post/ListingSections'
-import { amenityNames, fieldErrors, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { amenityNames, cleanOtherFees, duplicatePattern, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { addNotes, moveToFront, pickImages, resizePhotos } from '../lib/photoResize'
+import { browserStorage, clearDraft, isDirty, loadDraft, saveDraft } from '../lib/listingDraft'
 import '../styles/pages/post.css'
+
+// The one sentence a poster reads when the listing was saved but is not live.
+const SAVED_NO_PHOTOS = 'Your listing is saved but off market, because the photos did not upload. Add them and it goes live.'
+const SAVED_DUPLICATE = 'Your listing is saved but off market, because a live listing already exists on Cuna for this address and unit. If that one is yours, edit it instead. If this is a different unit, open this listing, add the unit to the address, then set the status to Active.'
+const SAVED_NOT_LIVE = 'Your listing and its photos are saved, but it is still off market. Open the listing and set the status to Active.'
+const SAVED_UNCHECKED = 'Your listing is saved, but we could not finish or check it. Open the listing to see what it still needs.'
+// Why a saved listing is not live, and what the page says about it.
+const SAVED = {
+  photos: { line: SAVED_NO_PHOTOS, strong: 'Saved off market.', bar: 'Add the photos and it goes live.', title: 'The photos did not upload', button: 'Open the listing to add photos' },
+  duplicate: { line: SAVED_DUPLICATE, strong: 'Saved off market.', bar: 'A live listing already has this address and unit.', title: 'Saved off market', button: 'Open the listing' },
+  status: { line: SAVED_NOT_LIVE, strong: 'Saved off market.', bar: 'Open the listing and set it to Active.', title: 'Saved off market', button: 'Open the listing' },
+  unknown: { line: SAVED_UNCHECKED, strong: 'Saved.', bar: 'Open the listing to check it.', title: 'Saved, but not finished', button: 'Open the listing' },
+}
 
 const EMPTY_FORM = {
   source_url: '', source_platform: 'manual',
@@ -54,7 +69,28 @@ const EMPTY_FORM = {
 export default function PostListing() {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState(EMPTY_FORM)
+  // What was typed last time, if the tab was closed before posting
+  // (src/lib/listingDraft.js: this person's own draft, on this device, never photos).
+  const [draft0] = useState(() => loadDraft(browserStorage(), user?.id, EMPTY_FORM))
+  const [form, setForm] = useState(draft0 || EMPTY_FORM)
+  const [restored, setRestored] = useState(Boolean(draft0))
+  const [askStartOver, setAskStartOver] = useState(false)
+  // Once the listing row exists the draft is gone for good and is not written again.
+  const draftDone = useRef(false)
+  // The browser would not keep the draft (storage blocked or full): the page
+  // stops promising it, and leaving asks first.
+  const [draftLost, setDraftLost] = useState(false)
+  // What the form held when this visit began (or after Start over). Leaving
+  // asks only when something changed since then: a restored draft that was
+  // not touched is already kept.
+  const baseline = useRef(draft0 || EMPTY_FORM)
+  useEffect(() => {
+    if (draftDone.current) return
+    const kept = saveDraft(browserStorage(), user?.id, form, EMPTY_FORM)
+    setDraftLost(!kept && isDirty(form, EMPTY_FORM))
+  }, [form, user?.id])
+  // Photos being made smaller before they are added ("Getting photo 2 of 5 ready...").
+  const [preparing, setPreparing] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [uploadProgress, setUploadProgress] = useState('')
   const [photos, setPhotos] = useState([])
@@ -72,6 +108,9 @@ export default function PostListing() {
   // again would try to create the same listing twice, so the form offers
   // to open the saved listing instead.
   const [savedId, setSavedId] = useState(null)
+  // Why it was saved off market: 'photos' (they did not upload) or 'duplicate'
+  // (a live listing already has this address and unit).
+  const [savedWhy, setSavedWhy] = useState('photos')
   // The last try failed before anything was saved: say so on the page, with a way to try again.
   const [saveError, setSaveError] = useState('')
   // The first listing this person has posted from this browser (src/lib/firsts.js):
@@ -137,12 +176,37 @@ export default function PostListing() {
   }
 
   // ── PHOTO HANDLING ──────────────────────────────────────────
-  function addFiles(files) {
-    const remaining = MAX_PHOTOS - photos.length
-    if (remaining <= 0) { toast.error(`You can add up to ${MAX_PHOTOS} photos.`); return }
-    const toAdd = Array.from(files).slice(0, remaining)
-    const newPhotos = toAdd.map(file => ({ file, preview: URL.createObjectURL(file) }))
-    setPhotos(prev => [...prev, ...newPhotos])
+  // Each file is made smaller first (src/lib/photoResize.js); one the browser
+  // cannot open is added as it is.
+  async function shrink(files, label) {
+    const unopened = []
+    const small = await resizePhotos(files, { onProgress: (i, n) => setPreparing(`Getting ${label} ${i + 1} of ${n} ready...`), onUnopened: f => unopened.push(f) })
+    setPreparing('')
+    return { items: small.map(file => ({ file, preview: URL.createObjectURL(file) })), unopened }
+  }
+
+  // Nothing picked is dropped without a word: a file that is not a picture,
+  // one too many, or one the browser could not open each gets a line.
+  async function addFiles(files) {
+    const picked = pickImages(files, MAX_PHOTOS - photos.length)
+    const { items: newPhotos, unopened } = await shrink(picked.files, 'photo')
+    setPhotos(prev => [...prev, ...newPhotos].slice(0, MAX_PHOTOS))
+    addNotes({ ...picked, added: newPhotos.length, unopened, what: 'photos', max: MAX_PHOTOS }).forEach(n => toast.error(n))
+  }
+
+  // The first photo is the cover.
+  function makeCover(i) {
+    setPhotos(prev => moveToFront(prev, i))
+  }
+
+  // "Start over": the form, the photos and the kept draft all go.
+  function startOver() {
+    photos.forEach(p => URL.revokeObjectURL(p.preview))
+    floorPlans.forEach(p => URL.revokeObjectURL(p.preview))
+    setPhotos([]); setFloorPlans([]); setForm(EMPTY_FORM); setFilled({}); setGeo(null)
+    setFhAck(false); setTried(false); setSaveError(''); setRestored(false); setAskStartOver(false)
+    baseline.current = EMPTY_FORM
+    clearDraft(browserStorage(), user?.id)
   }
 
   function removePhoto(i) {
@@ -154,11 +218,11 @@ export default function PostListing() {
 
   // Floor plans: up to 4 images, stored next to the photos under a
   // floorplans/ folder so they never mix with the photo carousel.
-  function addFloorPlans(files) {
-    const remaining = MAX_FLOOR_PLANS - floorPlans.length
-    if (remaining <= 0) { toast.error(`You can add up to ${MAX_FLOOR_PLANS} floor plans.`); return }
-    const toAdd = Array.from(files).slice(0, remaining)
-    setFloorPlans(prev => [...prev, ...toAdd.map(file => ({ file, preview: URL.createObjectURL(file) }))])
+  async function addFloorPlans(files) {
+    const picked = pickImages(files, MAX_FLOOR_PLANS - floorPlans.length)
+    const { items: added, unopened } = await shrink(picked.files, 'floor plan')
+    setFloorPlans(prev => [...prev, ...added].slice(0, MAX_FLOOR_PLANS))
+    addNotes({ ...picked, added: added.length, unopened, what: 'floor plans', max: MAX_FLOOR_PLANS }).forEach(n => toast.error(n))
   }
   function removeFloorPlan(i) {
     setFloorPlans(prev => { URL.revokeObjectURL(prev[i].preview); return prev.filter((_, idx) => idx !== i) })
@@ -229,6 +293,14 @@ export default function PostListing() {
       return
     }
 
+    // The borough is one of the five, and no "other fee" is half filled in.
+    const problem = formProblem(form)
+    if (problem) {
+      toast.error(problem.message)
+      setTab(problem.tab)
+      return
+    }
+
     // Listing quality rules (src/lib/listingQuality.js): price band, FARE
     // fee fields filled in, 3+ photos, fair-housing scan. New and edited
     // listings only; nothing already live is touched by these.
@@ -254,6 +326,21 @@ export default function PostListing() {
     try {
       const amenitiesArray = amenityNames(form)
 
+      // A live listing already at this address and unit: stop before anything
+      // is saved or uploaded, as the form always has. (The row below starts
+      // off market, which the database's own duplicate rule does not look at
+      // until it goes Active; that later refusal is still handled.) If this
+      // question cannot be asked, posting goes on.
+      const twin = duplicatePattern(form.address)
+      if (twin) {
+        const { data: live } = await supabase.from('listings').select('id').in('status', ['active', 'in_contract']).ilike('address', twin).limit(1)
+        if (live && live.length > 0) {
+          setSaveError(DUPLICATE_ADDRESS_MESSAGE)
+          toast.error(DUPLICATE_ADDRESS_MESSAGE)
+          return
+        }
+      }
+
       const { data: listing, error: insertError } = await supabase
         .from('listings')
         .insert({
@@ -277,9 +364,7 @@ export default function PostListing() {
           security_deposit: !isSaleForm && form.security_deposit ? parseInt(form.security_deposit) : null,
           application_fee: !isSaleForm && form.application_fee ? parseInt(form.application_fee) : null,
           move_in_fee: !isSaleForm && form.move_in_fee ? parseInt(form.move_in_fee) : null,
-          other_fees: isSaleForm ? [] : form.other_fees
-            .filter(f => f.description && f.amount)
-            .map(f => ({ description: f.description, amount: parseInt(f.amount) })),
+          other_fees: isSaleForm ? [] : cleanOtherFees(form.other_fees),
           amenities: amenitiesArray,
           pets_policy: form.pets_policy,
           available_date: form.available_date || null,
@@ -287,7 +372,11 @@ export default function PostListing() {
           lease_term_months: leaseTerm,
           video_url: form.video_url.trim() || null,
           tour_3d_url: form.tour_3d_url.trim() || null,
-          status: 'active',
+          // Never live with no photos: the row starts off market, where no
+          // renter is shown it and no saved-search alert goes out (the alert
+          // trigger fires when a listing BECOMES active). It turns Active
+          // below, in the same write that attaches the photos.
+          status: 'off_market',
           photos: [],
           floor_plans: [],
         })
@@ -296,13 +385,25 @@ export default function PostListing() {
 
       if (insertError) throw insertError
       createdId = listing.id
+      // The listing exists now: posting this form again would make a second one.
+      draftDone.current = true
+      clearDraft(browserStorage(), user.id)
 
-      if (photos.length > 0 || floorPlans.length > 0) {
-        const photoUrls = await uploadPhotos(listing.id)
-        const planUrls = await uploadFloorPlans(listing.id)
-        const { error: updateError } = await supabase
-          .from('listings').update({ photos: photoUrls, floor_plans: planUrls }).eq('id', listing.id)
-        if (updateError) throw updateError
+      const photoUrls = await uploadPhotos(listing.id)
+      const planUrls = await uploadFloorPlans(listing.id)
+      const attach = (cols) => supabase.from('listings').update(cols).eq('id', listing.id).select('id')
+      let { data: attached, error: updateError } = await attach({ photos: photoUrls, floor_plans: planUrls, ...(photoUrls.length > 0 ? { status: 'active' } : {}) })
+      // A live listing already has this address and unit: keep the photos on
+      // this one, leave it off market, and say why.
+      const duplicate = isDuplicateAddressError(updateError)
+      if (duplicate) ({ data: attached, error: updateError } = await attach({ photos: photoUrls, floor_plans: planUrls }))
+      if (updateError) throw updateError
+      if (!attached || attached.length === 0) throw new Error('The photos were not attached to the listing.')
+      if (duplicate || photoUrls.length === 0) {
+        setSavedWhy(duplicate ? 'duplicate' : 'photos')
+        setSavedId(createdId)
+        toast.error(duplicate ? SAVED_DUPLICATE : SAVED_NO_PHOTOS)
+        return
       }
 
       // The first listing gets a small celebration and a next step; after
@@ -311,13 +412,26 @@ export default function PostListing() {
         setPosted({ id: listing.id })
         setParty(true)
       } else {
-        toast.success('Listing posted!')
+        toast.success('Listing posted. It is live now.')
         navigate('/dashboard')
       }
     } catch (err) {
       if (createdId) {
+        // Something failed after the listing was saved. Read it back and say
+        // what is really there, not a guess: it may have photos, and it may
+        // even be live if only the answer to the last write was lost.
+        let row = null
+        try { ({ data: row } = await supabase.from('listings').select('status, photos').eq('id', createdId).maybeSingle()) } catch { row = null }
+        const hasPhotos = (row?.photos || []).length > 0
+        if (row?.status === 'active' && hasPhotos) {
+          toast.success('Listing posted. It is live now.')
+          navigate('/dashboard')
+          return
+        }
+        const why = !row ? 'unknown' : hasPhotos ? 'status' : 'photos'
+        setSavedWhy(why)
         setSavedId(createdId)
-        toast.error('Your listing was saved, but the photos did not upload. Open the listing to add them again.')
+        toast.error(SAVED[why].line)
       } else {
         const message = isDuplicateAddressError(err) ? DUPLICATE_ADDRESS_MESSAGE : (missingColumnMessage(err) || err.message || 'We could not post the listing. Check your connection and try again.')
         setSaveError(message)
@@ -345,6 +459,7 @@ export default function PostListing() {
   const fees = { add: addOtherFee, change: updateOtherFee, remove: removeOtherFee }
   const photoItems = photos.map((p, i) => ({
     key: p.preview, src: p.preview, alt: `Photo ${i + 1}`, name: `photo ${i + 1}`, isNew: true, onRemove: () => removePhoto(i),
+    onMakeCover: () => makeCover(i),
   }))
   const planItems = floorPlans.map((p, i) => ({
     key: p.preview, src: p.preview, alt: `Floor plan ${i + 1}`, name: `floor plan ${i + 1}`, isNew: true, onRemove: () => removeFloorPlan(i),
@@ -387,11 +502,11 @@ export default function PostListing() {
   const barText = submitting
     ? (uploadProgress || 'Posting your listing...')
     : savedId
-      ? <><strong>Saved, but the photos did not upload.</strong> Open the listing to add them again.</>
+      ? <><strong>{SAVED[savedWhy].strong}</strong> {SAVED[savedWhy].bar}</>
       : saveError
         ? <><strong>Not posted.</strong> {saveError}</>
       : !todo
-        ? <><strong>Ready to post.</strong> Renters can see it as soon as you do.</>
+        ? <><strong>Ready to post.</strong> {isSaleForm ? 'Buyers' : 'Renters'} can see it as soon as you do.</>
         : todo.id === 'review'
           ? <><strong>Almost there.</strong> Tick the fair housing box to post.</>
           : <><strong>{sections.filter(s => s.done).length} of {sections.length} parts ready.</strong> Next: {todo.label}.</>
@@ -399,23 +514,37 @@ export default function PostListing() {
   return (
     <>
       <FormShell
-        title="Post a listing" subtitle="Nothing is saved until you press Post listing"
+        title="Post a listing" subtitle="Nothing is posted until you press Post listing"
         sections={sections}
+        dirty={!savedId && !posted && !submitting && (isDirty(form, baseline.current) || (draftLost && isDirty(form, EMPTY_FORM)) || photos.length > 0 || floorPlans.length > 0)}
+        leaveMessage={draftLost
+          ? 'This browser is not keeping what you type, so if you leave now it is lost.'
+          : 'What you typed is kept on this device, so you can finish later. Photos are not kept, so you would add them again.'}
         bar={{
           text: barText,
           children: savedId ? (
-            <Button onClick={() => navigate(`/edit-listing/${savedId}`)}>Open the listing to add photos</Button>
+            <Button onClick={() => navigate(`/edit-listing/${savedId}`)}>{SAVED[savedWhy].button}</Button>
           ) : (
             <>
               {todo && !submitting && <Button variant="text" onClick={() => jumpToSection(todo.id)}>Go to {todo.label}</Button>}
-              <Button onClick={handleSubmit} disabled={!fhAck} loading={submitting}>{submitting ? 'Posting...' : 'Post listing'}</Button>
+              <Button onClick={handleSubmit} disabled={!fhAck || Boolean(preparing)} loading={submitting}>{submitting ? 'Posting...' : 'Post listing'}</Button>
             </>
           ),
         }}
       >
         <p className="pl-lede">
           Fill in each part in any order. Everything is needed unless it says optional.
+          {' '}{draftLost
+            ? 'This browser is not keeping what you type, so finish in one go.'
+            : 'What you type is kept on this device until you post, so you can stop and come back.'}
         </p>
+
+        {restored && (
+          <Notice role="status" title="Draft restored">
+            This is what you typed last time. Photos are not kept, so add them again.
+            <div className="pl-note-actions"><Button variant="text" size="sm" onClick={() => setAskStartOver(true)}>Start over</Button></div>
+          </Notice>
+        )}
 
         <FillFromNotes form={form} onApply={applyFill}
           onUndo={(before) => { setForm(before); setFilled({}) }} onDone={() => setFilled({})} />
@@ -452,14 +581,14 @@ export default function PostListing() {
 
         <Group id="photos" step={4} of={5} title="Photos and media">
           {savedId && (
-            <Notice tone="danger" role="alert" title="The photos did not upload">
-              Your listing was saved without them. Open it to add the photos again; they are still on your device.
+            <Notice tone="danger" role="alert" title={SAVED[savedWhy].title}>
+              {savedWhy === 'photos' ? `${SAVED_NO_PHOTOS} They are still on your device.` : SAVED[savedWhy].line}
               <div className="pl-note-actions">
-                <Button variant="secondary" size="sm" onClick={() => navigate(`/edit-listing/${savedId}`)}>Open the listing to add photos</Button>
+                <Button variant="secondary" size="sm" onClick={() => navigate(`/edit-listing/${savedId}`)}>{SAVED[savedWhy].button}</Button>
               </div>
             </Notice>
           )}
-          <PhotosCard items={photoItems} onFiles={addFiles} error={errors.photos} progress={submitting ? uploadProgress : ''} />
+          <PhotosCard items={photoItems} onFiles={addFiles} error={errors.photos} progress={preparing || (submitting ? uploadProgress : '')} />
           <FloorPlansCard items={planItems} onFiles={addFloorPlans} />
           <MediaCard form={form} update={update} videoOk={videoOk} tourOk={tourOk} />
         </Group>
@@ -479,6 +608,11 @@ export default function PostListing() {
         </Group>
       </FormShell>
 
+      <ConfirmDialog
+        open={askStartOver} title="Start over?"
+        message="Everything typed on this form is cleared, and any photos you added here are removed. This cannot be undone."
+        confirmLabel="Start over" cancelLabel="Keep it" onCancel={() => setAskStartOver(false)} onConfirm={startOver}
+      />
       <Celebration active={party} onDone={() => setParty(false)} />
       <Sheet open={Boolean(posted)} onClose={() => navigate('/dashboard')} title="Your listing is live"
         footer={posted && (
@@ -487,7 +621,7 @@ export default function PostListing() {
             <Button icon={Eye} onClick={() => navigate(`/listing/${posted.id}`)}>View it</Button>
           </>
         )}>
-        <p>Nice work. Renters can find {form.address || 'it'} on Cuna now. Have a look at how it reads, or send the link to someone.</p>
+        <p>Nice work. {isSaleForm ? 'Buyers' : 'Renters'} can find {form.address || 'it'} on Cuna now. Have a look at how it reads, or send the link to someone.</p>
       </Sheet>
     </>
   )

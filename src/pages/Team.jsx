@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { myTeam, createBrokerageFor, addMember, removeMember, teamListings } from '../lib/teams'
 import { priceText } from '../lib/listingTypes'
-import { statusesFor, statusLabel } from '../lib/listingStatus'
+import { statusesFor, statusLabel, needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import { DEST } from '../lib/nav'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
@@ -95,6 +95,8 @@ export default function Team() {
 
   async function setStatus(listing, newStatus) {
     if (!newStatus || newStatus === listing.status) return
+    // Never live with no photos (they are added on the Edit listing page).
+    if (needsPhotosFirst(listing, newStatus)) { toast.error(NEEDS_PHOTOS_MESSAGE); return }
     setChanging(listing.id)
     const { data, error } = await supabase.from('listings').update({ status: newStatus }).eq('id', listing.id).select('id, status').maybeSingle()
     setChanging(null)

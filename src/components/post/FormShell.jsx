@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { PageHeader, useBottomBarRef } from '../shell'
-import { prefersReducedMotion } from '../ui'
+import { ConfirmDialog, prefersReducedMotion } from '../ui'
+import { useLeaveGuard } from './useLeaveGuard'
 import '../../styles/pages/post.css'
 
 // Scrolls to one part of the form and puts the keyboard on its heading.
@@ -36,14 +37,17 @@ function useCurrentSection(ids) {
 // list only jumps between them.
 //   sections: [{ id, label, done, marked }]   marked = holds fields filled from notes
 //   bar: { text, children }                   children = the buttons
-export default function FormShell({ title, subtitle, sections, bar, children }) {
+//   dirty: there is unsaved work, so leaving asks first (useLeaveGuard)
+//   leaveMessage: what is lost, in one or two plain sentences
+export default function FormShell({ title, subtitle, sections, bar, dirty = false, leaveMessage, children }) {
   const barRef = useBottomBarRef()
+  const guard = useLeaveGuard(dirty, '/dashboard')
   const [current, setCurrent] = useCurrentSection(sections.map(s => s.id))
   const done = sections.filter(s => s.done).length
   const jump = useCallback((id) => { setCurrent(id); jumpToSection(id) }, [setCurrent])
   return (
     <div className="pl-page">
-      <PageHeader title={title} subtitle={subtitle} fallback="/dashboard" />
+      <PageHeader title={title} subtitle={subtitle} fallback="/dashboard" onBack={guard.onBack} />
       <div className="pl-layout">
         <nav className="pl-nav" aria-label="Parts of this form">
           <ol className="pl-nav-list">
@@ -70,6 +74,10 @@ export default function FormShell({ title, subtitle, sections, bar, children }) 
           <div className="pl-bar-btns">{bar.children}</div>
         </div>
       </div>
+      <ConfirmDialog
+        open={guard.asking} title="Leave this page?" message={leaveMessage || 'Your changes are not saved yet.'}
+        confirmLabel="Leave" cancelLabel="Stay here" danger={false} onCancel={guard.stay} onConfirm={guard.leave}
+      />
     </div>
   )
 }

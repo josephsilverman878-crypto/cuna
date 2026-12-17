@@ -739,6 +739,37 @@ rendered and Privacy and Terms keep the "by email" wording.
   import.meta.env except the flag (guarded), so it runs under plain Node.
 - UI: src/components/DeleteAccountCard.jsx. Tests: `npm run test:account`.
 
+## Posting a listing (the single form)
+Post listing and Edit listing share src/components/post/* (FormShell,
+ListingSections, FormBits, formHelpers.js). The rules below are pure and
+tested; keep them out of the pages.
+
+- Address: the lookup's house number must be the one typed, in the borough
+  chosen (src/lib/houseNumber.js: Queens hyphens, 12A; a typed span like
+  123-125 is looked up by its first number). A mismatch is "not found" and
+  nothing is pinned. Don't go back to taking the first result that has any
+  number.
+- Never live with no photos: PostListing inserts the row as `off_market`
+  and sets `active` in the same write that attaches the photos (that is
+  when the saved-search alert trigger fires). EditListing turns a listing
+  that is off market with zero photos Active when photos are saved. Every
+  status control (EditListing, PosterDashboard, Team) asks
+  needsPhotosFirst() in src/lib/listingStatus.js before it writes. The
+  database does not enforce this; a new status control must ask too.
+- scanDescription() also catches stated tenant preferences ("quiet adults
+  preferred"). scanAssistantOutput() and the agent bio pass
+  `{ preferences: false }`: those patterns are for listing descriptions only.
+- Photos are made smaller in the browser first (src/lib/photoResize.js);
+  a file the browser cannot open is uploaded as it is. The first photo is
+  the cover ("Make cover" in Thumbs).
+- The draft (src/lib/listingDraft.js) is localStorage, one key per person,
+  form fields only, never photos. Cleared once the row exists, on "Start
+  over" and on sign-out (AuthContext). Leaving with unsaved work asks first
+  (useLeaveGuard in FormShell: `dirty`).
+- The borough is a fixed choice saved in `city`; the state is always NY.
+  An "other fee" needs a name and an amount (formProblem()).
+- Tests: `npm run test:posting`, and tests/design-post-form.test.mjs.
+
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero
 rows, a field quietly dropped from an insert, a stale deploy. When something shows

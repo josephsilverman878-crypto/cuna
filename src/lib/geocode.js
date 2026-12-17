@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { boroughOf, pickBuilding, spanStartAddress } from './houseNumber.js'
 
 // Address -> point, through NYC Planning Labs GeoSearch (free, no key, NYC
 // only). Used by the post/edit forms before the listing row is written: the
@@ -11,13 +12,18 @@ import { supabase } from './supabase'
 // recognises, so a result only counts when it carries a house number: a
 // street-centroid "fallback" would put a listing blocks from the real
 // building and in the wrong neighborhood.
+//
+// It also answers a number that does not exist with the nearest one that
+// does ("9999 9th Street" comes back as "127 9 Street"). So the number on
+// the match must be the number that was typed (src/lib/houseNumber.js);
+// otherwise the address counts as not found and nothing is pinned.
 
 const GEOSEARCH = 'https://geosearch.planninglabs.nyc/v2/search'
 
 export class GeocodeError extends Error {
   constructor(message, kind) {
     super(message)
-    this.kind = kind   // 'not_found' | 'imprecise' | 'network'
+    this.kind = kind   // 'not_found' | 'imprecise' | 'wrong_number' | 'wrong_borough' | 'network'
   }
 }
 
@@ -29,19 +35,46 @@ export function formatAddressQuery({ address, city, state, zip_code }) {
 // Resolves to { lat, lng, bbl, bin, label, borough, zip, confidence, match_type }
 // or throws GeocodeError.
 export async function geocodeAddress(fields) {
-  const text = formatAddressQuery(fields)
   if (!String(fields.address || '').trim()) throw new GeocodeError('Enter a street address first.', 'not_found')
-  let json
-  try {
-    const res = await fetch(`${GEOSEARCH}?size=3&text=${encodeURIComponent(text)}`, { headers: { Accept: 'application/json' } })
-    if (!res.ok) throw new Error('HTTP ' + res.status)
-    json = await res.json()
-  } catch (err) {
-    throw new GeocodeError('The address lookup service did not answer. Check your connection and try again.', 'network')
+  async function search(address) {
+    try {
+      const res = await fetch(`${GEOSEARCH}?size=3&text=${encodeURIComponent(formatAddressQuery({ ...fields, address }))}`, { headers: { Accept: 'application/json' } })
+      if (!res.ok) throw new Error('HTTP ' + res.status)
+      const json = await res.json()
+      return Array.isArray(json?.features) ? json.features : []
+    } catch (err) {
+      throw new GeocodeError('The address lookup service did not answer. Check your connection and try again.', 'network')
+    }
   }
-  const features = Array.isArray(json?.features) ? json.features : []
-  const exact = features.find(f => f?.properties?.housenumber && f?.geometry?.coordinates)
+  // "127 9 STREET" -> "127 9 Street"
+  const streetLine = (f) => String(f.properties.label || f.properties.name || '').split(',')[0].trim()
+    .replace(/\b([A-Z])([A-Z]+)\b/g, (_, first, rest) => first + rest.toLowerCase())
+  // The borough the poster chose. The match must be in it: "350 5th Ave" with
+  // the Bronx chosen is not the Empire State Building.
+  const borough = boroughOf(fields.city)
+  const features = await search(fields.address)
+  let { feature: exact, near, elsewhere, typed } = pickBuilding(features, fields.address, { borough })
+  // A span of numbers ("123-125 West 4th Street") is looked up by its first
+  // number, and that plain number must be the one that comes back. Never in
+  // Queens, where "30-15" is one number.
+  const spanStart = !exact && !elsewhere ? spanStartAddress(fields.address, { borough }) : ''
+  if (spanStart) {
+    const second = (await search(spanStart)).filter(f => !/queens/i.test(f?.properties?.borough || ''))
+    const again = pickBuilding(second, spanStart, { borough })
+    exact = again.feature
+    elsewhere = again.elsewhere
+    near = again.near || near
+  }
   if (!exact) {
+    if (elsewhere) {
+      const where = elsewhere.properties.borough
+      const the = (b) => (b === 'Bronx' ? 'the Bronx' : b)
+      throw new GeocodeError(`We found ${streetLine(elsewhere) || 'that address'} in ${the(where)}, not in ${the(borough)}. Check the borough and the building number.`, 'wrong_borough')
+    }
+    if (near) {
+      const guess = streetLine(near)
+      throw new GeocodeError(`We could not find building number ${typed} on that street.${guess ? ` The closest match was ${guess}, which is a different building, so we did not use it.` : ''} Check the building number and the street name.`, 'wrong_number')
+    }
     if (features.length === 0) throw new GeocodeError('We could not find that address in New York City. Check the street number and spelling.', 'not_found')
     throw new GeocodeError('We found the street but not that building number. Check the number and try again.', 'imprecise')
   }

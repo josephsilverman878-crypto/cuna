@@ -38,7 +38,7 @@ export async function teamListings(memberIds) {
   if (!memberIds.length) return { data: [], error: null }
   return supabase
     .from('listings')
-    .select('id, poster_id, address, neighborhood, city, state, price, listing_type, property_type, bedrooms, bathrooms, status, views, created_at, status_changed_at')
+    .select('id, poster_id, address, neighborhood, city, state, price, listing_type, property_type, bedrooms, bathrooms, status, views, created_at, status_changed_at, photos')
     .in('poster_id', memberIds)
     .order('created_at', { ascending: false })
 }

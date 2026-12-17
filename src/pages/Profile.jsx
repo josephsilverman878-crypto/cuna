@@ -258,7 +258,7 @@ export default function Profile() {
   // Agent page text and the owner-verification address. The bio goes through
   // the fair-housing scanner: it describes the service, never the clients.
   async function saveAgentProfile() {
-    const scan = scanDescription(agentForm.bio || '')
+    const scan = scanDescription(agentForm.bio || '', { preferences: false })
     if (scan.blocked.length > 0) {
       setAgentUi(u => ({ ...u, saved: false, error: 'Your bio may break fair housing law. Describe your service, not the tenants you want.' }))
       return
@@ -335,7 +335,7 @@ export default function Profile() {
 
   const isRenter = profile?.role === 'renter'
   const isPoster = profile?.role === 'poster'
-  const bioProblems = scanDescription(agentForm.bio || '').blocked
+  const bioProblems = scanDescription(agentForm.bio || '', { preferences: false }).blocked
 
   const helpLinks = [
     { to: ROUTES.help, label: 'Help', icon: HelpCircle },

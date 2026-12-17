@@ -120,7 +120,7 @@ export default function LocationCheck({
       {status === 'error' && (
         <>
           <Notice tone="danger" role="alert" title="We could not find that address on the map" action={again('Try the lookup again')}>
-            {message} Check the spelling, or press the arrows to try again.
+            {message} Press the arrows to look it up again.
           </Notice>
           <Field label="Neighborhood" placeholder="Park Slope" value={manualNeighborhood || ''}
             onChange={e => onManualNeighborhood?.(e.target.value)}
