@@ -30,9 +30,13 @@
 //   PUBLIC_BASE_URL             e.g. https://hellocuna.com (links)
 //   LISTING_FRESHNESS_ENABLED   'true' to also run the "Is this still available?"
 //                               check (api/_freshness.js). DEFAULT OFF.
+//   LICENSE_RECHECK_ENABLED     'true' to also run the daily license re-check
+//                               (api/_verify-recheck.js). DEFAULT OFF, and a
+//                               dry run unless LICENSE_RECHECK_DRY_RUN=false.
 import { createClient } from '@supabase/supabase-js'
 import { renderDigest } from './_alerts-email.js'
 import { runFromCron as runFreshness } from './_freshness.js'
+import { runFromCron as runLicenseRecheck } from './_verify-recheck.js'
 
 export default async function handler(req, res) {
   const auth = req.headers.authorization || ''
@@ -49,6 +53,15 @@ export default async function handler(req, res) {
     console.log('Listing freshness:', JSON.stringify(freshness))
     const json = res.json.bind(res)
     res.json = (body) => json({ ...body, freshness })
+  }
+  // The daily license re-check rides here too, the same way: its own flag
+  // (LICENSE_RECHECK_ENABLED), never throws, null and untouched when off.
+  // Counts only; a dry run unless LICENSE_RECHECK_DRY_RUN=false.
+  const licenseRecheck = await runLicenseRecheck()
+  if (licenseRecheck) {
+    console.log('License re-check:', JSON.stringify(licenseRecheck))
+    const json = res.json.bind(res)
+    res.json = (body) => json({ ...body, license_recheck: licenseRecheck })
   }
   if (process.env.ALERT_EMAILS_ENABLED !== 'true') {
     return res.status(200).json({ ok: true, skipped: 'ALERT_EMAILS_ENABLED is not true' })
