@@ -37,7 +37,7 @@
 // the server only passes the numbers in.
 
 import { COMPANY_FOOTER, baseUrl, esc, isUuid, safeEqual, sign } from './_links.js'
-import { inboundDomain, messageTime, replyByEmailOn } from './_messaging.js'
+import { firstNameOf, inboundDomain, mailFrame, mailLink, mailP, mailQuote, mailText, messageTime, replyByEmailOn } from './_messaging.js'
 import { chatEnabled, webSearchEnabled } from './_ai-config.js'
 import { siteName, urlKey, addressStands } from './_chat-check.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
@@ -487,24 +487,72 @@ export function checkOutsideStop(agentId, token, env = process.env) {
 }
 
 // ---------------------------------------------------------------- the email
-export const WHY_LINE = 'A renter on Cuna asked about your listing.'
+// The agent who gets this never signed up for Cuna and has never heard of it.
+// So the email is a person's question about one of their listings and nothing
+// else: which listing, where it was seen, the question, how to answer. Cuna is
+// explained once, in one quiet line at the foot. There is no invitation to
+// sign up and nothing to buy.
 export const REPLY_LINE = 'Reply to this email to answer'
 export const STOP_LABEL = "Don't email me again"
-export const INVITE_LINE = 'Have homes to rent or sell in New York City? Post them free on Cuna:'
-export const INVITE_URL = 'https://hellocuna.com/register/pro'
+// The one line about Cuna. `name` is the person's first name, or "them".
+export const passedOnLine = (name) => `Cuna, an AI home-finder for New York City, passed this on for ${name} at no cost to either of you. Cuna is not ${name === 'them' ? 'their' : name + "'s"} agent or broker.`
+// A postal address is required in an email to someone who did not ask for it
+// (CAN-SPAM). This is the one place it comes from, the same line as every
+// other Cuna email. If it were ever empty, the line is left out.
+export const OUTSIDE_POSTAL_ADDRESS = COMPANY_FOOTER
 
-const headerText = (v, max) => String(v || '').replace(/[\r\n\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
-const plainName = (v) => String(v || '').replace(/[\r\n"<>@,;:\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
-const firstName = (v) => plainName(v).split(' ')[0] || ''
+const headerText = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+const plainName = (v) => String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029"<>@,;:\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
+const firstName = (v) => firstNameOf(plainName(v))
 const httpUrl = (v) => (hostOf(v) ? String(v).trim().slice(0, 600) : '')
+// The listing's link as the agent sees it: the saved link without the
+// tracking tags a search result can carry. Only what is printed changes;
+// the saved link and the card's signature are untouched.
+const TRACKING = /^(utm_[a-z0-9_]*|gclid|fbclid|msclkid|mc_cid|mc_eid)$/i
+export function listingLink(v) {
+  if (!hostOf(v)) return ''
+  try {
+    const u = new URL(String(v).trim())
+    for (const k of [...u.searchParams.keys()]) if (TRACKING.test(k)) u.searchParams.delete(k)
+    return u.toString().slice(0, 600)
+  } catch { return '' }
+}
+// A street address starts with a house number ("350 W 42nd St", "21-45 31st
+// St", "12B Main St"). "East 70s" or a zip code is an area.
+const startsWithHouseNumber = (label) => /^\d+[A-Za-z]?(-\d+)?\s+\S/.test(label)
 
-// "New lead from Cuna: [beds] at [address or area]". The same for every email
-// in one conversation, so they thread.
+// Which home, in a few words, from the conversation's saved labels only:
+// the link, the site's name (always worked out from the link on the server),
+// the bedrooms and one short label. For a card from a web search that label
+// is the area ("Astoria"): the street address on another site's page is not
+// kept. For a home the person typed in, it is the address they typed. A
+// label that starts with a house number is read as a street address ("350 W
+// 42nd St Apt 12B"); anything else ("Astoria", "East 70s") as an area.
+//   -> { what, site }
+//   what   "123 Main St #4B" | "your 2 bed listing in Astoria" |
+//          "a home at 350 W 42nd St Apt 12B" | "one of your listings"
+//   site   "StreetEasy", or '' for a home the person typed in (no page)
+export function outsideHome(listing) {
+  const typed = isTypedUrl(listing?.url)
+  const beds = headerText(listing?.beds, 30)
+  const label = headerText(listing?.area, 60)
+  const site = typed ? '' : headerText(listing?.site, 60)
+  let what
+  if (typed) what = label ? `a home at ${label}` : 'one of your listings'
+  else if (label && startsWithHouseNumber(label)) what = label
+  // "your studio listing": Studio loses its capital inside the sentence.
+  else what = `your ${beds ? beds.replace(/^Studio$/i, 'studio') + ' ' : ''}listing${label ? ' in ' + label : ''}`
+  return { what, site, beds, isAddress: !!label && (typed || startsWithHouseNumber(label)) }
+}
+
+// "Question about 123 Main St #4B (seen on StreetEasy)"
+// "Question about your 2 bed listing in Astoria (seen on StreetEasy)"
+// "Question about a home at 350 W 42nd St Apt 12B"   (typed in: no page)
+// Built only from the saved labels, so it is the same for every email in one
+// conversation and they thread.
 export function outsideSubject(listing) {
-  const beds = headerText(listing?.beds, 30) || 'Home'
-  if (isTypedUrl(listing?.url) && !headerText(listing?.area, 60)) return 'New lead from Cuna: a question about your listing'
-  const where = headerText(listing?.area, 60) || `your listing on ${headerText(listing?.site, 60) || 'the web'}`
-  return `New lead from Cuna: ${beds} at ${where}`
+  const { what, site } = outsideHome(listing)
+  return headerText(`Question about ${what}${site ? ` (seen on ${site})` : ''}`, 200)
 }
 
 // The email an outside agent gets: the first one and any later one in the
@@ -513,56 +561,50 @@ export function outsideSubject(listing) {
 //   messages    [{ body, created_at }] read back from the database
 //   listing     { url, site, beds, area }  short labels and the link only
 //   stopUrl     the signed "Don't email me again" link
+// Whether the home is for rent or for sale is not saved with the
+// conversation, so this email never says "renter" or "buyer": it uses the
+// person's name.
 export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl }) {
-  const who = plainName(renterName) || 'A renter'
-  const first = firstName(renterName)
+  const who = plainName(renterName) || 'Someone on Cuna'
+  const first = firstName(renterName) || 'them'
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
+  const many = list.length > 1
   const subject = outsideSubject(listing)
-  const site = headerText(listing?.site, 60) || 'the web'
-  // A home the renter told Cuna about has no page to link to.
-  const typed = isTypedUrl(listing?.url)
-  const url = typed ? '' : httpUrl(listing?.url)
-  const about = [headerText(listing?.beds, 30), headerText(listing?.area, 60)].filter(Boolean).join(' · ')
-  const replyLine = `${REPLY_LINE}${first ? ' ' + first : ''}.`
-  const replyNote = 'Your reply reaches them through Cuna. Attachments are not passed on.'
-  const because = typed
-    ? 'You are getting this email because a renter asked Cuna to pass on a question about a home you advertise. Cuna is an AI home-finder for New York City.'
-    : `You are getting this email because a renter asked Cuna to pass on a question about your listing on ${site}. Cuna is an AI home-finder for New York City.`
-  const listedOn = typed ? 'The renter found this home on another site.' : `Listed on ${site}`
+  const { what, site, beds, isAddress } = outsideHome(listing)
+  // A home the person told Cuna about has no page to link to.
+  const url = isTypedUrl(listing?.url) ? '' : listingLink(listing?.url)
+  // "123 Main St #4B (2 bed)": the bedrooms follow an address; an area
+  // label already carries them ("your 2 bed listing in Astoria").
+  const home = what + (isAddress && beds ? ` (${beds})` : '')
+  const intro = `${who} wrote about ${home}${site ? `, seen on ${site}` : ''}:`
+  const linkLabel = `The listing on ${site || 'the web'}`
+  const replyLine = `${REPLY_LINE} ${first}.`
+  const replyNote = `Your reply reaches ${first} through Cuna. Attachments are not passed on.`
+  const about = passedOnLine(first)
 
-  const htmlMessages = list.map(m => `
-      <div style="border-left:3px solid #E0D4C4;padding-left:12px;margin:0 0 12px">
-        <p style="margin:0 0 2px;color:#9B8E88;font-size:12px">${esc(messageTime(m.created_at))}</p>
-        <p style="white-space:pre-wrap;margin:0">${esc(m.body)}</p>
-      </div>`).join('')
+  const htmlMessages = list.map(m => (many
+    ? `<p style="margin:0 0 2px;color:#6B5E57;font-size:12px">${esc(messageTime(m.created_at))}</p>` : '') + mailQuote(m.body)).join('')
 
-  const html = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#C4714A;margin:0 0 12px">New lead from Cuna</h2>
-      <p style="margin:0 0 6px">${esc(WHY_LINE)}</p>
-      <p style="margin:0 0 14px">${esc(who)} wrote:</p>
-      ${htmlMessages}
-      <div style="border:1px solid #E0D4C4;border-radius:10px;padding:14px 16px;margin:6px 0 16px">
-        <p style="font-size:15px;font-weight:bold;margin:0">${esc(about || 'Your listing')}</p>
-        <p style="margin:6px 0 0;font-size:14px">${url ? `<a href="${esc(url)}" style="color:#C4714A">View the listing on ${esc(site)}</a>` : esc(listedOn)}</p>
-      </div>
-      <p style="margin:0 0 6px;font-weight:bold">${esc(replyLine)}</p>
-      <p style="margin:0 0 6px;color:#6B5E57;font-size:13px">${esc(replyNote)}</p>
-      <div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:14px;color:#9B8E88;font-size:12px;line-height:1.6">
-        <p style="margin:0">${esc(because)}</p>
-        <p style="margin:4px 0 0"><a href="${esc(stopUrl)}" style="color:#9B8E88">${esc(STOP_LABEL)}</a></p>
-        <p style="margin:4px 0 0">${esc(INVITE_LINE)} <a href="${esc(INVITE_URL)}" style="color:#9B8E88">hellocuna.com/register/pro</a></p>
-        <p style="margin:4px 0 0">${esc(COMPANY_FOOTER)}</p>
-      </div>
-    </div>`
+  const html = mailFrame(
+    mailP(esc(intro)) + htmlMessages
+    + (url ? mailP(mailLink(url, linkLabel)) : '')
+    + mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyNote)}`),
+    [
+      esc(about),
+      `<a href="${esc(stopUrl)}" style="color:#6B5E57">${esc(STOP_LABEL)}</a>`,
+      OUTSIDE_POSTAL_ADDRESS ? esc(OUTSIDE_POSTAL_ADDRESS) : '',
+    ],
+  )
 
-  const text = [
-    'New lead from Cuna', '', WHY_LINE, `${who} wrote:`, '',
-    ...list.flatMap(m => [`${messageTime(m.created_at)}  ${m.body}`, '']),
-    about || 'Your listing', url ? `View the listing on ${site}: ${url}` : listedOn, '',
-    replyLine, replyNote, '',
-    because, `${STOP_LABEL}: ${stopUrl}`, `${INVITE_LINE} ${INVITE_URL}`, COMPANY_FOOTER,
-  ].join('\n').replace(/\n{3,}/g, '\n\n')
+  const text = mailText([
+    intro, '',
+    ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
+    url ? `${linkLabel}: ${url}` : null, url ? '' : null,
+    `${replyLine} ${replyNote}`, '',
+    about,
+    `${STOP_LABEL}: ${stopUrl}`,
+    OUTSIDE_POSTAL_ADDRESS || null,
+  ])
 
   return { subject, html, text }
 }

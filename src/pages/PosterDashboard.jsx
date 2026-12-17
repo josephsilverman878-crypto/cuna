@@ -14,7 +14,7 @@ import {
   Plus, Users, Eye, BedDouble, Bath, Pencil, ShieldCheck, CalendarCheck, BarChart3, Inbox, UsersRound, TrendingUp, Upload,
   Home as HomeIcon, Heart, Clock, AlertTriangle, RefreshCw, ChevronRight, CheckCircle2, ExternalLink, EyeOff, RotateCcw,
 } from 'lucide-react'
-import { statusesFor, statusLabel, isPublicStatus, formatShortDate } from '../lib/listingStatus'
+import { statusesFor, statusLabel, isPublicStatus, formatShortDate, needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import { priceText, isSale, propertyTypeLabel } from '../lib/listingTypes'
 import { DEST } from '../lib/nav'
 import PageHeader from '../components/shell/PageHeader'
@@ -121,6 +121,9 @@ export default function PosterDashboard() {
   // errors and left the poster looking at a status that had not changed.
   async function setStatus(listing, newStatus) {
     if (!newStatus || newStatus === listing.status) return
+    // Never live with no photos: Edit listing is where they are added, and it
+    // turns the listing Active itself once they are saved.
+    if (needsPhotosFirst(listing, newStatus)) { toast.error(NEEDS_PHOTOS_MESSAGE); navigate(`/edit-listing/${listing.id}`); return }
     setChanging(listing.id)
     const { data, error } = await supabase
       .from('listings')
@@ -303,12 +306,20 @@ export default function PosterDashboard() {
                       <div className="pd-notice-text">
                         <div className="pd-notice-title">{listing.address}</div>
                         <div className="pd-notice-sub">
-                          Off-market{formatShortDate(listing.status_changed_at) ? ` since ${formatShortDate(listing.status_changed_at)}` : ''}. Nobody can find it in search. Still available?
+                          {needsPhotosFirst(listing, 'active')
+                            ? 'Off-market because it has no photos. Add at least 3 and it goes live.'
+                            : `Off-market${formatShortDate(listing.status_changed_at) ? ` since ${formatShortDate(listing.status_changed_at)}` : ''}. Nobody can find it in search. Still available?`}
                         </div>
                       </div>
+                      {needsPhotosFirst(listing, 'active') ? (
+                        <Button variant="secondary" size="sm" onClick={() => navigate(`/edit-listing/${listing.id}`)}>
+                          Add photos<span className="sr-only"> to {listing.address}</span>
+                        </Button>
+                      ) : (
                       <Button variant="secondary" size="sm" icon={RotateCcw} loading={changing === listing.id} onClick={() => setStatus(listing, 'active')}>
                         Relist<span className="sr-only"> {listing.address}</span>
                       </Button>
+                      )}
                     </li>
                   ))}
                 </ul>

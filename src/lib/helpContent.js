@@ -34,10 +34,10 @@ export const SECTIONS = [
     items: [
       ['Who can post?', 'Licensed New York real estate salespersons, associate brokers and brokers, and owners listing their own property. Sign up on the sign-up page for agents and owners with your NY Department of State license number. Cuna checks it against the public licensee dataset and approves accounts by hand.'],
       ['What does a listing need?', 'At least three photos, every fee the tenant pays (0 is an answer, blank is not), a price in a sensible range, and a description about the home, not the tenant you want. The form checks all four before it posts.'],
-      ['Can I post many listings at once?', 'Yes: Bulk upload on your dashboard takes a CSV. Download the template, fill it in, and read the row-by-row check before anything is created.'],
+      ['Can I post many listings at once?', 'Yes: Bulk upload on your dashboard takes a CSV. Download the template, fill it in, and read the row-by-row check before anything is created. Write every fee as a number, 0 when there is none. A fee written in words is not accepted.'],
       ['What do I see about renters?', 'Counts of views and saves, and the leads who contacted you, with exactly what each renter chose to share. Cuna never shows who saved a listing.'],
       ['What is a team account?', 'A brokerage owner can add verified agents by email, then see and update every team listing from the Team page. Leads still go to the agent who posted.'],
-      ['Why was my listing flagged or refused?', 'A second live listing at the same address and unit is refused outright. A listing priced far below comparable ones nearby, or using photos from another account, is flagged for a human look; you can keep editing it.'],
+      ['Why was my listing flagged or refused?', 'A second live listing at the same address and unit is refused. If it is a different unit, put the unit in the address. A listing priced far below comparable ones nearby, or using photos from another poster, is flagged for a human look; you can keep editing it.'],
     ],
   },
   {

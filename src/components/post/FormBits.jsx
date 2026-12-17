@@ -114,17 +114,20 @@ export function DropZone({ title, sub, onFiles, invalid = false, describedBy }) 
 }
 
 // A grid of pictures, each with a remove button that asks first.
-//   items: [{ key, src, alt, name, isNew, onRemove }]
+//   items: [{ key, src, alt, name, isNew, onRemove, onMakeCover }]
 // cover marks the first one. plan shows the whole image (a floor plan).
+// An item with onMakeCover gets a full-width "Make cover" button under it.
 export function Thumbs({ items, cover = false, plan = false, flagNew = false, what = 'photo', saved = 'This takes effect when you save.' }) {
   const [asking, setAsking] = useState(null)
   const item = asking === null ? null : items[asking]
   if (items.length === 0) return null
+  const canPick = cover && items.length > 1 && items.some(it => it.onMakeCover)
   return (
     <>
       <ul className={'pl-thumbs' + (plan ? ' pl-thumbs-plan' : '')}>
         {items.map((it, i) => (
-          <li key={it.key} className={'pl-thumb' + (cover && i === 0 ? ' is-cover' : '')}>
+          <li key={it.key} className="pl-thumb-cell">
+            <div className={'pl-thumb' + (cover && i === 0 ? ' is-cover' : '')}>
             <img src={it.src} alt={it.alt} loading="lazy" />
             {((cover && i === 0) || (flagNew && it.isNew)) && (
               <span className="pl-thumb-flags">
@@ -135,6 +138,10 @@ export function Thumbs({ items, cover = false, plan = false, flagNew = false, wh
             <button type="button" className="pl-thumb-x" aria-label={`Remove ${it.name}`} title={`Remove ${it.name}`} onClick={() => setAsking(i)}>
               <span><X size={15} aria-hidden="true" /></span>
             </button>
+            </div>
+            {canPick && (i === 0
+              ? <span className="pl-thumb-cover-now">Cover photo</span>
+              : it.onMakeCover && <button type="button" className="pl-thumb-cover" aria-label={`Make ${it.name} the cover photo`} onClick={it.onMakeCover}>Make cover</button>)}
           </li>
         ))}
       </ul>

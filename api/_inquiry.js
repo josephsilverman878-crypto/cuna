@@ -21,7 +21,15 @@
 //     provider accepted the agent's email.
 //   - This file reads. It writes nothing.
 
-import { baseUrl, isUuid } from './_messaging.js'
+import {
+  COMPANY_FOOTER, baseUrl, esc, firstNameOf, homeFacts, isUuid, mailFrame, mailLink, mailP, mailQuote, mailText, plainName,
+} from './_messaging.js'
+import { oneLine, questionSubject, timesOf, tourSubject } from '../src/lib/leadSubjects.js'
+
+// esc() is what keeps a name, a note or an address from becoming HTML in an
+// email. A security fix, not debug instrumentation: never remove it, and
+// never put a value into the HTML without it.
+export { esc }
 
 // How long after it was saved an inquiry may still be emailed. The browser
 // asks for the email right after the insert, so minutes are plenty.
@@ -29,24 +37,14 @@ export const INQUIRY_EMAIL_WINDOW_MS = 10 * 60 * 1000
 // A clock that is a little ahead on one side is not a reason to refuse.
 const CLOCK_SLACK_MS = 60 * 1000
 
-export const INQUIRY_FROM = 'Cuna <hello@hellocuna.com>'
-
-// These values land inside an HTML email, so escape every one of them.
-// A security fix, not debug instrumentation: never remove it.
-export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-))
-
-// A subject is one line of ordinary text, and not an endless one: every
-// control character and line separator becomes a space.
-const SUBJECT_MAX = 200
-const oneLine = (v) => String(v ?? '')
-  .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ')
-  .replace(/\s{2,}/g, ' ').trim().slice(0, SUBJECT_MAX)
-
-// "$3,200/mo", or "$850,000" for a sale: a sale never says /mo.
-const money = (listing) => '$' + Number(listing.price || 0).toLocaleString('en-US')
-  + (listing.listing_type === 'sale' ? '' : '/mo')
+// The address both emails are sent from. The agent's email shows the renter's
+// name in front of it ("Jane Roe via Cuna"); the address itself never changes.
+export const INQUIRY_ADDRESS = 'hello@hellocuna.com'
+export const INQUIRY_FROM = `Cuna <${INQUIRY_ADDRESS}>`
+export function inquiryFrom(renterName) {
+  const name = plainName(renterName)
+  return name ? `${name} via Cuna <${INQUIRY_ADDRESS}>` : INQUIRY_FROM
+}
 
 // Two addresses are the same one whatever their capitals.
 const sameAddress = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === String(b).trim().toLowerCase()
@@ -55,135 +53,206 @@ const sameAddress = (a, b) => !!a && !!b && String(a).trim().toLowerCase() === S
 // server instance. One key per inquiry per email.
 export const inquiryEmailKey = (inquiryId, which) => 'inquiry-email/' + inquiryId + '/' + which
 
-// preferred_times is jsonb: the list of times as the renter's browser wrote
-// them. Anything that is not a short piece of text is left out.
-function timesOf(row) {
-  const list = Array.isArray(row?.preferred_times) ? row.preferred_times : []
-  return list.filter(t => typeof t === 'string' && t.trim()).slice(0, 5).map(t => t.slice(0, 80))
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+// "2027-02-01" reads "Feb 1, 2027". It is a calendar date with no clock and
+// no time zone, so nothing is converted. Anything else is printed as saved.
+export function readableDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? '').trim())
+  if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return String(v ?? '').trim()
+  return `${MONTHS[+m[2] - 1]} ${+m[3]}, ${m[1]}`
+}
+// "700_749" reads "700 to 749". Anything else is printed as saved.
+export function readableCredit(v) {
+  const s = String(v ?? '').trim()
+  let m = /^(\d{3})_(\d{3})$/.exec(s)
+  if (m) return `${m[1]} to ${m[2]}`
+  m = /^(\d{3})_plus$/.exec(s)
+  if (m) return `${m[1]} or more`
+  m = /^below_(\d{3})$/.exec(s)
+  if (m) return `below ${m[1]}`
+  return s
 }
 
-function button(url) {
-  return '<p><a href="' + esc(url) + '" style="display:inline-block;background:#B44A36;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">View listing on Cuna</a></p>'
+// "+12125550142" reads "(212) 555-0142": a US number in the one shape a
+// verified number is saved in. Anything else is printed as saved.
+export function readablePhone(v) {
+  const s = String(v ?? '').trim()
+  const m = /^\+1([2-9]\d{2})(\d{3})(\d{4})$/.exec(s)
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : s
 }
+
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+const STAY_ALERT = 'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.'
 
 // Both emails, built from database rows only.
-//   inquiry  the inquiries row (the snapshot)
-//   listing  { id, address, price, listing_type }
+//   inquiry  the inquiries row (the snapshot of what was shared)
+//   listing  { id, address, bedrooms, price, listing_type }  facts about the
+//            home, which share nothing about the person
 //   poster   { name, email }
 //   renter   { name, email }   name from the caller's profile, email from
 //                              their sign-in record
+// -> { broker: { subject, html, text }, renter: { subject, html, text } }
+//
+// What an agent must see in three seconds: who, which home, what they want
+// and when. So the first sentence says all of it, and the subject does too.
+// A home for sale has a buyer: the word "renter" and "/mo" never appear.
 export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl }) {
   const isQuestion = inquiry.kind === 'question'
-  const address = listing.address
-  const price = money(listing)
-  const posterName = poster.name || 'the listing agent'
+  const sale = listing.listing_type === 'sale'
+  const role = sale ? 'buyer' : 'renter'
+  // One line each: a line break saved in an address or a name must not
+  // become a line of its own in the text part.
+  const address = oneLine(listing.address, 120)
+  const facts = homeFacts(listing)
+  const factsPart = facts ? ` (${facts})` : ''
+  const name = oneLine(renter.name, 80)
+  const who = name || `A ${role} on Cuna`
+  const first = firstNameOf(name)
+  const them = first || `the ${role}`
+  const theirs = them + "'s"
+  const posterName = oneLine(poster.name, 80) || 'the listing agent'
   const message = String(inquiry.message ?? '').trim()
   const listingUrl = siteUrl + '/listing/' + listing.id
+  const leadsUrl = siteUrl + '/leads'
+  const homeHtml = `<a href="${esc(listingUrl)}" style="color:#2C2420"><strong>${esc(address)}</strong></a>${esc(factsPart)}`
+  // With no name on the profile: "Sent by Cuna for a renter." (or "a buyer").
+  const sentBy = name ? `Sent by Cuna for ${name}.` : `Sent by Cuna for a ${role}.`
+  const brokerFoot = [esc(sentBy), esc(COMPANY_FOOTER)]
+  const replyDirect = `or write to ${renter.email}.`
 
   if (isQuestion) {
-    // A question carries the message, the renter's name and email, and the
+    // A question carries the message, the person's name and email, and the
     // listing. None of the shared_* details, whatever the row holds.
-    const brokerHtml = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#B44A36">New question on Cuna</h2>
-      <p><strong>${esc(renter.name)}</strong> has a question about:</p>
-      <div style="border:1px solid #E0D4C4;border-radius:10px;padding:16px;margin:16px 0">
-        <p style="font-size:17px;font-weight:bold;margin:0">${esc(address)}</p>
-        <p style="margin:6px 0 0">${esc(price)}</p>
-      </div>
-      <p style="white-space:pre-wrap;border-left:3px solid #E0D4C4;padding-left:12px">${esc(message)}</p>
-      <div style="border-top:1px solid #E0D4C4;margin-top:16px;padding-top:16px">
-        <p style="margin:0"><strong>From</strong></p>
-        <p style="margin:4px 0 0">${esc(renter.name)}<br/>${esc(renter.email)}</p>
-      </div>
-      ${button(listingUrl)}
-      <p style="color:#9B8E88;font-size:13px;margin-top:20px">Reply to this email to answer directly.</p>
-    </div>`
+    const replyLine = `Reply to this email to answer ${them} directly,`
+    const brokerHtml = mailFrame(
+      mailP(`<strong>${esc(who)}</strong> asked about ${homeHtml}:`)
+      + mailQuote(message)
+      + mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyDirect)}`)
+      + mailP(mailLink(leadsUrl, 'See this lead on Cuna')),
+      brokerFoot,
+    )
+    const brokerText = mailText([
+      `${who} asked about ${address}${factsPart}:`, '',
+      message, '',
+      `${replyLine} ${replyDirect}`, '',
+      `See this lead on Cuna: ${leadsUrl}`,
+      `The listing: ${listingUrl}`, '',
+      sentBy, COMPANY_FOOTER,
+    ])
 
-    const renterHtml = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#B44A36">Your question was sent</h2>
-      <p>Your question about <strong>${esc(address)}</strong> (${esc(price)}) was sent to ${esc(posterName)}.</p>
-      <p style="white-space:pre-wrap;border-left:3px solid #E0D4C4;padding-left:12px">${esc(message)}</p>
-      ${button(listingUrl)}
-      <p>The agent will reply to you by email. Replying to this email also goes directly to them.</p>
-      <p style="color:#9B8E88;font-size:13px;margin-top:20px">Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.</p>
-    </div>`
+    const sees = 'The agent sees your name, your email address and this question.'
+    const next = 'If the agent answers, it comes to this email address. Replying to this email goes to the agent.'
+    const renterHtml = mailFrame(
+      mailP(`Your question about ${homeHtml} is with ${esc(posterName)}.`)
+      + mailQuote(message)
+      + mailP(esc(sees))
+      + mailP(esc(next))
+      + mailP(`<span style="color:#6B5E57;font-size:13px">${esc(STAY_ALERT)}</span>`)
+      + mailP(mailLink(listingUrl, 'See the listing on Cuna')),
+      [esc(COMPANY_FOOTER)],
+    )
+    const renterText = mailText([
+      `Your question about ${address}${factsPart} is with ${posterName}.`, '',
+      message, '',
+      sees, '',
+      next, '',
+      STAY_ALERT, '',
+      `See the listing on Cuna: ${listingUrl}`, '',
+      COMPANY_FOOTER,
+    ])
 
     return {
-      broker: { subject: oneLine(renter.name + ' asked a question: ' + address), html: brokerHtml },
-      renter: { subject: oneLine('Your question was sent: ' + address), html: renterHtml },
+      broker: { subject: questionSubject({ address, name }), html: brokerHtml, text: brokerText },
+      renter: { subject: oneLine('Sent: your question about ' + address), html: renterHtml, text: renterText },
     }
   }
 
-  const tourLabel = inquiry.tour_type === 'video' ? 'Video chat' : 'In person'
-  const times = timesOf(inquiry)
-  const timesHtml = times.length
-    ? '<ul>' + times.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>'
-    : '<p>No preferred times given.</p>'
+  const how = inquiry.tour_type === 'video' ? 'by video chat' : 'in person'
+  // The times are short pieces of text, written by the person's own browser
+  // in its own time zone ("Sat, Dec 19, 2:00 PM"). The row does not say which
+  // zone, so they are printed exactly as saved and no zone is named.
+  const times = timesOf(inquiry.preferred_times)
+  const noTimes = `${cap(them)} did not pick a time. Reply with two or three that work for you.`
 
-  // "Renter details": only the shared_* columns of the row. A column that is
-  // empty is left out entirely; no empty rows, no "N/A".
-  const detailRows = []
-  if (inquiry.shared_move_in_date) {
-    detailRows.push(['Target move-in', esc(inquiry.shared_move_in_date)])
-  }
-  if (inquiry.shared_has_pets === true || inquiry.shared_has_pets === false) {
-    detailRows.push(['Pets', inquiry.shared_has_pets
-      ? 'Has pets' + (inquiry.shared_pet_details ? ': ' + esc(inquiry.shared_pet_details) : '')
-      : 'No pets'])
-  }
-  if (inquiry.shared_credit_score_range) {
-    detailRows.push(['Credit score', esc(String(inquiry.shared_credit_score_range).replace('_', '-'))])
-  }
-  const detailsHtml = detailRows.length
-    ? `<div style="border-top:1px solid #E0D4C4;margin-top:16px;padding-top:16px">
-        <p style="margin:0"><strong>Renter details</strong></p>
-        ${detailRows.map(([k, v]) => `<p style="margin:4px 0 0">${k}: ${v}</p>`).join('')}
-        <p style="color:#9B8E88;font-size:12px;margin:10px 0 0">Shared voluntarily by the renter.</p>
-      </div>`
-    : ''
-
+  // Only the shared_* columns of the row. A column that is empty is left out
+  // entirely: no empty rows, no "N/A". Pet details show only with the pets
+  // answer (one switch gates both).
+  const details = []
+  if (inquiry.shared_move_in_date) details.push(['Move-in', readableDate(inquiry.shared_move_in_date)])
+  if (inquiry.shared_has_pets === true) details.push(['Pets', String(inquiry.shared_pet_details ?? '').trim() || 'yes'])
+  if (inquiry.shared_has_pets === false) details.push(['Pets', 'none'])
+  if (inquiry.shared_credit_score_range) details.push(['Credit score', readableCredit(inquiry.shared_credit_score_range)])
+  const phone = inquiry.shared_phone ? String(inquiry.shared_phone).trim() : ''
+  if (phone) details.push(['Phone', readablePhone(phone)])
+  const detailsHead = `What ${them} chose to share:`
   // A yes/no only: the application itself never goes by email.
   const applicationShared = inquiry.shared_application != null && typeof inquiry.shared_application === 'object'
-  const phone = inquiry.shared_phone ? String(inquiry.shared_phone) : ''
+  const applicationLine = `${cap(them)} shared ${sale ? 'an' : 'a rental'} application with you. It is not sent by email. Open Leads on Cuna to read it.`
+  const replyLine = `Reply to this email to reach ${them} directly,`
+  const gone = 'If this home is no longer available, a one-line reply saves you both time.'
 
-  const brokerHtml = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#B44A36">New tour request on Cuna</h2>
-      <p><strong>${esc(renter.name)}</strong> has requested a tour for:</p>
-      <div style="border:1px solid #E0D4C4;border-radius:10px;padding:16px;margin:16px 0">
-        <p style="font-size:17px;font-weight:bold;margin:0">${esc(address)}</p>
-        <p style="margin:6px 0 0">${esc(price)}</p>
-      </div>
-      <p><strong>Preferred tour:</strong> ${tourLabel}</p>
-      <p><strong>Preferred times:</strong></p>
-      ${timesHtml}
-      ${message ? '<p><strong>Message:</strong> ' + esc(message) + '</p>' : ''}
-      ${applicationShared ? '<p><strong>Rental application:</strong> the renter shared their application with you. Open Leads on Cuna to read it; it is not sent by email.</p>' : ''}
-      <div style="border-top:1px solid #E0D4C4;margin-top:16px;padding-top:16px">
-        <p style="margin:0"><strong>Renter contact</strong></p>
-        <p style="margin:4px 0 0">${esc(renter.name)}<br/>${esc(renter.email)}${phone ? '<br/>' + esc(phone) : ''}</p>
-      </div>
-      ${detailsHtml}
-      ${button(listingUrl)}
-      <p style="color:#9B8E88;font-size:13px;margin-top:20px">Reply to this email to respond directly to the renter.</p>
-    </div>`
+  const brokerHtml = mailFrame(
+    mailP(`<strong>${esc(who)}</strong> would like to see ${homeHtml} ${how}.`)
+    + (times.length
+      ? mailP(`Times that work for ${esc(them)}:<br/>` + times.map(t => `<strong>${esc(t)}</strong>`).join('<br/>'))
+      : mailP(esc(noTimes)))
+    + (message ? mailP(`${esc(cap(theirs))} note:`) + mailQuote(message) : '')
+    + (details.length ? mailP(`${esc(detailsHead)}<br/>` + details.map(([k, v]) => `${k}: ${esc(v)}`).join('<br/>')) : '')
+    + (applicationShared ? mailP(esc(applicationLine)) : '')
+    + mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyDirect)} ${esc(gone)}`)
+    + mailP(mailLink(leadsUrl, 'See this lead on Cuna')),
+    brokerFoot,
+  )
+  const brokerText = mailText([
+    `${who} would like to see ${address}${factsPart} ${how}.`, '',
+    ...(times.length ? [`Times that work for ${them}:`, ...times] : [noTimes]), '',
+    ...(message ? [`${cap(theirs)} note:`, message, ''] : []),
+    ...(details.length ? [detailsHead, ...details.map(([k, v]) => `${k}: ${v}`), ''] : []),
+    ...(applicationShared ? [applicationLine, ''] : []),
+    `${replyLine} ${replyDirect} ${gone}`, '',
+    `See this lead on Cuna: ${leadsUrl}`,
+    `The listing: ${listingUrl}`, '',
+    sentBy, COMPANY_FOOTER,
+  ])
 
-  const renterHtml = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#B44A36">Your tour request was sent</h2>
-      <p>Your request for <strong>${esc(address)}</strong> (${esc(price)}) was sent to ${esc(posterName)}.</p>
-      <p><strong>Your preferred tour:</strong> ${tourLabel}</p>
-      ${timesHtml}
-      ${button(listingUrl)}
-      <p>The agent will reach out to you by email. Replying to this email also goes directly to them.</p>
-      <p style="color:#9B8E88;font-size:13px;margin-top:20px">Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.</p>
-    </div>`
+  // The person's own copy names WHAT was shared, never the values.
+  const sharedNames = []
+  if (inquiry.shared_move_in_date) sharedNames.push('move-in date')
+  if (inquiry.shared_has_pets === true || inquiry.shared_has_pets === false) sharedNames.push('pets')
+  if (inquiry.shared_credit_score_range) sharedNames.push('credit score range')
+  if (phone) sharedNames.push('phone number')
+  if (applicationShared) sharedNames.push('your application')
+  const sees = 'The agent sees your name and your email address'
+    + (sharedNames.length ? ', and what you chose to share: ' + sharedNames.join(', ') + '.' : '.')
+  const asked = `You asked to see it ${how}.`
+  const noTimesMine = 'You did not pick a time, so the agent was asked to offer some.'
+  const next = 'Nothing is booked until the two of you agree on a time. If the agent answers, it comes to this email address. Replying to this email goes to the agent.'
+  const renterHtml = mailFrame(
+    mailP(`Your tour request for ${homeHtml} is with ${esc(posterName)}.`)
+    + mailP(esc(asked) + (times.length
+      ? ' Times you offered:<br/>' + times.map(t => esc(t)).join('<br/>')
+      : ' ' + esc(noTimesMine)))
+    + (message ? mailP('Your note:') + mailQuote(message) : '')
+    + mailP(esc(sees))
+    + mailP(esc(next))
+    + mailP(`<span style="color:#6B5E57;font-size:13px">${esc(STAY_ALERT)}</span>`)
+    + mailP(mailLink(listingUrl, 'See the listing on Cuna')),
+    [esc(COMPANY_FOOTER)],
+  )
+  const renterText = mailText([
+    `Your tour request for ${address}${factsPart} is with ${posterName}.`, '',
+    ...(times.length ? [`${asked} Times you offered:`, ...times] : [`${asked} ${noTimesMine}`]), '',
+    ...(message ? ['Your note:', message, ''] : []),
+    sees, '',
+    next, '',
+    STAY_ALERT, '',
+    `See the listing on Cuna: ${listingUrl}`, '',
+    COMPANY_FOOTER,
+  ])
 
   return {
-    broker: { subject: oneLine(renter.name + ' requested a tour: ' + address), html: brokerHtml },
-    renter: { subject: oneLine('Your tour request was sent: ' + address), html: renterHtml },
+    broker: { subject: tourSubject({ address, name, times: inquiry.preferred_times }), html: brokerHtml, text: brokerText },
+    renter: { subject: oneLine('Sent: your tour request for ' + address), html: renterHtml, text: renterText },
   }
 }
 
@@ -269,7 +338,9 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
     inquiry,
     listing,
     poster: { name: poster.name || '', email: poster.email },
-    renter: { name: String(me?.name || '').trim() || 'A renter on Cuna', email: caller.email },
+    // An empty name stays empty here: the wording picks "A renter on Cuna" or,
+    // for a home for sale, "A buyer on Cuna".
+    renter: { name: String(me?.name || '').trim(), email: caller.email },
     siteUrl: baseUrl(env),
   })
 
@@ -282,8 +353,11 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
   let duplicate = false
   try {
     const r = await mail.send({
-      from: INQUIRY_FROM, to: [brokerTo], reply_to: caller.email,
-      subject: emails.broker.subject, html: emails.broker.html,
+      // "Jane Roe via Cuna": the agent sees a person's name in the inbox.
+      // Reply-To is that person's own confirmed address, so "Reply to this
+      // email" reaches them and nobody else.
+      from: inquiryFrom(me?.name), to: [brokerTo], reply_to: caller.email,
+      subject: emails.broker.subject, html: emails.broker.html, text: emails.broker.text,
     }, { idempotencyKey: inquiryEmailKey(inquiryId, 'agent') })
     brokerOk = !!r?.ok
     duplicate = !brokerOk && !!r?.duplicate
@@ -302,7 +376,7 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
   try {
     const r = await mail.send({
       from: INQUIRY_FROM, to: [renterTo], reply_to: poster.email,
-      subject: emails.renter.subject, html: emails.renter.html,
+      subject: emails.renter.subject, html: emails.renter.html, text: emails.renter.text,
     }, { idempotencyKey: inquiryEmailKey(inquiryId, 'renter') })
     renterCopy = !!r?.ok
   } catch (err) {

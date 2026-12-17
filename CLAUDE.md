@@ -146,7 +146,28 @@ role and writes nothing. The rules and the wording are in api/_inquiry.js:
 - The agent's address is the poster's `profiles.email`, and it gets mail only
   when the poster's own sign-in record shows that same address confirmed.
   Don't drop that check: profiles.email is whatever was typed at sign-up.
-- The price follows the listing: a sale never says /mo.
+- The price follows the listing: a sale never says /mo, and the person
+  asking about a sale is a "buyer", never a "renter".
+- The wording (renderInquiryEmails()): the first sentence says who wants
+  which home and how ("Jane Roe would like to see 123 Main St #4B (2 bed,
+  $3,200/mo) in person."), then the times, the note, what was shared, and
+  "Reply to this email to reach Jane directly". No heading, no button, one
+  small line at the foot. Every email has a plain-text part that says the
+  same thing. Beds and rent-or-sale are facts about the LISTING, read from
+  `listings`; they share nothing about the person.
+- Subjects are made in src/lib/leadSubjects.js (pure, no imports), which the
+  "Email" link under Leads (src/lib/leads.js) uses too, so the two cannot
+  drift: "Tour request: [address] · [name] · [first time] (+N more)" and
+  "Question about [address] from [name]". The renter's copy is "Sent: your
+  tour request for [address]" / "Sent: your question about [address]".
+- The agent's email is From "[Name] via Cuna" at hello@hellocuna.com with
+  Reply-To set to the renter's own confirmed address. The renter's copy is
+  From "Cuna" with Reply-To set to the poster's address. Don't change where
+  a reply goes without changing the sentence in the email that says so.
+- preferred_times are short pieces of text written by the renter's browser in
+  its own time zone ("Sat, Dec 19, 2:00 PM"). The row does not say which
+  zone, so the email prints them as saved and names no zone. Don't reformat
+  them or add "New York time" until the times are stored as real times.
 - Every value in both emails comes from the database: the `inquiries` row, its
   listing (`listings`), the listing's poster and the caller's own name
   (`profiles`), and the caller's address from their sign-in record. The link
@@ -440,9 +461,15 @@ One conversation per renter per listing; only a renter can start one.
   api/_messaging-store.js. The email is built from the saved messages read
   back with the service role, never from what the browser sends. Outside
   Production, mail goes only to INQUIRY_TEST_RECIPIENT.
-- Emails go BOTH ways: the poster gets "New lead from Cuna: ...", the renter
-  gets "[Name] replied about ...". One switch for both roles: Profile →
-  "Email me new messages" (email_opt_outs, kind 'messages').
+- Emails go BOTH ways: the poster gets "Message about [beds] at [address]
+  from [Name]", the renter gets "[Name] replied about [beds] at [address]"
+  (messageSubject() in api/_messaging.js). The body opens with who wrote
+  about which home, then the message, then "Reply to this email to answer
+  [first name]." and one sentence saying where that reply goes (the Cuna
+  conversation, or the other person's own address). With no address a reply
+  could go to (replyMode 'app') the email does not offer one. One switch
+  for both roles: Profile → "Email me new messages" (email_opt_outs, kind
+  'messages').
 - One email per burst (54-message-batches.sql, conversation_email_batches):
   queueNotification() hands the email to Resend as a SCHEDULED send (two quiet
   minutes after the sender's last message, five minutes at most after the
@@ -458,7 +485,15 @@ One conversation per renter per listing; only a renter can start one.
   only once its newest unread message is two minutes old (or its oldest five).
   The inbox itself is instant. conversation_messages.notified_at is unused.
 - Emails in one conversation share a subject and Message-ID / In-Reply-To /
-  References headers (threadHeaders()), so they thread.
+  References headers (threadHeaders()), so they thread. The subject is
+  worked out from the listing and the sender's name only, never from the
+  messages, so it is the same for every email in a conversation. Keep it
+  that way: Gmail threads on the subject as well as the headers. The
+  poster's subject was "New lead from Cuna: ..." until 2026-12-17: a
+  conversation started before then gets one new thread in Gmail on the
+  poster's side (other mail apps follow the headers and keep one thread);
+  nothing is lost. The same one-time split happens when a sender changes
+  their profile name, because the name is in the subject.
 - Replies by email are behind a second flag, MESSAGING_REPLY_BY_EMAIL (and
   VITE_MESSAGING_REPLY_BY_EMAIL), plus MESSAGING_INBOUND_DOMAIN and
   RESEND_WEBHOOK_SECRET. On: From is "[Name] via Cuna" at
@@ -541,6 +576,18 @@ Design and status: docs/messaging-web-listings.md.
   saved message read back with the service role. The renter's address is
   never in it; the agent's address is never shown in the inbox or in an
   email to the renter. Every value goes through esc().
+- It reads as one person's question about one listing, to a stranger:
+  subject "Question about your [beds] listing in [area] (seen on [Site])"
+  (outsideSubject(), from the saved labels and the site name the server
+  worked out from the link, so every email in the conversation gets the
+  same one); then who wrote about which listing and where it was seen, the
+  message, the link, "Reply to this email to answer [first name]", one line
+  saying Cuna passed this on at no cost to either side and is not that
+  person's agent or broker (passedOnLine()), the stop link, the postal
+  address (OUTSIDE_POSTAL_ADDRESS). No invitation to sign up, no "lead", no
+  heading, no button. A typed-in home says "a home at [address]" and has no
+  "seen on" and no link. Rent or sale is not saved with the conversation,
+  so this email never says "renter" or "buyer".
 - Nothing from another site is stored beyond the listing's link and short
   labels (beds, area, site name). No description, no photo, no price.
 - Later emails reuse stage 1 batching through the compose/addressFor hooks
@@ -731,6 +778,37 @@ rendered and Privacy and Terms keep the "by email" wording.
 - The lib takes the Supabase client as an argument and reads no
   import.meta.env except the flag (guarded), so it runs under plain Node.
 - UI: src/components/DeleteAccountCard.jsx. Tests: `npm run test:account`.
+
+## Posting a listing (the single form)
+Post listing and Edit listing share src/components/post/* (FormShell,
+ListingSections, FormBits, formHelpers.js). The rules below are pure and
+tested; keep them out of the pages.
+
+- Address: the lookup's house number must be the one typed, in the borough
+  chosen (src/lib/houseNumber.js: Queens hyphens, 12A; a typed span like
+  123-125 is looked up by its first number). A mismatch is "not found" and
+  nothing is pinned. Don't go back to taking the first result that has any
+  number.
+- Never live with no photos: PostListing inserts the row as `off_market`
+  and sets `active` in the same write that attaches the photos (that is
+  when the saved-search alert trigger fires). EditListing turns a listing
+  that is off market with zero photos Active when photos are saved. Every
+  status control (EditListing, PosterDashboard, Team) asks
+  needsPhotosFirst() in src/lib/listingStatus.js before it writes. The
+  database does not enforce this; a new status control must ask too.
+- scanDescription() also catches stated tenant preferences ("quiet adults
+  preferred"). scanAssistantOutput() and the agent bio pass
+  `{ preferences: false }`: those patterns are for listing descriptions only.
+- Photos are made smaller in the browser first (src/lib/photoResize.js);
+  a file the browser cannot open is uploaded as it is. The first photo is
+  the cover ("Make cover" in Thumbs).
+- The draft (src/lib/listingDraft.js) is localStorage, one key per person,
+  form fields only, never photos. Cleared once the row exists, on "Start
+  over" and on sign-out (AuthContext). Leaving with unsaved work asks first
+  (useLeaveGuard in FormShell: `dirty`).
+- The borough is a fixed choice saved in `city`; the state is always NY.
+  An "other fee" needs a name and an amount (formProblem()).
+- Tests: `npm run test:posting`, and tests/design-post-form.test.mjs.
 
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero

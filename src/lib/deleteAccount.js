@@ -141,7 +141,9 @@ export function clearLocalTraces({ local, session } = {}) {
     const authKeys = []
     for (let i = 0; i < (local?.length || 0); i++) {
       const k = local.key(i) || ''
-      if (/^sb-.*-auth-token/.test(k)) authKeys.push(k)
+      // The sign-in, and any half-written listing kept by the Post listing form
+      // (src/lib/listingDraft.js, DRAFT_PREFIX).
+      if (/^sb-.*-auth-token/.test(k) || k.startsWith('cuna.listingDraft.v1.')) authKeys.push(k)
     }
     for (const k of authKeys) local.removeItem(k)
   } catch { /* private mode */ }
