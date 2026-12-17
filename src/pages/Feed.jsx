@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { attachPosterContacts } from '../lib/posterContacts'
 import { useAuth } from '../context/AuthContext'
 import SmartSearch from '../components/SmartSearch'
@@ -68,26 +68,8 @@ function readCache(userId, params) {
 
 const pointsKeyOf = (c) => JSON.stringify([c.filters, c.neighborhoodIds, c.area])
 
-// Small drawings for the empty screens. They sit in the round badge of
-// ui/EmptyState, so they take the same props an icon does.
-function HomeArt({ size = 28 }) {
-  return (
-    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path className="br-art-fill" d="M4 11 12 4l8 7v9H4z" />
-      <path className="br-art-door" d="M10 20v-5h4v5" />
-      <path d="M17 5v3.4" />
-    </svg>
-  )
-}
-function SearchArt({ size = 28 }) {
-  return (
-    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle className="br-art-fill" cx="10.5" cy="10.5" r="6.5" />
-      <path d="m15.4 15.4 5.1 5.1" />
-      <path d="M7.6 11 10.5 8.4l2.9 2.6v2.6H7.6z" />
-    </svg>
-  )
-}
+// A small drawing for the "did not load" screen. It sits in the round badge
+// of ui/EmptyState, so it takes the same props an icon does.
 function CloudArt({ size = 28 }) {
   return (
     <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -746,6 +728,7 @@ export default function Feed() {
 
       <div className="br-split">
         <section className="br-list" aria-label={sale ? 'Homes for sale' : 'Homes for rent'}>
+          <p className="br-explore"><Link to={ROUTES.neighborhoods} className="br-link">Explore neighborhoods</Link></p>
           {ready && !CHAT_ENABLED && (
             <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next)} />
           )}
@@ -764,25 +747,35 @@ export default function Feed() {
               <Button variant="secondary" onClick={() => runSearch(criteriaRef.current, hiddenIds)}>Try again</Button>
             </EmptyState>
           ) : listings.length === 0 ? (
-            <EmptyState
-              icon={activeCount > 0 ? SearchArt : HomeArt}
-              title={activeCount > 0 ? 'No homes match these filters yet' : sale ? 'No homes for sale yet' : 'No rentals yet'}
-              text={activeCount > 0
-                ? 'Try a wider price range or more neighborhoods. Or save this search and Cuna will tell you when a new home matches.'
-                : 'New homes are on their way. In the meantime, get to know the neighborhoods.'}
-            >
-              {activeCount > 0 ? (
-                <>
-                  <Button variant="secondary" onClick={openSave}>Save this search</Button>
-                  <Button onClick={clearAll}>Clear filters</Button>
-                </>
-              ) : (
-                <>
-                  {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
-                  <Button onClick={() => navigate(ROUTES.neighborhoods)}>Explore neighborhoods</Button>
-                </>
-              )}
-            </EmptyState>
+            // Nothing to show is never a dead end: one solid next step, one quiet one.
+            activeCount > 0 ? (
+              <EmptyState
+                title="No homes match these filters"
+                text="Widen the price or add neighborhoods. Or save this search and Cuna will tell you when one is posted."
+              >
+                <Button onClick={clearAll}>Clear filters</Button>
+                <Button variant="secondary" onClick={openSave}>Save this search</Button>
+              </EmptyState>
+            ) : (
+              <EmptyState
+                title={sale ? 'No homes for sale to show right now' : 'No rentals to show right now'}
+                text={CHAT_ENABLED
+                  ? 'Ask Cuna and it will look on other sites for you. Save a search to hear when one is posted here.'
+                  : 'Save a search to hear when one is posted here.'}
+              >
+                {CHAT_ENABLED ? (
+                  <>
+                    <Button onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>
+                    <Button variant="secondary" onClick={openSave}>Save a search</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button onClick={openSave}>Save a search</Button>
+                    <Button variant="secondary" onClick={() => navigate(ROUTES.neighborhoods)}>Explore neighborhoods</Button>
+                  </>
+                )}
+              </EmptyState>
+            )
           ) : (
             <>
               <div ref={listRef} className="ls-grid br-cards">
@@ -818,7 +811,9 @@ export default function Feed() {
                 <p className="br-end">
                   {activeCount > 0
                     ? 'That is every home that matches. Save this search and Cuna will tell you when a new one does.'
-                    : 'You have seen every home for now. New ones arrive every day.'}
+                    : CHAT_ENABLED
+                      ? <>That is every home on Cuna for now. <Link to={ROUTES.ask} className="br-link">Ask Cuna</Link> to look on other sites.</>
+                      : 'That is every home on Cuna for now.'}
                 </p>
               )}
 

@@ -4,9 +4,9 @@
 // payload for a validated row. Nothing is created until the poster has seen
 // the preview and pressed the button.
 
-import { validateListing } from './listingQuality'
-import { PETS_POLICY_OPTIONS } from './petsPolicy'
-import { PROPERTY_TYPES } from './listingTypes'
+import { validateListing } from './listingQuality.js'
+import { PETS_POLICY_OPTIONS } from './petsPolicy.js'
+import { PROPERTY_TYPES } from './listingTypes.js'
 
 export const CSV_COLUMNS = [
   { key: 'address', required: true, help: 'Street address with unit, e.g. 342 9th Street #3' },
@@ -20,10 +20,10 @@ export const CSV_COLUMNS = [
   { key: 'sqft', required: false, help: '' },
   { key: 'description', required: false, help: 'the apartment, not the tenant you want' },
   { key: 'pets_policy', required: true, help: 'allowed, cats_only or none' },
-  { key: 'available_date', required: false, help: 'YYYY-MM-DD' },
-  { key: 'security_deposit', required: true, help: 'rentals: dollars, 0 if none' },
-  { key: 'application_fee', required: true, help: 'rentals: dollars, 0 if none' },
-  { key: 'move_in_fee', required: true, help: 'rentals: dollars, 0 if none' },
+  { key: 'available_date', required: false, help: 'YYYY-MM-DD, e.g. 2026-12-01 (12/1/2026 also works)' },
+  { key: 'security_deposit', required: true, help: 'rentals: dollars as a number (3400), 0 if none, never words' },
+  { key: 'application_fee', required: true, help: 'rentals: dollars as a number (20), 0 if none, never words' },
+  { key: 'move_in_fee', required: true, help: 'rentals: dollars as a number, 0 if none, never words' },
   { key: 'lease_term_months', required: false, help: 'rentals: 1-36, default 12' },
   { key: 'months_free', required: false, help: 'rentals: free months on the lease, default 0' },
   { key: 'amenities', required: false, help: 'separated by |, e.g. Doorman|Elevator|Laundry' },
@@ -56,26 +56,34 @@ export function templateCsv() {
 export function parseCsv(text) {
   const rows = []
   let row = [], field = '', inQuotes = false
+  // `line` is the line of the FILE being read, so the Row number on the page
+  // is the one a spreadsheet or a text editor shows, blank lines and cells
+  // with a line break in them included. A row is numbered by where it starts.
+  let line = 1, startLine = 1
   const src = String(text || '').replace(/^﻿/, '')
   for (let i = 0; i < src.length; i++) {
     const ch = src[i]
     if (inQuotes) {
       if (ch === '"') {
         if (src[i + 1] === '"') { field += '"'; i++ } else inQuotes = false
-      } else field += ch
+      } else {
+        field += ch
+        if (ch === '\n' || (ch === '\r' && src[i + 1] !== '\n')) line++
+      }
     } else if (ch === '"') inQuotes = true
     else if (ch === ',') { row.push(field); field = '' }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && src[i + 1] === '\n') i++
-      row.push(field); rows.push(row); row = []; field = ''
+      row.push(field); row.line = startLine; rows.push(row); row = []; field = ''
+      line++; startLine = line
     } else field += ch
   }
-  if (field !== '' || row.length) { row.push(field); rows.push(row) }
+  if (field !== '' || row.length) { row.push(field); row.line = startLine; rows.push(row) }
   const nonEmpty = rows.filter(r => r.some(c => String(c).trim() !== ''))
   if (!nonEmpty.length) return { header: [], records: [] }
   const header = nonEmpty[0].map(h => h.trim().toLowerCase())
-  const records = nonEmpty.slice(1).map((r, idx) => {
-    const o = { _line: idx + 2 }
+  const records = nonEmpty.slice(1).map((r) => {
+    const o = { _line: r.line }
     header.forEach((h, j) => { o[h] = (r[j] ?? '').trim() })
     return o
   })
@@ -87,9 +95,73 @@ function splitList(v) {
   return String(v || '').split('|').map(s => s.trim()).filter(Boolean)
 }
 
+// A dollar column (the price, a fee, or a monthly cost on a sale). Returns
+// { value, problem }: `value` is plain digits ("3400") ready for Number(), or
+// '' for an empty cell. Anything that is not a number is a problem and is
+// never turned into an empty cell: "one month" used to be saved as no fee at
+// all. "$3,400" and "3,400.00" are read as what they say. Whole dollars only,
+// like the single form: "20.50" is refused, not rounded behind the poster's back.
+export function readMoney(raw) {
+  const text = String(raw ?? '').trim()
+  if (text === '') return { value: '', problem: null }
+  const cleaned = text.replace(/^\$\s*/, '')
+  const hit = /^(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/.exec(cleaned)
+  if (hit) {
+    if (hit[2] && Number(hit[2]) !== 0) return { value: text, problem: 'cents' }
+    return { value: hit[1].replace(/,/g, ''), problem: null }
+  }
+  if (/^-/.test(cleaned)) return { value: text, problem: 'negative' }
+  return { value: text, problem: /[a-z]/i.test(text) ? 'words' : 'format' }
+}
+
+const MONEY_LABELS = {
+  security_deposit: 'security deposit', application_fee: 'application fee', move_in_fee: 'move-in fee',
+  common_charges: 'common charges', maintenance: 'maintenance', monthly_taxes: 'monthly taxes',
+}
+
+function moneyMessage(key, raw, problem) {
+  const shown = String(raw).trim().slice(0, 40)
+  if (problem === 'cents') return `${key}: "${shown}" has cents. Write whole dollars, like ${key === 'application_fee' ? '20' : '3400'}.`
+  if (key === 'price') return `price: "${shown}" is not a number we can read. Write the price in dollars, like 3400.`
+  if (problem === 'negative') return `${key}: "${shown}" is below zero. Write the ${MONEY_LABELS[key]} as a number, 0 if there is none.`
+  if (problem === 'words') return `${key}: "${shown}" is words, not a number. Write the ${MONEY_LABELS[key]} in dollars, like 3400, or 0 if there is none.`
+  return `${key}: "${shown}" is not a number we can read. Write the ${MONEY_LABELS[key]} in dollars, like 3400, or 0 if there is none.`
+}
+
+// A date column. Returns { value, problem }: `value` is YYYY-MM-DD or ''.
+// Accepts YYYY-MM-DD and the M/D/YYYY that a spreadsheet in the US writes
+// when it saves a CSV. The day must exist (no February 30) and the date
+// cannot be more than two years ahead, which is nearly always a typed year.
+export function readDate(raw, today = new Date()) {
+  const text = String(raw ?? '').trim()
+  if (text === '') return { value: '', problem: null }
+  let y, m, d
+  let hit = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text)
+  if (hit) { y = +hit[1]; m = +hit[2]; d = +hit[3] } else {
+    hit = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text)
+    if (!hit) return { value: text, problem: 'format' }
+    m = +hit[1]; d = +hit[2]; y = +hit[3]
+  }
+  const real = new Date(Date.UTC(y, m - 1, d))
+  if (real.getUTCFullYear() !== y || real.getUTCMonth() !== m - 1 || real.getUTCDate() !== d) return { value: text, problem: 'not_real' }
+  const value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  if (y < 2000) return { value, problem: 'too_old' }
+  const limit = new Date(Date.UTC(today.getFullYear() + 2, today.getMonth(), today.getDate()))
+  if (real > limit) return { value, problem: 'too_far' }
+  return { value, problem: null }
+}
+
+function dateMessage(key, raw, problem) {
+  const shown = String(raw).trim().slice(0, 40)
+  if (problem === 'not_real') return `${key}: "${shown}" is not a day on the calendar. Check the month and the day.`
+  if (problem === 'too_old') return `${key}: "${shown}" is too long ago. Check the year.`
+  if (problem === 'too_far') return `${key}: "${shown}" is more than two years away. Check the year.`
+  return `${key}: "${shown}" is not a date we can read. Write it as YYYY-MM-DD, like 2026-12-01.`
+}
+
 // Turns a CSV record into the form shape validateListing() expects, then
 // adds the CSV-specific checks. Returns { form, photos, errors: [string] }.
-export function validateRow(rec) {
+export function validateRow(rec, today = new Date()) {
   const errors = []
   const listingType = (rec.listing_type || 'rent').toLowerCase() === 'sale' ? 'sale' : (rec.listing_type || '').toLowerCase() === 'rent' || !rec.listing_type ? 'rent' : null
   if (!listingType) errors.push('listing_type must be rent or sale')
@@ -104,6 +176,23 @@ export function validateRow(rec) {
     lease_term_months: rec.lease_term_months || '12', months_free: rec.months_free || '0',
     common_charges: rec.common_charges || '', maintenance: rec.maintenance || '', monthly_taxes: rec.monthly_taxes || '',
   }
+  // Dollar columns: read each one, keep the plain digits, refuse the rest.
+  const moneyKeys = form.listing_type === 'sale'
+    ? ['common_charges', 'maintenance', 'monthly_taxes']
+    : ['security_deposit', 'application_fee', 'move_in_fee']
+  moneyKeys.forEach(key => {
+    const read = readMoney(rec[key])
+    if (read.problem) errors.push(moneyMessage(key, rec[key], read.problem))
+    else form[key] = read.value
+  })
+  // The price is read the same way, so "$3,200" is 3200 and not two errors.
+  const price = readMoney(rec.price)
+  if (price.problem) errors.push(moneyMessage('price', rec.price, price.problem))
+  else form.price = price.value
+  const date = readDate(rec.available_date, today)
+  if (date.problem) errors.push(dateMessage('available_date', rec.available_date, date.problem))
+  else form.available_date = date.value
+
   const photos = splitList(rec.photo_urls).filter(u => /^https?:\/\//i.test(u))
 
   CSV_COLUMNS.filter(c => c.required).forEach(c => {
@@ -115,24 +204,24 @@ export function validateRow(rec) {
     errors.push('city must be a New York City borough')
   }
   if (form.zip_code && !/^\d{5}$/.test(form.zip_code)) errors.push('zip_code must be 5 digits')
-  if (!/^\d+$/.test(String(form.price))) errors.push('price must be digits only')
+
   if (!/^\d+$/.test(String(form.bedrooms))) errors.push('bedrooms must be a whole number')
   if (!/^\d+(\.5)?$/.test(String(form.bathrooms))) errors.push('bathrooms must be a number like 1 or 1.5')
   if (form.sqft && !/^\d+$/.test(form.sqft)) errors.push('sqft must be digits only')
   if (!PETS_POLICY_OPTIONS.some(o => o.value === form.pets_policy)) errors.push('pets_policy must be allowed, cats_only or none')
-  if (form.available_date && !/^\d{4}-\d{2}-\d{2}$/.test(form.available_date)) errors.push('available_date must be YYYY-MM-DD')
   if (form.listing_type === 'sale' && !PROPERTY_TYPES.some(t => t.value === form.property_type)) {
     errors.push(`property_type must be one of ${PROPERTY_TYPES.map(t => t.value).join(', ')} for a sale`)
   }
   if (form.listing_type === 'rent') {
     const term = Number(form.lease_term_months), free = Number(form.months_free)
-    if (!(term >= 1 && term <= 36)) errors.push('lease_term_months must be 1-36')
-    if (!(free >= 0 && free < term)) errors.push('months_free must be less than the lease term')
+    if (!(Number.isInteger(term) && term >= 1 && term <= 36)) errors.push('lease_term_months must be a whole number from 1 to 36')
+    if (!(free >= 0 && free < term)) errors.push('months_free must be a number, 0 or more and less than the lease term')
   }
   const unknownAmenities = splitList(rec.amenities).filter(a => !AMENITY_WORDS.some(w => w.toLowerCase() === a.toLowerCase()))
   if (unknownAmenities.length) errors.push(`unknown amenities: ${unknownAmenities.join(', ')} (allowed: ${AMENITY_WORDS.join(', ')})`)
 
-  validateListing({ form, photoCount: photos.length }).forEach(e => errors.push(e.message))
+  // An unreadable price already has its own line above; "Enter a price." after it says nothing new.
+  validateListing({ form, photoCount: photos.length }).forEach(e => { if (!(price.problem && e.message === 'Enter a price.')) errors.push(e.message) })
   return { form, photos, amenities: splitList(rec.amenities).map(a => AMENITY_WORDS.find(w => w.toLowerCase() === a.toLowerCase())).filter(Boolean), errors }
 }
 

@@ -9,7 +9,7 @@
 
    Other pages lean on a handful of these and they must keep working:
    .ck-page .ck-top .ck-logo .ck-top-nav .ck-top-cta .ck-only-wide
-   .ck-eyebrow .ck-composer .ck-input .ck-send .ck-legal .ck-starters
+   .ck-composer .ck-input .ck-send .ck-legal .ck-starters
    .ck-starter (the public header, the landing page, the app sidebar).
    ------------------------------------------------------------------ */
 .ck-page {
@@ -42,7 +42,7 @@
 .ck-foot-links a { padding: var(--space-1) 0; }
 .ck-foot-links a:hover { color: var(--color-text); text-decoration: underline; }
 .ck-foot-links span { padding: var(--space-1) 0; }
-.ck-group-label { padding: var(--space-3) 10px var(--space-1); font-size: var(--text-2xs); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-muted); }
+.ck-group-label { padding: var(--space-3) 10px var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
 .ck-chat-row { position: relative; display: flex; align-items: center; border-radius: var(--radius-sm); transition: background-color var(--duration) var(--ease); }
 .ck-chat-row:hover, .ck-chat-row:focus-within { background: var(--color-bg); }
 .ck-chat-row.ck-active { background: var(--color-tint-strong); }
@@ -187,19 +187,17 @@
 /* ---------- The empty chat ---------- */
 .ck-empty { overflow-y: auto; }
 .ck-empty-inner { margin: auto; width: 100%; max-width: var(--ck-col); padding: var(--space-7) var(--space-5) var(--space-8); text-align: center; }
-.ck-eyebrow { font-size: var(--text-xs); font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--color-primary-text); margin-bottom: 14px; }
-.ck-hello { font-family: var(--font-display); font-size: clamp(var(--text-2xl), 5vw, calc(var(--text-3xl) * 1.25)); font-weight: 500; line-height: 1.1; color: var(--color-text); margin-bottom: var(--space-3); }
-.ck-hello-sub { font-size: var(--text-md); line-height: 1.55; color: var(--text-muted); max-width: 540px; margin: 0 auto var(--space-6); }
+.ck-hello { font-family: var(--font-display); font-size: clamp(var(--text-2xl), 5vw, var(--text-4xl)); font-weight: 500; line-height: var(--leading-display); color: var(--color-text); margin-bottom: var(--space-3); }
+.ck-hello-sub { font-size: var(--text-lg); line-height: var(--leading-normal); color: var(--text-muted); max-width: var(--measure); margin: 0 auto var(--space-6); }
 .ck-empty .ck-input { box-shadow: var(--shadow-md); }
 .ck-empty .ck-input textarea { min-height: 52px; padding-top: 14px; }
-/* Starter prompts: tidy cards, each with a picture. */
-.ck-prompts-label { margin: var(--space-7) 0 var(--space-3); font-family: var(--font-body); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-muted); text-align: left; }
-.ck-prompts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
-.ck-prompts li { display: flex; min-width: 0; }
-.ck-prompt, .card.ck-prompt { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 64px; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3); border-color: var(--color-border-strong); font-family: var(--font-body); font-size: var(--text-sm-plus); line-height: 1.35; color: var(--color-text); text-align: left; }
-.ck-prompt:hover { border-color: var(--color-primary); }
-.ck-prompt-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: var(--radius-sm); background: var(--color-tint-strong); color: var(--color-primary-text); }
-.ck-prompt-text { min-width: 0; overflow-wrap: anywhere; }
+/* Starter prompts: a plain list of things to tap. No pictures, one hairline
+   between rows, and a full-height row to press. */
+.ck-prompts-label { margin: var(--space-7) 0 var(--space-2); font-family: var(--font-body); font-size: var(--text-sm); font-weight: 400; color: var(--text-muted); text-align: left; }
+.ck-prompts { margin: 0; padding: 0; list-style: none; text-align: left; }
+.ck-prompts li + li { border-top: 1px solid var(--color-border); }
+.ck-prompt { display: block; width: 100%; min-height: var(--control-h-lg); padding: var(--space-3) var(--space-1); border: 0; border-radius: var(--radius-xs); background: none; cursor: pointer; font-family: var(--font-body); font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text); text-align: left; overflow-wrap: anywhere; }
+.ck-prompt:hover { color: var(--color-primary-text); }
 /* The older pills, still used by the landing page. */
 .ck-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-5); }
 .ck-starter { min-height: var(--control-h-sm); padding: 10px var(--space-4); border-radius: var(--radius-full); background: var(--color-surface); border: 1px solid var(--color-border-strong); color: var(--color-text-soft); font-size: var(--text-sm-plus); line-height: 1.35; text-align: left; }
@@ -238,8 +236,6 @@
 .ck-web-foot { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin-top: var(--space-2); }
 .ck-web-foot:empty { display: none; }
 .ck-web-act { max-width: 100%; white-space: normal; text-align: left; }
-.ck-warning p + p { margin-top: var(--space-1); }
-.ck-warning-lead { font-weight: 600; color: var(--color-text); }
 /* A page of many homes on another site: a labelled way out, never a home. */
 .ck-browse { max-width: 540px; }
 .ck-browse-list { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
@@ -249,7 +245,9 @@
 .ck-browse-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* The one line Cuna adds about what it cannot advise on: plain and quiet. */
 .ck-note { max-width: var(--ck-col); font-size: var(--text-sm); line-height: 1.55; color: var(--text-muted); }
-.ck-warning { margin-top: var(--space-2); padding: 10px var(--space-3); border-radius: var(--radius-sm); background: var(--color-warning-bg); color: var(--color-text-soft); font-size: var(--text-sm); line-height: 1.45; }
+/* The one quiet line under a group of web cards: small and muted, no fill,
+   no border. */
+.ck-web-note { margin-top: var(--space-2); max-width: var(--ck-col); font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted); }
 /* Confirmations and the other small panels. */
 .ck-confirm { background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); padding: var(--space-4); max-width: 540px; }
 .ck-confirm p { font-size: var(--text-sm-plus); line-height: 1.55; color: var(--color-text-soft); margin-top: var(--space-2); overflow-wrap: anywhere; }
@@ -281,9 +279,9 @@
 .ck-panel-tools { display: flex; align-items: center; gap: 2px; }
 .ck-panel .ck-thread { padding: var(--space-4) var(--space-4) var(--space-3); gap: var(--space-5); }
 .ck-panel .ck-hello { font-size: var(--text-2xl); }
+.ck-panel .ck-hello-sub { font-size: var(--text-base); }
 .ck-panel .ck-empty-inner { padding: var(--space-5) var(--space-4) var(--space-7); }
 .ck-panel .ck-dock { padding-bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px)); }
-.ck-panel .ck-prompts { grid-template-columns: 1fr; }
 /* The small "Ask Cuna" box inside a page. */
 .ck-entry h2 { display: flex; align-items: center; gap: 10px; font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; margin-bottom: 6px; }
 .ck-entry p { font-size: var(--text-sm-plus); line-height: var(--leading-normal); color: var(--text-muted); margin-bottom: var(--space-3); }
@@ -326,5 +324,4 @@
   .ck-fab:hover, .btn-secondary.ck-fab:hover { transform: none; }
   .ck-send:active:not(:disabled) { transform: none; }
   .ck-done .pop { animation: none; }
-  .ck-prompt:hover { transform: none; }
 }

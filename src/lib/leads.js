@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { questionSubject, tourSubject } from './leadSubjects.js'
 
 // The lead inbox: every tour request and question on the poster's own
 // listings, with a status the poster sets (46-wave4-broker-tools.sql).
@@ -30,13 +31,17 @@ export async function setLeadStatus(inquiryId, status) {
     .maybeSingle()
 }
 
-// The email thread. send-inquiry.js writes the subject "Tour request: <address>"
-// or "Question about <address>" and sets Reply-To to the renter, so a reply
+// The email thread. The server (api/_inquiry.js) sends the agent's email with
+// the subject "Tour request: <address> · <name> · <first time>" or "Question
+// about <address> from <name>" and sets Reply-To to the renter, so a reply
 // from the poster's mail app lands in the same thread. This link opens a
-// reply with the same subject in case the original email is gone.
+// reply with the same subject in case the original email is gone. Both
+// sides take the subject from src/lib/leadSubjects.js, so they cannot drift.
 export function mailtoFor(lead, address) {
   if (!lead?.renter_email) return null
-  const what = lead.kind === 'question' ? 'Question about' : 'Tour request:'
-  const subject = `Re: ${what} ${address || 'your listing'}`
+  const name = (lead.renter_name || '').trim()
+  const subject = 'Re: ' + (lead.kind === 'question'
+    ? questionSubject({ address, name })
+    : tourSubject({ address, name, times: lead.preferred_times }))
   return `mailto:${encodeURIComponent(lead.renter_email)}?subject=${encodeURIComponent(subject)}`
 }

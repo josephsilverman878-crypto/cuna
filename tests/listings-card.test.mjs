@@ -304,3 +304,11 @@ test('listings.css uses the tokens: no raw colours', () => {
   assert.equal(/rgba?\(/.test(css), false, 'no rgb colours')
   assert.equal(/font-size:\s*\d/.test(css), false, 'font sizes come from the tokens')
 })
+
+test('the "New" chip is a word on its own: no sparkle, no icon', () => {
+  const src = readFileSync(new URL('../src/components/listing/ListingChips.jsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(src, /Sparkles/)
+  const icons = src.slice(src.indexOf('const ICON = {'), src.indexOf('}', src.indexOf('const ICON = {')))
+  assert.doesNotMatch(icons, /\bnew:/)
+  for (const key of ['open_house', 'price_drop', 'no_fee', 'verified', 'pets', 'days']) assert.match(icons, new RegExp(`\\b${key}:`), key)
+})

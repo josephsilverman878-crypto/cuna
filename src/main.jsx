@@ -45,7 +45,8 @@ import ConfirmEmail from './pages/ConfirmEmail'
 import Application from './pages/Application'
 import Inbox from './pages/Inbox'
 import Alerts from './pages/Alerts'
-import { MESSAGING_ON } from './lib/messaging'
+import NotFound from './pages/NotFound'
+import { safeNextPath } from './lib/safeNext'
 import AppShell from './components/shell/AppShell'
 import OnboardingHost from './components/onboarding/OnboardingHost'
 import WhatCunaDoes from './pages/WhatCunaDoes'
@@ -70,6 +71,14 @@ function ProtectedRoute({ children, role }) {
   if (!user) return <Navigate to={'/login?next=' + encodeURIComponent(location.pathname + location.search)} replace />
   if (role && profile?.role !== role) return <Navigate to="/" replace />
   return children
+}
+
+// A signed-in person who opens a sign-up page goes on to where they were
+// headed (?next=), not to the front door. This is also what carries someone
+// on when sign-up signs them in at once.
+function SignedInGoesOn() {
+  const [params] = useSearchParams()
+  return <Navigate to={safeNextPath(params.get('next'))} replace />
 }
 
 // /feed is always the listing feed now. An old link to the chat inside the
@@ -109,7 +118,7 @@ function AppRoutes() {
       <Route path="/ask" element={CHAT_ENABLED ? <AskCuna /> : <Navigate to="/new-to-ny" replace />} />
       <Route path="/for-brokers" element={<ForBrokers />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/register" element={user ? <Navigate to="/" /> : <Register />} />
+      <Route path="/register" element={user ? <SignedInGoesOn /> : <Register />} />
       <Route path="/register/pro" element={user ? <Navigate to="/" /> : <RegisterPro />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
@@ -144,8 +153,9 @@ function AppRoutes() {
       <Route path="/profile" element={
         <ProtectedRoute><Profile /></ProtectedRoute>
       } />
+      {/* A renter's alerts are the Updates section of the Inbox; old links and emails still land. */}
       <Route path="/alerts" element={
-        <ProtectedRoute><Alerts /></ProtectedRoute>
+        <ProtectedRoute>{profile?.role === 'renter' ? <Navigate to="/inbox?tab=updates" replace /> : <Alerts />}</ProtectedRoute>
       } />
       <Route path="/admin" element={
         <ProtectedRoute><Admin /></ProtectedRoute>
@@ -176,11 +186,15 @@ function AppRoutes() {
       {/* Agent verification: with the flag off this path does not exist. */}
       {VERIFY_ON && <Route path="/get-verified" element={<ProtectedRoute role="poster"><GetVerified /></ProtectedRoute>} />}
 
-      {MESSAGING_ON && <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />}
-      {MESSAGING_ON && <Route path="/inbox/:id" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />}
+      {/* Always routed: Inbox.jsx decides what to show (Updates only with messaging off). */}
+      <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
+      <Route path="/inbox/:id" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
 
       <Route path="/matches" element={<Navigate to="/history" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* The two file names the front page is served under. */}
+      <Route path="/index.html" element={<Navigate to="/" replace />} />
+      <Route path="/app.html" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

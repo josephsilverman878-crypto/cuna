@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import {
-  Search, Globe, Scale, MapPin, Compass, Home, Map, SlidersHorizontal, Heart, BellRing, CalendarCheck, MessageCircle, BarChart3,
-  PlusCircle, FileText, PenLine, ClipboardCheck, HelpCircle, Inbox, ShieldCheck, ArrowRight, Check, Sparkles, Send,
-} from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
 import * as ai from '../lib/ai'
@@ -19,23 +16,18 @@ import { useUsage } from '../components/chat/UsageRing'
 import PageHeader from '../components/shell/PageHeader'
 import PublicHeader from '../components/shell/PublicHeader'
 import { useShell } from '../components/shell/ShellContext'
-import Card from '../components/ui/Card'
 import '../styles/what-cuna-does.css'
 
 // "What can Cuna do?" (/what-cuna-does). Public: a visitor gets the public
 // header, a signed-in person sees it inside the app shell with the page
 // header. Everything on it comes from src/lib/capabilities.js; this file
 // only draws it, hides what is switched off, and starts a chat when an
-// example is pressed.
+// example is pressed. Plain text on the page: a heading, then for each thing
+// a title, one sentence and something to press. No pictures, no boxes.
 // Every switch src/lib/ai.js has today, by name (a copy, so that asking
 // for one it does not have yet is simply undefined).
 const SWITCHES = { ...ai }
 const { AI_ENABLED, CHAT_ENABLED, aiFeature } = SWITCHES
-const ICONS = {
-  search: Search, globe: Globe, scale: Scale, pin: MapPin, compass: Compass, home: Home, map: Map, list: SlidersHorizontal, heart: Heart,
-  bell: BellRing, calendar: CalendarCheck, message: MessageCircle, chart: BarChart3, plus: PlusCircle, file: FileText,
-  pen: PenLine, check: ClipboardCheck, help: HelpCircle, inbox: Inbox, shield: ShieldCheck, send: Send,
-}
 
 // The switches the items name, as they are in this build.
 const FLAGS = { AI_ENABLED, CHAT_ENABLED, MESSAGING_ON }
@@ -135,7 +127,6 @@ export default function WhatCunaDoes() {
 
       <main className="wcd-main">
         <section className="wcd-hero">
-          <div className="wcd-eyebrow"><Sparkles size={14} aria-hidden="true" /> {copy.eyebrow}</div>
           {/* Inside the shell the page header already holds the h1. */}
           {!chrome && <h1 className="wcd-h1">{PAGE.heading}</h1>}
           <p className="wcd-intro">{copy.intro}</p>
@@ -150,15 +141,11 @@ export default function WhatCunaDoes() {
               <p className="wcd-lead">{group.text}</p>
               <ul className="wcd-grid">
                 {group.items.map(item => {
-                  const Icon = ICONS[item.icon] || Sparkles
                   const prompt = showsPrompt(item, group, { role, chatOn })
                   const link = showsLink(item, group, { role })
                   return (
-                    <Card as="li" key={item.id} variant="outline" padding="sm" className="wcd-card">
-                      <div className="wcd-card-top">
-                        <span className="wcd-icon" aria-hidden="true"><Icon size={18} /></span>
-                        <h3 className="wcd-card-title">{item.title}</h3>
-                      </div>
+                    <li key={item.id} className="wcd-card">
+                      <h3 className="wcd-card-title">{item.title}</h3>
                       <p className="wcd-card-text">{item.text}</p>
                       {(prompt || link) && (
                         <div className="wcd-card-actions">
@@ -175,7 +162,7 @@ export default function WhatCunaDoes() {
                           )}
                         </div>
                       )}
-                    </Card>
+                    </li>
                   )
                 })}
               </ul>
@@ -193,18 +180,16 @@ export default function WhatCunaDoes() {
           <section className="wcd-section" aria-labelledby="wcd-limits">
             <h2 id="wcd-limits" className="wcd-h2">{PAGE.limitsTitle}</h2>
             <p className="wcd-lead">{PAGE.limitsText}</p>
-            <Card as="ul" variant="flat" padding="sm" className="wcd-limits">
-              {limits.map(l => (
-                <li key={l.id}><Check size={16} aria-hidden="true" /><span>{l.text}</span></li>
-              ))}
-            </Card>
+            <ul className="wcd-limits">
+              {limits.map(l => <li key={l.id}>{l.text}</li>)}
+            </ul>
           </section>
         )}
 
         <section className="wcd-section wcd-closing" aria-labelledby="wcd-closing">
           <h2 id="wcd-closing" className="wcd-h2">{closing.title}</h2>
           <p className="wcd-lead">{closing.text}</p>
-          <div className="wcd-row wcd-row-center">
+          <div className="wcd-row">
             <Link className="btn-primary" to={closing.primary.to}>{closing.primary.label}</Link>
             {closing.secondary && <Link className="btn-secondary" to={closing.secondary.to}>{closing.secondary.label}</Link>}
           </div>

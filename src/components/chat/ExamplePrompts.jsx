@@ -1,13 +1,15 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, MapPin, Compass, CalendarCheck, Building2, ArrowRight } from 'lucide-react'
-import { groupsFor, defaultGroup, tabForKey, cardLabel, PROMPTS_LABEL, MORE_LINK } from '../../lib/examplePrompts'
+import { ArrowRight } from 'lucide-react'
+import { shownGroups, defaultGroup, tabForKey, cardLabel, PROMPTS_LABEL, MORE_LINK } from '../../lib/examplePrompts'
 import { OUTSIDE_ON } from '../../lib/outside'
 import { WHAT_CUNA_DOES_READY } from '../../lib/nav'
 import '../../styles/example-prompts.css'
 
-// Example prompts for the empty chat, in groups. Tabs switch the group;
-// each prompt is a card with an icon. Pressing one hands its text to
+// Example prompts for the empty chat. A renter or a visitor sees four
+// plain rows and nothing to learn; a poster sees groups, with tabs that
+// switch the group (shownGroups() in src/lib/examplePrompts.js). Each
+// prompt is a plain row of text, no picture. Pressing one hands its text to
 // onPick, which sends it (or, for a prompt ending in "\n", fills the
 // message box so the person can add to it).
 //
@@ -23,10 +25,9 @@ import '../../styles/example-prompts.css'
 // A prompt that needs messages to agents on other sites ("Found a place
 // somewhere else?") shows only while that switch is on in this build.
 const OUTSIDE = { outside: OUTSIDE_ON === true }
-const ICONS = { search: Search, pin: MapPin, compass: Compass, calendar: CalendarCheck, building: Building2 }
 
 export default function ExamplePrompts({ onPick, role = 'visitor', disabled = false, moreLink = true, onNavigate, className = '' }) {
-  const groups = groupsFor(role, OUTSIDE)
+  const groups = shownGroups(role, OUTSIDE)
   const [picked, setPicked] = useState(null)
   const uid = useId()
   const tabs = useRef([])
@@ -37,7 +38,6 @@ export default function ExamplePrompts({ onPick, role = 'visitor', disabled = fa
   const activeId = groups.some(g => g.id === picked) ? picked : defaultGroup(role, OUTSIDE)
   const index = Math.max(0, groups.findIndex(g => g.id === activeId))
   const active = groups[index]
-  const Icon = ICONS[active.icon] || Search
   const tabId = (g) => `${uid}-tab-${g.id}`
   const panelId = `${uid}-panel`
 
@@ -53,6 +53,15 @@ export default function ExamplePrompts({ onPick, role = 'visitor', disabled = fa
 
   return (
     <div className={('xp ' + className).trim()}>
+      {groups.length === 1 ? (
+        <ul className="xp-list" aria-label={PROMPTS_LABEL}>
+          {active.prompts.map(p => (
+            <li key={p.text}>
+              <button type="button" className="xp-card" disabled={disabled} onClick={() => onPick?.(p.text)}>{cardLabel(p)}</button>
+            </li>
+          ))}
+        </ul>
+      ) : (<>
       <div className="xp-tabs" role="tablist" aria-label={PROMPTS_LABEL}>
         {groups.map((g, i) => (
           <button
@@ -69,14 +78,12 @@ export default function ExamplePrompts({ onPick, role = 'visitor', disabled = fa
       <ul className="xp-list">
         {active.prompts.map(p => (
           <li key={p.text}>
-            <button type="button" className="xp-card" disabled={disabled} onClick={() => onPick?.(p.text)}>
-              <span className="xp-icon" aria-hidden="true"><Icon size={18} /></span>
-              <span className="xp-text">{cardLabel(p)}</span>
-            </button>
+            <button type="button" className="xp-card" disabled={disabled} onClick={() => onPick?.(p.text)}>{cardLabel(p)}</button>
           </li>
         ))}
       </ul>
       </div>
+      </>)}
       {moreLink && WHAT_CUNA_DOES_READY && (
         <p className="xp-more">
           <Link to={MORE_LINK.to} onClick={onNavigate}>{MORE_LINK.label} <ArrowRight size={14} aria-hidden="true" /></Link>

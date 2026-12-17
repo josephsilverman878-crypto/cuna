@@ -1,8 +1,10 @@
 import { safeNextPath } from '../lib/safeNext'
 import { NEXT_KEY } from '../lib/confirmFlow'
+import { browserStorage, forgetPlace, markHasAccount } from '../lib/keepPlace'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { devPreview } from '../lib/devRole'
+import { clearAllDrafts } from '../lib/listingDraft'
 
 const AuthContext = createContext({})
 
@@ -20,13 +22,17 @@ export function AuthProvider({ children }) {
     if (import.meta.env.DEV && preview) return
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null)
-      if (session?.user) fetchProfile(session.user.id)
+      if (session?.user) { markHasAccount(browserStorage()); fetchProfile(session.user.id) }
       else setLoading(false)
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)
-      if (session?.user) fetchProfile(session.user.id)
+      // A tap remembered before signing in must not act for the next person.
+      if (event === 'SIGNED_OUT') forgetPlace(browserStorage())
+      // Remembered so a later signed-out tap opens sign-in, not sign-up
+      // (src/lib/keepPlace.js). A flag only: no id, no address.
+      if (session?.user) { markHasAccount(browserStorage()); fetchProfile(session.user.id) }
       else { setProfile(null); setLoading(false) }
     })
 
@@ -120,6 +126,8 @@ export function AuthProvider({ children }) {
   async function signOut() {
     if (import.meta.env.DEV && preview) { preview.off(); window.location.assign('/'); return }
     await supabase.auth.signOut()
+    // A half-filled Post listing form kept on this device goes with the sign-out.
+    clearAllDrafts(browserStorage())
     setProfile(null)
   }
 

@@ -248,7 +248,7 @@ export async function queueNotification({ conversationId, recipientId }, {
       const mailBody = renderMessageEmail({
         to: toSide, listing, senderName: sender?.name, messages,
         threadUrl: `${baseUrl(env)}/inbox/${conv.id}`, unsubscribe,
-        replyMode: threaded && replyTo ? 'thread' : 'direct',
+        replyMode: threaded && replyTo ? 'thread' : replyTo ? 'direct' : 'app',
       })
       const headers = {
         ...threadHeaders({ conversationId: conv.id, side: toSide, batchId: row.id, previousBatchIds: sent.map(b => b.id).reverse() }, env),

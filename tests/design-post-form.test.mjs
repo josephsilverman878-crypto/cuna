@@ -151,8 +151,14 @@ test('FARE Act: the forms have no field for a broker fee paid by the renter', ()
 test('the invariants of the two pages are still in place', () => {
   const post = read('src/pages/PostListing.jsx')
   const edit = read('src/pages/EditListing.jsx')
-  assert.equal((post.match(/\.from\('listings'\)/g) || []).length, 2, 'Post: one insert and one photo update')
+  // Two writes (the insert, the photo update) and two reads (is this address
+  // already live, and what was saved after a failure).
+  assert.equal((post.match(/\.from\('listings'\)/g) || []).length, 4, 'Post: one insert, one photo update, two reads')
+  assert.equal((post.match(/\.insert\(/g) || []).length, 1, 'Post: one insert')
+  assert.equal((post.match(/from\('listings'\)\.update\(/g) || []).length, 1, 'Post: one update')
   assert.equal((edit.match(/\.from\('listings'\)/g) || []).length, 3, 'Edit: one read, one save, one status change')
+  // The row starts off market and turns active with its photos (tests/posting-draft.test.mjs).
+  assert.match(post, /status: 'off_market'/)
   assert.match(post, /status: 'active'/)
   assert.match(post, /profile && !profile\.verified/)
   assert.match(post, /markFirst\(user\.id, 'first_listing'\)/)

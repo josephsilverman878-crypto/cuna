@@ -16,6 +16,8 @@ export const ROUTES = {
   map: '/feed?map=1',
   saved: '/history',
   messages: '/inbox',
+  inbox: '/inbox',
+  updates: '/inbox?tab=updates',
   alerts: '/alerts',
   profile: '/profile',
   dashboard: '/dashboard',
@@ -39,12 +41,15 @@ export const ROUTES = {
 
 // label: the name used everywhere. short: the same place on a phone tab,
 // where there is room for one word.
+// /inbox has two names on purpose, one per role: a renter's "Inbox" holds
+// messages and updates under one unread number; a poster's "Messages" holds
+// conversations only (their alerts keep their own page and bell).
 export const DEST = {
   ask: { key: 'ask', label: 'Ask Cuna', path: ROUTES.ask, icon: 'ask' },
   newChat: { key: 'newChat', label: 'New chat', path: ROUTES.ask, icon: 'newChat', action: 'newChat' },
   browse: { key: 'browse', label: 'Browse', path: ROUTES.browse, icon: 'browse' },
-  map: { key: 'map', label: 'Map', path: ROUTES.map, icon: 'map' },
   saved: { key: 'saved', label: 'Saved', path: ROUTES.saved, icon: 'saved' },
+  inbox: { key: 'inbox', label: 'Inbox', path: ROUTES.inbox, icon: 'inbox', count: 'inbox' },
   messages: { key: 'messages', label: 'Messages', path: ROUTES.messages, icon: 'messages', count: 'messages' },
   alerts: { key: 'alerts', label: 'Alerts', path: ROUTES.alerts, icon: 'alerts', count: 'alerts' },
   profile: { key: 'profile', label: 'Profile', path: ROUTES.profile, icon: 'profile' },
@@ -62,40 +67,82 @@ export const DEST = {
 
 const pick = (...keys) => keys.filter(Boolean).map(k => DEST[k])
 
-// The phone tab bar. Five labelled tabs; four when messaging is off (and
-// one fewer for a renter while the chat is off, since /ask does not exist).
+// The phone tab bar. A renter: Ask Cuna, Browse, Saved, Inbox (no Ask Cuna
+// while the chat is off, since /ask does not exist). Messaging on or off
+// makes no difference to a renter: the Inbox always holds their updates.
+// Profile is not a renter's tab; it is the round button at the top right
+// (headerButton below). A poster keeps five tabs, four with messaging off.
 export function tabItems({ role, messaging = false, chat = false } = {}) {
   if (role === 'poster') return pick('dashboard', 'listings', messaging && 'messages', 'post', 'profile')
-  return pick(chat && 'ask', 'browse', 'saved', messaging && 'messages', 'profile')
+  return pick(chat && 'ask', 'browse', 'saved', 'inbox')
 }
 
-// The desktop sidebar, top to bottom. The chat list follows these.
-// `maps` is false when the map cannot be shown (no map key): no Map item then.
-// A poster's "Ask Cuna" is a plain link to the chat; a renter's "New chat"
-// is the action that starts an empty one. Two things, two names.
-export function sideItems({ role, messaging = false, chat = false, isAdmin = false, maps = true } = {}) {
+// The desktop sidebar, top to bottom. The chat list follows these, with its
+// own small "New chat" button (DEST.newChat) beside the heading.
+// A renter's Ask Cuna is a plain link, first and a little heavier (`primary`).
+export function sideItems({ role, messaging = false, chat = false, isAdmin = false } = {}) {
   if (role === 'poster') {
     return pick('dashboard', 'listings', 'post', 'leads', messaging && 'messages', 'alerts', 'team', 'demand', 'bulk', 'profile',
       chat && 'ask', isAdmin && 'admin')
   }
   return [
-    ...(chat ? [{ ...DEST.newChat, primary: true }] : []),
-    ...pick('browse', maps && 'map', 'saved', messaging && 'messages', 'alerts', 'profile', isAdmin && 'admin'),
+    ...(chat ? [{ ...DEST.ask, primary: true }] : []),
+    ...pick('browse', 'saved', 'inbox', isAdmin && 'admin'),
   ]
 }
 
-// The bottom of the sidebar.
-export function footerItems() {
+// The bottom of the sidebar. A renter: Profile, Help. Anyone else: "What
+// can Cuna do?" and Help (their Profile is in the list above).
+export function footerItems(role) {
+  if (role === 'renter') return pick('profile', 'help')
   return pick(WHAT_CUNA_DOES_READY && 'whatCunaDoes', 'help')
 }
 
-// Small print links under the sidebar (they used to sit under the chat list).
-export const LEGAL_LINKS = [
-  { label: 'Neighborhoods', path: ROUTES.neighborhoods },
-  { label: 'Market', path: ROUTES.market },
-  { label: 'Terms', path: ROUTES.terms },
-  { label: 'Privacy', path: ROUTES.privacy },
-]
+// Small print links under the sidebar. A renter gets the two legal pages
+// only: Browse has its own "Explore neighborhoods" row.
+export function legalLinks(role) {
+  const legal = [{ label: 'Terms', path: ROUTES.terms }, { label: 'Privacy', path: ROUTES.privacy }]
+  if (role === 'renter') return legal
+  return [{ label: 'Neighborhoods', path: ROUTES.neighborhoods }, { label: 'Market', path: ROUTES.market }, ...legal]
+}
+// The full list under its old name, for the signed-out chat page.
+export const LEGAL_LINKS = legalLinks()
+
+// The round button at the far right of a page header on a phone (there is a
+// tab bar): a renter gets Profile, except on the Profile page itself; a
+// poster gets the alerts bell. 'profile', 'bell' or null.
+export function headerButton({ role, tabs = false, pathname = '' } = {}) {
+  if (!tabs) return null
+  if (role === 'poster') return 'bell'
+  if (role === 'renter') return pathname === ROUTES.profile ? null : 'profile'
+  return null
+}
+
+// The ONE unread number on a renter's Inbox: conversations with something
+// new (my_unread_conversations), the same for agents who are not on Cuna,
+// and unread rows of `notifications`, added here in the browser. Messages
+// never go into `notifications`, so nothing is counted twice.
+export function inboxCount({ messages = 0, outside = 0, alerts = 0 } = {}) {
+  const n = (v) => Math.max(0, Math.floor(Number(v) || 0))
+  return n(messages) + n(outside) + n(alerts)
+}
+
+// What the /inbox page holds. A renter: Messages and Updates, or Updates
+// alone while messaging is off (the page never names a feature that is
+// off). A poster: Messages only, and nothing with messaging off.
+export function inboxSections({ role, messaging = false } = {}) {
+  if (role === 'poster') return messaging ? ['messages'] : []
+  return messaging ? ['messages', 'updates'] : ['updates']
+}
+
+// Which section an Inbox with both opens on: the one asked for in the
+// address (?tab=updates), else Messages, or Updates when only updates are
+// unread.
+export function inboxOpensOn({ sections = [], asked = '', unreadMessages = 0, unreadUpdates = 0 } = {}) {
+  if (sections.includes(asked)) return asked
+  if (sections.length < 2) return sections[0] || null
+  return unreadMessages <= 0 && unreadUpdates > 0 && sections.includes('updates') ? 'updates' : sections[0]
+}
 
 // Where "home" is for each kind of person. Also where the back arrow goes
 // when there is no page to go back to.
@@ -106,13 +153,19 @@ export function homePath(role, chat = false) {
 }
 
 // Is this item the page being shown? `search` is location.search.
-export function isActive(item, pathname = '', search = '') {
+// An inner page lights the place it belongs to, so the bar always says
+// where you are: a listing, a building, an agent, a neighborhood and the
+// market page belong to Browse (the map is Browse too).
+// "What can Cuna do?" lights Ask Cuna, except for a poster, whose sidebar
+// has that page as its own item (pass { role }).
+export function isActive(item, pathname = '', search = '', { role } = {}) {
   const q = new URLSearchParams(search)
+  const inside = (...bases) => bases.some(b => pathname === b || pathname.startsWith(b + '/'))
   switch (item.key) {
-    case 'ask': case 'newChat': return pathname === '/ask' || pathname === '/new-to-ny'
-    case 'browse': return pathname === '/feed' && q.get('map') !== '1'
-    case 'map': return pathname === '/feed' && q.get('map') === '1'
-    case 'messages': return pathname === '/inbox' || pathname.startsWith('/inbox/')
+    case 'ask': case 'newChat': return inside('/ask', '/new-to-ny') || (role !== 'poster' && pathname === ROUTES.whatCunaDoes)
+    case 'browse': return inside('/feed', '/listing', '/building', '/agent', '/neighborhoods', '/market')
+    case 'inbox': return inside('/inbox', '/alerts')
+    case 'messages': return inside('/inbox')
     case 'dashboard': return pathname === '/dashboard' && q.get('tab') !== 'listings'
     case 'listings': return (pathname === '/dashboard' && q.get('tab') === 'listings') || pathname.startsWith('/edit-listing/')
     case 'profile': return pathname === '/profile' || pathname === '/application'

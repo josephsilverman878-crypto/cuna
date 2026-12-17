@@ -103,7 +103,7 @@ export default function Privacy() {
             <li>To send a tour request or a question to the Poster of a listing when you ask us to, and a confirmation copy to you;</li>
             <li>To limit how many tour requests and questions one account can send in a short period, so Posters are not flooded;</li>
             <li>To show Posters the tour requests, questions, save counts and view counts for their own listings;</li>
-            <li>To tell you, under the bell in the app, whenever a listing you saved changes (status, price, fees, available date, open houses, description, photos or other details) and, if your email switch is on, to send you a summary by email (see "Alerts about listings you save" below);</li>
+            <li>To tell you in the app (in your Inbox under Updates, or under the bell on an agent or owner account) whenever a listing you saved changes (status, price, fees, available date, open houses, description, photos or other details) and, if your email switch is on, to send you a summary by email (see "Alerts about listings you save" below);</li>
             <li>To check that Posters hold a valid licence before they can publish, by comparing the licence details you gave with the New York Department of State's public list of active licensees, and, for owners, by comparing the property address you gave with the city's public ownership record (PLUTO). An administrator looks at the comparison and decides; nothing is approved automatically;</li>
             <li>To email you when a saved search has new matches, and to show verified Posters how many saved searches name a neighborhood, bedroom count or price band (counts only, and only when at least three searches fall in a bucket);</li>
             <li>To refuse a second live listing at the same address and unit, and to flag for human review a listing priced far below comparable ones nearby or using photos from another Poster's listing;</li>
@@ -222,8 +222,8 @@ export default function Privacy() {
           </P>
           <UL>
             <li><strong>What the other person sees.</strong> Your name, the listing, your messages and when you sent them. Not your phone number, and nothing from your sharing switches or your rental application. A message does not carry your email address inside Cuna; the next point explains when an email does.</li>
-            <li><strong>The email we send.</strong> When someone writes to you we also email you what they wrote. This works the same in both directions: a Poster is emailed a Renter's messages, and a Renter is emailed a Poster's replies. The email comes from Cuna, shows the listing, has a button to open the conversation on Cuna, our postal address and an unsubscribe link, and is built from the saved messages. Until replies by email are routed through Cuna, its reply address is the sender's own email address: a Poster receiving a lead can see the Renter's email address there, and a Renter can see the Poster's. The first-message window tells you this before you send. A reply sent that way travels by ordinary email, outside Cuna, and is not stored by us.</li>
-            <li><strong>One email for several messages.</strong> We do not send an email for every message. We wait until the sender has been quiet for about two minutes, and never longer than about five minutes after their first message, and then send one email with everything they wrote, in order, each with its time. To do this we hand the email to Resend ahead of time with a send time, and withdraw it if another message arrives (a new one replaces it), if you read the messages on Cuna first, if you switch these emails off, or if the conversation is blocked. We send you at most six emails an hour about one conversation; messages over that still reach your Cuna inbox at once and are included in the next email. The bell in the app waits the same few minutes; the inbox itself shows a message as soon as it is sent.</li>
+            <li><strong>The email we send.</strong> When someone writes to you we also email you what they wrote. This works the same in both directions: a Poster is emailed a Renter's messages, and a Renter is emailed a Poster's replies. The email comes from Cuna, shows the listing, has a link to open the conversation on Cuna, our postal address and an unsubscribe link, and is built from the saved messages. Until replies by email are routed through Cuna, its reply address is the sender's own email address: a Poster receiving a lead can see the Renter's email address there, and a Renter can see the Poster's. The first-message window tells you this before you send. A reply sent that way travels by ordinary email, outside Cuna, and is not stored by us.</li>
+            <li><strong>One email for several messages.</strong> We do not send an email for every message. We wait until the sender has been quiet for about two minutes, and never longer than about five minutes after their first message, and then send one email with everything they wrote, in order, each with its time. To do this we hand the email to Resend ahead of time with a send time, and withdraw it if another message arrives (a new one replaces it), if you read the messages on Cuna first, if you switch these emails off, or if the conversation is blocked. We send you at most six emails an hour about one conversation; messages over that still reach your Cuna inbox at once and are included in the next email. The unread count in the app waits the same few minutes; the inbox itself shows a message as soon as it is sent.</li>
             <li><strong>Replies by email through Cuna.</strong> Where this is switched on, the email shows the sender as "[their name] via Cuna" at an address on leads.hellocuna.com, and its reply address is a private relay address on leads.hellocuna.com made for you in that one conversation. Each of the two people has their own relay address, and neither person's own email address appears anywhere in the email, so the Renter does not see the Poster's address and the Poster does not see the Renter's. When you reply, Resend receives the email and passes it to us. We check that the relay address has not been altered and that the reply came from the email address of the person it was made for, discard automatic replies, cut off the quoted earlier text and your signature as well as we can, and add what is left to the conversation; the other person is then told in the usual way. Attachments are not passed on: we keep the text, drop the attachment, and add a line to the conversation saying an attachment was not included. We keep the text we added and the email's identifier; we do not keep the rest of the email. Stripping is automatic and imperfect, so part of a signature can occasionally be kept.</li>
             <li><strong>Replies we do not accept.</strong> A reply sent from a different email address, to an altered relay address, in a blocked conversation, or about a listing that is no longer Active or In contract is not added. We record that a reply was refused and why, without its content, and send the sender a short note pointing them to Cuna. The note quotes nothing from the reply.</li>
             <li><strong>Who can read a conversation.</strong> Our database lets only the two people in a conversation read it. Administrators have no screen that shows message text. The people who operate the database could technically reach stored messages; they do so only when it is necessary to fix a fault, to act on a legal demand, or to protect someone's safety, not to moderate conversations.{DEL && ' If the other person deletes their account, you still see the conversation, with their messages shown as from "Deleted user", and you can no longer write in it.'}</li>
@@ -381,9 +381,10 @@ export default function Privacy() {
             changes nothing creates nothing.
           </P>
           <P>
-            <strong>The bell.</strong> Each change becomes a short sentence naming the listing, such as
+            <strong>In the app.</strong> Each change becomes a short sentence naming the listing, such as
             "123 Main St was marked Rented", "Price dropped $200 on 123 Main St (now $2,800)", and
-            appears right away under the bell in the app, with an unread count. Small edits to the
+            appears right away in your Inbox under Updates (under the bell on an agent or owner
+            account), with an unread count. Small edits to the
             details are grouped: however many times a Poster edits the description or photos in a
             day, you get one line, "The poster updated the listing details (description, photos)".
             Tapping a notification opens the listing; "Mark all read" clears the count.
@@ -408,7 +409,7 @@ export default function Privacy() {
           <P>
             <strong>Stopping the emails.</strong> The updates follow your saves: to stop hearing
             about a listing, unsave it (the heart on the listing, or "Remove" in your Saved
-            listings), and both the emails and the bell notifications about it stop. The link at
+            listings), and both the emails and the in-app updates about it stop. The link at
             the bottom of every summary email takes you to your Saved listings. If you are signed
             out, to the sign-in page first and then straight to Saved listings. There is no separate
             email switch for these updates. Tour-request, question and password-reset emails are
@@ -420,7 +421,7 @@ export default function Privacy() {
           <P>
             You can save a search (your filters, neighborhoods, drawn area and whether you are
             renting or buying) with a name. When a listing is published or updated that matches a
-            saved search, we create a notification under the bell and, if saved-search emails are
+            saved search, we create a notification in your Inbox under Updates and, if saved-search emails are
             switched on for the Service, include it in your summary email. Saved searches are yours
             alone: no Poster can see them. Verified Posters can see <strong>counts</strong> of saved
             searches by neighborhood, by bedroom count and by price band, and only for a bucket that
@@ -564,7 +565,7 @@ export default function Privacy() {
           </P>
           <P><strong>What we keep.</strong></P>
           <UL>
-<li><strong>Saved chats, if you are signed in.</strong> Your conversations with Ask Cuna are saved to your account so you can come back to them, and you can organize them into folders you name. A saved chat holds what you typed, what Ask Cuna answered, and the cards and links it showed. You can delete any chat, or all of them, at any time, and they are deleted when you delete your account. Otherwise we keep them until you delete them. <strong>Who can see them:</strong> your chats are visible to you. They are never shown to Posters and are not used for advertising. The people who operate Cuna can access them only to fix a problem, to investigate misuse, or where the law requires it. If you are not signed in, your chat is not saved. It is held in your own browser tab and cleared when you close it.</li>
+<li><strong>Saved chats, if you are signed in.</strong> Your conversations with Ask Cuna are saved to your account so you can come back to them, and you can organize them into folders you name. A saved chat holds what you typed, what Ask Cuna answered, and the cards and links it showed. You can delete any chat, or all of them, at any time, and they are deleted when you delete your account. Otherwise we keep them until you delete them. <strong>Who can see them:</strong> your chats are visible to you. They are never shown to Posters and are not used for advertising. The people who operate Cuna can access them only to fix a problem, to investigate misuse, or where the law requires it. If you are not signed in, your chat is not saved. It is held in your own browser tab and cleared when you close it. If you create an account while a chat is open, your browser keeps a copy, marked with the email address you typed, for up to 24 hours so the chat is still there after you confirm your email. That copy stays in your browser and only that account gets it back. It is removed once the chat is added to your account (a note that it was added, with no chat in it, stays for up to 24 hours), when you start a new chat or sign out, or the next time Cuna is opened in that browser after the 24 hours.</li>
             <li><strong>A usage record without content.</strong> For each request we record the date, which feature was used, the model, how much text was processed (token counts), how many web searches were run, an estimated cost, whether the daily allowance was reached and any error code. To apply the daily allowance, the record carries your account ID if you are signed in, or otherwise a scrambled code made from your IP address that changes every day and cannot be turned back into the address. It never contains your words, your notes or the answer.</li>
             <li><strong>A short-lived answer cache.</strong> To avoid asking the model the same thing twice, an answer may be stored for up to 30 days under a scrambled fingerprint of the request. The stored entry holds the answer only, with no account, no IP address and no readable copy of the request. Chat answers, answers that used web search, and anything from "Fill from notes" are never cached.</li>
             <li><strong>Neighborhood summaries</strong> written by the AI model are stored and shown on neighborhood pages, labelled "Written by Cuna's AI from public data". They are about places, not people.</li>
@@ -654,8 +655,12 @@ export default function Privacy() {
             without them: the token that keeps you signed in, your in-progress quiz answers, for up
             to an hour a note that you asked to save your quiz results before signing in, the random
             string used to count one listing view per visitor per day, the destination you typed into
-            the commute calculator, and a cached copy of the neighborhood map shapes. Signing out
-            clears the quiz answers. Clearing your browser's site data removes all of them.
+            the commute calculator, a cached copy of the neighborhood map shapes, a note that this
+            browser has signed in to Cuna (no account details), for up to an hour a note of the page
+            you were on when you went to sign in or sign up, and, for up to 24 hours after you create
+            an account while a chat is open, a copy of your signed-out chat with the email address
+            you typed. Signing out
+            clears the quiz answers, that chat copy and the page note. Clearing your browser's site data removes all of them.
           </P>
           <P>
             The companies that host the Service keep ordinary technical logs. Vercel logs requests
@@ -689,7 +694,7 @@ export default function Privacy() {
             conversation. Every one carries an unsubscribe link that works without signing in, and
             Renters and Posters both have a switch on their profile, "Email me new messages", which
             starts on. Switching it off stops the emails, including one already waiting to be
-            sent; messages still arrive in your Cuna inbox and under the bell. Several messages
+            sent; messages still arrive in your Cuna inbox. Several messages
             sent close together arrive as one email (Section 5A).
           </P>
           <P>

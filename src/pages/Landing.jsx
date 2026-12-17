@@ -1,26 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowUp, ArrowRight, MessageSquareText, Search, BellRing, Layers, FileText, ShieldCheck, Receipt, SlidersHorizontal, Heart } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import { useChat } from '../context/ChatContext'
-import { CHAT_DISCLAIMER, CHAT_LABEL, MAX_INPUT } from '../lib/chat'
+import { CHAT_SMALL_PRINT, CHAT_FULL_PRINT, MAX_INPUT } from '../lib/chat'
+import { supabase } from '../lib/supabase'
 import { listNeighborhoods } from '../lib/areas'
-import { LANDING, landingMeta, heroCopy, howSteps, whyPoints, honestLine, pickGrid } from '../lib/landingContent'
-import { MESSAGING_ON } from '../lib/growthFlags'
-import { ROUTES, DEST, WHAT_CUNA_DOES_READY } from '../lib/nav'
+import { fetchFeatured } from '../lib/featured'
+import { LANDING, landingMeta, landingPhotos, heroCopy, countOn, pickGrid } from '../lib/landingContent'
+import { ROUTES } from '../lib/nav'
 import { PublicHeader } from '../components/shell'
-import ChatDemo from '../components/landing/ChatDemo'
+import { Button, Sheet } from '../components/ui'
+import HomesGrid from '../components/public/HomesGrid'
 import SiteFooter from '../components/landing/SiteFooter'
 
-// The landing page: what a signed-out visitor sees at /. It says in one
-// glance what Cuna is ("your AI home-finder"), and the hero holds the real
-// Ask Cuna composer: sending from it starts the shared conversation and
-// opens the chat page (/ask). Beside it plays ChatDemo, a made-up example
-// chat. With Ask Cuna switched off there is no composer and no demo, and
-// the words change to ones that are still true (landingContent.js).
-// The same words are written into static HTML at build time
-// (scripts/prerender-static.mjs) from landingContent.js.
-const STEP_ICONS = { chat: [MessageSquareText, Search, BellRing], plain: [SlidersHorizontal, Heart, BellRing] }
-const WHY_ICONS = [Layers, FileText, ShieldCheck, Receipt]
+// The front page: what a signed-out visitor sees at /. One idea per screen.
+// The first screen is the real Ask Cuna box on a plain dark field: sending
+// from it starts the shared conversation and opens the chat page (/ask).
+// Under it: Cuna's own homes (FeaturedHomes, which draws nothing when there
+// are none), four plain lines, the neighborhoods as a list, one row for
+// agents and owners. No made-up home anywhere.
+// With Ask Cuna switched off there is no box, and the words change to ones
+// that are still true (landingContent.js). The same words are written into
+// static HTML at build time (scripts/prerender-static.mjs).
+// Photographs come from LANDING_PHOTOS in landingContent.js, which is empty
+// until the owner adds his own; with none, the page is finished as it is.
+const PHOTOS = landingPhotos()
 
 export default function Landing() {
   const navigate = useNavigate()
@@ -28,6 +32,7 @@ export default function Landing() {
   const chatOn = Boolean(chat?.enabled)
   const [text, setText] = useState('')
   const [hoods, setHoods] = useState([])
+  const [about, setAbout] = useState(false)
   const input = useRef(null)
 
   // The hero is the chat's entry point here, so the floating button stays away.
@@ -59,26 +64,24 @@ export default function Landing() {
 
   const ongoing = chatOn && chat.messages.length > 0
   const hero = heroCopy(chatOn)
-  const stepIcons = chatOn ? STEP_ICONS.chat : STEP_ICONS.plain
 
   return (
     <div className="lp">
       <PublicHeader>
-        <Link className="btn-text ck-only-wide" to="/for-brokers">For brokers</Link>
+        <Link className="btn-text ck-only-wide" to="/for-brokers">For agents and owners</Link>
         <Link className="btn-text" to={ROUTES.login}>Sign in</Link>
-        {/* One solid button on the first screen: with the chat off the hero
-            has its own, so this one is outlined. */}
-        <Link className={(chatOn ? 'btn-primary' : 'btn-secondary') + ' ck-top-cta'} to={ROUTES.register}>Get started</Link>
+        {/* Outlined: the one solid button on the first screen is in the hero. */}
+        <Link className="btn-secondary ck-top-cta" to={ROUTES.register}>{LANDING.signUp}</Link>
       </PublicHeader>
 
       <main>
-        <section className={'lp-hero' + (chatOn ? ' lp-hero-split' : '')} aria-labelledby="lp-title">
-          <div className="lp-hero-text">
-            <p className="lp-eyebrow">{hero.eyebrow}</p>
+        <section className={'lp-hero' + (PHOTOS.hero ? ' lp-hero-photo' : '')} aria-labelledby="lp-title">
+          {PHOTOS.hero && <img className="lp-hero-img" src={PHOTOS.hero.src} alt={PHOTOS.hero.alt} />}
+          <div className="lp-hero-in">
             <h1 id="lp-title" className="lp-h1">{hero.headline}</h1>
             <p className="lp-sub">{hero.sub}</p>
             {chatOn ? (
-              <>
+              <div className="lp-ask">
                 <form className="ck-composer lp-composer" onSubmit={e => { e.preventDefault(); ask(text) }}>
                   <div className="ck-input">
                     <textarea
@@ -87,21 +90,18 @@ export default function Landing() {
                       onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(text) } }}
                       placeholder={LANDING.placeholder} aria-label="Message Cuna"
                     />
-                    <button type="submit" className="ck-send" disabled={!text.trim() || chat.busy} aria-label="Send"><ArrowUp size={18} aria-hidden="true" /></button>
+                    <button type="submit" className="ck-send" disabled={!text.trim() || chat.busy} aria-label="Send"><ArrowUp size={20} aria-hidden="true" /></button>
                   </div>
-                  <p className="ck-legal"><strong>{CHAT_DISCLAIMER}</strong></p>
-                  <p className="ck-legal">{CHAT_LABEL}</p>
-                </form>
-                <div className="lp-starters" role="group" aria-label={LANDING.startersLabel}>
-                  {LANDING.starters.map(s => <button key={s} type="button" className="lp-starter" disabled={chat.busy} onClick={() => ask(s)}>{s}</button>)}
-                </div>
-                {(ongoing || WHAT_CUNA_DOES_READY) && (
-                  <p className="lp-continue">
-                    {ongoing && <Link to="/ask">{LANDING.continueChat} <ArrowRight size={14} aria-hidden="true" /></Link>}
-                    {WHAT_CUNA_DOES_READY && <Link to={ROUTES.whatCunaDoes}>{DEST.whatCunaDoes.label} <ArrowRight size={14} aria-hidden="true" /></Link>}
+                  <p className="lp-print">
+                    {CHAT_SMALL_PRINT}{' '}
+                    <button type="button" className="lp-print-more" aria-haspopup="dialog" aria-label={LANDING.aboutMoreLabel} onClick={() => setAbout(true)}>{LANDING.aboutMore}</button>
                   </p>
-                )}
-              </>
+                </form>
+                <div className="lp-examples" role="group" aria-label={LANDING.examplesLabel}>
+                  {LANDING.examples.map(s => <button key={s} type="button" className="lp-example" disabled={chat.busy} onClick={() => ask(s)}>{s}</button>)}
+                </div>
+                {ongoing && <p className="lp-continue"><Link to="/ask">{LANDING.continueChat}</Link></p>}
+              </div>
             ) : (
               <div className="lp-cta-row">
                 <Link className="btn-primary" to="/new-to-ny">{hero.primaryCta}</Link>
@@ -109,70 +109,75 @@ export default function Landing() {
               </div>
             )}
           </div>
-          {chatOn && <ChatDemo />}
         </section>
 
-        <section className="lp-section" aria-labelledby="lp-how">
-          <h2 id="lp-how" className="lp-h2">{LANDING.howTitle}</h2>
-          <ol className="lp-grid lp-grid3">
-            {howSteps(MESSAGING_ON, chatOn).map((s, i) => {
-              const Icon = stepIcons[i]
-              return (
-                <li key={s.title} className="lp-tile">
-                  <div className="lp-tile-top"><span className="lp-num" aria-hidden="true">{i + 1}</span><span className="lp-icon"><Icon size={20} aria-hidden="true" /></span></div>
-                  <h3>{s.title}</h3>
-                  <p>{s.text}</p>
-                </li>
-              )
-            })}
-          </ol>
-        </section>
+        <FeaturedHomes />
 
-        <section className="lp-section lp-band" aria-labelledby="lp-why">
-          <div className="lp-section-in">
-            <h2 id="lp-why" className="lp-h2">{LANDING.whyTitle}</h2>
-            <ul className="lp-grid lp-grid4">
-              {whyPoints(chatOn).map((w, i) => {
-                const Icon = WHY_ICONS[i]
-                return (
-                  <li key={w.title} className="lp-why">
-                    <span className="lp-icon"><Icon size={20} aria-hidden="true" /></span>
-                    <h3>{w.title}</h3>
-                    <p>{w.text}</p>
-                  </li>
-                )
-              })}
-            </ul>
-            <p className="lp-honest">{honestLine(chatOn)}</p>
-          </div>
-        </section>
+        {PHOTOS.bands.map(p => (
+          <figure key={p.src} className="lp-band-photo">
+            <img src={p.src} alt={p.alt} loading="lazy" />
+            {p.caption && <figcaption>{p.caption}</figcaption>}
+          </figure>
+        ))}
 
-        <section className="lp-section" aria-labelledby="lp-brokers">
-          <div className="lp-brokers">
-            <div>
-              <p className="lp-eyebrow">{LANDING.brokersEyebrow}</p>
-              <h2 id="lp-brokers" className="lp-h2 lp-left">{LANDING.brokersHeadline}</h2>
-              <p>{LANDING.brokersText}</p>
-            </div>
-            <Link to="/for-brokers" className="btn-primary lp-link-btn">{LANDING.brokersCta} <ArrowRight size={16} aria-hidden="true" /></Link>
-          </div>
+        <section className="lp-section" aria-labelledby="lp-count">
+          <h2 id="lp-count" className="lp-h2">{LANDING.countTitle}</h2>
+          <ul className="lp-lines">
+            {countOn(chatOn).map(line => <li key={line}>{line}</li>)}
+          </ul>
         </section>
 
         <section className="lp-section" aria-labelledby="lp-hoods">
           <h2 id="lp-hoods" className="lp-h2">{LANDING.hoodsTitle}</h2>
           <p className="lp-lead">{LANDING.hoodsText}</p>
-          <div className="lp-hoods">
+          <ul className="lp-hoods">
             {hoods.map(n => (
-              <Link key={n.slug} to={'/neighborhoods/' + n.slug} className="lp-hood">
-                <span>{n.name}</span><small>{n.borough}</small>
-              </Link>
+              <li key={n.slug}><Link to={'/neighborhoods/' + n.slug} className="lp-hood"><span>{n.name}</span> <small>{n.borough}</small></Link></li>
             ))}
-            <Link to="/neighborhoods" className="lp-hood lp-hood-all"><span>{LANDING.hoodsAll}</span><small>{LANDING.hoodsAllSub} <ArrowRight size={12} aria-hidden="true" /></small></Link>
-          </div>
+            <li><Link to="/neighborhoods" className="lp-hood lp-hood-all"><span>{LANDING.hoodsAll}</span></Link></li>
+          </ul>
+        </section>
+
+        <section className="lp-section" aria-labelledby="lp-agents">
+          {/* A smaller heading: this row is for agents and owners, not the renter the page is for. */}
+          <h2 id="lp-agents" className="lp-h2-quiet">{LANDING.brokersHeadline}</h2>
+          <p className="lp-lead lp-lead-flush">{LANDING.brokersText}</p>
+          <Link to="/for-brokers" className="btn-secondary">{LANDING.brokersCta}</Link>
         </section>
       </main>
 
       <SiteFooter />
+
+      {/* The full wording behind the one line of small print, as in the chat. */}
+      <Sheet
+        open={about} onClose={() => setAbout(false)} title={LANDING.aboutTitle} size="sm"
+        footer={<Button onClick={() => setAbout(false)}>{LANDING.aboutClose}</Button>}
+      >
+        <div className="ck-about">
+          {CHAT_FULL_PRINT.map(line => <p key={line}>{line}</p>)}
+          <p>{LANDING.aboutLast}</p>
+        </div>
+      </Sheet>
     </div>
+  )
+}
+
+// "On Cuna now": Cuna's own active rentals, highest rent first, through the
+// shared ListingCard. Until there is at least one row the whole section,
+// heading included, is not drawn: no stand-in home, no skeleton.
+function FeaturedHomes() {
+  const [rows, setRows] = useState([])
+  useEffect(() => {
+    let live = true
+    fetchFeatured(supabase).then(found => { if (live) setRows(found) })
+    return () => { live = false }
+  }, [])
+  if (rows.length === 0) return null
+  return (
+    <section className="lp-section" aria-labelledby="lp-featured">
+      <h2 id="lp-featured" className="lp-h2">{LANDING.featuredTitle}</h2>
+      <HomesGrid listings={rows} className="lp-homes" />
+      <p className="lp-more"><Link to="/neighborhoods">{LANDING.featuredMore}</Link></p>
+    </section>
   )
 }

@@ -25,7 +25,12 @@
 .ms-has-thread .ms-list { display: none; }
 .ms-has-thread .ms-thread { display: flex; }
 /* A phone inside a conversation: the thread's own header is the only one. */
-@media (max-width: 859.98px) { .ms-has-thread .ms-top { display: none; } }
+@media (max-width: 859.98px) { .ms-has-thread .ms-top, .ms-has-thread .ms-tabs { display: none; } }
+/* A renter's Inbox: the Messages / Updates switch under the header, and the
+   Updates section, which scrolls in the room the two columns would take. */
+.ms-tabs { flex-shrink: 0; display: flex; padding: var(--space-3) var(--space-4); background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.ms-tabs .seg-item { display: inline-flex; align-items: center; gap: var(--space-2); }
+.ms-updates { flex: 1; min-height: 0; overflow-y: auto; }
 
 .ms-pick { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--space-6); }
 .ms-empty { padding: 0 var(--space-5); }

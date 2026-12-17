@@ -1,8 +1,8 @@
 // What Cuna can do, as plain data. The "What can Cuna do?" page
 // (src/pages/WhatCunaDoes.jsx) draws itself from this file, and
 // tests/what-cuna-does.test.mjs reads it too, so it stays pure: no React,
-// no import.meta.env, no icons (an `icon` is a key the page turns into a
-// picture).
+// no import.meta.env, no icons (the page is plain text: a title, a
+// sentence, and something to press).
 //
 // Rules for this copy:
 // - Every item is something the code really does. Where it was checked is
@@ -15,7 +15,6 @@ import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from './chatNotes.js'
 
 // One item:
 //   id      a stable key
-//   icon    a key from ICONS in the page
 //   title   a few words
 //   text    one plain sentence
 //   prompt  an example to send to the chat. Shown only while the chat is
@@ -41,7 +40,6 @@ export const PAGE = {
   path: '/what-cuna-does',
   title: 'What can Cuna do? | Cuna',
   description: 'Cuna is your AI home-finder for New York City. See what it can do: find homes, compare neighborhoods, save searches, request tours, and post listings for free.',
-  eyebrow: 'Your AI home-finder',
   heading: 'What can Cuna do?',
   // The chat is on.
   intro: 'Cuna is your AI home-finder for New York City. Tell it what you want and it does the looking. Here is everything it can help with.',
@@ -49,7 +47,6 @@ export const PAGE = {
   introClassic: 'Cuna is your AI home-finder for New York City. Here is everything it can help with.',
   // Every AI switch is off (the kill switch): the page does not say "AI".
   descriptionPlain: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings for free.',
-  eyebrowPlain: 'Your home-finder',
   introPlain: 'Cuna is your home-finder for New York City. Here is everything it can help with.',
   tryLabel: 'Try it',
   limitsTitle: 'Good to know',
@@ -58,8 +55,8 @@ export const PAGE = {
 
 // The words at the top of the page, by what is switched on.
 export function pageCopy({ aiOn = false, chatOn = false } = {}) {
-  if (!aiOn) return { title: PAGE.title, description: PAGE.descriptionPlain, eyebrow: PAGE.eyebrowPlain, intro: PAGE.introPlain }
-  return { title: PAGE.title, description: PAGE.description, eyebrow: PAGE.eyebrow, intro: chatOn ? PAGE.intro : PAGE.introClassic }
+  if (!aiOn) return { title: PAGE.title, description: PAGE.descriptionPlain, intro: PAGE.introPlain }
+  return { title: PAGE.title, description: PAGE.description, intro: chatOn ? PAGE.intro : PAGE.introClassic }
 }
 
 // The extra conditions an item can name in `needs`. The page supplies each
@@ -90,47 +87,47 @@ export const GROUPS = [
     items: [
       {
         // api/_chat-tools.js: search_cuna_listings.
-        id: 'find', icon: 'search', flag: 'CHAT_ENABLED',
+        id: 'find', flag: 'CHAT_ENABLED',
         title: 'Find a home by describing it',
         text: 'Say what you want in your own words and Cuna searches the homes listed on Cuna.',
-        prompt: '2 bed under $4,000 near the L',
+        prompt: '2 bed with a doorman in Tribeca',
       },
       {
         // api/_chat-tools.js: web_search and show_web_listings. The server
         // decides (AI_WEB_SEARCH_ENABLED): see `webSearch` in NEEDS.
-        id: 'web', icon: 'globe', flag: 'CHAT_ENABLED', needs: 'webSearch',
+        id: 'web', flag: 'CHAT_ENABLED', needs: 'webSearch',
         title: 'Look beyond Cuna',
         text: 'When Cuna has no match, it can look on the web and show what it finds as link cards.',
-        prompt: 'Studio under $2,400 in Inwood, and look on the web if Cuna has none',
+        prompt: '1 bed with outdoor space in the West Village, and look on the web too',
       },
       {
         // api/_chat-tools.js: found_elsewhere (offered only when outside
         // messaging is on), then the "Find the agent" card and the same
         // confirmation card as "Message agent" (AgentContact.jsx). The
         // sentence is the owner's, word for word (src/lib/chatNotes.js).
-        id: 'elsewhere', icon: 'send', flag: 'CHAT_ENABLED', needs: 'outsideMessaging',
+        id: 'elsewhere', flag: 'CHAT_ENABLED', needs: 'outsideMessaging',
         title: 'Bring a home from another site',
         text: FOUND_ELSEWHERE_LINE,
         prompt: FOUND_ELSEWHERE_STARTER,
       },
       {
         // api/_chat-tools.js: neighborhood_facts with criteria.
-        id: 'compare', icon: 'scale', flag: 'CHAT_ENABLED',
+        id: 'compare', flag: 'CHAT_ENABLED',
         title: 'Compare neighborhoods',
         text: 'Give Cuna a budget, a size and where you need to get to, and it suggests neighborhoods that fit, with the source of every figure.',
-        prompt: 'Which neighborhoods fit a $3,500 budget and a Midtown commute?',
+        prompt: 'Which neighborhoods fit a $7,000 budget and a Midtown commute?',
       },
       {
         // src/pages/Neighborhoods.jsx and Neighborhood.jsx (public).
-        id: 'hoods', icon: 'pin',
+        id: 'hoods',
         title: 'Read up on a neighborhood',
         text: 'Subway lines, public schools, hospitals and recorded sales for New York City neighborhoods, from public records.',
-        prompt: 'What do one-bedrooms rent for in Astoria?',
+        prompt: 'What do two-bedrooms rent for in Tribeca?',
         link: { to: '/neighborhoods', label: 'See neighborhoods', open: true },
       },
       {
         // /new-to-ny: the chat when it is on, the quiz otherwise (src/main.jsx).
-        id: 'new', icon: 'compass',
+        id: 'new',
         title: 'New to New York?',
         text: 'Share your budget and where you need to get to, and get a short list of neighborhoods to start with.',
         prompt: "I'm new to New York, where should I look?",
@@ -138,59 +135,60 @@ export const GROUPS = [
       },
       {
         // The floating Ask Cuna panel on /listing/:id (listingContext in api/_chat-tools.js).
-        id: 'listing', icon: 'home', flag: 'CHAT_ENABLED',
+        id: 'listing', flag: 'CHAT_ENABLED',
         title: 'Ask about a listing',
         text: 'Open a home on Cuna and ask about the price, the fees, pets or the subway. Cuna answers from what the listing says.',
         link: { to: '/feed', label: 'Find a home to ask about' },
       },
       {
         // src/pages/Feed.jsx and src/components/FilterSheet.jsx: filters, Rent or Buy.
-        id: 'browse', icon: 'list',
+        id: 'browse',
         title: 'Browse and filter',
         text: 'Filter by price, bedrooms, pets and amenities, and switch between Rent and Buy.',
         link: { to: '/feed', label: 'Browse homes' },
       },
       {
         // src/components/FeedMap.jsx: pins and the draw-your-own-area mode.
-        id: 'map', icon: 'map', needs: 'maps',
+        id: 'map', needs: 'maps',
         title: 'Search on the map',
         text: 'See homes on a map, or draw your own area and search inside it.',
         link: { to: '/feed?map=1', label: 'Open the map' },
       },
       {
         // src/lib/swipes.js and src/pages/SwipeHistory.jsx.
-        id: 'save', icon: 'heart',
+        id: 'save',
         title: 'Save homes you like',
         text: 'Tap the heart and the home waits for you in Saved. The agent sees a count of saves, never who saved.',
         link: { to: '/history', label: 'Open Saved' },
       },
       {
         // src/lib/savedSearches.js; propose_action save_search in the chat.
-        id: 'alerts', icon: 'bell',
+        id: 'alerts',
         title: 'Get alerts for new matches',
         text: 'Save a search and Cuna tells you when a matching home is posted.',
-        prompt: 'Tell me when a 1 bed under $3,200 in Astoria is posted',
-        link: { to: '/alerts', label: 'Open Alerts' },
+        prompt: 'Tell me when a 2 bed under $9,000 in the West Village is posted',
+        // A renter's alerts are the Updates part of the Inbox (/alerts sends a renter there).
+        link: { to: '/inbox?tab=updates', label: 'Open Inbox' },
       },
       {
         // src/components/RequestTour.jsx and AskQuestion.jsx; propose_action
         // tour_request in the chat (a card the person confirms).
-        id: 'tour', icon: 'calendar',
+        id: 'tour',
         title: 'Request a tour or ask a question',
         text: 'Pick the times that work for you. Cuna sends your request to the agent of a Cuna listing. Any reply comes from the agent.',
-        prompt: 'Show me 2 beds in Bushwick and help me request a tour',
+        prompt: 'Show me 2 beds in Tribeca and help me request a tour',
         link: { to: '/feed', label: 'Find a home to tour' },
       },
       {
         // src/lib/messaging.js, src/pages/Inbox.jsx.
-        id: 'message', icon: 'message', flag: 'MESSAGING_ON',
+        id: 'message', flag: 'MESSAGING_ON',
         title: 'Message the agent',
-        text: 'Write to the agent of a Cuna listing and keep the whole conversation in Messages.',
-        link: { to: '/inbox', label: 'Open Messages' },
+        text: 'Write to the agent of a Cuna listing and keep the whole conversation in your Inbox.',
+        link: { to: '/inbox', label: 'Open Inbox' },
       },
       {
         // src/pages/Market.jsx (public).
-        id: 'market', icon: 'chart',
+        id: 'market',
         title: 'Check the market',
         text: 'Median sale prices and sale counts by neighborhood, from New York City public records.',
         link: { to: '/market', label: 'See the market', open: true },
@@ -205,14 +203,14 @@ export const GROUPS = [
     items: [
       {
         // src/pages/PostListing.jsx and BulkUpload.jsx.
-        id: 'post', icon: 'plus',
+        id: 'post',
         title: 'Post for free',
         text: 'List rentals and homes for sale at no cost, one at a time or from a spreadsheet.',
         link: { to: '/post-listing', label: 'Post a listing' },
       },
       {
         // fill_from_notes in the chat; src/components/FillFromNotes.jsx without it.
-        id: 'notes', icon: 'file', flag: 'AI_ENABLED', needs: 'posterTools',
+        id: 'notes', flag: 'AI_ENABLED', needs: 'posterTools',
         title: 'Fill a listing from your notes',
         text: 'Paste your notes and Cuna fills in the form with only what the notes say. Nothing is posted until you post it.',
         prompt: 'Fill a listing from my notes:\n',
@@ -220,7 +218,7 @@ export const GROUPS = [
       },
       {
         // draft_description in the chat.
-        id: 'draft', icon: 'pen', flag: 'CHAT_ENABLED',
+        id: 'draft', flag: 'CHAT_ENABLED',
         title: 'Draft a description',
         text: 'Give Cuna the facts about a home and it drafts a description you can copy and edit.',
         prompt: 'Draft a description for a 2 bed, 1 bath rental in Astoria with a dishwasher',
@@ -228,7 +226,7 @@ export const GROUPS = [
       {
         // listing_checkup in the chat; src/lib/listingCheckup.js. Without the
         // chat it sits in the form of each listing (PostListing, EditListing).
-        id: 'checkup', icon: 'check', flag: 'AI_ENABLED', needs: 'posterTools',
+        id: 'checkup', flag: 'AI_ENABLED', needs: 'posterTools',
         title: 'Check a listing',
         text: 'Cuna points out what is missing or weak in one of your listings: photos, fees, price against the area, wording.',
         prompt: 'Check one of my listings',
@@ -236,28 +234,28 @@ export const GROUPS = [
       },
       {
         // posting_help in the chat (src/lib/helpContent.js and the posting rules).
-        id: 'rules', icon: 'help', flag: 'CHAT_ENABLED',
+        id: 'rules', flag: 'CHAT_ENABLED',
         title: 'Ask how posting works',
         text: 'Questions about fees, photos or statuses get answers from Cuna’s Help page and posting rules.',
         prompt: 'Which fees do I have to disclose on a rental?',
       },
       {
         // src/pages/Leads.jsx; api/send-inquiry.js sends the email.
-        id: 'leads', icon: 'inbox',
+        id: 'leads',
         title: 'Leads in one place',
         text: 'Tour requests and questions reach you by email and sit in Leads with a status you set.',
         link: { to: '/leads', label: 'Open Leads' },
       },
       {
         // src/pages/Inbox.jsx.
-        id: 'reply', icon: 'message', flag: 'MESSAGING_ON',
+        id: 'reply', flag: 'MESSAGING_ON',
         title: 'Reply to messages',
         text: 'When someone writes to you about a listing, the conversation is in Messages.',
         link: { to: '/inbox', label: 'Open Messages' },
       },
       {
         // src/pages/Demand.jsx: verified posters only.
-        id: 'demand', icon: 'chart',
+        id: 'demand',
         title: 'See what people are looking for',
         text: 'Once your account is approved, see counts of the searches people have saved on Cuna, by neighborhood, bedrooms and budget. Nothing says who is searching.',
         link: { to: '/demand', label: 'Open Demand' },
@@ -265,14 +263,14 @@ export const GROUPS = [
       {
         // Posters cannot publish until verified (a database trigger); /admin approves.
         // Shown while agent verification is off (`personApproves`).
-        id: 'checked', icon: 'shield', needs: 'personApproves',
+        id: 'checked', needs: 'personApproves',
         title: 'Checked once',
         text: 'Cuna checks your license or property record against public data, and a person approves the account before a listing can go live.',
       },
       {
         // Agent verification on (api/verify.js): the license is checked with
         // the State by machine; a person is involved only when asked.
-        id: 'checked-state', icon: 'shield', needs: 'licenseCheck',
+        id: 'checked-state', needs: 'licenseCheck',
         title: 'Checked once',
         text: 'Cuna checks an agent\'s license with New York State, and a person checks owners, before a listing can go live.',
       },

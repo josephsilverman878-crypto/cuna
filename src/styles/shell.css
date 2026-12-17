@@ -64,7 +64,7 @@
 .tabbar-item {
   flex: 1 1 0; min-width: 0; max-width: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   padding: 6px 2px; border-radius: var(--radius-sm); color: var(--text-muted);
-  font-size: var(--text-2xs); font-weight: 600; line-height: 1.2; letter-spacing: 0.1px;
+  font-size: var(--text-2xs); font-weight: 600; line-height: 1.2;
   -webkit-tap-highlight-color: transparent;
 }
 .tabbar-item:focus-visible { outline-offset: -3px; }
@@ -95,14 +95,20 @@
 .sn-item[aria-current="page"] { background: var(--color-tint-strong); color: var(--color-primary-text); font-weight: 600; }
 .sn-item svg { flex-shrink: 0; }
 .sn-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* "New chat" is outlined, not solid: the page beside it keeps the one solid
-   main button on the screen. */
-.sn-item-primary { justify-content: center; margin-bottom: var(--space-2); border: 1.5px solid var(--color-primary); color: var(--color-primary-text); font-weight: 600; }
-.sn-item-primary .sn-item-label { flex: 0 1 auto; }
-.sn-item-primary:hover { background: var(--color-tint); color: var(--color-primary-text); }
+/* Ask Cuna, a renter's first item: a plain link like the rest, a little
+   heavier. No box around it. */
+.sn-item-primary { color: var(--color-text); font-weight: 600; }
+/* Cuna's round "c" mark as a nav icon (NavIcon.jsx), sized like the icons beside it. */
+.nav-mark {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: var(--nav-mark, 20px); height: var(--nav-mark, 20px); padding-bottom: 0.12em;
+  border-radius: var(--radius-full); background: var(--color-primary-solid); color: var(--color-on-primary);
+  font-family: var(--font-display); font-size: calc(var(--nav-mark, 20px) * 0.72); font-weight: 600; line-height: 1;
+}
 .sn-collapsed .sn-item { justify-content: center; padding: var(--space-2) 0; gap: 0; }
 .sn-collapsed .sn-item .badge-count { position: absolute; top: var(--space-1); right: var(--space-1); box-shadow: 0 0 0 2px var(--color-surface); }
-.sn-heading { padding: 18px var(--space-3) 6px; font-size: var(--text-2xs); font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--text-muted); }
+.sn-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-4) var(--space-1) var(--space-1) var(--space-3); font-size: var(--text-sm); color: var(--text-muted); }
+.sn-collapsed .sn-heading { justify-content: center; padding: var(--space-3) 0 0; }
 .sn-chats { display: flex; flex-direction: column; gap: var(--space-1); }
 .sn-chats .ck-side-scroll { flex: none; overflow: visible; margin: 0; padding: 0; }
 .sn-chats .ck-side-note, .sn-chats .ck-group-label, .sn-chats .ck-count { color: var(--text-muted); }
@@ -124,6 +130,14 @@
 .page-header-large { padding-top: var(--space-3); padding-bottom: var(--space-3); }
 .page-header-sub { font-size: var(--text-sm); line-height: 1.4; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-header-right { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
+/* The round Profile button at the top right of a renter's phone (also in the chat's own bar). */
+.btn-icon.hd-profile { border-radius: var(--radius-full); background: var(--color-surface-sunken); color: var(--color-text); }
+.btn-icon.hd-profile:hover { background: var(--color-border-strong); }
+
+/* A quiet link under a list ("Homes you hid"), and the way back above one. */
+.page-quiet-row { display: flex; justify-content: center; padding-top: var(--space-4); }
+.page-back-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.page-back-row h2 { font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; }
 
 /* A plain page body under a PageHeader. */
 .page-body { width: 100%; max-width: 680px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-7); display: flex; flex-direction: column; gap: var(--space-5); }

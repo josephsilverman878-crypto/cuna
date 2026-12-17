@@ -251,11 +251,15 @@ found: the card says so, keeps "View on [site]" and offers an alert for a
 similar home on Cuna through the usual saved-search card.
 
 **The email** (`renderOutsideLeadEmail()`). From "[Renter name] via Cuna" at
-the leads subdomain, subject "New lead from Cuna: [beds] at [area]", the
-message, a link to the listing, "A renter on Cuna asked about your listing.",
-"Reply to this email to answer", "Don't email me again", the postal address,
-one line inviting the agent to post free on Cuna. The renter's email address
-is never in it.
+the leads subdomain, subject "Question about your [beds] listing in [area]
+(seen on [Site])", who wrote about which listing and where it was seen, the
+message, a link to the listing, "Reply to this email to answer [first
+name]", one line saying Cuna passed this on at no cost to either side and is
+not that person's agent or broker, "Don't email me again", the postal
+address. No invitation to post on Cuna (changed 2026-12-17: to a stranger,
+"New lead" plus a sign-up line reads as vendor mail). A home the person typed
+in says "a home at [address]" and has no link. The renter's email address is
+never in it.
 
 **Limits, all in the database** (`57-outside-messaging.sql`): one first
 message per renter per agent per listing link; 5 emails to outside agents

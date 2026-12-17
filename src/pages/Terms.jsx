@@ -260,7 +260,7 @@ export default function Terms() {
             listing, never who. Saving a search works the same way: you are told when new listings
             match it, and Posters see only counts of saved searches by neighborhood, bedrooms and
             price band, for groups of three or more. When a listing you saved changes in any way (status, price, fees,
-            available date, open houses, or its details), Cuna tells you under the bell in the app.
+            available date, open houses, or its details), Cuna tells you in the app, in your Inbox under Updates.
             Saving a listing also signs you up for email summaries of its changes, sent only when
             something has changed and at most twice a day; unsaving the listing stops them, and every
             such email links to your Saved listings. Notifications are informational: they are not a

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { signUpDoor } from '../lib/keepPlace'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { ChevronDown, ChevronUp } from 'lucide-react'
@@ -135,7 +136,7 @@ export default function NeighborhoodGuide() {
     if (!result?.picks?.length) return
     if (!user) {
       // The results are already in sessionStorage; sign-in brings them back here.
-      navigate('/login?next=' + encodeURIComponent('/new-to-ny'))
+      navigate(signUpDoor('/new-to-ny'))
       return
     }
     setSaving(true)
@@ -151,7 +152,7 @@ export default function NeighborhoodGuide() {
     setSaving(false)
     if (error) {
       console.error('Save search failed:', error)
-      toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one in Profile first.' : 'Could not save the search')
+      toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one under Saved first.' : 'Could not save the search')
       return
     }
     setSavedOnce(true)
@@ -165,7 +166,7 @@ export default function NeighborhoodGuide() {
   })
 
   return (
-    <div style={{ minHeight: '100dvh', background: 'linear-gradient(160deg, var(--sand) 0%, var(--sand-dark) 100%)' }}>
+    <div style={{ minHeight: '100dvh', background: 'var(--color-bg)' }}>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', gap: 'var(--space-3)' }}>
         <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, color: 'var(--color-primary-text)' }}>cuna</Link>
         <Link to={CLASSIC} style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', textDecoration: 'underline' }}>Step-by-step quiz</Link>

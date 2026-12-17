@@ -24,10 +24,15 @@
 //   { t: 'card', card }     a card built by the server: from Cuna's own
 //                           rows, from checked search results, or fixed text.
 //                           Three kinds are added by this file at the end of
-//                           an answer, after the tools' own cards:
+//                           an answer, after the tools' own cards, in this
+//                           order:
 //                             note        one fixed line (ADVISORY_LINES) for
 //                                         a request that mixed something Cuna
 //                                         does not advise on with a search
+//                             action      "Get an alert" (save_search, auto):
+//                                         when a Cuna search found no home,
+//                                         from the server's own reading of
+//                                         the criteria (alertCard)
 //                             streeteasy  "Search this on StreetEasy": the
 //                                         criteria only, the browser builds
 //                                         the link
@@ -37,7 +42,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { MODELS, FEATURES, LIMIT_MESSAGES, estimateCost, searchCost, webSearchEnabled } from './_ai-config.js'
 import { nyDay } from './_ai-store.js'
-import { toolsFor, runTool, contextNote, lastResortCard, STATUS_LINES } from './_chat-tools.js'
+import { toolsFor, runTool, contextNote, lastResortCard, alertCard, ALERT_NOTE, STATUS_LINES } from './_chat-tools.js'
 import { normalizeMessages, trimHistory, toModelMessages, knownNumbers, SentenceGate, GateStop, urlKey, rememberResult, rememberCitation } from './_chat-check.js'
 import { readIntent, intentNote } from './_chat-intent.js'
 import { outsideOn } from './_outside.js'
@@ -88,9 +93,9 @@ Cuna's data first, then the web
 - Choose only homes that fit what the person asked (size, area, rent or sale, and budget) as far as the search result shows. Never choose a page that says the home is rented, leased, sold, in contract, off market or no longer available: Cuna drops those.
 - Right after searching, before show_web_listings, write one plain line for each home with its address, price, bedrooms and any date listed or available, exactly as its page gives them. Those lines are only for the check: nothing you write between a web search and show_web_listings is shown to the person. Never put one page's details on another page's link, and never guess a date.
 - Prefer the listing brokerage's own page for a home over a portal's copy of it: those pages are one home each and name the agent. Search in a way that brings them up (add the building's address, the word "listing", or New York brokerages such as Compass, Corcoran, Douglas Elliman, Brown Harris Stevens, Sotheby's, Nest Seekers, Bond New York or Serhant), and when the same home is on a portal and on its brokerage's site, make the card from the brokerage's page. You work from search results only: you cannot open a page, and Cuna never reads StreetEasy or Zillow pages. A plain search such as "2 bedroom apartments Bushwick" brings back only pages of many homes, which can never be a card. So when you search for homes, aim the first two searches at single homes: name ONE neighborhood, the size, "for rent" or "for sale", the word "unit" or "apt", and one or two brokerage sites by their address (for example: studio Astoria for rent unit site:compass.com OR site:corcoran.com, then the same with site:elliman.com OR site:bhsusa.com OR site:nestseekers.com OR site:cityrealty.com). Use the third search, if you need it, without site names. A result is one home when its title or link carries a street address with a unit or a listing number; make a card for each such result that fits what the person asked.
-- When you look for homes on the web, search for exactly what the person asked (size, price, area: "2 bedroom apartment for rent Williamsburg under $4000"). If a search gives you nothing you can put on a card, try again with different wording or a named neighborhood before giving up. Put every home that fits and has its own page on a card, with its price when the page states it and without one when it does not. After the cards, say in a sentence how many you found; when some cards show no price, say so plainly: for those the price is on the other site, and if the person gave a budget, they may be over it. If nothing could be put on a card, say you did not find homes to link to. Web homes are not verified by Cuna, and Cuna cannot request a tour for them.
+- When you look for homes on the web, search for exactly what the person asked (size, price, area: "2 bedroom apartment for rent Williamsburg under $4000"). If a search gives you nothing you can put on a card, try again with different wording or a named neighborhood before giving up. When Cuna lists single-home results you left off, go through that list once and make a card for each one that fits. Put every home that fits and has its own page on a card, with its price when the page states it and without one when it does not. After the cards, say in a sentence how many you found; when some cards show no price, say so plainly: for those the price is on the other site, and if the person gave a budget, they may be over it. If nothing could be put on a card, say you did not find homes to link to. Web homes are not verified by Cuna, and Cuna cannot request a tour for them.
 - Do not write web addresses in your text. Pages you cite are linked under your answer automatically.
-- When Cuna has no matching listing: say so plainly, show web finds if you have any, and ask "Want an alert when a match is posted on Cuna?" If they say yes, call propose_action with save_search.
+- When Cuna has no matching listing: say so plainly and show web finds if you have any. Cuna's app then puts a "Get an alert" card under your answer by itself. Do not ask whether they want one, and do not call propose_action for it.
 - For other web answers, write in your own words, keep it short, and state only what a search result supports. Never copy a listing description or other text from another site.
 
 Truth
@@ -128,7 +133,7 @@ function situation(ctx, listing) {
   } else if (ctx.actor?.kind === 'user') {
     lines.push('The person is signed in as a renter or buyer.')
   } else {
-    lines.push('The person is not signed in. They can chat and see results; a confirmation card will ask them to sign in before anything is saved or sent, and this chat is kept while they do.')
+    lines.push('The person is not signed in. They can chat and see results; a confirmation card will ask them to create a free account (or sign in) before anything is saved or sent, and this chat is kept while they do.')
   }
   if (!ctx.webSearch) lines.push('Web search is switched off: answer from Cuna\'s data only, and say so when it does not cover something.')
   if (ctx.outside) {
@@ -189,6 +194,9 @@ export async function runChat(ctx, body, emit) {
   ctx.webResults = new Map()   // urlKey -> { url, title, age, passages }
   ctx.outside = ctx.role !== 'poster' && outsideOn(env)
   ctx.turn = { asked: false, cuna: 0, web: 0, criteria: null }
+  // "Get an alert" is put under an answer once per chat: an earlier answer's
+  // note says when one was already shown.
+  ctx.alertShown = history.some(m => { const c = m.context || ''; return c.includes(ALERT_NOTE) || c.includes('confirmation card was offered: save_search') })
   // Did they ask for something Cuna does not advise on, and is there
   // anything else to search on? Plain rules (api/_chat-intent.js).
   const intent = ctx.role === 'poster' ? { kind: 'none', topics: [], line: '' } : readIntent(ctx.lastUserText)
@@ -349,13 +357,21 @@ export async function runChat(ctx, body, emit) {
 
       const calls = final.content.filter(b => b.type === 'tool_use')
       const results = []
+      const late = Date.now() - t0 > LAST_ROUND_BY_MS || round === MAX_ROUNDS - 2
+      // On the last round no list of left-over results is handed back: there
+      // is no round left to make cards from it.
+      ctx.turn.noOffer = late
+      const offeredBefore = ctx.turn.offered || 0
       for (const call of calls) {
         const r = await runTool(ctx, call.name, call.input)
-        knownNumbers(r.text + '\n' + (r.facts || ''), known)
+        knownNumbers((r.checked ?? r.text) + '\n' + (r.facts || ''), known)
         for (const card of r.cards) { cards.push(card); emit({ t: 'card', card }) }
         results.push({ type: 'tool_result', tool_use_id: call.id, content: r.text, ...(r.error ? { is_error: true } : {}) })
       }
-      const late = Date.now() - t0 > LAST_ROUND_BY_MS || round === MAX_ROUNDS - 2
+      // A list was handed back: what the model writes before its next
+      // show_web_listings call is evidence for those cards, kept back like
+      // the lines after a search (and released if no card call follows).
+      if ((ctx.turn.offered || 0) > offeredBefore) awaitShow = canShowWeb
       if (late) results.push({ type: 'text', text: 'Time is nearly up for this message: answer now from what you have, without calling more tools.' })
       work = [...work, { role: 'assistant', content: echoable(final.content) }, { role: 'user', content: results }]
       if (Date.now() - t0 > TIME_BUDGET_MS) break
@@ -399,6 +415,9 @@ export async function runChat(ctx, body, emit) {
     // One fixed line for a mixed request. Never the model's words. A mixed
     // request is never declined outright (stoodIn), so the line always fits.
     if (mixed && intent.line) extra.push({ type: 'note', text: intent.line, topics: intent.topics })
+    // "Get an alert", by itself, when Cuna's own search found no home.
+    const alert = alertCard(ctx)
+    if (alert) extra.push(alert)
     const lastResort = lastResortCard(ctx)
     if (lastResort) extra.push(lastResort)
     for (const card of extra) { cards.push(card); emit({ t: 'card', card }) }
@@ -411,7 +430,7 @@ export async function runChat(ctx, body, emit) {
       try { host = new URL(r.url).hostname.toLowerCase().replace(/^www\./, '') } catch { /* not a link */ }
       return [host, pageKind(r.url, r.title)]
     }).filter(h => h[0])
-    emit({ t: 'web_stats', results: hosts, ...(ctx.webStats || { asked: 0, homes: 0, no_price: 0, browse: 0, dropped: 0, reasons: {} }) })
+    emit({ t: 'web_stats', results: hosts, ...(ctx.webStats || { asked: 0, homes: 0, no_price: 0, browse: 0, dropped: 0, reasons: {} }), offered: ctx.webStats?.offered || 0 })
   }
   const pages = usedFallback ? [] : [...sources.values()].slice(0, 6)
   if (pages.length) emit({ t: 'sources', items: pages })

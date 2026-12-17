@@ -173,7 +173,59 @@ const RULES = CATEGORIES.flatMap(({ label, explain, severity, phrases }) =>
   }))
 )
 
-export function scanDescription(text) {
+// ---------------------------------------------------------------------------
+// A stated tenant preference: "quiet adults preferred", "looking for a
+// professional couple", "ideal for students". These are shapes, not fixed
+// phrases, so they are patterns. The hit's `phrase` is the text that matched.
+//
+// Only a preference about PEOPLE is caught. A fact about the home or the area
+// ("student housing nearby", "perfect for entertaining", "a couple of blocks
+// from the train") is not. Sex is left out on purpose: the fixed phrases above
+// cover "females only", and a shared home may lawfully name one.
+const ADJ = '(?:quiet|young|mature|older|single|married|professional|working|employed|responsible|retired|respectful|serious|clean)'
+const DEMO = '(?:young|mature|older|single|married|professional|working|employed|retired)'
+const PLURAL = '(?:students|professionals|adults|couples|singles|retirees|seniors|bachelors|newlyweds)'
+const SING = '(?:student|professional|adult|couple|retiree|senior|bachelor)'
+const PERSON = '(?:person|persons|people|tenants?|occupants?|individuals?|applicants?|renters?|folks)'
+// Not "a couple of ...", not "student-friendly", not "seniors housing".
+const NOT_A_THING = "(?![-\\w])(?!\\s+of\\b)(?!\\s+(?:housing|homes?|apartments?|buildings?|residences?|living|centers?|centres?|discounts?|dorms?|rates?)\\b)"
+const GROUP = '(?:' + [
+  `(?:${ADJ}\\s+)*${PLURAL}`,
+  `(?:a|an|one)\\s+(?:${ADJ}\\s+)*${SING}`,
+  `(?:(?:a|an|one)\\s+)?(?:${ADJ}\\s+)*${DEMO}\\s+(?:${ADJ}\\s+)*(?:${PERSON}|${SING})`,
+].join('|') + ')' + NOT_A_THING
+// After "looking for ..." or "ideal for ...", the group must END the thought:
+// "looking for a professional couple." is a preference, while "looking for a
+// couple more options", "a professional kitchen" and "a senior lender" are not
+// about a tenant at all.
+const ENDS = '(?=\\s*(?:[.,;:!?)]|$|(?:to|for|or|and|only|who|that|with|looking|seeking|attending|studying|working|in|at)\\b))'
+
+const PREFERENCE_EXPLAIN = 'A listing cannot say what kind of person you want as a tenant. Age, ' +
+  'family, marital status and lawful occupation are all protected in New York City. Describe ' +
+  'the home and leave out who should live in it.'
+
+const PATTERN_RULES = [
+  {
+    severity: 'block', label: 'Tenant preference', explain: PREFERENCE_EXPLAIN,
+    regex: new RegExp(`\\b${GROUP}\\s+(?:is\\s+|are\\s+)?(?:strongly\\s+|highly\\s+)?(?:preferred|prefered|wanted)\\b`, 'i'),
+  },
+  {
+    severity: 'block', label: 'Tenant preference', explain: PREFERENCE_EXPLAIN,
+    regex: new RegExp(`\\b(?:prefer|prefers|preferring|preference\\s+for|preference\\s+given\\s+to|looking\\s+for|seeking|seeks)\\s+${GROUP}${ENDS}`, 'i'),
+  },
+  {
+    severity: 'flag', label: 'Who the home suits',
+    explain: 'Saying who a home is ideal for can read as a preference for that kind of tenant. ' +
+      'Say what the home has, and let people decide if it suits them.',
+    regex: new RegExp(`\\b(?:ideal|perfect|great|best|good|suited|suitable|designed|meant|made)\\s+for\\s+${GROUP}${ENDS}`, 'i'),
+  },
+]
+
+// preferences: false leaves out the tenant-preference patterns above. They are
+// for what a poster writes about a home. Cuna's own answers in the chat and an
+// agent's bio are not listing descriptions ("Looking for a couple more
+// options?" is an ordinary sentence there), so those keep the fixed lists only.
+export function scanDescription(text, { preferences = true } = {}) {
   const result = { blocked: [], flagged: [] }
   if (!text) return result
 
@@ -191,6 +243,19 @@ export function scanDescription(text) {
     } else {
       result.flagged.push(hit)
     }
+  }
+
+  for (const rule of preferences ? PATTERN_RULES : []) {
+    const m = rule.regex.exec(text)
+    if (!m) continue
+    const phrase = m[0].replace(/\s+/g, ' ').toLowerCase()
+    if (seenPhrases.has(phrase)) continue
+    // A softer note about words a fixed phrase already pointed at says nothing new.
+    if (rule.severity === 'flag' && [...seenPhrases].some(p => phrase.includes(p))) continue
+    seenPhrases.add(phrase)
+    const hit = { label: rule.label, explain: rule.explain, phrase }
+    if (rule.severity === 'block') result.blocked.push(hit)
+    else result.flagged.push(hit)
   }
 
   return result
@@ -231,7 +296,7 @@ const STEERING_RULES = STEERING_PHRASES.map(phrase => ({ phrase, regex: phraseTo
 export function scanAssistantOutput(text) {
   const hits = []
   if (!text) return { ok: true, hits }
-  const base = scanDescription(text)
+  const base = scanDescription(text, { preferences: false })
   for (const h of [...base.blocked, ...base.flagged]) hits.push({ label: h.label, phrase: h.phrase })
   const seen = new Set(hits.map(h => h.phrase))
   for (const rule of STEERING_RULES) {

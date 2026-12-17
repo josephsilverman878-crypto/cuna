@@ -130,7 +130,10 @@ export async function removeOwnFiles(storage, userId) {
 // Things this browser kept for the account. The sign-in keys are cleared
 // here too, in case the sign-out call could not finish.
 const SESSION_KEYS = ['cuna_chat_tab', 'cuna_chat_search', 'cuna_chat_panel']
-const LOCAL_KEYS = ['cuna_newtony_answers', 'cuna:commute-destination:v1']
+// cuna_keep_place and cuna_has_account: src/lib/keepPlace.js (the page and
+// the tap to come back to; "this browser has had a sign-in").
+// cuna_chat_carry: src/lib/chatCarry.js (a signed-out chat kept across sign-up).
+const LOCAL_KEYS = ['cuna_newtony_answers', 'cuna:commute-destination:v1', 'cuna_keep_place', 'cuna_has_account', 'cuna_chat_carry']
 export function clearLocalTraces({ local, session } = {}) {
   try { for (const k of SESSION_KEYS) session?.removeItem(k) } catch { /* private mode */ }
   try {
@@ -138,7 +141,9 @@ export function clearLocalTraces({ local, session } = {}) {
     const authKeys = []
     for (let i = 0; i < (local?.length || 0); i++) {
       const k = local.key(i) || ''
-      if (/^sb-.*-auth-token/.test(k)) authKeys.push(k)
+      // The sign-in, and any half-written listing kept by the Post listing form
+      // (src/lib/listingDraft.js, DRAFT_PREFIX).
+      if (/^sb-.*-auth-token/.test(k) || k.startsWith('cuna.listingDraft.v1.')) authKeys.push(k)
     }
     for (const k of authKeys) local.removeItem(k)
   } catch { /* private mode */ }

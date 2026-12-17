@@ -41,7 +41,7 @@ export function makeStore(env = process.env) {
       return one(db.from('inquiries').select('*').eq('id', id).maybeSingle())
     },
     listing(id) {
-      return one(db.from('listings').select('id, address, price, listing_type, status, poster_id').eq('id', id).maybeSingle())
+      return one(db.from('listings').select('id, address, bedrooms, price, listing_type, status, poster_id').eq('id', id).maybeSingle())
     },
     // Name and address only. The same two columns listing_poster_contacts
     // hands the browser for a poster.

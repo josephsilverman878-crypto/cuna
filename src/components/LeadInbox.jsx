@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase'
 import { MESSAGING_ON, myConversations } from '../lib/messaging'
 import { fetchLeads, setLeadStatus, LEAD_STATUSES, leadStatusLabel, mailtoFor } from '../lib/leads'
 import { documentUrl, documentLabel } from '../lib/applications'
+import { leadWords } from '../lib/leadWords'
 import { DEST } from '../lib/nav'
 import { Button, Badge, Card, Chip, Field, EmptyState, ListingListSkeleton } from './ui'
 import '../styles/pages/poster.css'
@@ -51,6 +52,8 @@ export default function LeadInbox({ compact = false }) {
   const navigate = useNavigate()
   const [leads, setLeads] = useState(null)
   const [addresses, setAddresses] = useState({})
+  // Listing ids that are homes for sale: the person asking is a buyer.
+  const [forSale, setForSale] = useState({})
   const [failed, setFailed] = useState(false)
   const [status, setStatus] = useState('open')
   const [kind, setKind] = useState('all')
@@ -86,10 +89,11 @@ export default function LeadInbox({ compact = false }) {
     setLeads(rows)
     const ids = [...new Set(rows.map(r => r.listing_id))]
     if (ids.length) {
-      const { data: ls } = await supabase.from('listings').select('id, address').in('id', ids)
-      const map = {}
-      ;(ls || []).forEach(l => { map[l.id] = l.address })
+      const { data: ls } = await supabase.from('listings').select('id, address, listing_type').in('id', ids)
+      const map = {}, sale = {}
+      ;(ls || []).forEach(l => { map[l.id] = l.address; if (l.listing_type === 'sale') sale[l.id] = true })
       setAddresses(map)
+      setForSale(sale)
     }
   }
 
@@ -193,7 +197,8 @@ export default function LeadInbox({ compact = false }) {
             const address = addresses[lead.listing_id]
             const mailto = mailtoFor(lead, address)
             const conversation = conversationFor(lead)
-            const who = lead.renter_name || 'Renter'
+            const words = leadWords(forSale[lead.listing_id] ? 'sale' : 'rent')
+            const who = lead.renter_name || words.who
             const hasShared = lead.shared_move_in_date || typeof lead.shared_has_pets === 'boolean' || lead.shared_credit_score_range
             const times = lead.preferred_times || []
             const app = lead.shared_application
@@ -253,7 +258,7 @@ export default function LeadInbox({ compact = false }) {
 
                 {app && (
                   <div className="pd-app">
-                    <div className="pd-app-title">Rental application (shared by the renter)</div>
+                    <div className="pd-app-title">{words.application}</div>
                     {app.employer && <div>Work: {app.job_title ? `${app.job_title}, ` : ''}{app.employer}</div>}
                     {app.annual_income != null && <div>Annual income: ${Number(app.annual_income).toLocaleString()}</div>}
                     {app.move_in_date && <div>Move-in: {dateOnly(app.move_in_date)}</div>}

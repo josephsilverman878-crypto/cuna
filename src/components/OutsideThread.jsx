@@ -139,7 +139,7 @@ export default function OutsideThread({ conv, onChanged }) {
     <>
       <header className="ms-thread-head">
         <div className="ms-head-row">
-          <IconButton className="ms-only-phone" label="All messages" icon={ChevronLeft} iconSize={24} onClick={() => navigate('/inbox')} />
+          <IconButton className="ms-only-phone" label="Back" icon={ChevronLeft} iconSize={24} onClick={() => navigate('/inbox')} />
           <h2 className="ms-who">{name}{conv.brokerage ? ', ' + conv.brokerage : ''}</h2>
           <Menu
             label="Conversation options" icon={MoreVertical}

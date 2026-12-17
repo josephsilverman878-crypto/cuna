@@ -12,31 +12,20 @@ import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
 import { CHAT_ENABLED } from '../lib/ai'
 import { ROUTES } from '../lib/nav'
 import toast from 'react-hot-toast'
-import { Eye, EyeOff, Trash2 } from 'lucide-react'
+import { ChevronLeft, Eye, EyeOff, Trash2 } from 'lucide-react'
+import SavedSearchesCard from '../components/SavedSearchesCard'
 import '../styles/pages/browse.css'
 
-// Saved (/history): the homes a renter saved (the heart) and the ones they
-// hid from Browse, as two views of the same swipes rows. A home can be in
-// both. Every read and write of swipes goes through src/lib/swipes.js.
+// Saved (/history): two parts under one switch. "Homes" is what a renter
+// saved with the heart; "Searches" is their saved searches (the shared
+// SavedSearchesCard). The homes they hid from Browse are one quiet link at
+// the bottom of Homes, "Homes you hid", which opens that list with a way
+// back above it. Saved and hidden are two views of the same swipes rows, and
+// a home can be in both. Every read and write of swipes goes through
+// src/lib/swipes.js.
 
-// Small drawings for the empty screens (they sit in ui/EmptyState's badge).
-function HeartHomeArt({ size = 28 }) {
-  return (
-    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path className="br-art-fill" d="M4 11 12 4l8 7v9H4z" />
-      <path className="br-art-door" d="M12 17.6s-3-1.8-3-3.9a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.1-3 3.9-3 3.9z" />
-    </svg>
-  )
-}
-function TuckedArt({ size = 28 }) {
-  return (
-    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path className="br-art-fill" d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
-      <circle cx="12" cy="12" r="2.6" />
-      <path d="M4.5 19.5 19.5 4.5" />
-    </svg>
-  )
-}
+// A small drawing for the "did not load" screen (it sits in ui/EmptyState's
+// badge). A screen that only says "nothing here yet" is plain words and buttons.
 function CloudArt({ size = 28 }) {
   return (
     <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -49,7 +38,8 @@ function CloudArt({ size = 28 }) {
 export default function SwipeHistory() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [tab, setTab] = useState('saved')
+  const [view, setView] = useState('homes')   // 'homes' | 'searches' | 'hidden'
+  const tab = view === 'hidden' ? 'passed' : 'saved'
   const [swipes, setSwipes] = useState([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
@@ -95,7 +85,7 @@ export default function SwipeHistory() {
     const { error } = await setHidden(user.id, swipe.listing_id, value)
     if (!error) {
       setSwipes(prev => prev.map(s => s.id === swipe.id ? { ...s, hidden: value } : s))
-      toast.success(value ? 'Hidden from Browse. It stays here under Hidden.' : 'Back in Browse.')
+      toast.success(value ? 'Hidden from Browse. It is under "Homes you hid" on this page.' : 'Back in Browse.')
     } else {
       toast.error('That did not work. Please try again.')
     }
@@ -120,7 +110,6 @@ export default function SwipeHistory() {
   const openTour = useCallback((listing) => setTourListing(listing), [])
 
   const filtered = useMemo(() => swipes.filter(s => tab === 'saved' ? s.liked : s.hidden), [swipes, tab])
-  const likedCount = swipes.filter(s => s.liked).length
   const passedCount = swipes.filter(s => s.hidden).length
   const shownListings = useMemo(() => filtered.map(s => s.listing).filter(Boolean), [filtered])
   // Open houses and Verified for the cards. Subway lines are left out: a
@@ -135,7 +124,7 @@ export default function SwipeHistory() {
 
   return (
     <div className="br-screen">
-      <PageHeader title="Saved" subtitle="Homes you saved, and homes you hid" back={false} large />
+      <PageHeader title="Saved" subtitle="Homes and searches you saved" back={false} large />
 
       <div className="br-saved">
         {loading ? (
@@ -146,23 +135,29 @@ export default function SwipeHistory() {
           </EmptyState>
         ) : (
           <>
-            <Segmented
-              label="Saved or hidden" value={tab} onChange={setTab} className="br-saved-tabs"
-              options={[
-                { value: 'saved', label: `Saved (${likedCount})` },
-                { value: 'passed', label: `Hidden (${passedCount})`, tip: 'saved-hidden' },
-              ]}
-            />
+            {view === 'hidden' ? (
+              <div className="page-back-row">
+                <Button variant="text" size="sm" icon={ChevronLeft} onClick={() => setView('homes')}>Back to saved homes</Button>
+                <h2>Homes you hid</h2>
+              </div>
+            ) : (
+              <Segmented
+                label="Saved homes or saved searches" value={view} onChange={setView} className="br-saved-tabs"
+                options={[{ value: 'homes', label: 'Homes' }, { value: 'searches', label: 'Searches' }]}
+              />
+            )}
 
-            {filtered.length === 0 ? (
+            {view === 'searches' ? (
+              <SavedSearchesCard userId={user.id} />
+            ) : filtered.length === 0 ? (
               tab === 'saved' ? (
-                <EmptyState icon={HeartHomeArt} title="Nothing saved yet" text="Tap the heart on a home you like and it is kept here. Only you can see what you save.">
-                  {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
+                <EmptyState title="No saved homes yet" text="Tap the heart on a home and it waits for you here.">
                   <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+                  {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
                 </EmptyState>
               ) : (
-                <EmptyState icon={TuckedArt} tone="quiet" title="Nothing hidden" text="A home you hide from Browse waits here, so you can bring it back any time.">
-                  <Button variant="secondary" onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+                <EmptyState title="Nothing hidden" text="A home you hide from Browse waits here, so you can bring it back any time.">
+                  <Button variant="secondary" onClick={() => setView('homes')}>Back to saved homes</Button>
                 </EmptyState>
               )
             ) : (
@@ -204,6 +199,14 @@ export default function SwipeHistory() {
                     />
                   )
                 })}
+              </div>
+            )}
+
+            {view === 'homes' && passedCount > 0 && (
+              <div className="page-quiet-row">
+                <button type="button" className="btn-text btn-sm" data-tip="saved-hidden" onClick={() => setView('hidden')}>
+                  Homes you hid ({passedCount})
+                </button>
               </div>
             )}
           </>

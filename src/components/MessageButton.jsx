@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertCircle, MessageCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import {
   MESSAGING_ON, REPLY_BY_EMAIL_ON, conversationForListing, messageError, startConversation,
 } from '../lib/messaging'
+import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
 import { Button, Field, Sheet } from './ui'
 import '../messaging.css'
 import '../styles/pages/contact.css'
@@ -15,9 +16,11 @@ import '../styles/pages/contact.css'
 // Renders nothing when messaging is off, and nothing for a poster account
 // (a conversation about a listing starts from a renter).
 //
-// Signed out: sign-in first, then back to this page. Signed in: if a
-// conversation for this listing exists it opens; otherwise the person writes
-// the first message here and lands in the thread.
+// Signed out: create an account first (sign-in for a browser that has had
+// one), then back to this page with the message box open again
+// (src/lib/keepPlace.js). Signed in: if a conversation for this listing
+// exists it opens; otherwise the person writes the first message here and
+// lands in the thread. Nothing is sent until they press Send.
 //
 // The button itself takes its look from the caller (className, or a style
 // object the caller owns) so it can sit in a card, a chip row or a bar. With
@@ -28,13 +31,24 @@ export default function MessageButton({ listing, className, style, label = 'Mess
   const location = useLocation()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const reopened = useRef(false)
+
+  // Back from creating an account: the message box they tapped opens again.
+  const canReopen = MESSAGING_ON && Boolean(listing?.id) && Boolean(user) && profile?.role === 'renter'
+  useEffect(() => {
+    if (!canReopen || reopened.current) return
+    reopened.current = true
+    if (takeTap(browserStorage(), location.pathname, { actions: ['message'], id: String(listing.id) })) start()
+  }, [canReopen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!MESSAGING_ON || !listing?.id) return null
   if (user && profile && profile.role !== 'renter') return null
 
   async function start() {
     if (!user) {
-      navigate('/login?next=' + encodeURIComponent(location.pathname + location.search))
+      const here = location.pathname + location.search
+      rememberTap(browserStorage(), { path: here, action: 'message', id: String(listing.id) })
+      navigate(signUpDoor(here))
       return
     }
     setBusy(true)
@@ -131,7 +145,7 @@ function FirstMessage({ listing, name, email, onClose, onSent }) {
           <p className="ct-privacy-note">
             Sent as <strong>{name || 'you'}</strong>.{' '}
             {REPLY_BY_EMAIL_ON
-              ? 'The agent gets your message on Cuna and by email. Their answer shows up in Messages, and you get an email too.'
+              ? 'The agent gets your message on Cuna and by email. Their answer shows up in your Inbox, and you get an email too.'
               : <>The agent gets your message on Cuna and by email. If they reply to that email, the reply goes to your own address{email ? <> ({email})</> : null}, so the agent will see it.</>}
           </p>
         </section>

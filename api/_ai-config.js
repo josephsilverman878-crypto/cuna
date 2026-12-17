@@ -119,9 +119,9 @@ export const AI_LABEL =
 // What the person sees when an allowance is used up. Friendly, never an
 // error, and never a dollar amount. Midnight is New York time.
 export const LIMIT_MESSAGES = {
-  user: "You've used today's AI. It resets at midnight. Search, filters and saved searches all still work.",
-  ip: "You've used today's AI. It resets at midnight. Signing in gives you a larger daily allowance. Search and filters still work.",
-  global: "Ask Cuna is paused for today. It will be back at midnight. Search, filters and saved searches all still work.",
+  user: "You've used today's questions. They reset at midnight. Browse, saved homes and tour requests still work.",
+  ip: "You've used today's free questions. They reset at midnight. A free account gets a larger daily allowance.",
+  global: 'Ask Cuna is paused for today and will be back at midnight. Everything else on Cuna still works.',
 }
 
 // Used when the assistant's wording fails the fair-housing check twice, or
