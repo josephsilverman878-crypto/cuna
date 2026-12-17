@@ -6,7 +6,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import handler, { makeMailer } from '../api/send-inquiry.js'
-import { INQUIRY_EMAIL_WINDOW_MS, renderInquiryEmails } from '../api/_inquiry.js'
+import { INQUIRY_EMAIL_WINDOW_MS, readableCredit, readableDate, renderInquiryEmails } from '../api/_inquiry.js'
+import { questionSubject, tourSubject } from '../src/lib/leadSubjects.js'
 import { inquiryEmailRequest, newInquiryId } from '../src/lib/inquiryEmail.js'
 
 const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
@@ -44,7 +45,7 @@ function fakeStore({ inquiries = [tourRow()], tokens, profiles, listings, signIn
     [OTHER]: { id: OTHER, name: 'Oscar Other', email: 'oscar@example.com' },
     [POSTER]: { id: POSTER, name: 'Paula Poster', email: 'paula@brokerage.example' },
   }
-  const l = listings || { [LISTING]: { id: LISTING, address: '12 Elm St #3', price: 3200, listing_type: 'rental', status: 'active', poster_id: POSTER } }
+  const l = listings || { [LISTING]: { id: LISTING, address: '12 Elm St #3', bedrooms: 2, price: 3200, listing_type: 'rental', status: 'active', poster_id: POSTER } }
   // The poster's sign-in record: the same address as their profile, confirmed.
   const a = signIns || { [POSTER]: { email: 'Paula@Brokerage.example', emailConfirmed: true } }
   const wait = () => slow ? new Promise(r => setTimeout(r, slow)) : null
@@ -253,17 +254,18 @@ test('addresses, names, text and links in the body are ignored', async () => {
   assert.deepEqual(renter.to, ['rita@example.com'])
   assert.equal(renter.reply_to, 'paula@brokerage.example')
   const all = JSON.stringify(r.mail.sent)
-  for (const bad of ['victim', 'Evil', 'EVIL', 'evil.example', '999 000', '2030-01-01', '800', 'Rental application', 'asked a question']) {
+  for (const bad of ['victim', 'Evil', 'EVIL', 'evil.example', '999 000', '2030-01-01', '2030', '800', 'application', 'asked about', 'Question about']) {
     assert.ok(!all.includes(bad), bad + ' must not reach an email')
   }
-  assert.equal(broker.subject, 'Rita Renter requested a tour: 12 Elm St #3')
-  assert.match(broker.html, /12 Elm St #3/)
-  assert.match(broker.html, /\$3,200\/mo/)
-  assert.match(broker.html, /Preferred tour:<\/strong> Video chat/)
-  assert.match(broker.html, /<li>Sat, Dec 19, 2:00 PM<\/li><li>Sun, Dec 20, 11:30 AM<\/li>/)
-  assert.match(broker.html, /Is the roof open\?/)
+  assert.equal(broker.subject, 'Tour request: 12 Elm St #3 · Rita Renter · Sat, Dec 19, 2:00 PM (+1 more)')
+  for (const part of [broker.html, broker.text]) {
+    assert.match(part, /12 Elm St #3/)
+    assert.match(part, /\(2 bed, \$3,200\/mo\) by video chat\./)
+    assert.match(part, /Is the roof open\?/)
+  }
+  assert.match(broker.html, /<strong>Sat, Dec 19, 2:00 PM<\/strong><br\/><strong>Sun, Dec 20, 11:30 AM<\/strong>/)
   assert.match(broker.html, /href="https:\/\/hellocuna\.com\/listing\/44444444-4444-4444-8444-444444444444"/)
-  assert.match(renter.html, /was sent to Paula Poster/)
+  assert.match(renter.html, /is with Paula Poster\./)
 })
 
 test("the renter's address is the one on the sign-in record, not the profile row", async () => {
@@ -310,12 +312,14 @@ test('a sale never says /mo; a rental still does', async () => {
   for (const r of [tour, question]) {
     assert.equal(r.mail.sent.length, 2)
     for (const m of r.mail.sent) {
-      assert.ok(m.html.includes('$1,250,000'))
-      assert.ok(!m.html.includes('/mo'), 'a sale price is not monthly')
+      for (const part of [m.html, m.text]) {
+        assert.ok(part.includes('$1,250,000'))
+        assert.ok(!part.includes('/mo'), 'a sale price is not monthly')
+      }
     }
   }
   const rent = await call()
-  for (const m of rent.mail.sent) assert.ok(m.html.includes('$3,200/mo'))
+  for (const m of rent.mail.sent) for (const part of [m.html, m.text]) assert.ok(part.includes('$3,200/mo'))
 })
 
 test('a subject is one line of plain text and not an endless one', async () => {
@@ -333,41 +337,64 @@ test('a subject is one line of plain text and not an endless one', async () => {
     assert.ok(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(m.subject), 'no control character in a subject')
     assert.ok(m.subject.length <= 200)
   }
-  assert.ok(r.mail.sent[0].subject.startsWith('Rita Renter x'))
-  assert.equal(r.mail.sent[1].subject, 'Your tour request was sent: 12 Elm St')
+  // The home leads, and a very long name cannot push the time out.
+  assert.ok(r.mail.sent[0].subject.startsWith('Tour request: 12 Elm St · Rita Renter x'))
+  assert.ok(r.mail.sent[0].subject.endsWith(' · Sat, Dec 19, 2:00 PM (+1 more)'))
+  assert.equal(r.mail.sent[1].subject, 'Sent: your tour request for 12 Elm St')
+  assert.ok(!/[\u0000-\u001f\u007f-\u009f"<>\r\n]/.test(r.mail.sent[0].from.replace(/ <hello@hellocuna\.com>$/, '')), 'the From name is one plain line too')
 })
 
 // ------------------------------------------------------- the privacy snapshot
 
 test('a row with no shared_* value puts none of them in the email', async () => {
   const r = await call()
-  const html = r.mail.sent[0].html
-  for (const absent of ['Renter details', 'Target move-in', 'Pets', 'Credit score', 'Rental application', 'Shared voluntarily']) {
-    assert.ok(!html.includes(absent), absent + ' must be absent')
+  for (const part of [r.mail.sent[0].html, r.mail.sent[0].text]) {
+    for (const absent of ['chose to share', 'Move-in', 'Pets', 'Credit score', 'Phone', 'application']) {
+      assert.ok(!part.includes(absent), absent + ' must be absent')
+    }
+    // The way to reach them: the sign-in address, and nothing else of theirs.
+    assert.ok(part.includes('or write to rita@example.com.'))
   }
-  // Contact block: name and sign-in address only, no third line.
-  assert.match(html, /Rita Renter<br\/>rita@example\.com<\/p>/)
+  // Their own copy says what the agent sees: name and address, and no more.
+  assert.ok(r.mail.sent[1].text.includes('The agent sees your name and your email address.'))
 })
 
 test('each shared_* field appears only when the row has it', async () => {
   const cases = [
-    [{ shared_phone: '+12125550101' }, ['+12125550101'], ['Renter details', 'Target move-in', 'Pets', 'Credit score']],
-    [{ shared_move_in_date: '2027-02-01' }, ['Target move-in: 2027-02-01'], ['+1212', 'Pets', 'Credit score']],
-    [{ shared_has_pets: false }, ['Pets: No pets'], ['Target move-in', 'Credit score', 'Has pets']],
-    [{ shared_has_pets: true, shared_pet_details: 'One calm cat' }, ['Pets: Has pets: One calm cat'], ['Target move-in', 'Credit score', 'No pets']],
-    [{ shared_has_pets: true }, ['Pets: Has pets</p>'], ['One calm cat']],
-    [{ shared_credit_score_range: '700_749' }, ['Credit score: 700-749'], ['Target move-in', 'Pets']],
-    [{ shared_application: { income: 1 } }, ['Rental application'], ['income', 'Renter details']],
+    // [the row, what the agent sees, what must stay out, what the renter's own copy names]
+    [{ shared_phone: '+12125550101' }, ['Phone: +12125550101'], ['Move-in', 'Pets', 'Credit score', 'application'], 'phone number'],
+    [{ shared_move_in_date: '2027-02-01' }, ['Move-in: Feb 1, 2027'], ['Phone', 'Pets', 'Credit score', '2027-02-01'], 'move-in date'],
+    [{ shared_has_pets: false }, ['Pets: none'], ['Move-in', 'Credit score', 'Pets: yes'], 'pets'],
+    [{ shared_has_pets: true, shared_pet_details: 'One calm cat' }, ['Pets: One calm cat'], ['Move-in', 'Credit score', 'Pets: none'], 'pets'],
+    [{ shared_has_pets: true }, ['Pets: yes'], ['One calm cat'], 'pets'],
+    [{ shared_credit_score_range: '700_749' }, ['Credit score: 700 to 749'], ['Move-in', 'Pets', '700_749'], 'credit score range'],
+    [{ shared_application: { income: 1 } }, ['shared a rental application with you. It is not sent by email.'], ['income', 'chose to share'], 'your application'],
   ]
-  for (const [over, present, absent] of cases) {
+  for (const [over, present, absent, named] of cases) {
     const r = await call({ store: fakeStore({ inquiries: [tourRow(over)] }) })
     assert.equal(r.status, 200)
-    const html = r.mail.sent[0].html
-    for (const p of present) assert.ok(html.includes(p), JSON.stringify(over) + ' should show ' + p)
-    for (const a of absent) assert.ok(!html.includes(a), JSON.stringify(over) + ' should not show ' + a)
-    // The renter's own copy never carries the details.
-    for (const p of present) assert.ok(!r.mail.sent[1].html.includes(p))
+    for (const part of [r.mail.sent[0].html, r.mail.sent[0].text]) {
+      for (const p of present) assert.ok(part.includes(p), JSON.stringify(over) + ' should show ' + p)
+      for (const a of absent) assert.ok(!part.includes(a), JSON.stringify(over) + ' should not show ' + a)
+    }
+    // The renter's own copy names what was shared and never carries the values.
+    for (const part of [r.mail.sent[1].html, r.mail.sent[1].text]) {
+      for (const p of present) assert.ok(!part.includes(p))
+      assert.ok(part.includes('and what you chose to share: ' + named + '.'), part)
+    }
   }
+})
+
+test('a date and a credit range read plainly, and anything unexpected is printed as saved', () => {
+  assert.equal(readableDate('2027-02-01'), 'Feb 1, 2027')
+  assert.equal(readableDate('2026-12-31'), 'Dec 31, 2026')
+  assert.equal(readableDate('2027-13-01'), '2027-13-01')
+  assert.equal(readableDate('early February'), 'early February')
+  assert.equal(readableDate('2027-02-01T05:00:00Z'), '2027-02-01T05:00:00Z', 'a time is never converted or guessed at')
+  assert.equal(readableCredit('700_749'), '700 to 749')
+  assert.equal(readableCredit('750_plus'), '750 or more')
+  assert.equal(readableCredit('below_600'), 'below 600')
+  assert.equal(readableCredit('excellent'), 'excellent')
 })
 
 test('pet details without the pets answer stay out (show_pets gates both)', async () => {
@@ -397,8 +424,8 @@ test("the agent's email goes first; the renter's copy only after it was accepted
   const ok = await call()
   assert.equal(ok.status, 200)
   assert.deepEqual(ok.json, { ok: true, renterCopy: true })
-  assert.match(ok.mail.sent[0].subject, /requested a tour/)
-  assert.match(ok.mail.sent[1].subject, /^Your tour request was sent/)
+  assert.match(ok.mail.sent[0].subject, /^Tour request: /)
+  assert.match(ok.mail.sent[1].subject, /^Sent: your tour request for /)
 
   const refused = await call({ mail: fakeMail({ fail: [0] }) })
   assert.equal(refused.status, 502)
@@ -440,10 +467,14 @@ test('a hostile message, name and address are escaped everywhere', async () => {
       assert.ok(!m.html.includes(raw), raw + ' must be escaped')
     }
     assert.ok(!/[\r\n]/.test(m.subject), 'a subject is one line')
+    assert.ok(!/[\r\n"<>]/.test(m.from.replace(/ <hello@hellocuna\.com>$/, '')), 'the From name cannot carry a header or a second address')
+    assert.ok(m.from.endsWith(' <hello@hellocuna.com>'))
   }
   assert.ok(r.mail.sent[0].html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
   assert.ok(r.mail.sent[0].html.includes('&lt;b&gt;noon&lt;/b&gt;'))
-  assert.ok(!r.mail.sent[0].html.includes('42</li>'), 'a time that is not text is left out')
+  assert.ok(r.mail.sent[0].html.includes('&lt;i&gt;1&lt;/i&gt;') && r.mail.sent[0].html.includes('&lt;u&gt;cat&lt;/u&gt;'))
+  assert.ok(!/\b42\b/.test(r.mail.sent[0].html + r.mail.sent[0].text), 'a time that is not text is left out')
+  assert.equal((r.mail.sent[0].text.match(/noon/g) || []).length, 1, 'one time, printed once')
 })
 
 test('a question: its own wording, the message, and none of the tour details', async () => {
@@ -455,16 +486,30 @@ test('a question: its own wording, the message, and none of the tour details', a
   const r = await call({ store: fakeStore({ inquiries: [row] }) })
   assert.equal(r.status, 200)
   const [broker, renter] = r.mail.sent
-  assert.equal(broker.subject, 'Rita Renter asked a question: 12 Elm St #3')
-  assert.equal(renter.subject, 'Your question was sent: 12 Elm St #3')
-  assert.match(broker.html, /New question on Cuna/)
+  assert.equal(broker.subject, 'Question about 12 Elm St #3 from Rita Renter')
+  assert.equal(renter.subject, 'Sent: your question about 12 Elm St #3')
+  assert.equal(broker.text, [
+    'Rita Renter asked about 12 Elm St #3 (2 bed, $3,200/mo):',
+    '',
+    'Is heat included?',
+    '',
+    'Reply to this email to answer Rita directly, or write to rita@example.com.',
+    '',
+    'See this lead on Cuna: https://hellocuna.com/leads',
+    'The listing: https://hellocuna.com/listing/' + LISTING,
+    '',
+    'Sent by Cuna for Rita Renter.',
+    'Cuna LLC, 433 Broadway, New York, NY 10013',
+  ].join('\n'))
+  assert.match(broker.html, /<strong>Rita Renter<\/strong> asked about /)
   assert.match(broker.html, /Is heat included\?/)
-  assert.match(broker.html, /Rita Renter<br\/>rita@example\.com/)
-  assert.match(renter.html, /Your question was sent/)
+  assert.match(renter.text, /^Your question about 12 Elm St #3 \(2 bed, \$3,200\/mo\) is with Paula Poster\./)
   assert.match(renter.html, /Is heat included\?/)
   for (const m of r.mail.sent) {
-    for (const absent of ['+12125550101', '2027-02-01', 'cat', '700', 'Preferred tour', 'Renter details']) {
-      assert.ok(!m.html.includes(absent), absent + ' must not be in a question email')
+    for (const part of [m.html, m.text]) {
+      for (const absent of ['+12125550101', '2027', 'Feb 1', 'cat', '700', 'would like to see', 'chose to share', 'Pets', 'Phone']) {
+        assert.ok(!part.includes(absent), absent + ' must not be in a question email')
+      }
     }
   }
   const empty = await call({ store: fakeStore({ inquiries: [{ ...row, message: '   ' }] }) })
@@ -477,8 +522,196 @@ test('renderInquiryEmails only knows what it is handed', () => {
     inquiry: tourRow(), listing: { id: LISTING, address: 'A', price: 10 },
     poster: { name: '', email: 'p@example.com' }, renter: { name: 'R', email: 'r@example.com' }, siteUrl: 'https://hellocuna.com',
   })
-  assert.match(e.renter.html, /was sent to the listing agent/)
+  assert.match(e.renter.html, /is with the listing agent\./)
+  assert.match(e.broker.text, /^R would like to see A \(\$10\/mo\) by video chat\./, 'no bedrooms on the row: none are shown')
   assert.ok(!e.broker.html.includes('p@example.com'), "the agent's own address is not in their email body")
+})
+
+// ------------------------------------------------------------- the wording
+
+const SALE = { [LISTING]: { id: LISTING, address: '9 Oak Ave #2', bedrooms: 3, price: 1250000, listing_type: 'sale', status: 'active', poster_id: POSTER } }
+const PEOPLE = {
+  [RENTER]: { id: RENTER, name: 'Jane Roe', email: 'old-profile-address@example.com' },
+  [POSTER]: { id: POSTER, name: 'Paula Poster', email: 'paula@brokerage.example' },
+}
+const FULL = {
+  tour_type: 'in_person', preferred_times: ['Tue, Dec 22, 6:00 PM', 'Wed, Dec 23, 12:30 PM', 'Sat, Dec 26, 11:00 AM'],
+  message: 'Is the roof deck shared?',
+  shared_phone: '+19175550100', shared_move_in_date: '2027-02-01', shared_has_pets: true, shared_pet_details: 'One cat',
+  shared_credit_score_range: '700_749',
+}
+
+test('a tour request with times: the whole email, word for word', async () => {
+  const r = await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow(FULL)] }) })
+  const [broker, renter] = r.mail.sent
+  assert.equal(broker.from, 'Jane Roe via Cuna <hello@hellocuna.com>')
+  assert.equal(broker.reply_to, 'rita@example.com', 'a reply goes to the renter and nobody else')
+  assert.equal(broker.subject, 'Tour request: 12 Elm St #3 · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
+  assert.equal(broker.text, [
+    'Jane Roe would like to see 12 Elm St #3 (2 bed, $3,200/mo) in person.',
+    '',
+    'Times that work for Jane:',
+    'Tue, Dec 22, 6:00 PM',
+    'Wed, Dec 23, 12:30 PM',
+    'Sat, Dec 26, 11:00 AM',
+    '',
+    "Jane's note:",
+    'Is the roof deck shared?',
+    '',
+    'What Jane chose to share:',
+    'Move-in: Feb 1, 2027',
+    'Pets: One cat',
+    'Credit score: 700 to 749',
+    'Phone: +19175550100',
+    '',
+    'Reply to this email to reach Jane directly, or write to rita@example.com. If this home is no longer available, a one-line reply saves you both time.',
+    '',
+    'See this lead on Cuna: https://hellocuna.com/leads',
+    'The listing: https://hellocuna.com/listing/' + LISTING,
+    '',
+    'Sent by Cuna for Jane Roe.',
+    'Cuna LLC, 433 Broadway, New York, NY 10013',
+  ].join('\n'))
+  // The first thing in the HTML is the ask: who, which home, how.
+  assert.match(broker.html, /^<div[^>]*><p[^>]*><strong>Jane Roe<\/strong> would like to see <a href="https:\/\/hellocuna\.com\/listing\/[0-9a-f-]+"[^>]*><strong>12 Elm St #3<\/strong><\/a> \(2 bed, \$3,200\/mo\) in person\.<\/p>/)
+  // The times are printed as the browser saved them. No time zone is named,
+  // because the row does not say which one they are in.
+  assert.doesNotMatch(broker.html + broker.text + renter.html + renter.text, /New York time|\bE[SD]?T\b|GMT|UTC/)
+
+  assert.equal(renter.from, 'Cuna <hello@hellocuna.com>')
+  assert.equal(renter.reply_to, 'paula@brokerage.example')
+  assert.equal(renter.subject, 'Sent: your tour request for 12 Elm St #3')
+  assert.equal(renter.text, [
+    'Your tour request for 12 Elm St #3 (2 bed, $3,200/mo) is with Paula Poster.',
+    '',
+    'You asked to see it in person. Times you offered:',
+    'Tue, Dec 22, 6:00 PM',
+    'Wed, Dec 23, 12:30 PM',
+    'Sat, Dec 26, 11:00 AM',
+    '',
+    'Your note:',
+    'Is the roof deck shared?',
+    '',
+    'The agent sees your name and your email address, and what you chose to share: move-in date, pets, credit score range, phone number.',
+    '',
+    'Nothing is booked until the two of you agree on a time. If the agent answers, it comes to this email address. Replying to this email goes to the agent.',
+    '',
+    'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.',
+    '',
+    'See the listing on Cuna: https://hellocuna.com/listing/' + LISTING,
+    '',
+    'Cuna LLC, 433 Broadway, New York, NY 10013',
+  ].join('\n'))
+  // Their own copy names what was shared; the values are not repeated in it.
+  for (const value of ['+19175550100', 'Feb 1', 'One cat', '700']) assert.ok(!(renter.html + renter.text).includes(value))
+})
+
+test('a tour request without times asks the agent to offer some', async () => {
+  const r = await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow({ preferred_times: [], message: null })] }) })
+  const [broker, renter] = r.mail.sent
+  assert.equal(broker.subject, 'Tour request: 12 Elm St #3 · Jane Roe')
+  assert.equal(broker.text, [
+    'Jane Roe would like to see 12 Elm St #3 (2 bed, $3,200/mo) by video chat.',
+    '',
+    'Jane did not pick a time. Reply with two or three that work for you.',
+    '',
+    'Reply to this email to reach Jane directly, or write to rita@example.com. If this home is no longer available, a one-line reply saves you both time.',
+    '',
+    'See this lead on Cuna: https://hellocuna.com/leads',
+    'The listing: https://hellocuna.com/listing/' + LISTING,
+    '',
+    'Sent by Cuna for Jane Roe.',
+    'Cuna LLC, 433 Broadway, New York, NY 10013',
+  ].join('\n'))
+  assert.ok(broker.html.includes('Jane did not pick a time. Reply with two or three that work for you.'))
+  for (const part of [broker.html, broker.text]) assert.ok(!part.includes('note:') && !part.includes('Times that work'))
+  assert.ok(renter.text.includes('You asked to see it by video chat. You did not pick a time, so the agent was asked to offer some.'))
+  // preferred_times that is not a list is the same as none
+  const odd = await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow({ preferred_times: 'Tuesday', message: null })] }) })
+  assert.equal(odd.mail.sent[0].subject, 'Tour request: 12 Elm St #3 · Jane Roe')
+})
+
+test('a home for sale has a buyer: no "renter", no "/mo", in either email of a tour or a question', async () => {
+  const tour = await call({ store: fakeStore({ profiles: PEOPLE, listings: SALE, inquiries: [tourRow({ ...FULL, shared_application: { income: 1 } })] }) })
+  const question = await call({ store: fakeStore({ profiles: PEOPLE, listings: SALE, inquiries: [tourRow({ kind: 'question', message: 'Any assessments?' })] }) })
+  // with no name on the profile the email has to call the person something
+  const nameless = { ...PEOPLE, [RENTER]: { id: RENTER, name: '  ' } }
+  const anonTour = await call({ store: fakeStore({ profiles: nameless, listings: SALE, inquiries: [tourRow(FULL)] }) })
+  const anonQuestion = await call({ store: fakeStore({ profiles: nameless, listings: SALE, inquiries: [tourRow({ kind: 'question', message: 'Any assessments?' })] }) })
+  for (const r of [tour, question, anonTour, anonQuestion]) {
+    assert.equal(r.status, 200)
+    for (const m of r.mail.sent) {
+      for (const part of [m.subject, m.html, m.text, m.from]) {
+        assert.doesNotMatch(part, /renter|rental|\/mo|per month/i)
+      }
+    }
+  }
+  assert.equal(tour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
+  assert.match(tour.mail.sent[0].text, /^Jane Roe would like to see 9 Oak Ave #2 \(3 bed, \$1,250,000\) in person\./)
+  assert.match(tour.mail.sent[0].text, /Jane shared an application with you\./)
+  assert.match(question.mail.sent[0].text, /^Jane Roe asked about 9 Oak Ave #2 \(3 bed, \$1,250,000\):/)
+  assert.equal(anonTour.mail.sent[0].from, 'Cuna <hello@hellocuna.com>')
+  assert.equal(anonTour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Tue, Dec 22, 6:00 PM (+2 more)')
+  assert.match(anonTour.mail.sent[0].text, /^A buyer on Cuna would like to see 9 Oak Ave #2/)
+  assert.match(anonTour.mail.sent[0].text, /Times that work for the buyer:/)
+  assert.match(anonTour.mail.sent[0].text, /The buyer's note:/)
+  assert.match(anonTour.mail.sent[0].text, /Reply to this email to reach the buyer directly,/)
+  assert.equal(anonQuestion.mail.sent[0].subject, 'Question about 9 Oak Ave #2')
+  assert.match(anonQuestion.mail.sent[0].text, /Reply to this email to answer the buyer directly,/)
+  // the same person asking about a rental is a renter
+  const rent = await call({ store: fakeStore({ profiles: nameless, inquiries: [tourRow(FULL)] }) })
+  assert.match(rent.mail.sent[0].text, /^A renter on Cuna would like to see 12 Elm St #3 \(2 bed, \$3,200\/mo\)/)
+})
+
+test('every email has a plain-text part that says what the HTML says, and reads like a note', async () => {
+  const runs = [
+    await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow(FULL)] }) }),
+    await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow({ kind: 'question', message: 'Is heat included?' })] }) }),
+  ]
+  const words = (html) => html.replace(/<br\/>/g, '\n').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+  for (const r of runs) {
+    assert.equal(r.mail.sent.length, 2)
+    for (const m of r.mail.sent) {
+      assert.equal(typeof m.text, 'string')
+      assert.ok(m.text.length > 100)
+      assert.doesNotMatch(m.text, /<[a-z/][^>]*>|&amp;|&#39;|undefined|null|NaN/)
+      assert.doesNotMatch(m.html, /undefined|null|NaN/)
+      // every sentence of the HTML is in the text
+      for (const line of words(m.html).split('\n').map(l => l.trim()).filter(l => l.length > 12)) {
+        if (/^See (this lead|the listing) on Cuna$/.test(line)) continue // a link: the text spells out its address
+        assert.ok(m.text.replace(/\s+/g, ' ').includes(line.replace(/\s+/g, ' ')), 'missing from the text part: ' + line)
+      }
+      for (const part of [m.subject, m.html, m.text]) {
+        assert.ok(!part.includes('—') && !part.includes('–'), 'no dashes used as punctuation')
+        assert.ok(!part.includes('!'), 'no exclamation marks')
+        assert.doesNotMatch(part, /Cuna(?:'s)? (?:is|as) (?:a|your|the) (?:broker|agent)/i)
+      }
+      assert.doesNotMatch(m.html, /<h[1-6]|<img|<table|display:inline-block/, 'no banner, no heading, no button')
+      assert.ok(m.text.endsWith('Cuna LLC, 433 Broadway, New York, NY 10013'), 'one quiet line at the foot')
+    }
+    assert.ok(r.mail.sent[0].text.includes('Reply to this email'))
+    assert.equal(r.mail.sent[0].reply_to, 'rita@example.com')
+  }
+})
+
+test('the subject is made in one place, and the "Email" link under Leads uses the same one', () => {
+  assert.equal(tourSubject({ address: '123 Main St #4B', name: 'Jane Roe', times: ['Tue, Dec 22, 6:00 PM', 'Wed, Dec 23, 12:30 PM', 'Sat, Dec 26, 11:00 AM'] }), 'Tour request: 123 Main St #4B · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
+  assert.equal(tourSubject({ address: '123 Main St #4B', name: 'Jane Roe', times: ['Tue, Dec 22, 6:00 PM'] }), 'Tour request: 123 Main St #4B · Jane Roe · Tue, Dec 22, 6:00 PM')
+  assert.equal(tourSubject({ address: '123 Main St #4B', name: 'Jane Roe', times: [] }), 'Tour request: 123 Main St #4B · Jane Roe')
+  assert.equal(tourSubject({ address: '', name: '', times: null }), 'Tour request: your listing')
+  assert.equal(questionSubject({ address: '123 Main St #4B', name: 'Jane Roe' }), 'Question about 123 Main St #4B from Jane Roe')
+  assert.equal(questionSubject({ address: '123 Main St #4B', name: '' }), 'Question about 123 Main St #4B')
+  assert.equal(tourSubject({ address: 'A\r\nBcc: x@y.z', name: 'N\u2028M', times: ['T\u0000T'] }), 'Tour request: A Bcc: x@y.z · N M · T T')
+  assert.ok(tourSubject({ address: 'a'.repeat(500), name: 'n'.repeat(500), times: ['t'.repeat(500)] }).length <= 200)
+  const leads = src('src/lib/leads.js')
+  assert.match(leads, /import \{ questionSubject, tourSubject \} from '\.\/leadSubjects\.js'/)
+  assert.match(leads, /questionSubject\(\{ address, name \}\)/)
+  assert.match(leads, /tourSubject\(\{ address, name, times: lead\.preferred_times \}\)/)
+  assert.doesNotMatch(src('src/lib/leadSubjects.js'), /^import /m, 'no imports: the browser and the server run the same file')
+  const rules = src('api/_inquiry.js')
+  assert.match(rules, /subject: questionSubject\(\{ address, name \}\)/)
+  assert.match(rules, /subject: tourSubject\(\{ address, name, times: inquiry\.preferred_times \}\)/)
 })
 
 // ------------------------------------------------------------- failing closed

@@ -21,6 +21,7 @@
 //                              server-only, so no extra secret is needed.
 
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { oneLine } from '../src/lib/leadSubjects.js'
 
 export const COMPANY_FOOTER = 'Cuna LLC, 433 Broadway, New York, NY 10013'
 export const DEFAULT_FROM = 'Cuna <hello@hellocuna.com>'
@@ -142,7 +143,7 @@ export function batchRules(env = process.env) {
 // With replies by email on, the email comes from "<Name> via Cuna" at an
 // address on the leads subdomain and replies go to the relay address, so
 // neither person ever sees the other's own email address.
-const plainName = (v) => String(v || '').replace(/[\r\n"<>@,;:\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
+export const plainName = (v) => String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029"<>@,;:\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
 export function fromLine(senderName, env = process.env) {
   if (!replyByEmailOn(env)) return DEFAULT_FROM
   const explicit = String(env.MESSAGING_FROM_ADDRESS || '').trim().toLowerCase()
@@ -174,71 +175,108 @@ export function messageTime(iso) {
 
 export const ATTACHMENT_LINE = '[An attachment sent by email was not included.]'
 
+// ---------------------------------------------------------------- how an email reads
+// Every email one person gets about another (a tour request, a question, a
+// message, a message to an agent on another site) is built from these few
+// pieces, so they all look alike: plain paragraphs, the other person's words
+// set off by a rule, one quiet link, one small line at the foot. No banner,
+// no heading, no button. It should read like a note from a person.
+// Every value that goes into the HTML passes through esc().
+const P_STYLE = 'margin:0 0 14px;line-height:1.5'
+export const mailP = (innerHtml) => `<p style="${P_STYLE}">${innerHtml}</p>`
+export const mailQuote = (text) => `<p style="white-space:pre-wrap;border-left:3px solid #E0D4C4;padding-left:12px;${P_STYLE}">${esc(text)}</p>`
+export const mailLink = (url, label) => `<a href="${esc(url)}" style="color:#B0603A">${esc(label)}</a>`
+// footLines: pieces of HTML, already escaped, one small line each.
+export function mailFrame(bodyHtml, footLines) {
+  const foot = (footLines || []).filter(Boolean).map((l, i) => `<p style="margin:${i ? '4px' : '0'} 0 0">${l}</p>`).join('')
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;max-width:560px;margin:0 auto;color:#2C2420">${bodyHtml}`
+    + `<div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:12px;color:#6B5E57;font-size:12px;line-height:1.6">${foot}</div></div>`
+}
+// The plain-text part: one entry per line, '' for an empty line. An entry
+// that is null or false is left out.
+export const mailText = (lines) => lines.filter(l => l !== null && l !== undefined && l !== false)
+  .join('\n').replace(/\n{3,}/g, '\n\n').trim()
+export const firstNameOf = (v) => plainName(v).split(' ')[0] || ''
+// "$3,200/mo", or "$850,000" for a sale: a sale never says /mo.
+export function priceLabel(listing) {
+  const n = Number(listing?.price)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  return '$' + n.toLocaleString('en-US') + (listing?.listing_type === 'sale' ? '' : '/mo')
+}
+// "2 bed, $3,200/mo": the facts about the home that follow its address.
+export function homeFacts(listing) {
+  const beds = bedsLabel(listing?.bedrooms)
+  return [beds === 'Home' ? '' : beds, priceLabel(listing)].filter(Boolean).join(', ')
+}
+
+// The subject of a message email. It is worked out the same way for every
+// email in one conversation to one person, so the emails thread:
+//   to the poster   Message about 2 bed at 123 Main St #4B from Jane Roe
+//   to the renter   Pat Poster replied about 2 bed at 123 Main St #4B
+export function messageSubject({ to, listing, senderName }) {
+  const address = listing?.address || 'your listing'
+  const beds = bedsLabel(listing?.bedrooms)
+  const name = plainName(senderName)
+  if (to === 'poster') {
+    return oneLine(`Message about ${beds === 'Home' ? '' : beds + ' at '}${oneLine(address, 90)}${name ? ' from ' + name : ''}`)
+  }
+  return oneLine(`${name || 'The poster'} replied about ${beds} at ${oneLine(address, 90)}`)
+}
+
 // to:   'poster' (a lead) or 'renter' (the poster answered)
 // messages: every unsent message, oldest first: [{ body, created_at }]
-// replyMode: 'thread' (reply lands in the Cuna conversation) or 'direct'
-//            (reply goes to the other person's own email address)
+// replyMode: 'thread' (a reply lands in the Cuna conversation), 'direct'
+//            (a reply goes to the other person's own email address) or 'app'
+//            (there is no address a reply could go to, so the email does not
+//            offer one)
 export function renderMessageEmail({ to, listing, senderName, messages, threadUrl, unsubscribe, replyMode }) {
   const address = listing?.address || 'your listing'
   const beds = bedsLabel(listing?.bedrooms)
-  const who = plainName(senderName) || (to === 'poster' ? 'A renter' : 'The poster')
+  const sale = listing?.listing_type === 'sale'
+  // The other person, as a word: a sale has a buyer, never a renter.
+  const role = to === 'poster' ? (sale ? 'buyer' : 'renter') : 'agent'
+  const name = plainName(senderName)
+  const who = name || (to === 'poster' ? `A ${role}` : 'The poster')
+  const first = firstNameOf(senderName)
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
-  // The subject never changes within a conversation, so the emails thread.
-  const subject = to === 'poster'
-    ? `New lead from Cuna: ${beds} at ${address}`
-    : `${who} replied about ${beds} at ${address}`
-  const heading = to === 'poster' ? 'New lead from Cuna' : `${who} replied on Cuna`
+  const subject = messageSubject({ to, listing, senderName })
+  const price = priceLabel(listing)
+  const home = (beds === 'Home' ? '' : `the ${beds.toLowerCase()} at `) + address
+  const intro = `${who} ${to === 'poster' ? 'wrote' : 'replied'} about ${home}${price ? ` (${price})` : ''}:`
   const many = list.length > 1
-  const intro = to === 'poster'
-    ? `${who} sent you ${many ? list.length + ' messages' : 'a message'} about ${beds.toLowerCase() === 'home' ? '' : beds + ' at '}${address}.`
-    : `${who} sent you ${many ? list.length + ' messages' : 'a message'} about ${address}.`
   const button = to === 'poster' ? 'Answer on Cuna' : 'View on Cuna'
-  const replyLine = 'Reply to this email, or answer on Cuna.'
+  const replyLine = replyMode === 'app' ? '' : `Reply to this email to answer ${first || 'the ' + role}.`
   const replyNote = replyMode === 'thread'
-    ? 'Your reply by email is added to the conversation on Cuna. Attachments are not passed on.'
-    : to === 'poster'
-      ? "A reply by email goes straight to the renter's own email address and will not show in Messages on Cuna."
-      : "A reply by email goes straight to the poster's own email address and will not show in Messages on Cuna."
+    ? 'Your reply is added to the conversation on Cuna. Attachments are not passed on.'
+    : replyMode === 'app'
+      ? ''
+      : `Your reply goes straight to ${first ? first + "'s" : 'the ' + role + "'s"} own email address and will not show in Messages on Cuna.`
   const safety = to === 'renter'
     ? 'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.'
     : ''
-  const price = listing?.price
-    ? '$' + Number(listing.price).toLocaleString('en-US') + (listing.listing_type === 'sale' ? '' : '/mo')
-    : ''
-  const listingLine = [beds, price].filter(Boolean).join(' · ')
+  const why = 'You get this email because someone wrote to you on Cuna.'
+  const still = 'Messages still reach you on Cuna, under Messages.'
 
-  const htmlMessages = list.map(m => `
-      <div style="border-left:3px solid #E0D4C4;padding-left:12px;margin:0 0 12px">
-        <p style="margin:0 0 2px;color:#9B8E88;font-size:12px">${esc(messageTime(m.created_at))}</p>
-        <p style="white-space:pre-wrap;margin:0">${esc(m.body)}</p>
-      </div>`).join('')
+  // Several messages in one email each carry their time (New York time).
+  const htmlMessages = list.map(m => (many
+    ? `<p style="margin:0 0 2px;color:#6B5E57;font-size:12px">${esc(messageTime(m.created_at))}</p>` : '') + mailQuote(m.body)).join('')
 
-  const html = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#C4714A;margin:0 0 12px">${esc(heading)}</h2>
-      <p style="margin:0 0 14px">${esc(intro)}</p>
-      ${htmlMessages}
-      <div style="border:1px solid #E0D4C4;border-radius:10px;padding:14px 16px;margin:6px 0 16px">
-        <p style="font-size:16px;font-weight:bold;margin:0">${esc(address)}</p>
-        <p style="margin:6px 0 0;color:#6B5E57;font-size:14px">${esc(listingLine)}</p>
-      </div>
-      <p style="margin:0 0 18px"><a href="${esc(threadUrl)}" style="display:inline-block;background:#C4714A;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">${button}</a></p>
-      <p style="margin:0 0 6px;font-weight:bold">${replyLine}</p>
-      <p style="margin:0 0 6px;color:#6B5E57;font-size:13px">${esc(replyNote)}</p>
-      ${safety ? `<p style="margin:10px 0 0;color:#9B8E88;font-size:13px">${esc(safety)}</p>` : ''}
-      <div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:14px;color:#9B8E88;font-size:12px;line-height:1.6">
-        <p style="margin:0">${COMPANY_FOOTER}</p>
-        <p style="margin:4px 0 0">You get this email because someone wrote to you on Cuna. <a href="${esc(unsubscribe)}" style="color:#9B8E88">Unsubscribe from message emails</a>. Messages still reach you on Cuna, under Messages.</p>
-      </div>
-    </div>`
+  const html = mailFrame(
+    mailP(esc(intro)) + htmlMessages
+    + (replyLine ? mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyNote)}`) : '')
+    + mailP(mailLink(threadUrl, button))
+    + (safety ? `<p style="${P_STYLE};color:#6B5E57;font-size:13px">${esc(safety)}</p>` : ''),
+    [esc(COMPANY_FOOTER), `${esc(why)} <a href="${esc(unsubscribe)}" style="color:#6B5E57">Unsubscribe from message emails</a>. ${esc(still)}`],
+  )
 
-  const text = [
-    heading, '', intro, '',
-    ...list.flatMap(m => [`${messageTime(m.created_at)}  ${m.body}`, '']),
-    address, listingLine, '',
-    `${button}: ${threadUrl}`, '', replyLine, replyNote, safety, '',
-    COMPANY_FOOTER, 'Unsubscribe from message emails: ' + unsubscribe,
-  ].filter(l => l !== undefined && l !== null).join('\n').replace(/\n{3,}/g, '\n\n')
+  const text = mailText([
+    intro, '',
+    ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
+    replyLine ? `${replyLine} ${replyNote}` : null, replyLine ? '' : null,
+    `${button}: ${threadUrl}`, '',
+    safety || null, safety ? '' : null,
+    COMPANY_FOOTER, `${why} Unsubscribe from message emails: ${unsubscribe}`, still,
+  ])
 
   return { subject, html, text }
 }

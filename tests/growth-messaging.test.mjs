@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import {
   ATTACHMENT_LINE, COMPANY_FOOTER, bareEmail, batchRules, bedsLabel, checkUnsubscribe, fromLine, htmlToText,
-  parseReplyAddress, recipientFor, renderMessageEmail, replyAddress, replyByEmailOn, stripQuotedReply, threadHeaders,
+  messageSubject, parseReplyAddress, recipientFor, renderMessageEmail, replyAddress, replyByEmailOn, stripQuotedReply, threadHeaders,
   unsubscribeUrl, verifyWebhook,
 } from '../api/_messaging.js'
 import { cancelPending, queueNotification } from '../api/_messaging-store.js'
@@ -197,8 +197,9 @@ test('if the provider cannot withdraw an email, its messages count as emailed an
   w.wait(10 * MIN)
   const got = w.inbox()
   assert.equal(got.length, 2)
-  assert.ok(got[0].text.includes('one') && !got[0].text.includes('two'))
-  assert.ok(got[1].text.includes('two') && !got[1].text.includes('one'))
+  // whole words: the footer of every email says "someone wrote to you"
+  assert.ok(/\bone\b/.test(got[0].text) && !/\btwo\b/.test(got[0].text))
+  assert.ok(/\btwo\b/.test(got[1].text) && !/\bone\b/.test(got[1].text))
 })
 
 test('the seventh email in an hour is held, and its messages go out with the next one', async () => {
@@ -226,26 +227,56 @@ test('the seventh email in an hour is held, and its messages go out with the nex
 })
 
 // ---------------------------------------------------------------- what the emails say
-test('the lead email has the required subject, line, footer and unsubscribe link', async () => {
+test('a message to an agent on Cuna: the home and the person in the subject, the message first, one way to answer', async () => {
   const w = world({ env: DIRECT })
   await w.say(RENTER, 'Is it still available?')
   w.wait(3 * MIN)
   const mail = w.inbox()[0]
-  assert.equal(mail.subject, 'New lead from Cuna: 2 bed at 12 Example St #3')
+  assert.equal(mail.subject, 'Message about 2 bed at 12 Example St #3 from Rae Renter')
   assert.deepEqual(mail.to, [POSTER_EMAIL])
   assert.equal(mail.from, 'Cuna <hello@hellocuna.com>')
+  const unsubscribe = mail.headers['List-Unsubscribe'].slice(1, -1)
+  // Replies by email off: Reply-To is the renter's own address, and the
+  // email says that is where a reply goes.
+  assert.equal(mail.reply_to, RENTER_EMAIL)
+  assert.equal(mail.text, [
+    'Rae Renter wrote about the 2 bed at 12 Example St #3 ($3,400/mo):',
+    '',
+    'Is it still available?',
+    '',
+    "Reply to this email to answer Rae. Your reply goes straight to Rae's own email address and will not show in Messages on Cuna.",
+    '',
+    'Answer on Cuna: https://hellocuna.com/inbox/' + CONV,
+    '',
+    'Cuna LLC, 433 Broadway, New York, NY 10013',
+    'You get this email because someone wrote to you on Cuna. Unsubscribe from message emails: ' + unsubscribe,
+    'Messages still reach you on Cuna, under Messages.',
+  ].join('\n'))
   for (const part of [mail.html, mail.text]) {
-    assert.ok(part.includes('Reply to this email, or answer on Cuna.'))
+    assert.ok(part.includes('Reply to this email to answer Rae.'))
     assert.ok(part.includes(COMPANY_FOOTER))
     assert.ok(part.includes('Is it still available?'))
     assert.ok(part.includes('https://hellocuna.com/inbox/' + CONV))
     assert.ok(/[Uu]nsubscribe/.test(part))
+    assert.ok(!part.includes('!') && !part.includes('—'))
   }
+  assert.doesNotMatch(mail.html, /<h[1-6]|display:inline-block/, 'no banner and no button')
   assert.ok(mail.headers['List-Unsubscribe'].startsWith('<https://hellocuna.com/api/messages?u=' + POSTER))
   assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click')
-  // Replies by email off: Reply-To is the renter, and the email says so.
-  assert.equal(mail.reply_to, RENTER_EMAIL)
-  assert.ok(mail.text.includes("goes straight to the renter's own email address"))
+
+  // Replies by email on: the same email, and a reply lands in the conversation.
+  const t = world()
+  await t.say(RENTER, 'Is it still available?')
+  t.wait(3 * MIN)
+  const threaded = t.inbox()[0]
+  assert.equal(threaded.subject, mail.subject)
+  assert.equal(threaded.from, 'Rae Renter via Cuna <messages@leads.hellocuna.com>')
+  assert.deepEqual(parseReplyAddress(threaded.reply_to, ENV), { conversationId: CONV, side: 'poster' })
+  for (const part of [threaded.html, threaded.text]) {
+    assert.ok(part.includes('Reply to this email to answer Rae. Your reply is added to the conversation on Cuna. Attachments are not passed on.') ||
+      part.includes('Reply to this email to answer Rae.</strong> Your reply is added to the conversation on Cuna. Attachments are not passed on.'))
+    assert.ok(!part.includes(RENTER_EMAIL))
+  }
 })
 
 test('a poster reply reaches the renter in the app and by email', async () => {
@@ -261,13 +292,29 @@ test('a poster reply reaches the renter in the app and by email', async () => {
   assert.equal(mail.subject, 'Pat Poster replied about 2 bed at 12 Example St #3')
   assert.equal(mail.from, 'Pat Poster via Cuna <messages@leads.hellocuna.com>')
   assert.deepEqual(parseReplyAddress(mail.reply_to, ENV), { conversationId: CONV, side: 'renter' })
+  const unsubscribe = mail.headers['List-Unsubscribe'].slice(1, -1)
+  assert.equal(mail.text, [
+    'Pat Poster replied about the 2 bed at 12 Example St #3 ($3,400/mo):',
+    '',
+    'Yes. Saturday at 11 works.',
+    '',
+    'Reply to this email to answer Pat. Your reply is added to the conversation on Cuna. Attachments are not passed on.',
+    '',
+    'View on Cuna: https://hellocuna.com/inbox/' + CONV,
+    '',
+    'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.',
+    '',
+    'Cuna LLC, 433 Broadway, New York, NY 10013',
+    'You get this email because someone wrote to you on Cuna. Unsubscribe from message emails: ' + unsubscribe,
+    'Messages still reach you on Cuna, under Messages.',
+  ].join('\n'))
   for (const part of [mail.html, mail.text]) {
     assert.ok(part.includes('Yes. Saturday at 11 works.'))
     assert.ok(part.includes('12 Example St #3'))
-    assert.ok(part.includes('2 bed · $3,400/mo'))
+    assert.ok(part.includes('($3,400/mo)'))
     assert.ok(part.includes('View on Cuna'))
     assert.ok(part.includes('https://hellocuna.com/inbox/' + CONV))
-    assert.ok(part.includes('Reply to this email, or answer on Cuna.'))
+    assert.ok(part.includes('Reply to this email to answer Pat.'))
     assert.ok(part.includes(COMPANY_FOOTER))
     assert.ok(/[Uu]nsubscribe/.test(part))
   }
@@ -358,8 +405,66 @@ test('the message body is escaped in the HTML email', () => {
   const mail = renderMessageEmail({ to: 'poster', listing: { address: 'A <b>', bedrooms: 0 }, senderName: '<i>x</i>', messages: [{ body: '<script>1</script>', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'direct' })
   assert.ok(!mail.html.includes('<script>'))
   assert.ok(mail.html.includes('&lt;script&gt;'))
-  assert.equal(mail.subject, 'New lead from Cuna: Studio at A <b>')
+  assert.ok(!mail.html.includes('<i>') && !mail.html.includes('<b>'))
+  assert.ok(mail.html.includes('A &lt;b&gt;'))
+  // the name loses what could break a header; the address is escaped where it is HTML
+  assert.equal(mail.subject, 'Message about Studio at A <b> from i x /i')
+  assert.ok(typeof mail.text === 'string' && mail.text.includes('<script>1</script>'), 'the plain-text part is plain text')
   assert.equal(bedsLabel(null), 'Home')
+})
+
+test('the subject of a message email is worked out one way, so a conversation threads', () => {
+  const listing = { address: '123 Main St #4B', bedrooms: 2, price: 3200, listing_type: 'rental' }
+  assert.equal(messageSubject({ to: 'poster', listing, senderName: 'Jane Roe' }), 'Message about 2 bed at 123 Main St #4B from Jane Roe')
+  assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: 0 }, senderName: 'Jane Roe' }), 'Message about Studio at 123 Main St #4B from Jane Roe')
+  assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: null }, senderName: '' }), 'Message about 123 Main St #4B')
+  // the renter's side keeps the subject it always had: old conversations go on threading
+  assert.equal(messageSubject({ to: 'renter', listing, senderName: 'Pat Poster' }), 'Pat Poster replied about 2 bed at 123 Main St #4B')
+  assert.equal(messageSubject({ to: 'renter', listing: { ...listing, bedrooms: null }, senderName: '' }), 'The poster replied about Home at 123 Main St #4B')
+  // one line, whatever the row holds
+  const odd = messageSubject({ to: 'poster', listing: { address: '1 A St\r\nBcc: x@y.z', bedrooms: 1 }, senderName: 'J\nR' })
+  assert.ok(!/[\r\n]/.test(odd)); assert.ok(odd.length <= 200)
+  // the email renders the same subject, and it does not depend on the messages in it
+  const a = renderMessageEmail({ to: 'poster', listing, senderName: 'Jane Roe', messages: [{ body: 'one', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'thread' })
+  const b = renderMessageEmail({ to: 'poster', listing, senderName: 'Jane Roe', messages: [{ body: 'two', created_at: '2026-12-09T15:00:00Z' }, { body: 'three', created_at: '2026-12-09T15:01:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'thread' })
+  assert.equal(a.subject, b.subject)
+  assert.equal(a.subject, messageSubject({ to: 'poster', listing, senderName: 'Jane Roe' }))
+  // several messages in one email each carry their time (New York time)
+  assert.match(b.text, /10:00 AM\ntwo\n\n10:01 AM\nthree\n/)
+  assert.doesNotMatch(a.text, /10:00 AM/)
+})
+
+test('a message about a home for sale: a buyer, and a price with no /mo', () => {
+  const listing = { address: '9 Oak Ave #2', bedrooms: 3, price: 1250000, listing_type: 'sale' }
+  const base = { listing, messages: [{ body: 'Any assessments?', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u' }
+  const named = renderMessageEmail({ ...base, to: 'poster', senderName: 'Jane Roe', replyMode: 'thread' })
+  const anon = renderMessageEmail({ ...base, to: 'poster', senderName: '', replyMode: 'direct' })
+  const back = renderMessageEmail({ ...base, to: 'renter', senderName: 'Pat Poster', replyMode: 'thread' })
+  for (const m of [named, anon, back]) {
+    for (const part of [m.subject, m.html, m.text]) assert.doesNotMatch(part, /renter|\/mo/i)
+    assert.ok(m.text.includes('($1,250,000)') && m.html.includes('($1,250,000)'))
+  }
+  assert.match(named.text, /^Jane Roe wrote about the 3 bed at 9 Oak Ave #2 \(\$1,250,000\):/)
+  assert.match(anon.text, /^A buyer wrote about the 3 bed at 9 Oak Ave #2/)
+  assert.match(anon.text, /Reply to this email to answer the buyer\. Your reply goes straight to the buyer's own email address/)
+  // a rental with no name on the profile says "renter"
+  const rent = renderMessageEmail({ ...base, listing: { ...listing, listing_type: 'rental', price: 3200 }, to: 'poster', senderName: '', replyMode: 'direct' })
+  assert.match(rent.text, /^A renter wrote about the 3 bed at 9 Oak Ave #2 \(\$3,200\/mo\):/)
+})
+
+test('an email never says "Reply to this email" when a reply would reach nobody', async () => {
+  const mail = renderMessageEmail({ to: 'poster', listing: { address: 'A', bedrooms: 1 }, senderName: 'Jane Roe', messages: [{ body: 'Hi', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'app' })
+  assert.doesNotMatch(mail.html + mail.text, /Reply to this email/)
+  assert.ok(mail.text.includes('Answer on Cuna: https://x/inbox/1'))
+  // replies by email off and the sender has no address on file: no Reply-To is set, so no promise is made
+  const w = world({ env: DIRECT })
+  const profile = w.store.profile
+  w.store.profile = async (id) => (id === RENTER ? { id, name: 'Rae Renter', email: null } : profile(id))
+  await w.say(RENTER, 'Is it still available?')
+  w.wait(3 * MIN)
+  const sent = w.inbox()[0]
+  assert.equal(sent.reply_to, undefined)
+  assert.doesNotMatch(sent.html + sent.text, /Reply to this email/)
 })
 
 test('reply addresses: signed, tied to one side, and not forgeable', () => {
