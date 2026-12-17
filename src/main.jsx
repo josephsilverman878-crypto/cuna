@@ -51,6 +51,8 @@ import OnboardingHost from './components/onboarding/OnboardingHost'
 import WhatCunaDoes from './pages/WhatCunaDoes'
 import { needsCompleteProfile } from './lib/nav'
 import InstallPrompt from './components/InstallPrompt'
+import GetVerified from './pages/GetVerified'
+import { VERIFY_ON } from './lib/verify'
 
 // True when this browser holds a Supabase sign-in (the auth token key).
 function hasStoredSession() {
@@ -170,6 +172,9 @@ function AppRoutes() {
       <Route path="/bulk" element={
         <ProtectedRoute role="poster"><BulkUpload /></ProtectedRoute>
       } />
+
+      {/* Agent verification: with the flag off this path does not exist. */}
+      {VERIFY_ON && <Route path="/get-verified" element={<ProtectedRoute role="poster"><GetVerified /></ProtectedRoute>} />}
 
       {MESSAGING_ON && <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />}
       {MESSAGING_ON && <Route path="/inbox/:id" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />}

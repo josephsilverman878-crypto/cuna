@@ -53,7 +53,8 @@ export function ConfirmFrame({ icon, tone, title, children }) {
 // exists but there is no session until the person presses "Confirm email"
 // on /auth/confirm, which the email's button opens. With "Confirm email"
 // off, signUp returns a session and this never renders.
-export default function CheckEmail({ email, onWrongAddress }) {
+// `note` is one optional extra line (agent sign-up says what comes next).
+export default function CheckEmail({ email, onWrongAddress, note }) {
   const { busy, wait, notice, resend } = useResend(email)
 
   return (
@@ -61,6 +62,7 @@ export default function CheckEmail({ email, onWrongAddress }) {
       <p className="au-text">We sent a confirmation email to</p>
       <p className="au-email">{email}</p>
       <p className="au-text">Open it and tap <strong>Confirm my email</strong> to finish creating your account. It works on any device.</p>
+      {note && <p className="au-text">{note}</p>}
       <p className="au-small">It can take a minute to arrive. Look in spam or promotions if you do not see it.</p>
 
       <div className="au-actions">

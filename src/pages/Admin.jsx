@@ -13,6 +13,9 @@ import AdminOutside, { OutsidePausedNotice } from '../components/AdminOutside'
 import { OUTSIDE_ON } from '../lib/outside'
 import { aiFeature } from '../lib/ai'
 import VerificationChecks from '../components/VerificationChecks'
+import AdminVerify, { RefuseDialog } from '../components/AdminVerify'
+import { VERIFY_ON, adminDecide } from '../lib/verify'
+import { ADMIN_DECIDE_ERRORS } from '../lib/verifyCopy'
 import toast from 'react-hot-toast'
 import { Check, ExternalLink, CheckCircle2, ClipboardList, Lock } from 'lucide-react'
 import { Button, Card, Badge, ConfirmDialog, EmptyState } from '../components/ui'
@@ -67,7 +70,9 @@ export default function Admin() {
 
   // The two poster lists are the only tabs this page loads itself; every
   // other tab is a panel that loads its own numbers.
-  const posterTab = tab === 'pending' || tab === 'verified'
+  // With agent verification on (VERIFY_ON) the Pending tab is the Review
+  // queue (AdminVerify), which loads itself.
+  const posterTab = (tab === 'pending' && !VERIFY_ON) || tab === 'verified'
   useEffect(() => { if (profile?.is_admin && posterTab) fetchPosters() }, [profile, tab])
 
   async function fetchPosters() {
@@ -93,6 +98,9 @@ export default function Admin() {
   }
 
   async function approve(poster) {
+    // Never reached with agent verification on: approval goes through the
+    // Review queue, where the database records who decided.
+    if (VERIFY_ON) return
     setApproving(poster.id)
     const { error } = await supabase
       .from('profiles')
@@ -108,8 +116,24 @@ export default function Admin() {
     setApproving(null)
   }
 
+  // With agent verification on, Revoke is a refusal with a reason: recorded
+  // by the database, and the person is emailed.
+  async function refuse(poster, reason) {
+    setApproving(poster.id)
+    const out = await adminDecide(poster.id, 'refuse', reason)
+    if (!out.ok) {
+      toast.error(ADMIN_DECIDE_ERRORS[out.code] || out.message)
+    } else {
+      toast.success('Verification removed' + (out.emailed ? '. They have been emailed.' : '. No email went out.'))
+      setPosters(prev => prev.filter(p => p.id !== poster.id))
+    }
+    setApproving(null)
+    setRevoking(null)
+  }
+
   // Runs only after the admin confirms in the dialog.
   async function revoke(poster) {
+    if (VERIFY_ON) return
     setApproving(poster.id)
     const { error } = await supabase
       .from('profiles')
@@ -140,7 +164,7 @@ export default function Admin() {
   }
 
   const tabs = [
-    { id: 'pending', label: 'Pending' },
+    { id: 'pending', label: VERIFY_ON ? 'Review' : 'Pending' },
     { id: 'verified', label: 'Verified' },
     { id: 'reports', label: 'Reports' },
     { id: 'flags', label: 'Flags' },
@@ -170,6 +194,7 @@ export default function Admin() {
             : tab === 'ai' ? <AdminAi />
             : tab === 'phone' ? <AdminPhone />
             : tab === 'outside' ? <AdminOutside />
+            : VERIFY_ON && tab === 'pending' ? <AdminVerify />
             : (
               <div className="ad-panel">
                 <div className="ad-toolbar">
@@ -241,8 +266,15 @@ export default function Admin() {
         </div>
       </div>
 
+      {VERIFY_ON && (
+        <RefuseDialog
+          person={revoking ? { profile_id: revoking.id, name: revoking.name, track: revoking.license_type === 'owner' ? 'owner' : 'agent' } : null}
+          loading={!!revoking && approving === revoking.id}
+          onConfirm={reason => refuse(revoking, reason)} onCancel={() => setRevoking(null)}
+        />
+      )}
       <ConfirmDialog
-        open={!!revoking}
+        open={!!revoking && !VERIFY_ON}
         title={`Revoke verification for ${revoking?.name || 'this poster'}?`}
         message="They will not be able to publish listings until you approve them again. You can approve them again from the Pending tab."
         confirmLabel="Revoke verification"

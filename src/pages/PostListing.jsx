@@ -27,6 +27,8 @@ import {
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
 } from '../components/post/ListingSections'
 import { amenityNames, fieldErrors, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { VERIFY_ON } from '../lib/verify'
+import { COPY as VERIFY_COPY } from '../lib/verifyCopy'
 import '../styles/pages/post.css'
 
 const EMPTY_FORM = {
@@ -365,6 +367,20 @@ export default function PostListing() {
   // Publishing is blocked by the database until the poster is verified, so
   // say so before they fill anything in. There are no drafts to save.
   if (profile && !profile.verified) {
+    // With agent verification on, the way forward is one screen away.
+    if (VERIFY_ON) {
+      return (
+        <div className="pl-page">
+          <PageHeader title="Post a listing" fallback="/dashboard" />
+          <div className="pl-center">
+            <EmptyState icon={Clock} tone="warm" title={VERIFY_COPY.post.title} text={VERIFY_COPY.post.text}>
+              <Button onClick={() => navigate('/get-verified')}>{VERIFY_COPY.post.button}</Button>
+              <Button variant="secondary" onClick={() => navigate('/dashboard')}>Back to the dashboard</Button>
+            </EmptyState>
+          </div>
+        </div>
+      )
+    }
     return (
       <div className="pl-page">
         <PageHeader title="Post a listing" fallback="/dashboard" />

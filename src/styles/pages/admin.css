@@ -90,3 +90,14 @@
 .ad-wu-preview { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 .ad-wu-preview p { margin: var(--space-1) 0 0; font-size: var(--text-sm); line-height: 1.6; white-space: pre-wrap; color: var(--color-text); }
 .ad-bones { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-2) 0; }
+
+/* The Review queue and the brokerage email domains (AdminVerify.jsx,
+   behind the VERIFY_ON flag). */
+.ad-decide { display: flex; flex-direction: column; gap: var(--space-2); }
+.ad-firms { max-width: 640px; }
+.ad-firm-list { list-style: none; margin: 0; padding: 0; }
+.ad-firm-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
+.ad-firm-text { display: flex; flex-direction: column; min-width: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); overflow-wrap: anywhere; }
+.ad-firm-text strong { font-size: var(--text-sm-plus); font-weight: 600; color: var(--color-text); }
+.ad-firm-form { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.ad-firm-form .field { width: 100%; }

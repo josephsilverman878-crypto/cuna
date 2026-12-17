@@ -9,6 +9,9 @@ import { Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
 import PublicPage, { PageError, useNextStep } from '../components/public/PublicPage'
 import HomesGrid from '../components/public/HomesGrid'
 import { useSaves } from '../components/public/useSaves'
+import LicensedAgentPill from '../components/verify/LicensedAgentPill'
+import { VERIFY_ON, usePosterBadge } from '../lib/verify'
+import { badgeLicenseLine } from '../lib/verifyCopy'
 
 // /agent/:id: a verified poster's public page: photo, bio, brokerage,
 // license, and their active and past Cuna listings. Works signed out.
@@ -47,6 +50,9 @@ export default function AgentPage() {
   const active = found?.active_listings || NONE
   const past = found?.past_listings || NONE
   const extras = useListingExtras(active, EXTRAS)
+  // With agent verification on, the pill and the brokerage and license lines
+  // come from the badge row (State data), when there is one. Off: null.
+  const badge = usePosterBadge(VERIFY_ON && found ? id : null)
 
   if (agent === undefined) {
     return (
@@ -90,16 +96,20 @@ export default function AgentPage() {
         </div>
         <div className="pp-hero-body">
           <Name className="pp-hero-name">{agent.name}</Name>
-          <div><VerifiedPill kind="agent" label="Verified by Cuna" /></div>
-          {agent.brokerage_name && (
-            <div className="pp-hero-line"><Building2 size={15} aria-hidden="true" /><span>{agent.brokerage_name}</span></div>
+          {VERIFY_ON
+            ? (badge ? <div><LicensedAgentPill posterId={id} /></div> : null)
+            : <div><VerifiedPill kind="agent" label="Verified by Cuna" /></div>}
+          {(badge?.brokerage_name || agent.brokerage_name) && (
+            <div className="pp-hero-line"><Building2 size={15} aria-hidden="true" /><span>{badge?.brokerage_name || agent.brokerage_name}</span></div>
           )}
           <div className="pp-hero-line">
             <ShieldCheck size={15} aria-hidden="true" />
+            {badge ? <span>{badgeLicenseLine(badge)}</span> : (
             <span>
               {LICENSE_TYPE_LABELS[agent.license_type] || 'Licensed'}
               {agent.license_type !== 'owner' && agent.license_number ? ` · NY DOS #${agent.license_number}` : ''}
             </span>
+            )}
           </div>
           {since && <div className="pp-hero-line"><CalendarDays size={15} aria-hidden="true" /><span>On Cuna since {since}</span></div>}
         </div>

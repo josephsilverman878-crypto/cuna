@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { Building2, ChevronRight, ShieldCheck } from 'lucide-react'
 import { VerifiedPill } from '../../VerifiedBadge'
 import { getAgentPublic, LICENSE_TYPE_LABELS } from '../../../lib/agents'
+import LicensedAgentPill from '../../verify/LicensedAgentPill'
+import { VERIFY_ON, usePosterBadge } from '../../../lib/verify'
+import { badgeLicenseLine } from '../../../lib/verifyCopy'
 import '../../../styles/pages/listing.css'
 
 // "Listed by" on the listing page.
@@ -29,6 +32,11 @@ export default function AgentCard({ posterId, name }) {
     return () => { cancelled = true }
   }, [posterId])
 
+  // With agent verification on, the pill and the two lines under the name
+  // come from the badge row (State data), when there is one. With it off
+  // nothing is asked for and `badge` stays null.
+  const badge = usePosterBadge(VERIFY_ON && agent ? posterId : null)
+
   const shown = agent?.name || name
   if (!shown) return null
   const initials = shown.split(' ').map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
@@ -46,11 +54,13 @@ export default function AgentCard({ posterId, name }) {
         <div className="ld-agent-text">
           <div className="ld-agent-name">
             <span>{shown}</span>
-            {agent && <VerifiedPill kind="agent" label="Verified by Cuna" size="sm" />}
+            {agent && (VERIFY_ON
+              ? <LicensedAgentPill posterId={posterId} size="sm" />
+              : <VerifiedPill kind="agent" label="Verified by Cuna" size="sm" />)}
           </div>
           {agent === undefined && <div className="skeleton ld-line-sk ld-agent-sk" role="status" aria-label="Loading" />}
-          {agent?.brokerage_name && <div className="ld-agent-line"><Building2 size={14} aria-hidden="true" />{agent.brokerage_name}</div>}
-          {agent && <div className="ld-agent-line"><ShieldCheck size={14} aria-hidden="true" />{license}</div>}
+          {(badge?.brokerage_name || agent?.brokerage_name) && <div className="ld-agent-line"><Building2 size={14} aria-hidden="true" />{badge?.brokerage_name || agent.brokerage_name}</div>}
+          {agent && <div className="ld-agent-line"><ShieldCheck size={14} aria-hidden="true" />{badge ? badgeLicenseLine(badge) : license}</div>}
           {agent && (
             <Link className="ld-link ld-agent-link" to={'/agent/' + posterId}>
               See their page and listings <ChevronRight size={15} aria-hidden="true" />
