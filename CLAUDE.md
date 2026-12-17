@@ -439,8 +439,9 @@ One conversation per renter per listing; only a renter can start one.
   about which home, then the message, then "Reply to this email to answer
   [first name]." and one sentence saying where that reply goes (the Cuna
   conversation, or the other person's own address). With no address a reply
-  could go to (replyMode 'app') the email does not offer one. One switch for both roles: Profile →
-  "Email me new messages" (email_opt_outs, kind 'messages').
+  could go to (replyMode 'app') the email does not offer one. One switch
+  for both roles: Profile → "Email me new messages" (email_opt_outs, kind
+  'messages').
 - One email per burst (54-message-batches.sql, conversation_email_batches):
   queueNotification() hands the email to Resend as a SCHEDULED send (two quiet
   minutes after the sender's last message, five minutes at most after the
@@ -459,7 +460,12 @@ One conversation per renter per listing; only a renter can start one.
   References headers (threadHeaders()), so they thread. The subject is
   worked out from the listing and the sender's name only, never from the
   messages, so it is the same for every email in a conversation. Keep it
-  that way: Gmail threads on the subject as well as the headers.
+  that way: Gmail threads on the subject as well as the headers. The
+  poster's subject was "New lead from Cuna: ..." until 2026-12-17: a
+  conversation started before then gets one new thread in Gmail on the
+  poster's side (other mail apps follow the headers and keep one thread);
+  nothing is lost. The same one-time split happens when a sender changes
+  their profile name, because the name is in the subject.
 - Replies by email are behind a second flag, MESSAGING_REPLY_BY_EMAIL (and
   VITE_MESSAGING_REPLY_BY_EMAIL), plus MESSAGING_INBOUND_DOMAIN and
   RESEND_WEBHOOK_SECRET. On: From is "[Name] via Cuna" at

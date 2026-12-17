@@ -37,7 +37,7 @@
 // the server only passes the numbers in.
 
 import { COMPANY_FOOTER, baseUrl, esc, isUuid, safeEqual, sign } from './_links.js'
-import { inboundDomain, mailFrame, mailLink, mailP, mailQuote, mailText, messageTime, replyByEmailOn } from './_messaging.js'
+import { firstNameOf, inboundDomain, mailFrame, mailLink, mailP, mailQuote, mailText, messageTime, replyByEmailOn } from './_messaging.js'
 import { chatEnabled, webSearchEnabled } from './_ai-config.js'
 import { siteName, urlKey, addressStands } from './_chat-check.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
@@ -503,16 +503,31 @@ export const OUTSIDE_POSTAL_ADDRESS = COMPANY_FOOTER
 
 const headerText = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 const plainName = (v) => String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029"<>@,;:\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
-const firstName = (v) => plainName(v).split(' ')[0] || ''
+const firstName = (v) => firstNameOf(plainName(v))
 const httpUrl = (v) => (hostOf(v) ? String(v).trim().slice(0, 600) : '')
+// The listing's link as the agent sees it: the saved link without the
+// tracking tags a search result can carry. Only what is printed changes;
+// the saved link and the card's signature are untouched.
+const TRACKING = /^(utm_[a-z0-9_]*|gclid|fbclid|msclkid|mc_cid|mc_eid)$/i
+export function listingLink(v) {
+  if (!hostOf(v)) return ''
+  try {
+    const u = new URL(String(v).trim())
+    for (const k of [...u.searchParams.keys()]) if (TRACKING.test(k)) u.searchParams.delete(k)
+    return u.toString().slice(0, 600)
+  } catch { return '' }
+}
+// A street address starts with a house number ("350 W 42nd St", "21-45 31st
+// St", "12B Main St"). "East 70s" or a zip code is an area.
+const startsWithHouseNumber = (label) => /^\d+[A-Za-z]?(-\d+)?\s+\S/.test(label)
 
 // Which home, in a few words, from the conversation's saved labels only:
 // the link, the site's name (always worked out from the link on the server),
 // the bedrooms and one short label. For a card from a web search that label
 // is the area ("Astoria"): the street address on another site's page is not
 // kept. For a home the person typed in, it is the address they typed. A
-// label with a number in it is read as a street address ("350 W 42nd St Apt
-// 12B"), one without as an area.
+// label that starts with a house number is read as a street address ("350 W
+// 42nd St Apt 12B"); anything else ("Astoria", "East 70s") as an area.
 //   -> { what, site }
 //   what   "123 Main St #4B" | "your 2 bed listing in Astoria" |
 //          "a home at 350 W 42nd St Apt 12B" | "one of your listings"
@@ -524,9 +539,10 @@ export function outsideHome(listing) {
   const site = typed ? '' : headerText(listing?.site, 60)
   let what
   if (typed) what = label ? `a home at ${label}` : 'one of your listings'
-  else if (label && /\d/.test(label)) what = label
-  else what = `your ${beds ? beds + ' ' : ''}listing${label ? ' in ' + label : ''}`
-  return { what, site, beds, isAddress: !!label && (typed || /\d/.test(label)) }
+  else if (label && startsWithHouseNumber(label)) what = label
+  // "your studio listing": Studio loses its capital inside the sentence.
+  else what = `your ${beds ? beds.replace(/^Studio$/i, 'studio') + ' ' : ''}listing${label ? ' in ' + label : ''}`
+  return { what, site, beds, isAddress: !!label && (typed || startsWithHouseNumber(label)) }
 }
 
 // "Question about 123 Main St #4B (seen on StreetEasy)"
@@ -556,7 +572,7 @@ export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl 
   const subject = outsideSubject(listing)
   const { what, site, beds, isAddress } = outsideHome(listing)
   // A home the person told Cuna about has no page to link to.
-  const url = isTypedUrl(listing?.url) ? '' : httpUrl(listing?.url)
+  const url = isTypedUrl(listing?.url) ? '' : listingLink(listing?.url)
   // "123 Main St #4B (2 bed)": the bedrooms follow an address; an area
   // label already carries them ("your 2 bed listing in Astoria").
   const home = what + (isAddress && beds ? ` (${beds})` : '')

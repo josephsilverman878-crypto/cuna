@@ -32,12 +32,13 @@ export function timesOf(preferredTimes) {
 }
 
 // The parts are capped one by one, so a very long name can never push the
-// address or the time out of the subject.
+// address or the time out of the subject. The caps add up to SUBJECT_MAX
+// exactly (14 + 80 + 3 + 50 + 3 + 40 + 10), so the last slice never cuts.
 export function tourSubject({ address, name, times }) {
   const list = timesOf(times)
-  const when = list.length ? list[0] + (list.length > 1 ? ` (+${list.length - 1} more)` : '') : ''
-  const home = oneLine(address, 90) || 'your listing'
-  return oneLine(['Tour request: ' + home, oneLine(name, 60), when].filter(Boolean).join(' · '))
+  const when = list.length ? oneLine(list[0], 40) + (list.length > 1 ? ` (+${list.length - 1} more)` : '') : ''
+  const home = oneLine(address, 80) || 'your listing'
+  return oneLine(['Tour request: ' + home, oneLine(name, 50), when].filter(Boolean).join(' · '))
 }
 
 export function questionSubject({ address, name }) {

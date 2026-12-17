@@ -73,6 +73,14 @@ export function readableCredit(v) {
   return s
 }
 
+// "+12125550142" reads "(212) 555-0142": a US number in the one shape a
+// verified number is saved in. Anything else is printed as saved.
+export function readablePhone(v) {
+  const s = String(v ?? '').trim()
+  const m = /^\+1([2-9]\d{2})(\d{3})(\d{4})$/.exec(s)
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : s
+}
+
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const STAY_ALERT = 'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.'
 
@@ -92,20 +100,23 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   const isQuestion = inquiry.kind === 'question'
   const sale = listing.listing_type === 'sale'
   const role = sale ? 'buyer' : 'renter'
-  const address = String(listing.address ?? '').trim()
+  // One line each: a line break saved in an address or a name must not
+  // become a line of its own in the text part.
+  const address = oneLine(listing.address, 120)
   const facts = homeFacts(listing)
   const factsPart = facts ? ` (${facts})` : ''
-  const name = String(renter.name ?? '').replace(/\s+/g, ' ').trim()
+  const name = oneLine(renter.name, 80)
   const who = name || `A ${role} on Cuna`
   const first = firstNameOf(name)
   const them = first || `the ${role}`
   const theirs = them + "'s"
-  const posterName = String(poster.name ?? '').replace(/\s+/g, ' ').trim() || 'the listing agent'
+  const posterName = oneLine(poster.name, 80) || 'the listing agent'
   const message = String(inquiry.message ?? '').trim()
   const listingUrl = siteUrl + '/listing/' + listing.id
   const leadsUrl = siteUrl + '/leads'
   const homeHtml = `<a href="${esc(listingUrl)}" style="color:#2C2420"><strong>${esc(address)}</strong></a>${esc(factsPart)}`
-  const sentBy = `Sent by Cuna for ${who}.`
+  // With no name on the profile: "Sent by Cuna for a renter." (or "a buyer").
+  const sentBy = name ? `Sent by Cuna for ${name}.` : `Sent by Cuna for a ${role}.`
   const brokerFoot = [esc(sentBy), esc(COMPANY_FOOTER)]
   const replyDirect = `or write to ${renter.email}.`
 
@@ -172,7 +183,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   if (inquiry.shared_has_pets === false) details.push(['Pets', 'none'])
   if (inquiry.shared_credit_score_range) details.push(['Credit score', readableCredit(inquiry.shared_credit_score_range)])
   const phone = inquiry.shared_phone ? String(inquiry.shared_phone).trim() : ''
-  if (phone) details.push(['Phone', phone])
+  if (phone) details.push(['Phone', readablePhone(phone)])
   const detailsHead = `What ${them} chose to share:`
   // A yes/no only: the application itself never goes by email.
   const applicationShared = inquiry.shared_application != null && typeof inquiry.shared_application === 'object'

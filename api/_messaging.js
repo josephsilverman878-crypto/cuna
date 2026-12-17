@@ -196,7 +196,12 @@ export function mailFrame(bodyHtml, footLines) {
 // that is null or false is left out.
 export const mailText = (lines) => lines.filter(l => l !== null && l !== undefined && l !== false)
   .join('\n').replace(/\n{3,}/g, '\n\n').trim()
-export const firstNameOf = (v) => plainName(v).split(' ')[0] || ''
+// "Dr. Jane Roe" is answered as Jane, not as "Dr.".
+const TITLE = /^(dr|mr|mrs|ms|mx|miss|prof)\.?$/i
+export const firstNameOf = (v) => {
+  const parts = plainName(v).split(' ').filter(Boolean)
+  return (parts.length > 1 && TITLE.test(parts[0]) ? parts[1] : parts[0]) || ''
+}
 // "$3,200/mo", or "$850,000" for a sale: a sale never says /mo.
 export function priceLabel(listing) {
   const n = Number(listing?.price)
@@ -213,14 +218,16 @@ export function homeFacts(listing) {
 // email in one conversation to one person, so the emails thread:
 //   to the poster   Message about 2 bed at 123 Main St #4B from Jane Roe
 //   to the renter   Pat Poster replied about 2 bed at 123 Main St #4B
+// A listing with no bedrooms saved is named by its address alone, and a
+// sender with no name is "The agent" (the word the body uses too).
 export function messageSubject({ to, listing, senderName }) {
   const address = listing?.address || 'your listing'
   const beds = bedsLabel(listing?.bedrooms)
   const name = plainName(senderName)
   if (to === 'poster') {
-    return oneLine(`Message about ${beds === 'Home' ? '' : beds + ' at '}${oneLine(address, 90)}${name ? ' from ' + name : ''}`)
+    return oneLine(`Message about ${beds === 'Home' ? '' : beds.toLowerCase() + ' at '}${oneLine(address, 90)}${name ? ' from ' + name : ''}`)
   }
-  return oneLine(`${name || 'The poster'} replied about ${beds} at ${oneLine(address, 90)}`)
+  return oneLine(`${name || 'The agent'} replied about ${beds === 'Home' ? '' : beds + ' at '}${oneLine(address, 90)}`)
 }
 
 // to:   'poster' (a lead) or 'renter' (the poster answered)
@@ -230,13 +237,13 @@ export function messageSubject({ to, listing, senderName }) {
 //            (there is no address a reply could go to, so the email does not
 //            offer one)
 export function renderMessageEmail({ to, listing, senderName, messages, threadUrl, unsubscribe, replyMode }) {
-  const address = listing?.address || 'your listing'
+  const address = oneLine(listing?.address, 120) || 'your listing'
   const beds = bedsLabel(listing?.bedrooms)
   const sale = listing?.listing_type === 'sale'
   // The other person, as a word: a sale has a buyer, never a renter.
   const role = to === 'poster' ? (sale ? 'buyer' : 'renter') : 'agent'
   const name = plainName(senderName)
-  const who = name || (to === 'poster' ? `A ${role}` : 'The poster')
+  const who = name || (to === 'poster' ? `A ${role}` : 'The agent')
   const first = firstNameOf(senderName)
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
   const subject = messageSubject({ to, listing, senderName })

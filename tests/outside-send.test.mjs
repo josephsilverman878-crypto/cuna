@@ -330,8 +330,20 @@ test('the subject says which listing and where it was seen: a StreetEasy card, a
   // A brokerage's own site, with fewer labels.
   const brokerage = 'https://www.corcoran.com/listing/for-rent/88-greenwich-street-1201/22891234'
   const co = mail({ url: brokerage, site: 'Corcoran', beds: 'Studio', area: '' })
-  assert.equal(co.subject, 'Question about your Studio listing (seen on Corcoran)')
-  assert.match(co.text, /^Sam Renter wrote about your Studio listing, seen on Corcoran:/)
+  assert.equal(co.subject, 'Question about your studio listing (seen on Corcoran)')
+  assert.match(co.text, /^Sam Renter wrote about your studio listing, seen on Corcoran:/)
+  // An area with a number in it ("East 70s", a zip code) is still an area:
+  // only a label that starts with a house number is read as a street address.
+  const e70 = mail({ url: listingUrl(1), site: 'StreetEasy', beds: '2 bed', area: 'East 70s' })
+  assert.equal(e70.subject, 'Question about your 2 bed listing in East 70s (seen on StreetEasy)')
+  assert.match(e70.text, /^Sam Renter wrote about your 2 bed listing in East 70s, seen on StreetEasy:/)
+  assert.equal(outsideSubject({ url: listingUrl(1), site: 'StreetEasy', beds: '', area: '10013' }), 'Question about your listing in 10013 (seen on StreetEasy)')
+  assert.equal(outsideSubject({ url: listingUrl(1), site: 'StreetEasy', beds: '1 bed', area: '21-45 31st St' }), 'Question about 21-45 31st St (seen on StreetEasy)')
+  // The link is printed without a search result's tracking tags; what the page needs stays.
+  const tagged = mail({ url: 'https://streeteasy.com/rental/1?utm_source=x&unit=3a&gclid=abc&utm_campaign=y', site: 'StreetEasy', beds: '', area: '' })
+  assert.ok(tagged.text.includes('The listing on StreetEasy: https://streeteasy.com/rental/1?unit=3a\n'))
+  assert.ok(tagged.html.includes('<a href="https://streeteasy.com/rental/1?unit=3a"'))
+  assert.ok(!/utm_|gclid/.test(tagged.text + tagged.html))
   assert.ok(co.text.includes('The listing on Corcoran: ' + brokerage))
   assert.ok(co.html.includes(`<a href="${brokerage}" style="color:#B0603A">The listing on Corcoran</a>`))
   const bare = mail({ url: brokerage, site: 'Corcoran', beds: '', area: '' })

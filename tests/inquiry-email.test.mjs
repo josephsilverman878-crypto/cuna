@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import handler, { makeMailer } from '../api/send-inquiry.js'
-import { INQUIRY_EMAIL_WINDOW_MS, readableCredit, readableDate, renderInquiryEmails } from '../api/_inquiry.js'
+import { INQUIRY_EMAIL_WINDOW_MS, readableCredit, readableDate, readablePhone, renderInquiryEmails } from '../api/_inquiry.js'
 import { questionSubject, tourSubject } from '../src/lib/leadSubjects.js'
 import { inquiryEmailRequest, newInquiryId } from '../src/lib/inquiryEmail.js'
 
@@ -362,7 +362,7 @@ test('a row with no shared_* value puts none of them in the email', async () => 
 test('each shared_* field appears only when the row has it', async () => {
   const cases = [
     // [the row, what the agent sees, what must stay out, what the renter's own copy names]
-    [{ shared_phone: '+12125550101' }, ['Phone: +12125550101'], ['Move-in', 'Pets', 'Credit score', 'application'], 'phone number'],
+    [{ shared_phone: '+12125550101' }, ['Phone: (212) 555-0101'], ['Move-in', 'Pets', 'Credit score', 'application'], 'phone number'],
     [{ shared_move_in_date: '2027-02-01' }, ['Move-in: Feb 1, 2027'], ['Phone', 'Pets', 'Credit score', '2027-02-01'], 'move-in date'],
     [{ shared_has_pets: false }, ['Pets: none'], ['Move-in', 'Credit score', 'Pets: yes'], 'pets'],
     [{ shared_has_pets: true, shared_pet_details: 'One calm cat' }, ['Pets: One calm cat'], ['Move-in', 'Credit score', 'Pets: none'], 'pets'],
@@ -507,7 +507,7 @@ test('a question: its own wording, the message, and none of the tour details', a
   assert.match(renter.html, /Is heat included\?/)
   for (const m of r.mail.sent) {
     for (const part of [m.html, m.text]) {
-      for (const absent of ['+12125550101', '2027', 'Feb 1', 'cat', '700', 'would like to see', 'chose to share', 'Pets', 'Phone']) {
+      for (const absent of ['+12125550101', '555-0101', '2027', 'Feb 1', 'cat', '700', 'would like to see', 'chose to share', 'Pets', 'Phone']) {
         assert.ok(!part.includes(absent), absent + ' must not be in a question email')
       }
     }
@@ -562,7 +562,7 @@ test('a tour request with times: the whole email, word for word', async () => {
     'Move-in: Feb 1, 2027',
     'Pets: One cat',
     'Credit score: 700 to 749',
-    'Phone: +19175550100',
+    'Phone: (917) 555-0100',
     '',
     'Reply to this email to reach Jane directly, or write to rita@example.com. If this home is no longer available, a one-line reply saves you both time.',
     '',
@@ -603,7 +603,7 @@ test('a tour request with times: the whole email, word for word', async () => {
     'Cuna LLC, 433 Broadway, New York, NY 10013',
   ].join('\n'))
   // Their own copy names what was shared; the values are not repeated in it.
-  for (const value of ['+19175550100', 'Feb 1', 'One cat', '700']) assert.ok(!(renter.html + renter.text).includes(value))
+  for (const value of ['+19175550100', '555-0100', 'Feb 1', 'One cat', '700']) assert.ok(!(renter.html + renter.text).includes(value))
 })
 
 test('a tour request without times asks the agent to offer some', async () => {
@@ -788,6 +788,40 @@ test('no file in src/ hands the server an address or text for these emails', () 
       assert.ok(!code.includes(old), f + ' still mentions ' + old)
     }
   }
+})
+
+test('with no name on the profile the foot line reads as a sentence', () => {
+  const base = { poster: { name: 'Paula Poster', email: 'p@example.com' }, renter: { name: '', email: 'r@example.com' }, siteUrl: 'https://hellocuna.com' }
+  const row = { kind: 'tour', tour_type: 'in_person', preferred_times: [], message: 'Hi' }
+  const rent = renderInquiryEmails({ ...base, inquiry: row, listing: { id: LISTING, address: '12 Elm St #3', bedrooms: 2, price: 3200, listing_type: 'rental' } })
+  const sale = renderInquiryEmails({ ...base, inquiry: { ...row, kind: 'question' }, listing: { id: LISTING, address: '9 Oak Ave #2', bedrooms: 3, price: 1250000, listing_type: 'sale' } })
+  for (const part of [rent.broker.text, rent.broker.html]) {
+    assert.ok(part.includes('Sent by Cuna for a renter.')); assert.ok(!part.includes('for A renter'))
+  }
+  for (const part of [sale.broker.text, sale.broker.html]) {
+    assert.ok(part.includes('Sent by Cuna for a buyer.')); assert.ok(!/for A buyer|renter/.test(part))
+  }
+})
+
+test('an address or a name with a line break in it stays one line in the body', () => {
+  const e = renderInquiryEmails({
+    inquiry: { kind: 'tour', tour_type: 'video', preferred_times: [], message: '' },
+    listing: { id: LISTING, address: '88 Franklin\r\nBcc: z@z.z', bedrooms: 1, price: 3000, listing_type: 'rental' },
+    poster: { name: 'Paula\nPoster', email: 'p@example.com' }, renter: { name: 'Jane\u2028Roe', email: 'r@example.com' }, siteUrl: 'https://hellocuna.com',
+  })
+  assert.equal(e.broker.text.split('\n')[0], 'Jane Roe would like to see 88 Franklin Bcc: z@z.z (1 bed, $3,000/mo) by video chat.')
+  assert.equal(e.renter.text.split('\n')[0], 'Your tour request for 88 Franklin Bcc: z@z.z (1 bed, $3,000/mo) is with Paula Poster.')
+})
+
+test('a phone number reads like one only when it is a US number in the saved shape', () => {
+  assert.equal(readablePhone('+12125550142'), '(212) 555-0142')
+  for (const asSaved of ['+442071234567', '212-555-0142', '+1212555014', '+10125550142', 'call me']) assert.equal(readablePhone(asSaved), asSaved)
+})
+
+test('the longest tour subject keeps its time whole', () => {
+  const s = tourSubject({ address: 'a'.repeat(300), name: 'n'.repeat(300), times: ['Tue, Dec 22, 6:00 PM', 'x', 'y'] })
+  assert.ok(s.length <= 200)
+  assert.ok(s.endsWith(' · Tue, Dec 22, 6:00 PM (+2 more)'), s)
 })
 
 test('api/ still has exactly 12 routes', () => {

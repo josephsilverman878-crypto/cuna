@@ -408,7 +408,7 @@ test('the message body is escaped in the HTML email', () => {
   assert.ok(!mail.html.includes('<i>') && !mail.html.includes('<b>'))
   assert.ok(mail.html.includes('A &lt;b&gt;'))
   // the name loses what could break a header; the address is escaped where it is HTML
-  assert.equal(mail.subject, 'Message about Studio at A <b> from i x /i')
+  assert.equal(mail.subject, 'Message about studio at A <b> from i x /i')
   assert.ok(typeof mail.text === 'string' && mail.text.includes('<script>1</script>'), 'the plain-text part is plain text')
   assert.equal(bedsLabel(null), 'Home')
 })
@@ -416,11 +416,20 @@ test('the message body is escaped in the HTML email', () => {
 test('the subject of a message email is worked out one way, so a conversation threads', () => {
   const listing = { address: '123 Main St #4B', bedrooms: 2, price: 3200, listing_type: 'rental' }
   assert.equal(messageSubject({ to: 'poster', listing, senderName: 'Jane Roe' }), 'Message about 2 bed at 123 Main St #4B from Jane Roe')
-  assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: 0 }, senderName: 'Jane Roe' }), 'Message about Studio at 123 Main St #4B from Jane Roe')
+  assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: 0 }, senderName: 'Jane Roe' }), 'Message about studio at 123 Main St #4B from Jane Roe')
   assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: null }, senderName: '' }), 'Message about 123 Main St #4B')
   // the renter's side keeps the subject it always had: old conversations go on threading
   assert.equal(messageSubject({ to: 'renter', listing, senderName: 'Pat Poster' }), 'Pat Poster replied about 2 bed at 123 Main St #4B')
-  assert.equal(messageSubject({ to: 'renter', listing: { ...listing, bedrooms: null }, senderName: '' }), 'The poster replied about Home at 123 Main St #4B')
+  assert.equal(messageSubject({ to: 'renter', listing: { ...listing, bedrooms: 0 }, senderName: 'Pat Poster' }), 'Pat Poster replied about Studio at 123 Main St #4B')
+  // no bedrooms saved, no name: no "Home at" placeholder, and the same word for the sender as the body uses
+  assert.equal(messageSubject({ to: 'renter', listing: { ...listing, bedrooms: null }, senderName: '' }), 'The agent replied about 123 Main St #4B')
+  const nameless = renderMessageEmail({ to: 'renter', listing: { ...listing, bedrooms: null }, senderName: '', messages: [{ body: 'Yes', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'direct' })
+  assert.match(nameless.text, /^The agent replied about 123 Main St #4B \(\$3,200\/mo\):/)
+  assert.ok(nameless.text.includes('Reply to this email to answer the agent.'))
+  assert.ok(!/poster|Home at/.test(nameless.subject + nameless.text + nameless.html))
+  // a title is not a first name
+  const dr = renderMessageEmail({ to: 'renter', listing, senderName: 'Dr. Pat Poster', messages: [{ body: 'Yes', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'thread' })
+  assert.ok(dr.text.includes('Reply to this email to answer Pat.'))
   // one line, whatever the row holds
   const odd = messageSubject({ to: 'poster', listing: { address: '1 A St\r\nBcc: x@y.z', bedrooms: 1 }, senderName: 'J\nR' })
   assert.ok(!/[\r\n]/.test(odd)); assert.ok(odd.length <= 200)
