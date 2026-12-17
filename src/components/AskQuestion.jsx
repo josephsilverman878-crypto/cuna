@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { AlertCircle, Check, CheckCircle2, EyeOff, Mail, MessageCircle } from 'lucide-react'
+import { inquiryEmailRequest, newInquiryId } from '../lib/inquiryEmail'
 import { Button, Field, IconBadge, Sheet } from './ui'
 import '../styles/pages/contact.css'
 
@@ -34,6 +35,8 @@ export default function AskQuestion({ listing, onClose }) {
   // false: the form. 'sent': saved and emailed. 'saved': the question is
   // saved for the agent but the email did not go out.
   const [sent, setSent] = useState(false)
+  // False when the agent's email went out but the renter's own copy did not.
+  const [copySent, setCopySent] = useState(true)
   const [fieldError, setFieldError] = useState(null)
   const [error, setError] = useState(null)
   // The form and the sent screen share one sheet, so the sheet does not move
@@ -56,7 +59,9 @@ export default function AskQuestion({ listing, onClose }) {
     let saved = false
     setSending(true)
     try {
+      const inquiryId = newInquiryId()
       const { error: dbError } = await supabase.from('inquiries').insert({
+        id: inquiryId,
         listing_id: listing.id,
         renter_id: user.id,
         poster_id: listing.poster_id,
@@ -67,22 +72,13 @@ export default function AskQuestion({ listing, onClose }) {
       if (dbError) throw new Error(dbError.message || 'Could not save your question')
       saved = true
 
-      const resp = await fetch('/api/send-inquiry', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'question',
-          listingAddress: listing.address,
-          listingPrice: listing.price,
-          listingUrl: window.location.origin + '/listing/' + listing.id,
-          posterName: listing.profiles?.name,
-          posterEmail: listing.profiles?.email,
-          renterName: profile?.name,
-          renterEmail: profile?.email,
-          message: text,
-        }),
-      })
+      // The email: the sign-in token and the id of the row just saved, and
+      // nothing else. The server builds both emails from the database.
+      const { data: auth } = await supabase.auth.getSession()
+      const resp = await fetch('/api/send-inquiry', inquiryEmailRequest(inquiryId, auth?.session?.access_token))
       if (!resp.ok) throw new Error('Your question was saved for the agent, but the email could not be sent')
+      const result = await resp.json().catch(() => ({}))
+      setCopySent(result?.renterCopy !== false)
       setSent('sent')
     } catch (err) {
       console.error('Ask a question failed:', err)
@@ -119,7 +115,7 @@ export default function AskQuestion({ listing, onClose }) {
               : `Your question about ${listing.address} is saved and the agent can see it on Cuna, but the email to them did not go out. You do not need to send it again.`}
           </p>
           <ul className="ct-next">
-            {emailed && <li><Mail size={15} aria-hidden="true" /><span>A copy is on its way to {profile?.email || 'your email'}.</span></li>}
+            {emailed && copySent && <li><Mail size={15} aria-hidden="true" /><span>A copy is on its way to {profile?.email || 'your email'}.</span></li>}
             <li><MessageCircle size={15} aria-hidden="true" /><span>The agent replies to you directly by email.</span></li>
           </ul>
         </div>

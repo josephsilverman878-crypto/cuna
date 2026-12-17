@@ -66,7 +66,7 @@ export function PasswordField({ label = 'Password', hint, error, ...rest }) {
   )
 }
 
-// "I am 18 or older and agree to the Terms and the Privacy Policy."
+// "I agree to the Terms and the Privacy Policy." The age rule (18+) is in the Terms.
 export function TermsCheck({ checked, onChange, error }) {
   return (
     <div className="au-check-wrap">
@@ -76,7 +76,7 @@ export function TermsCheck({ checked, onChange, error }) {
           aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'terms-error' : undefined}
         />
         <span>
-          I am 18 or older and agree to Cuna's{' '}
+          I agree to Cuna's{' '}
           <Link to="/terms" target="_blank" className="au-link">Terms of Service</Link>{' '}and{' '}
           <Link to="/privacy" target="_blank" className="au-link">Privacy Policy</Link>.
         </span>

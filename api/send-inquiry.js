@@ -1,168 +1,125 @@
-export default async function handler(req, res) {
+// The emails of a tour request or a question.
+//
+//   POST /api/send-inquiry   { inquiryId }
+//   header: Authorization: Bearer <the signed-in person's Supabase token>
+//
+// Signed in only. The request names one saved inquiry and nothing else; this
+// route reads that row, its listing, the poster and the caller's own name
+// with the service role, and builds both emails from those rows (see
+// api/_inquiry.js for the rules and the wording). The inquiry must be the
+// caller's own and only minutes old.
+//
+// It READS the database. It writes nothing. Without the service-role key it
+// cannot check who is asking, so it sends nothing and says so.
+//
+// Env vars (Vercel, server-side only):
+//   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   who is asking, and the rows
+//   RESEND_API_KEY                            the mail provider
+//   INQUIRY_TEST_RECIPIENT                    optional: both emails go here
+
+import { createClient } from '@supabase/supabase-js'
+import { sendInquiryEmails } from './_inquiry.js'
+
+export function makeStore(env = process.env) {
+  const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
+  const key = env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return null
+  const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+  const one = async (q) => { const { data, error } = await q; if (error) throw new Error(error.message); return data }
+  return {
+    // Who the token belongs to, checked with Supabase Auth. The address is
+    // the one on their sign-in record, never one from the request.
+    async callerFromToken(token) {
+      if (!token) return null
+      const { data, error } = await db.auth.getUser(token)
+      const u = error ? null : data?.user
+      if (!u?.id) return null
+      return { id: u.id, email: u.email || null, emailConfirmed: !!u.email_confirmed_at }
+    },
+    // The whole row: it is the snapshot of what the renter shared.
+    inquiry(id) {
+      return one(db.from('inquiries').select('*').eq('id', id).maybeSingle())
+    },
+    listing(id) {
+      return one(db.from('listings').select('id, address, price, listing_type, status, poster_id').eq('id', id).maybeSingle())
+    },
+    // Name and address only. The same two columns listing_poster_contacts
+    // hands the browser for a poster.
+    profile(id) {
+      return one(db.from('profiles').select('id, name, email').eq('id', id).maybeSingle())
+    },
+    // A person's sign-in record: their address and whether they confirmed
+    // it. Asked for the poster, before their profile address gets mail.
+    async signIn(id) {
+      const { data, error } = await db.auth.admin.getUserById(id)
+      const u = error ? null : data?.user
+      if (!u?.id) return null
+      return { email: u.email || null, emailConfirmed: !!u.email_confirmed_at }
+    },
+  }
+}
+
+export function makeMailer(env = process.env) {
+  if (!env.RESEND_API_KEY) return null
+  return {
+    // `idempotencyKey`: the provider keeps a key for 24 hours and does not
+    // send a second email under it, whichever server instance asks. A repeat
+    // of the same email answers 200 with the first one's id; anything else
+    // under a used key answers 409.
+    async send(payload, { idempotencyKey } = {}) {
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + env.RESEND_API_KEY,
+          'Content-Type': 'application/json',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
+        body: JSON.stringify(payload),
+      })
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}))
+        // The status and the provider's error name only. Never its message,
+        // which could repeat an address, and never the email.
+        console.error('Inquiry email refused:', r.status, String(err?.name || '').slice(0, 60))
+      }
+      return { ok: r.ok, duplicate: r.status === 409 }
+    },
+  }
+}
+
+// What this server instance already emailed (inquiry id -> time). Another
+// instance does not see it; the idempotency key the mailer sends covers
+// that. Behind both: the age of the row and the database's own limit on new
+// inquiries.
+const SENT = new Map()
+
+// `deps` is for the tests; the route itself is called with (req, res) only.
+export default async function handler(req, res, deps = {}) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
-
-  const {
-    listingAddress, listingPrice, listingUrl,
-    posterName, posterEmail,
-    renterName, renterEmail, renterPhone, applicationShared,
-    tourType, times, message,
-    // Optional, and only present when the renter's privacy toggle allows it.
-    moveInDate, hasPets, petDetails, creditScoreRange,
-    // 'tour' (default) or 'question'. A question is the same two emails with
-    // different wording: no tour type, no times, no shared details -- just the
-    // message, the renter's name and email, and the listing.
-    kind,
-  } = req.body || {}
-
-  if (!listingAddress || !posterEmail || !renterName || !renterEmail) {
-    return res.status(400).json({ error: 'Missing required fields' })
+  const env = deps.env || process.env
+  const store = deps.store !== undefined ? deps.store : makeStore(env)
+  const mail = deps.mail !== undefined ? deps.mail : makeMailer(env)
+  // Fail closed: with no way to check the caller or read the rows, nothing
+  // is sent.
+  if (!store || !mail) {
+    return res.status(503).json({ ok: false, code: 'not_set_up', error: 'Email is not set up here. Nothing was sent.' })
   }
-  const isQuestion = kind === 'question'
-  if (isQuestion && !(message && String(message).trim())) {
-    return res.status(400).json({ error: 'A question needs a message' })
-  }
-
-  // These values land inside an HTML email, so escape anything user-controlled.
-  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-  ))
-
-  const testRecipient = process.env.INQUIRY_TEST_RECIPIENT
-  const brokerTo = testRecipient || posterEmail
-  const renterTo = testRecipient || renterEmail
-
-  const tourLabel = tourType === 'video' ? 'Video chat' : 'In person'
-  const timesHtml = (times || []).length
-    ? '<ul>' + times.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>'
-    : '<p>No preferred times given.</p>'
-
-  // "Renter details" — built only from fields the renter chose to share.
-  // Anything absent is omitted entirely; no empty rows, no "N/A".
-  const detailRows = []
-  if (moveInDate) {
-    detailRows.push(['Target move-in', esc(moveInDate)])
-  }
-  if (hasPets !== undefined && hasPets !== null) {
-    detailRows.push(['Pets', hasPets
-      ? 'Has pets' + (petDetails ? ': ' + esc(petDetails) : '')
-      : 'No pets'])
-  }
-  if (creditScoreRange) {
-    detailRows.push(['Credit score', esc(String(creditScoreRange).replace('_', '-'))])
-  }
-
-  const detailsHtml = detailRows.length
-    ? `<div style="border-top:1px solid #E0D4C4;margin-top:16px;padding-top:16px">
-        <p style="margin:0"><strong>Renter details</strong></p>
-        ${detailRows.map(([k, v]) => `<p style="margin:4px 0 0">${k}: ${v}</p>`).join('')}
-        <p style="color:#9B8E88;font-size:12px;margin:10px 0 0">Shared voluntarily by the renter.</p>
-      </div>`
-    : ''
-
-  const questionBrokerHtml = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#B44A36">New question on Cuna</h2>
-      <p><strong>${esc(renterName)}</strong> has a question about:</p>
-      <div style="border:1px solid #E0D4C4;border-radius:10px;padding:16px;margin:16px 0">
-        <p style="font-size:17px;font-weight:bold;margin:0">${esc(listingAddress)}</p>
-        <p style="margin:6px 0 0">$${Number(listingPrice || 0).toLocaleString()}/mo</p>
-      </div>
-      <p style="white-space:pre-wrap;border-left:3px solid #E0D4C4;padding-left:12px">${esc(message)}</p>
-      <div style="border-top:1px solid #E0D4C4;margin-top:16px;padding-top:16px">
-        <p style="margin:0"><strong>From</strong></p>
-        <p style="margin:4px 0 0">${esc(renterName)}<br/>${esc(renterEmail)}</p>
-      </div>
-      ${listingUrl ? '<p><a href="' + listingUrl + '" style="display:inline-block;background:#B44A36;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">View listing on Cuna</a></p>' : ''}
-      <p style="color:#9B8E88;font-size:13px;margin-top:20px">Reply to this email to answer directly.</p>
-    </div>`
-
-  const questionRenterHtml = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#B44A36">Your question was sent</h2>
-      <p>Your question about <strong>${esc(listingAddress)}</strong> ($${Number(listingPrice || 0).toLocaleString()}/mo) was sent to ${esc(posterName || 'the listing agent')}.</p>
-      <p style="white-space:pre-wrap;border-left:3px solid #E0D4C4;padding-left:12px">${esc(message)}</p>
-      ${listingUrl ? '<p><a href="' + listingUrl + '" style="display:inline-block;background:#B44A36;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">View listing on Cuna</a></p>' : ''}
-      <p>The agent will reply to you by email. Replying to this email also goes directly to them.</p>
-      <p style="color:#9B8E88;font-size:13px;margin-top:20px">Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.</p>
-    </div>`
-
-  const brokerHtml = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#B44A36">New tour request on Cuna</h2>
-      <p><strong>${esc(renterName)}</strong> has requested a tour for:</p>
-      <div style="border:1px solid #E0D4C4;border-radius:10px;padding:16px;margin:16px 0">
-        <p style="font-size:17px;font-weight:bold;margin:0">${esc(listingAddress)}</p>
-        <p style="margin:6px 0 0">$${Number(listingPrice || 0).toLocaleString()}/mo</p>
-      </div>
-      <p><strong>Preferred tour:</strong> ${tourLabel}</p>
-      <p><strong>Preferred times:</strong></p>
-      ${timesHtml}
-      ${message ? '<p><strong>Message:</strong> ' + esc(message) + '</p>' : ''}
-      ${applicationShared === true ? '<p><strong>Rental application:</strong> the renter shared their application with you. Open Leads on Cuna to read it; it is not sent by email.</p>' : ''}
-      <div style="border-top:1px solid #E0D4C4;margin-top:16px;padding-top:16px">
-        <p style="margin:0"><strong>Renter contact</strong></p>
-        <p style="margin:4px 0 0">${esc(renterName)}<br/>${esc(renterEmail)}${renterPhone ? '<br/>' + esc(renterPhone) : ''}</p>
-      </div>
-      ${detailsHtml}
-      ${listingUrl ? '<p><a href="' + listingUrl + '" style="display:inline-block;background:#B44A36;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">View listing on Cuna</a></p>' : ''}
-      <p style="color:#9B8E88;font-size:13px;margin-top:20px">Reply to this email to respond directly to the renter.</p>
-    </div>`
-
-  const renterHtml = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#B44A36">Your tour request was sent</h2>
-      <p>Your request for <strong>${esc(listingAddress)}</strong> ($${Number(listingPrice || 0).toLocaleString()}/mo) was sent to ${esc(posterName || 'the listing agent')}.</p>
-      <p><strong>Your preferred tour:</strong> ${tourLabel}</p>
-      ${timesHtml}
-      ${listingUrl ? '<p><a href="' + listingUrl + '" style="display:inline-block;background:#B44A36;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">View listing on Cuna</a></p>' : ''}
-      <p>The agent will reach out to you by email. Replying to this email also goes directly to them.</p>
-      <p style="color:#9B8E88;font-size:13px;margin-top:20px">Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.</p>
-    </div>`
 
   try {
-    const send = (payload) => fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + process.env.RESEND_API_KEY,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    })
+    const auth = String(req.headers?.authorization || '')
+    const caller = await store.callerFromToken(auth.startsWith('Bearer ') ? auth.slice(7).trim() : null)
+    if (!caller) return res.status(401).json({ ok: false, code: 'sign_in', error: 'Sign in first' })
 
-    const brokerResp = await send({
-      from: 'Cuna <hello@hellocuna.com>',
-      to: [brokerTo],
-      reply_to: renterEmail,
-      subject: isQuestion
-        ? renterName + ' asked a question: ' + listingAddress
-        : renterName + ' requested a tour: ' + listingAddress,
-      html: isQuestion ? questionBrokerHtml : brokerHtml,
-    })
-
-    const renterResp = await send({
-      from: 'Cuna <hello@hellocuna.com>',
-      to: [renterTo],
-      reply_to: posterEmail,
-      subject: isQuestion
-        ? 'Your question was sent: ' + listingAddress
-        : 'Your tour request was sent: ' + listingAddress,
-      html: isQuestion ? questionRenterHtml : renterHtml,
-    })
-
-    if (!brokerResp.ok) {
-      const err = await brokerResp.json().catch(() => ({}))
-      console.error('Broker email failed:', err)
-      return res.status(502).json({ error: 'Email send failed' })
-    }
-    if (!renterResp.ok) {
-      console.error('Renter confirmation failed (broker email sent)')
-    }
-
-    return res.status(200).json({ ok: true })
+    const out = await sendInquiryEmails(
+      { caller, body: req.body && typeof req.body === 'object' ? req.body : {} },
+      { store, mail, sent: deps.sent || SENT, now: deps.now, env },
+    )
+    return res.status(out.status).json(out.json)
   } catch (err) {
-    console.error('send-inquiry error:', err)
-    return res.status(500).json({ error: 'Email send failed' })
+    // The reason only.
+    console.error('send-inquiry error:', err?.message)
+    return res.status(500).json({ ok: false, code: 'error', error: 'Email send failed' })
   }
 }

@@ -191,8 +191,8 @@ export default function ListingDetail() {
     }
   }
 
-  // A tour needs a reachable poster. api/send-inquiry.js rejects a payload with
-  // no posterEmail, so the button is disabled rather than letting the renter
+  // A tour needs a reachable poster. api/send-inquiry.js sends nothing for a
+  // listing whose poster has no address, so the button is disabled rather than letting the renter
   // fill the whole form and then fail on submit. Status is NOT a condition:
   // tour requests stay on in every status (rented, off-market, de-listed).
   const canRequestTour = hasPosterContact(listing)

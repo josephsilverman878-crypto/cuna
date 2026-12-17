@@ -52,8 +52,9 @@ export async function attachPosterContacts(listings) {
   }
 }
 
-// True when we have enough to send a tour request. api/send-inquiry.js requires
-// posterEmail and returns 400 without it, so the UI checks before offering.
+// True when we have enough to send a tour request. api/send-inquiry.js reads
+// the poster's address itself and sends nothing without one, so the UI checks
+// before offering.
 export function hasPosterContact(listing) {
   return Boolean(listing?.profiles?.email)
 }
