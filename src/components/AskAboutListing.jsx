@@ -30,8 +30,8 @@ export default function AskAboutListing({ listingId, onAskAgent }) {
 
   return (
     <section className="card" style={{ padding: '18px 20px' }}>
-      <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-        <MessageCircleQuestion size={18} color="var(--terracotta)" aria-hidden="true" /> Ask about this listing
+      <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--text-lg)', fontWeight: 600, margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+        <MessageCircleQuestion size={18} color="var(--color-primary)" aria-hidden="true" /> Ask about this listing
       </h2>
       <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 10px' }}>
         Answers come from this listing's details and the subway stations near it. If those do not cover your question, Cuna may search the web and link its sources.
@@ -39,15 +39,15 @@ export default function AskAboutListing({ listingId, onAskAgent }) {
       <form onSubmit={submit} style={{ display: 'flex', gap: 'var(--space-2)' }}>
         <input value={q} onChange={e => setQ(e.target.value)} maxLength={300} aria-label="Your question about this listing"
           placeholder="Are cats allowed? What are the fees?"
-          style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 'var(--text-sm-plus)', fontFamily: 'var(--font-body)' }} />
-        <button type="submit" className="btn btn-primary" disabled={q.trim().length < 3 || busy} style={{ padding: '0 16px', fontSize: 'var(--text-sm-plus)' }}>
+          style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-body)' }} />
+        <button type="submit" className="btn btn-primary" disabled={q.trim().length < 3 || busy} style={{ padding: '0 16px', fontSize: 'var(--text-sm)' }}>
           {busy ? '…' : 'Ask'}
         </button>
       </form>
       {res && (
         <div role="status" style={{ marginTop: 'var(--space-3)' }}>
-          {res.web && <div style={{ fontSize: 'var(--text-2xs)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 'var(--space-1)' }}>From the web, not from Cuna's data</div>}
-          <p style={{ fontSize: 'var(--text-sm-plus)', lineHeight: 1.6, margin: 0 }}>{res.text}</p>
+          {res.web && <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, letterSpacing: '0.4px', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 'var(--space-1)' }}>From the web, not from Cuna's data</div>}
+          <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.6, margin: 0 }}>{res.text}</p>
           {res.web && res.sources.length > 0 && (
             <div style={{ marginTop: 'var(--space-2)', fontSize: 'var(--text-xs)', lineHeight: 1.6 }}>
               <span style={{ color: 'var(--text-muted)' }}>Sources: </span>

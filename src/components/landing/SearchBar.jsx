@@ -6,7 +6,10 @@ import { BEDS_OPTIONS } from '../../lib/searchFilters'
 import { Button, Field, Segmented } from '../ui'
 
 // The search bar under the front page's headline: Rent or Buy, a
-// neighborhood, a top price, bedrooms, Search. It opens Browse (/feed) with
+// neighborhood, a top price, bedrooms, Search. On a desktop Rent / Buy is a
+// small switch above one rounded bar that holds the other three and Search;
+// on a phone they are one simple card (the bar's wrapper drops out of the
+// layout there, see .lp-search-bar in src/styles/landing.css). It opens Browse (/feed) with
 // those four choices in the address (searchHref in landingContent.js).
 //
 // It is a real form (action="/feed", method="get") whose field names are
@@ -44,22 +47,24 @@ export default function SearchBar({ hoods }) {
         <Segmented label={LANDING.typeLabel} options={TYPE_OPTIONS} value={type} onChange={pickType} block />
         <input type="hidden" name="type" value={type} />
       </div>
-      <Field as="select" className="lp-search-hood" name="hood" label={LANDING.hoodLabel} value={hood} onChange={e => setHood(e.target.value)}>
-        <option value="">{LANDING.hoodAny}</option>
-        {groups.map(g => (
-          <optgroup key={g.borough} label={g.borough}>
-            {g.hoods.map(n => <option key={n.slug} value={n.slug}>{n.name}</option>)}
-          </optgroup>
-        ))}
-      </Field>
-      <Field as="select" name="price_max" label={LANDING.priceLabel} value={priceMax} onChange={e => { setPriceMax(e.target.value); setCleared(false) }}>
-        <option value="">{LANDING.priceAny}</option>
-        {priceChoices(type).map(n => <option key={n} value={n}>{priceChoiceLabel(n)}</option>)}
-      </Field>
-      <Field as="select" name="beds_min" label={LANDING.bedroomsLabel} value={bedsMin} onChange={e => setBedsMin(e.target.value)}>
-        {BEDS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </Field>
-      <Button type="submit" className="lp-search-go">{LANDING.searchCta}</Button>
+      <div className="lp-search-bar">
+        <Field as="select" className="lp-search-hood" name="hood" label={LANDING.hoodLabel} value={hood} onChange={e => setHood(e.target.value)}>
+          <option value="">{LANDING.hoodAny}</option>
+          {groups.map(g => (
+            <optgroup key={g.borough} label={g.borough}>
+              {g.hoods.map(n => <option key={n.slug} value={n.slug}>{n.name}</option>)}
+            </optgroup>
+          ))}
+        </Field>
+        <Field as="select" name="price_max" label={LANDING.priceLabel} value={priceMax} onChange={e => { setPriceMax(e.target.value); setCleared(false) }}>
+          <option value="">{LANDING.priceAny}</option>
+          {priceChoices(type).map(n => <option key={n} value={n}>{priceChoiceLabel(n)}</option>)}
+        </Field>
+        <Field as="select" name="beds_min" label={LANDING.bedroomsLabel} value={bedsMin} onChange={e => setBedsMin(e.target.value)}>
+          {BEDS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Field>
+        <Button type="submit" className="lp-search-go">{LANDING.searchCta}</Button>
+      </div>
       {/* Not drawn: read out when switching Rent / Buy clears a chosen price. */}
       <span className="sr-only" role="status">{cleared ? LANDING.priceCleared : ''}</span>
     </form>

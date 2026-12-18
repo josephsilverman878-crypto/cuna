@@ -5,11 +5,10 @@ import { useAuth } from '../context/AuthContext'
 import { scanDescription } from '../lib/fairHousing'
 import ListingCheckup from '../components/ListingCheckup'
 import { validateListing } from '../lib/listingQuality'
-import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/flags'
-import { geocodeColumns } from '../lib/geocode'
-import { netEffective } from '../lib/netEffective'
+import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/listingFlags'
 import { embedUrl } from '../components/ListingMedia'
-import SaleFinancialsFields, { saleColumns } from '../components/SaleFinancialsFields'
+import SaleFinancialsFields from '../components/SaleFinancialsFields'
+import { leaseTerms, listingColumns, netPreview as netPreviewOf } from '../components/post/listingColumns'
 import { propertyTypeLabel } from '../lib/listingTypes'
 import toast from 'react-hot-toast'
 import { CloudOff } from 'lucide-react'
@@ -23,7 +22,7 @@ import {
   AmenitiesCard, DescriptionCard, FairHousingCard, FloorPlansCard, LocationCard, MAX_FLOOR_PLANS, MAX_PHOTOS,
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
 } from '../components/post/ListingSections'
-import { amenityFlags, amenityNames, cleanOtherFees, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { amenityFlags, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
 import { addNotes, moveToFront, orderPhotos, pickImages, resizePhotos } from '../lib/photoResize'
 import { uploadListingImages } from '../lib/photoUpload'
 import { needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
@@ -91,7 +90,7 @@ export default function EditListing() {
 
   const fhScan = scanDescription(form.description)
   const neighborhoodName = geo?.neighborhoodName || (geo ? '' : form.neighborhood)
-  const netPreview = netEffective(parseInt(form.price) || 0, parseFloat(form.months_free) || 0, parseInt(form.lease_term_months) || 12)
+  const netPreview = netPreviewOf(form)
   const videoOk = !form.video_url.trim() || Boolean(embedUrl('video', form.video_url.trim()))
   const tourOk = !form.tour_3d_url.trim() || Boolean(embedUrl('tour', form.tour_3d_url.trim()))
   const isSaleForm = form.listing_type === 'sale'
@@ -286,8 +285,7 @@ export default function EditListing() {
       setTab(1)
       return
     }
-    const monthsFree = isSaleForm ? 0 : (parseFloat(form.months_free) || 0)
-    const leaseTerm = isSaleForm ? 12 : (parseInt(form.lease_term_months) || 12)
+    const { monthsFree, leaseTerm } = leaseTerms(form)
     if (monthsFree < 0 || monthsFree >= leaseTerm || leaseTerm < 1 || leaseTerm > 36) {
       toast.error('Free months must be less than the lease term (1 to 36 months).')
       setTab(1)
@@ -314,8 +312,6 @@ export default function EditListing() {
 
     setSubmitting(true)
     try {
-      const amenitiesArray = amenityNames(form)
-
       const newUrls = await uploadNewPhotos()
       const allPhotos = orderPhotos(existingPhotos, newUrls, newFirst)
       const newPlanUrls = await uploadNewFloorPlans()
@@ -326,36 +322,13 @@ export default function EditListing() {
       // matching saved search are told). Any other status is left alone.
       // A status the poster chose on this page since it loaded (Rented, De-listed) is theirs and stays.
       const goLive = held && status === 'off_market' && allPhotos.length > 0
+      // Every column the form decides (src/components/post/listingColumns.js,
+      // shared with Post listing). `edit: true` leaves listing_type out: it is
+      // fixed (the database refuses a change); only the sale fields travel.
       const save = (extra) => supabase.from('listings').update({
         ...extra,
-        months_free: monthsFree,
-        lease_term_months: leaseTerm,
-        video_url: form.video_url.trim() || null,
-        tour_3d_url: form.tour_3d_url.trim() || null,
+        ...listingColumns(form, { neighborhoodName, geo, edit: true }),
         floor_plans: allFloorPlans,
-        address: form.address,
-        city: form.city,
-        state: form.state,
-        // With a point, the database trigger sets the neighborhood from the
-        // map anyway; this is the same value so the dashboard shows it at once.
-        neighborhood: neighborhoodName || null,
-        zip_code: form.zip_code || geo?.zip || null,
-        ...geocodeColumns(geo),
-        price: parseInt(form.price),
-        bedrooms: parseInt(form.bedrooms),
-        bathrooms: parseFloat(form.bathrooms),
-        sqft: form.sqft ? parseInt(form.sqft) : null,
-        description: form.description || null,
-        // listing_type itself is fixed (the database refuses a change); only
-        // the sale fields travel.
-        ...(({ listing_type, ...rest }) => rest)(saleColumns(form)),
-        security_deposit: !isSaleForm && form.security_deposit ? parseInt(form.security_deposit) : null,
-        application_fee: !isSaleForm && form.application_fee ? parseInt(form.application_fee) : null,
-        move_in_fee: !isSaleForm && form.move_in_fee ? parseInt(form.move_in_fee) : null,
-        other_fees: isSaleForm ? [] : cleanOtherFees(form.other_fees),
-        amenities: amenitiesArray,
-        pets_policy: form.pets_policy,
-        available_date: form.available_date || null,
         photos: allPhotos,
       }).eq('id', id).select('id')
 

@@ -333,7 +333,7 @@ test('B4: POSTER_PHONE_REQUIRED, the small helpers, and no verified-phone label 
   const lib = read('src/lib/phone.js')
   assert.equal((lib.match(/from\('phone_numbers'\)/g) || []).length, 1)
   assert.match(lib, /from\('phone_numbers'\)\.select\([^)]*\)\.eq\('user_id', userId\)/)
-  for (const f of ['src/pages/Inbox.jsx', 'src/pages/AgentPage.jsx', 'src/pages/ListingDetail.jsx', 'src/pages/Feed.jsx', 'src/components/MessageButton.jsx', 'src/components/RequestTour.jsx']) {
+  for (const f of ['src/pages/Inbox.jsx', 'src/components/inbox/Thread.jsx', 'src/components/inbox/ShareContact.jsx', 'src/pages/AgentPage.jsx', 'src/pages/ListingDetail.jsx', 'src/pages/Feed.jsx', 'src/components/MessageButton.jsx', 'src/components/RequestTour.jsx']) {
     const src = read(f)
     assert.ok(!src.includes("from('phone_numbers')"), f)
     assert.ok(!/phone (is )?verified|verified phone|Phone verified/i.test(src), f + ' must not label a phone as verified')

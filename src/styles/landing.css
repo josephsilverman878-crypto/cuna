@@ -4,9 +4,11 @@
    src/index.css after chat.css (the Ask Cuna section holds the real chat
    composer, and this file adjusts it a little).
 
-   The look: homes first, large quiet serif headings, a lot of space.
-   The front page opens on a light band: the headline and one white search
-   card. A section is a serif heading on the left and plain text or a plain
+   The look: homes first, quiet sans headings, a lot of space. The serif is
+   the front page headline (.lp-h1) and nothing else here.
+   The front page opens on a light band: the headline and one search bar
+   (a card on a phone, one rounded bar on a desktop). A section is a heading
+   on the left and plain text or a plain
    list on the page background, separated from the next by space, never by
    a border. Two things stand apart on purpose: the search card, and the
    one dark band where Ask Cuna sits. The only other cards are homes
@@ -24,9 +26,9 @@
 }
 
 /* ---------- Type ---------- */
-.lp-h1 { font-family: var(--font-display); font-size: clamp(var(--text-3xl), 6vw, var(--text-5xl)); font-weight: 500; line-height: var(--leading-display); max-width: 15em; margin-bottom: var(--space-5); text-wrap: balance; }
+.lp-h1 { font-family: var(--font-display); font-size: clamp(var(--text-3xl), 5vw, var(--text-4xl)); font-weight: 500; line-height: var(--leading-display); max-width: 15em; margin-bottom: var(--space-5); text-wrap: balance; }
 .lp-sub { font-size: var(--text-lg); line-height: var(--leading-normal); max-width: var(--measure); margin-bottom: var(--space-7); text-wrap: pretty; }
-.lp-h2 { font-family: var(--font-display); font-size: clamp(var(--text-2xl), 3.6vw, var(--text-3xl)); font-weight: 500; line-height: var(--leading-tight); margin-bottom: var(--space-6); text-wrap: balance; }
+.lp-h2 { font-family: var(--font-body); font-size: clamp(var(--text-xl), 3vw, var(--text-2xl)); font-weight: 600; line-height: var(--leading-tight); margin-bottom: var(--space-6); text-wrap: balance; }
 .lp-lead { font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text-soft); max-width: var(--measure); margin: calc(var(--space-3) * -1) 0 var(--space-6); }
 /* The row for agents and owners: body type, so it does not compete with the renter's sections. */
 .lp-h2-quiet { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); margin-bottom: var(--space-2); }
@@ -55,17 +57,22 @@
 .lp-note .lp-link { display: inline; min-height: 0; }
 .lp-hero-photo .lp-note .lp-link { color: var(--color-on-inverse); }
 
-/* ---------- The search card ----------
-   A phone: two columns. Rent / Buy, the neighborhood and Search take a
-   whole row each; max price and bedrooms share one. From 900px: one row. */
+/* ---------- The search ----------
+   A phone: one white card in two columns. Rent / Buy, the neighborhood and
+   Search take a whole row each; max price and bedrooms share one. The bar's
+   wrapper (.lp-search-bar) is not a box there: its fields sit in the card's
+   grid. From 900px: Rent / Buy is a small switch, and under it ONE rounded
+   white bar holds the neighborhood, max price and bedrooms (divided by
+   hairlines) and a round Search button at its right end. */
 .lp-search {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: end;
   padding: var(--space-5); background: var(--color-surface); color: var(--color-text);
   border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); text-align: left;
 }
+.lp-search-bar { display: contents; }
 .lp-search-type, .lp-search-hood, .lp-search-go { grid-column: 1 / -1; }
 .lp-search .seg { min-height: var(--control-h-lg); }
-.lp-search .seg-item { padding-left: var(--space-5); padding-right: var(--space-5); font-size: var(--text-base); }
+.lp-search .seg-item { padding-left: var(--space-5); padding-right: var(--space-5); font-size: var(--text-md); }
 .lp-search .field { min-width: 0; }
 .lp-search .field-label { font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
 /* 16px text in the pickers, so an iPhone does not zoom in on a tap. */
@@ -74,9 +81,22 @@
 @media (min-width: 900px) {
   .lp-hero-in { padding-top: var(--space-9); text-align: center; }
   .lp-hero .lp-h1, .lp-hero .lp-sub { margin-left: auto; margin-right: auto; }
-  .lp-search { grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; padding: var(--space-5) var(--space-6); }
-  .lp-search-type, .lp-search-hood, .lp-search-go { grid-column: auto; }
-  .lp-search-go { width: auto; padding-left: var(--space-7); padding-right: var(--space-7); }
+  .lp-search { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); max-width: var(--page-narrow); margin: 0 auto; padding: 0; background: none; border: 0; box-shadow: none; }
+  .lp-search .seg.seg-block { display: inline-flex; width: auto; min-height: var(--control-h-sm); }
+  .lp-search .seg-item { min-height: 0; padding: var(--space-1) var(--space-5); font-size: var(--text-sm); }
+  .lp-search-bar {
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center;
+    width: 100%; min-height: calc(var(--control-h-lg) + var(--space-3)); padding: var(--space-1) var(--space-1) var(--space-1) 0;
+    background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-full); box-shadow: var(--shadow-md);
+  }
+  .lp-search-hood, .lp-search-go { grid-column: auto; }
+  .lp-search-bar .field { gap: 0; align-self: stretch; justify-content: center; padding: var(--space-2) var(--space-6); border-radius: var(--radius-full); transition: background-color var(--duration) var(--ease); }
+  .lp-search-bar .field + .field { border-left: 1px solid var(--color-border); }
+  .lp-search-bar .field:hover { background: var(--color-surface-sunken); }
+  .lp-search-bar .field:focus-within { box-shadow: var(--focus-ring); }
+  .lp-search-bar .field-label { font-size: var(--text-xs); font-weight: 600; color: var(--color-text); }
+  .lp-search-bar .field-input { min-height: 0; padding: 0 var(--space-6) 0 0; border: 0; background-color: transparent; background-position: right 0 center; font-size: var(--text-md); color: var(--color-text-soft); box-shadow: none; cursor: pointer; }
+  .lp-search-go { width: auto; min-height: var(--control-h-lg); padding-left: var(--space-6); padding-right: var(--space-6); border-radius: var(--radius-full); }
   /* Ask Cuna: the words on the left, the box on the right. */
   .lp-ask-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-9); align-items: start; }
   .lp-ask-words .lp-lead { margin-bottom: 0; }
@@ -98,7 +118,7 @@
 .lp-example {
   min-height: var(--control-h); padding: var(--space-2) var(--space-4); border-radius: var(--radius-full);
   background: transparent; border: 1px solid var(--color-on-inverse-muted); color: var(--color-on-inverse);
-  font-size: var(--text-base); line-height: var(--leading-tight); text-align: left; cursor: pointer;
+  font-size: var(--text-md); line-height: var(--leading-tight); text-align: left; cursor: pointer;
   transition: border-color var(--duration) var(--ease), background-color var(--duration) var(--ease), color var(--duration) var(--ease);
 }
 .lp-example:hover:not(:disabled) { background: var(--color-on-inverse); border-color: var(--color-on-inverse); color: var(--color-inverse); }
@@ -119,13 +139,10 @@
 .lp-section { max-width: var(--page-max); margin: 0 auto; width: 100%; padding: var(--lp-gap) var(--lp-gutter) 0; }
 .lp main > :last-child { padding-bottom: var(--lp-gap); }
 
-/* Featured homes: the shared listing cards, three across at most. */
-.ls-grid.lp-homes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-6); }
-
 /* The owner's photographs between sections: the full width of the page. */
 .lp-band-photo { margin: var(--lp-gap) 0 0; }
 .lp-band-photo img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
-.lp-band-photo figcaption { max-width: var(--page-max); margin: 0 auto; padding: var(--space-3) var(--lp-gutter) 0; font-size: var(--text-sm); color: var(--text-muted); }
+.lp-band-photo figcaption { max-width: var(--page-max); margin: 0 auto; padding: var(--space-3) var(--lp-gutter) 0; font-size: var(--text-xs); color: var(--text-muted); }
 @media (min-width: 860px) {
   .lp-band-photo img { aspect-ratio: 21 / 9; }
 }
@@ -146,7 +163,7 @@
 /* ---------- Neighborhoods: a list of names, no boxes ---------- */
 .lp-hoods { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--space-5); }
 .lp-hood { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); min-height: var(--control-h); padding: var(--space-2) 0; }
-.lp-hood span { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 500; line-height: var(--leading-tight); color: var(--color-text); }
+.lp-hood span { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 500; line-height: var(--leading-tight); color: var(--color-text); }
 .lp-hood small { font-size: var(--text-sm); color: var(--text-muted); }
 .lp-hood:hover span { text-decoration: underline; text-underline-offset: var(--underline-offset-lg); text-decoration-thickness: 1px; }
 .lp-hood-all span { color: var(--color-primary-text); }
@@ -161,7 +178,7 @@
 .lp-empty-line { max-width: var(--measure); color: var(--color-text-soft); font-size: var(--text-md); line-height: var(--leading-normal); }
 .lp-demand { align-items: start; }
 .lp-bar { padding: var(--space-2) 0; }
-.lp-bar-label { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm-plus); }
+.lp-bar-label { display: flex; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); }
 .lp-bar-label small { color: var(--text-muted); font-size: var(--text-xs); }
 .lp-bar-label b { font-size: var(--text-md); font-weight: 600; color: var(--color-primary-text); line-height: var(--leading-tight); }
 .lp-bar-track { height: var(--space-1); background: var(--color-surface-sunken); border-radius: var(--radius-full); margin-top: var(--space-1); }

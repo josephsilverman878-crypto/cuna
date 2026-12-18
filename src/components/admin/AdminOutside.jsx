@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { adminOutsideResume, adminOutsideStats, adminOutsideStop } from '../lib/outside'
-import { Button, Card, ConfirmDialog, Field, TileGridSkeleton } from './ui'
-import { PanelError } from './AdminReports'
-import { Stat, StatTable, dayLabel } from './AdminPhone'
+import { adminOutsideResume, adminOutsideStats, adminOutsideStop } from '../../lib/outside'
+import { Button, Card, ConfirmDialog, Field, TileGridSkeleton } from '../ui'
+import { PanelError, Stat, StatTable, dayLabel } from './shared'
 
 // /admin → Web agents: emails Cuna passes on to agents of homes found on the
 // web. Aggregates only (admin_outside_stats(), 57-outside-messaging.sql):

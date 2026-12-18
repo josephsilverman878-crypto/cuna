@@ -25,6 +25,10 @@ then squash and merge. Pushes to main deploy to production.
 Always show the diff before committing, as a separate step from committing and
 pushing.
 
+`npm test` runs every test file (then the time-zone checks); run it and
+`npm run build` before pushing. README.md says how to run, test and ship;
+docs/README.md lists every document.
+
 ## Operations page
 docs/OPERATIONS.md is the owner's one page for running Cuna: the morning
 check, every switch, what to do when something breaks, how a change ships
@@ -75,20 +79,43 @@ One look, built from a few shared files. Read them before adding a style.
   radius, shadow, layer and motion value. New CSS uses tokens only: no hex,
   no rgb(), no hand-written sizes where a token exists. White words on a
   solid fill use --color-primary-solid; small text uses --text-muted.
+- The look (restyle of 2026-12-18): photos on a warm near-white page
+  (--color-bg) and white surfaces. ONE sans (DM Sans) for the whole
+  interface, headings at 600; the serif (Cormorant) only for the logo, the
+  front page headline (.lp-h1) and the listing page's title. Weights 400,
+  500, 600 only (index.html loads no 700). Type sizes 12 / 14 / 16 / 18 /
+  22 / 28 / 36 / 48 / 64 (--text-xs to --text-5xl, plus --text-price 20
+  for the card's price). The brick accent is for the main action and the
+  brand mark; a chosen chip, the current tab and nav item are neutral
+  (--color-selected, dark text). No coloured shadows.
 - Shared components: src/components/ui/ (Button, IconButton, Field, Toggle,
   Segmented, Sheet, ConfirmDialog, Menu, Badge, Chip, Card, Celebration,
-  EmptyState, the skeletons). Import from '../components/ui'. Their styles
-  are in src/styles/components.css. Use them before writing a new button,
+  EmptyState, the skeletons; all of them live in that folder). Import from
+  '../components/ui'. Their styles
+  are in src/styles/components.css, which also holds the alerts bell (nb-)
+  and the toast (.toast). Use them before writing a new button,
   dialog, menu or badge. A sort or status menu uses Menu's `checked` items;
   a badge on a photo uses `<Badge onPhoto>`; a send button uses
   `<IconButton primary>`.
-- The shell: src/components/shell/ (AppShell, TabBar on phones, SideNav on
-  a desktop, PageHeader, PublicHeader) with src/styles/shell.css. Every
-  destination, label and "which bar shows where" rule is in src/lib/nav.js
-  (pure, tested). A page never draws its own bottom bar or second logo
-  header; it uses PageHeader.
-- A renter's phone has four tabs: Browse, Saved, Inbox, Ask Cuna (the
-  sidebar reads the same, and no item is heavier than the others). A
+- The shell: src/components/shell/ (AppShell, TabBar on phones, TopBar and
+  SideNav on a desktop, PageHeader, PublicHeader) with src/styles/shell.css.
+  Every destination, label and "which bar shows where" rule is in
+  src/lib/nav.js (pure, tested; `shellMode()`). A page never draws its own
+  bottom bar or second logo header; it uses PageHeader.
+- Which bar where: a phone has the tab bar (signed in) as before. On a
+  desktop a renter and a signed-out visitor get the 64px top bar
+  (TopBar.jsx, the .tb classes, `--top-bar-h`): the logo, Browse,
+  Neighborhoods and Market as quiet links (`topLinks()`), and on the right
+  a renter's Saved, Inbox with its one unread number, Ask Cuna and the
+  round Profile button, or a visitor's Ask Cuna, "List a property", Sign in
+  and "Sign up free" (`topActions()`, `authLinks()`). A poster and an admin
+  (`usesSidebar()`) keep the sidebar. The top bar scrolls away with the
+  page, so a page's own sticky header needs no offset. While it shows,
+  PublicHeader draws nothing (the top bar is the visitor's header), so a
+  visitor's PublicHeader only appears on a phone, and for someone signed
+  in with no profile yet.
+- A renter's phone has four tabs: Browse, Saved, Inbox, Ask Cuna (no item
+  is heavier than the others). A
   renter's home is /feed, with the chat on or off (`homePath()`). Profile is
   the round button at the top right (`headerButton()`); a poster keeps five
   tabs and the bell. A renter's Inbox (/inbox) holds Messages and Updates
@@ -103,10 +130,11 @@ One look, built from a few shared files. Read them before adding a style.
   letter-spacing. Ask Cuna's icon is the round "c" mark.
 - One CSS file per page group in src/styles/pages/, each with its own
   prefix, imported by the pages and components that use it:
-  browse.css (br-, fs-, ss-: Browse, Saved, Alerts, filters),
+  browse.css (br-, fs-, ss-, fm- the feed's map, mv- the map box, alerts-
+  the updates list: Browse, Saved, Alerts, filters),
   listing.css (ld-: the listing page and its panels), contact.css (ct-:
-  Request a tour, Ask a question, Report), post.css (pl-, vc-: post and
-  edit a listing), poster.css (pd-: dashboard, leads, team, demand, bulk),
+  Request a tour, Ask a question, Report), post.css (pl-, vc-, fhn- the fair
+  housing notice: post and edit a listing), poster.css (pd-: dashboard, leads, team, demand, bulk),
   account.css (au-, ac-, ap-: sign-in pages, Profile, application),
   public.css (pp-: Help, legal, neighborhoods, market, agent and building
   pages), admin.css (ad-). Also: src/styles/chat.css (ck-),
@@ -116,6 +144,11 @@ One look, built from a few shared files. Read them before adding a style.
   the reset and base rules and imports tokens, components, shell, chat and
   landing; every other file is imported by its component. Don't add a
   second file for a group, and don't put page styles in index.css.
+- Colours in a stylesheet are the --color-* names (and --text-muted); the
+  raw palette (--paper, --stone, --brick, --charcoal...) only feeds them in
+  tokens.css. Layers are --z-* tokens, never a written number (1 to 3 to
+  order parts inside one component is fine). tests/design-nav.test.mjs
+  checks both.
 - Copy: plain English, friendly, no em dashes. Contractions are fine
   (didn't, can't, you're). One idea per line. The assistant is "Cuna", the
   entry point is "Ask Cuna". The line is "Find your home in New York City":
@@ -331,7 +364,7 @@ are exactly the old ones, and nothing calls a table or function of 60.
   (verifyStage) are in src/lib/verifyCopy.js (pure). Screens:
   src/pages/GetVerified.jsx (/get-verified), src/components/verify/*
   (sign-up form, "Is this you?" card, work-email step, banner, pill) and
-  src/components/AdminVerify.jsx (the Review tab and the brokerage email
+  src/components/admin/AdminVerify.jsx (the Review tab and the brokerage email
   domains). Styles: the au-you / ac-v rules in account.css, ad-firm in
   admin.css.
 - /what-cuna-does has two "Checked once" cards in capabilities.js
@@ -443,7 +476,8 @@ picks one of three, and never a plain open query:
   that hands on only { data, error } wraps readAll() in whole(), so meeting
   the 20,000-row ceiling is an error too.
 - /admin Posters, Reports and Flags show the newest 200 and a "Show more"
-  button (ShowMore in AdminReports.jsx, moreAdminRows() in bigReads.js).
+  button (ShowMore in src/components/admin/shared.jsx, moreAdminRows() in
+  bigReads.js).
   Don't cut an admin list without it.
 - A thread shows its newest 500 messages; newestOf() says `earlier` and the
   inbox shows EARLIER_LINE (src/lib/messaging.js) at the top.
@@ -467,7 +501,11 @@ The owner's morning page. Counts and states only.
   available". Never turn a null into a zero, or into "Running".
 - src/lib/adminToday.js is pure and takes the Supabase client as an
   argument. loadAdminToday() answers ok, missing, refused or error and never
-  throws. src/components/AdminToday.jsx draws it.
+  throws. src/components/admin/AdminToday.jsx draws it.
+- The /admin panels are src/components/admin/Admin*.jsx. The pieces they
+  share (PanelError, PanelLoading, Fact, OpenResolved, ResolveForm,
+  ShowMore, Stat, StatTable, usd, dayLabel) are in
+  src/components/admin/shared.jsx; import them from there.
 - 64 is APPLIED (2026-12-18), so /admin opens on Today. Without it (a
   copy of the database that lacks it) the tab says the numbers are not available yet and
   shows none, and /admin opens on the review queue (todayMissing() in
@@ -749,9 +787,10 @@ One conversation per renter per listing; only a renter can start one.
   messages an hour and 3 a day per listing; 60 an hour overall. A sender
   needs a confirmed email address.
 - All client reads and writes go through src/lib/messaging.js. The UI is
-  src/pages/Inbox.jsx, src/components/MessageButton.jsx and the ms- classes
-  in src/messaging.css.
-- The bell, the tab bar and the sidebar count unread conversations with
+  src/pages/Inbox.jsx (the list), src/components/inbox/Thread.jsx (one
+  conversation, with ShareContact.jsx and ReportConversation.jsx beside it),
+  src/components/MessageButton.jsx and the ms- classes in src/messaging.css.
+- The bell, the tab bar, the top bar and the sidebar count unread conversations with
   my_unread_conversations(). Messages do NOT go into `notifications`.
 - No admin screen or function shows message text. /admin → Messages shows
   reports with names, reason and counts only. Don't add one that reads text.
@@ -911,7 +950,7 @@ Design and status: docs/messaging-web-listings.md.
   (in the footer of the chat's web link card, and nowhere else),
   src/components/OutsideThread.jsx (opened by src/pages/Inbox.jsx for a row
   with `outside: true`; the two kinds share one list, newest first) and
-  src/components/AdminOutside.jsx (/admin, "Outside agents" tab). With the
+  src/components/admin/AdminOutside.jsx (/admin, "Outside agents" tab). With the
   browser flag off none of them renders or asks the database for anything.
   A web link card still never shows the Verified badge, Message or Request
   a tour.
@@ -954,12 +993,12 @@ A phone number is optional and private. Email and password stay the login.
   (PostListing, BulkUpload), not by a database trigger. Existing listings
   are not touched.
 - Client: src/lib/phone.js (all reads and writes), src/lib/phoneShare.js
-  (pure rules), src/components/PhoneCard.jsx, AdminPhone.jsx, the share card
-  in src/pages/Inbox.jsx. Tests: `npm run test:phone`.
+  (pure rules), src/components/PhoneCard.jsx, admin/AdminPhone.jsx, the share
+  card in src/components/inbox/ShareContact.jsx. Tests: `npm run test:phone`.
 - Sign-up does NOT ask for a phone (56-signup-no-phone.sql, applied
   2026-12-13: profiles.phone may be empty and handle_new_user() no longer
   requires one). With the phone flags off, Profile has a plain optional
-  "Phone" field (PhoneField in Profile.jsx, src/lib/optionalPhone.js) that
+  "Phone" field (src/components/account/PhoneField.jsx, src/lib/optionalPhone.js) that
   writes profiles.phone; with them on, the Phone card replaces it.
 
 ## Installable app (PWA)
@@ -995,7 +1034,11 @@ next visit.
 - Icons and iPhone/iPad splash screens are committed files made by
   `npm run pwa:assets` (scripts/pwa-assets.mjs, uses macOS `sips`; no new
   dependency). The splash <link> tags in index.html come from
-  `node scripts/pwa-assets.mjs --tags`; keep the two in step.
+  `node scripts/pwa-assets.mjs --tags`; keep the two in step. The icons
+  and splash screens still use the older terracotta and sand (TERRACOTTA,
+  SAND in that script); the manifest and offline.html use the current
+  page colours. Changing the icon colour is Joseph's call: edit the two
+  constants, then run `npm run pwa:assets`.
 - vercel.json serves /sw.js with Cache-Control: no-cache. Never give sw.js a
   long cache life, and never add a new file under api/ for this (12 routes).
 - Tests: `npm run test:pwa` (runs the real sw.js in a fake worker).
@@ -1020,8 +1063,9 @@ person.
   FormCard; `tipIds={{ heart, menu }}` on ListingCard, passed only to the
   feed's first card. Where the anchors are: Feed.jsx (heart, "..." menu,
   Rent / Buy, Save this search), SwipeHistory.jsx (the "Homes you hid" link), Profile.jsx
-  (the sharing section's heading), Inbox.jsx (the conversation menu, only
-  when it holds "Share my contact info"), FillFromNotes.jsx,
+  (the sharing section's heading), Inbox.jsx (the id, passed as `tip` to
+  inbox/Thread.jsx, whose conversation menu carries it only when it holds
+  "Share my contact info"), FillFromNotes.jsx,
   ListingCheckup.jsx, PosterDashboard.jsx (the Leads tab).
 - The tour and tips wait while any dialog, sheet or the chat panel is open
   (OVERLAY_SELECTOR in src/lib/tipPlace.js, plus any window-sized fixed
@@ -1099,8 +1143,16 @@ rendered and Privacy and Terms keep the "by email" wording.
 
 ## Posting a listing (the single form)
 Post listing and Edit listing share src/components/post/* (FormShell,
-ListingSections, FormBits, formHelpers.js). The rules below are pure and
-tested; keep them out of the pages.
+ListingSections, FormBits, formHelpers.js, listingColumns.js). The rules below
+are pure and tested; keep them out of the pages.
+
+- The columns a listing is saved with are listingColumns() in
+  src/components/post/listingColumns.js, for a create and an edit alike
+  (`edit: true` leaves listing_type out). A new form field is added there,
+  once, never in one page only. The pages add only their own columns (Post:
+  poster_id, the source link, status and empty photos; Edit: photos, floor
+  plans and a status change). tests/posting-columns.test.mjs holds the old
+  per-page mapping and proves nothing was lost.
 
 - Address: the lookup's house number must be the one typed, in the borough
   chosen (src/lib/houseNumber.js: Queens hyphens, 12A; a typed span like

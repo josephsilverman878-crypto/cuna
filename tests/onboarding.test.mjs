@@ -465,7 +465,7 @@ test('one page view is one stay on a path, whatever the address does in place', 
 })
 
 test('tips and the tour wait for every kind of overlay the app has', () => {
-  for (const part of ['[aria-modal="true"]', '[role="dialog"]', '.sheet-scrim', '.ck-scrim', '.ms-modal']) {
+  for (const part of ['[aria-modal="true"]', '[role="dialog"]', '.sheet-scrim', '.ck-scrim']) {
     assert.ok(OVERLAY_SELECTOR.includes(part), part)
   }
   const tip = read('src/components/onboarding/Tip.jsx')

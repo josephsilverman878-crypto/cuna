@@ -195,5 +195,3 @@ export function figuresFor(hood, mode, bedrooms, asOf) {
   }
   return out
 }
-
-export function __resetCityMemo() { memo = null }

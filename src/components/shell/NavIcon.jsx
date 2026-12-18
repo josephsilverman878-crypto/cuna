@@ -1,6 +1,6 @@
 import {
   PenSquare, Search, Heart, MessageCircle, Bell, User, LayoutDashboard, Building2,
-  PlusCircle, Inbox, Users, TrendingUp, Upload, Shield, HelpCircle, Info,
+  PlusCircle, Inbox, Users, TrendingUp, Upload, Shield, HelpCircle, Info, MapPin, BarChart3,
 } from 'lucide-react'
 
 // The picture for each `icon` key in src/lib/nav.js.
@@ -8,6 +8,7 @@ const ICONS = {
   newChat: PenSquare, browse: Search, saved: Heart, messages: MessageCircle, inbox: Inbox,
   alerts: Bell, profile: User, dashboard: LayoutDashboard, listings: Building2, post: PlusCircle,
   leads: Inbox, team: Users, demand: TrendingUp, bulk: Upload, admin: Shield, help: HelpCircle, info: Info,
+  neighborhoods: MapPin, market: BarChart3,
 }
 
 // Ask Cuna is Cuna's own round "c" mark, the same one the chat uses, drawn

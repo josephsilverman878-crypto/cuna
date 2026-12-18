@@ -8,8 +8,9 @@ import { LEGAL_LINKS, ROUTES } from '../lib/nav'
 
 // Ask Cuna as a page: /ask, and /new-to-ny (which opens with the
 // neighborhood starters). A signed-in person sees it inside the app shell
-// (the tab bar or the sidebar, no second header). A visitor gets the public
-// header and the chat list column with the small links under it. Someone
+// (the tab bar, the top bar or the sidebar, no second header). A visitor
+// gets the public header (the top bar on a desktop) and the chat list
+// column with the small links under it. Someone
 // signed in whose profile is not finished yet gets one link to finish it.
 export default function AskCuna({ mode = 'home' }) {
   const { chrome } = useShell()

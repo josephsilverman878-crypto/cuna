@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
-import { supabase } from '../lib/supabase'
-import { loadAdminToday, todayView, needsClick, activityRows, shown } from '../lib/adminToday'
-import { aiFeature, loadUsage } from '../lib/ai'
-import { VERIFY_ON } from '../lib/verify'
-import { Button, Card, TileGridSkeleton } from './ui'
-import { PanelError } from './AdminReports'
-import { Stat, StatTable, usd } from './AdminPhone'
+import { supabase } from '../../lib/supabase'
+import { loadAdminToday, todayView, needsClick, activityRows, shown } from '../../lib/adminToday'
+import { aiFeature, loadUsage } from '../../lib/ai'
+import { VERIFY_ON } from '../../lib/verify'
+import { Button, Card, TileGridSkeleton } from '../ui'
+import { PanelError, Stat, StatTable, usd } from './shared'
 
 // /admin → Today: the one screen the owner opens each morning.
 // Counts and states only, from ONE database function, admin_today()

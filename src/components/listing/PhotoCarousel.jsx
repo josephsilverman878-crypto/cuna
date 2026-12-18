@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react'
 import { cardSources } from '../../lib/photoSizes'
+import { prefersReducedMotion } from '../ui'
 import '../../listings.css'
 
 // The photos of one home, swipeable without opening the listing.
@@ -35,10 +36,6 @@ function clean(photos, photo) {
   const out = []
   for (const p of list) if (typeof p === 'string' && p.trim() && !out.includes(p.trim())) out.push(p.trim())
   return out
-}
-
-function reducedMotion() {
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
 }
 
 function Fallback({ text }) {
@@ -81,7 +78,7 @@ function PhotoCarousel({ photos, photo, alt = 'Home', mode = 'swipe', onActivate
     setMoved(true)
     onIndexChange?.(next)
     const el = track.current
-    if (el && !isStatic) el.scrollTo({ left: next * el.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    if (el && !isStatic) el.scrollTo({ left: next * el.clientWidth, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [total, isStatic, onIndexChange])
 
   // Swiping moves the row itself; this only reads where it came to rest.

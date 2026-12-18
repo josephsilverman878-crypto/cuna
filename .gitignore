@@ -10,3 +10,11 @@ xcuserdata/
 DerivedData/
 ios/build/
 *.xcuserstate
+# Local env files of every kind (secrets), Vercel CLI link, logs, test coverage, merge leftovers
+.env.*
+!.env.example
+.vercel/
+*.log
+npm-debug.log*
+coverage/
+*.orig

@@ -15,21 +15,21 @@ html { font-size: 16px; -webkit-font-smoothing: antialiased; }
 
 body {
   font-family: var(--font-body);
-  background: var(--sand);
-  color: var(--charcoal);
+  background: var(--color-bg);
+  color: var(--color-text);
   min-height: 100dvh;
   overflow-x: hidden;
 }
 
 #root { min-height: 100dvh; display: flex; flex-direction: column; }
 
-/* The display font is for large page headings. A small heading (h3) and
-   everything under it is DM Sans. An h2 still gets the display font by
-   default because the pages not yet redone rely on it; in new work say which
-   you mean: .display for a heading of 28px or more, .heading for a small one. */
-h1, h2 { font-family: var(--font-display); font-weight: 500; }
+/* Every heading is DM Sans at 600. The serif is set by name, and only on
+   the three brand moments: the logo, the front page headline (.lp-h1) and
+   the listing page's title (src/styles/pages/listing.css). */
+h1, h2 { font-family: var(--font-body); font-weight: 600; }
 h3 { font-family: var(--font-body); font-weight: 500; }
-.display { font-family: var(--font-display); font-weight: 600; line-height: var(--leading-tight); }
+/* The font file has no 700: bold words use the 600 it has, never a faked bold. */
+b, strong { font-weight: 600; }
 .heading { font-family: var(--font-body); font-weight: 600; line-height: 1.3; }
 
 button {
@@ -41,8 +41,8 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Keyboard focus: a dark terracotta ring (at least 3:1 on sand, white and
-   the darker sand), only when moving with the keyboard
+/* Keyboard focus: a dark brick ring (at least 3:1 on the page, white and
+   the sunken surface), only when moving with the keyboard
    (a mouse click or a tap does not show it). */
 button:focus-visible, a:focus-visible, summary:focus-visible, [role="button"]:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--color-focus);
@@ -56,18 +56,18 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
 input, textarea, select {
   font-family: var(--font-body);
   outline: none;
-  border: 1.5px solid var(--warm-gray-light);
+  border: 1.5px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  padding: 12px 16px;
-  font-size: 15px;
-  background: var(--white);
-  color: var(--charcoal);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-md);
+  background: var(--color-surface);
+  color: var(--color-text);
   width: 100%;
   transition: border-color 0.2s;
 }
 
 input:focus, textarea:focus, select:focus {
-  border-color: var(--terracotta);
+  border-color: var(--color-primary);
 }
 /* A visible ring on the field being typed in (not on tick boxes, which have
    their own outline above). */
@@ -77,12 +77,8 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus-visib
 
 /* Phones: iOS zooms the whole page when a field's text is under 16px. */
 @media (pointer: coarse) {
-  input, textarea, select { font-size: 16px !important; }
+  input, textarea, select { font-size: var(--text-md) !important; }
 }
-
-/* Rows of chips that scroll sideways: keep the scroll, hide the bar. */
-.scroll-row { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.scroll-row::-webkit-scrollbar { display: none; }
 
 /* People who ask their device for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
@@ -98,49 +94,23 @@ a { color: inherit; text-decoration: none; }
 
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--warm-gray-light); border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: var(--color-border-strong); border-radius: 4px; }
 
 /* Buttons, cards, fields, badges, chips, sheets and menus live in
    src/styles/components.css. The app shell is src/styles/shell.css. */
 
-.label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-  margin-bottom: 6px;
-  display: block;
-}
-
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background: var(--sand-dark);
-  color: var(--charcoal-soft);
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.page-enter { animation: fadeUp 0.3s ease forwards; }
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 .spinner {
   width: 32px; height: 32px;
-  border: 3px solid var(--sand-dark);
-  border-top-color: var(--terracotta);
-  border-radius: 50%;
+  border: 3px solid var(--color-surface-sunken);
+  border-top-color: var(--color-primary);
+  border-radius: var(--radius-full);
   animation: spin 0.7s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Loading placeholders (src/components/Skeleton.jsx). */
+/* Loading placeholders (src/components/ui/Skeleton.jsx). */
 .skeleton {
-  background: linear-gradient(90deg, var(--sand-dark) 25%, var(--sand) 45%, var(--sand-dark) 65%);
+  background: linear-gradient(90deg, var(--color-surface-sunken) 25%, var(--color-bg) 45%, var(--color-surface-sunken) 65%);
   background-size: 300% 100%;
   animation: shimmer 1.6s ease-in-out infinite;
 }
@@ -148,26 +118,3 @@ a { color: inherit; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 
 .center { display: flex; align-items: center; justify-content: center; }
-.flex { display: flex; }
-.flex-col { display: flex; flex-direction: column; }
-.gap-8 { gap: 8px; }
-.gap-12 { gap: 12px; }
-.gap-16 { gap: 16px; }
-.gap-24 { gap: 24px; }
-.w-full { width: 100%; }
-
-/* Wide screens. The pages are built phone-first; on a laptop these keep the
-   content in a centered column instead of stretching edge to edge.
-   .gutter-page: every section of the page keeps its own background full
-   width, but its content sits in a column of --gutter-max.
-   .bar-center: the same for a bar fixed to the bottom of the screen. */
-@media (min-width: 860px) {
-  .gutter-page > div:not([style*="position: fixed"]) {
-    padding-left: max(24px, calc((100% - var(--gutter-max, 760px)) / 2)) !important;
-    padding-right: max(24px, calc((100% - var(--gutter-max, 760px)) / 2)) !important;
-  }
-  .bar-center {
-    padding-left: max(24px, calc((100% - var(--bar-max, 680px)) / 2)) !important;
-    padding-right: max(24px, calc((100% - var(--bar-max, 680px)) / 2)) !important;
-  }
-}

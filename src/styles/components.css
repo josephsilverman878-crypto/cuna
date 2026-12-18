@@ -6,10 +6,10 @@
 
 /* ---------- Buttons ----------
    Three levels: .btn-primary (the ONE main action on a screen),
-   .btn-secondary (outlined), .btn-text (plain text, minor; .btn-ghost is
-   the same thing under its old name). .btn-danger is for destructive
-   actions and always goes with a confirmation (ui/ConfirmDialog). */
-.btn-primary, .btn-secondary, .btn-text, .btn-ghost, .btn-danger {
+   .btn-secondary (outlined), .btn-text (plain text, minor). .btn-danger is
+   for destructive actions and always goes with a confirmation
+   (ui/ConfirmDialog). */
+.btn-primary, .btn-secondary, .btn-text, .btn-danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -19,31 +19,33 @@
   border-radius: var(--radius-md);
   border: 1.5px solid transparent;
   font-family: var(--font-body);
-  font-size: var(--text-base);
+  font-size: var(--text-md);
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
   transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease), border-color var(--duration) var(--ease), box-shadow var(--duration) var(--ease), transform var(--duration-fast) var(--ease);
 }
-.btn-primary { background: var(--color-primary-solid); color: var(--color-on-primary); box-shadow: var(--shadow-primary); }
+.btn-primary { background: var(--color-primary-solid); color: var(--color-on-primary); }
 .btn-primary:hover { background: var(--color-primary-hover); }
-.btn-secondary { background: transparent; color: var(--color-primary-text); border-color: var(--color-primary); }
-.btn-secondary:hover { background: var(--color-tint); }
-/* An outline in plain ink instead of the brand colour, for the buttons that
-   sit beside a screen's one main action (Filters, Sort, Message). Add it to
-   a secondary button: <Button variant="secondary" className="btn-neutral">. */
+/* Outlined in ink, not in the brand colour: the brick is kept for the one
+   main action. */
+.btn-secondary { background: transparent; color: var(--color-text); border-color: var(--color-text); }
+.btn-secondary:hover { background: var(--color-surface-sunken); }
+/* A lighter outline, for the buttons that sit beside a screen's one main
+   action (Filters, Sort, Message). Add it to a secondary button:
+   <Button variant="secondary" className="btn-neutral">. */
 .btn-secondary.btn-neutral { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
 .btn-secondary.btn-neutral:hover { background: var(--color-surface-sunken); }
-.btn-text, .btn-ghost { background: transparent; color: var(--color-text-soft); font-weight: 500; padding: 10px 14px; }
-.btn-text:hover, .btn-ghost:hover { background: var(--color-surface-sunken); color: var(--color-text); }
+.btn-text { background: transparent; color: var(--color-text-soft); font-weight: 500; padding: 10px 14px; }
+.btn-text:hover { background: var(--color-surface-sunken); color: var(--color-text); }
 .btn-danger { background: var(--color-danger); color: var(--color-on-primary); }
 .btn-danger:hover { background: var(--color-danger-hover); }
 .btn-danger:focus-visible { outline-color: var(--color-danger); }
 /* A red outline, for a destructive action that is not the main one. */
 .btn-danger.btn-quiet { background: transparent; color: var(--color-danger); border-color: var(--color-danger); }
 .btn-danger.btn-quiet:hover { background: var(--color-danger-bg); }
-.btn-primary:active, .btn-secondary:active, .btn-danger:active, .btn-text:active, .btn-ghost:active { transform: scale(0.98); }
+.btn-primary:active, .btn-secondary:active, .btn-danger:active, .btn-text:active { transform: scale(0.98); }
 
 /* Sizes and shapes */
 .btn-sm { min-height: var(--control-h-sm); padding: 6px 14px; font-size: var(--text-sm); }
@@ -69,20 +71,19 @@
 
 /* Cannot be used yet: faded, and no hover change. */
 .btn-primary:disabled:not([aria-busy="true"]), .btn-secondary:disabled:not([aria-busy="true"]),
-.btn-text:disabled:not([aria-busy="true"]), .btn-ghost:disabled:not([aria-busy="true"]),
-.btn-danger:disabled:not([aria-busy="true"]), .btn-icon:disabled {
+.btn-text:disabled:not([aria-busy="true"]), .btn-danger:disabled:not([aria-busy="true"]), .btn-icon:disabled {
   opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none;
 }
 .btn-primary:disabled:hover { background: var(--color-primary-solid); }
-.btn-secondary:disabled:hover, .btn-text:disabled:hover, .btn-ghost:disabled:hover { background: transparent; }
+.btn-secondary:disabled:hover, .btn-text:disabled:hover { background: transparent; }
 .btn-secondary.btn-neutral:disabled:hover { background: var(--color-surface); }
 .btn-danger:disabled:hover { background: var(--color-danger); }
 
 /* Working on it: full colour, a spinner, and it cannot be pressed twice. */
 .btn-primary[aria-busy="true"], .btn-secondary[aria-busy="true"], .btn-text[aria-busy="true"],
-.btn-ghost[aria-busy="true"], .btn-danger[aria-busy="true"] { cursor: progress; pointer-events: none; }
+.btn-danger[aria-busy="true"] { cursor: progress; pointer-events: none; }
 .btn-primary[aria-busy="true"]::before, .btn-secondary[aria-busy="true"]::before, .btn-text[aria-busy="true"]::before,
-.btn-ghost[aria-busy="true"]::before, .btn-danger[aria-busy="true"]::before {
+.btn-danger[aria-busy="true"]::before {
   content: ''; width: 16px; height: 16px; flex-shrink: 0; border-radius: 50%;
   border: 2px solid currentColor; border-right-color: transparent;
   animation: spin 0.7s linear infinite;
@@ -90,7 +91,7 @@
 @media (prefers-reduced-motion: reduce) {
   /* No spinning: a dotted ring that stays still. */
   [aria-busy="true"]::before { animation: none !important; border-style: dotted !important; border-right-color: currentColor !important; }
-  .btn-primary:active, .btn-secondary:active, .btn-danger:active, .btn-text:active, .btn-ghost:active { transform: none; }
+  .btn-primary:active, .btn-secondary:active, .btn-danger:active, .btn-text:active { transform: none; }
 }
 
 /* ---------- Fields ---------- */
@@ -116,7 +117,6 @@ select.field-input {
 .card-flat { box-shadow: none; background: var(--color-surface-sunken); }
 .card-pad-none { padding: 0; overflow: hidden; }
 .card-pad-sm { padding: var(--space-4); }
-.card-pad-lg { padding: var(--space-7); }
 .card-interactive { display: block; width: 100%; text-align: left; cursor: pointer; transition: box-shadow var(--duration) var(--ease), transform var(--duration) var(--ease); }
 .card-interactive:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); }
 @media (prefers-reduced-motion: reduce) { .card-interactive { transition: none; } .card-interactive:hover { transform: none; } }
@@ -134,10 +134,10 @@ select.field-input {
 .badge-warning { background: var(--color-warning-bg); color: var(--color-warning); }
 /* On top of a photo: a solid surface and a soft shadow, so it reads on any picture. */
 .badge-on-photo { background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); }
-.badge-dark { background: var(--charcoal); color: var(--white); }
+.badge-dark { background: var(--color-inverse); color: var(--color-on-inverse); }
 .badge-count {
   min-width: 18px; height: 18px; padding: 0 5px; justify-content: center;
-  background: var(--color-danger); color: var(--color-on-primary); font-size: var(--text-2xs); font-weight: 700; line-height: 1;
+  background: var(--color-danger); color: var(--color-on-primary); font-size: var(--text-xs); font-weight: 600; line-height: 1;
 }
 
 /* ---------- Chips (pressable: a filter that is on or off, or one that can be removed) ---------- */
@@ -149,13 +149,12 @@ select.field-input {
   transition: background-color var(--duration) var(--ease), border-color var(--duration) var(--ease), color var(--duration) var(--ease);
 }
 button.chip { cursor: pointer; }
-button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
-.chip[aria-pressed="true"], .chip.is-selected { background: var(--color-tint-strong); border-color: var(--color-primary); color: var(--color-primary-text); font-weight: 600; }
+button.chip:hover:not(:disabled) { border-color: var(--color-text); }
+.chip[aria-pressed="true"], .chip.is-selected { background: var(--color-selected); border-color: var(--color-text); color: var(--color-text); box-shadow: inset 0 0 0 1px var(--color-text); font-weight: 600; }
 .chip:disabled { opacity: 0.5; cursor: not-allowed; }
-.chip-removable { padding-right: 4px; }
 /* The words of a removable chip are their own button: it fills the chip's
    height and reaches its left edge, so the whole pill is the target. */
-.chip-removable { padding-top: 0; padding-bottom: 0; padding-left: 0; align-items: stretch; }
+.chip-removable { padding: 0 var(--space-1) 0 0; align-items: stretch; }
 .chip-removable > span:first-child { display: inline-flex; align-items: center; gap: 6px; padding-left: 14px; }
 .chip-label { display: inline-flex; align-items: center; gap: 6px; align-self: stretch; padding: 0 var(--space-1) 0 14px; border-radius: var(--radius-full) 0 0 var(--radius-full); background: none; color: inherit; font: inherit; cursor: pointer; }
 .chip-x {
@@ -175,7 +174,7 @@ button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
   transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease), box-shadow var(--duration) var(--ease);
 }
 .seg-item:hover { color: var(--color-text); }
-.seg-item[aria-checked="true"], .seg-item[aria-selected="true"] { background: var(--color-surface); color: var(--color-primary-text); box-shadow: var(--shadow-sm); }
+.seg-item[aria-checked="true"], .seg-item[aria-selected="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm); }
 .seg-sm .seg-item { min-height: 30px; padding: var(--space-1) var(--space-3); }
 @media (pointer: coarse) { .seg-item, .seg-sm .seg-item { min-height: var(--control-h); } }
 
@@ -183,7 +182,7 @@ button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: var(--control-h); cursor: pointer; }
 .toggle-row.is-disabled { cursor: not-allowed; opacity: 0.55; }
 .toggle-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.toggle-label { font-size: var(--text-base); font-weight: 500; color: var(--color-text); }
+.toggle-label { font-size: var(--text-md); font-weight: 500; color: var(--color-text); }
 .toggle-hint { font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); }
 .toggle {
   position: relative; flex-shrink: 0; width: 50px; height: 30px; padding: 0; border-radius: var(--radius-full);
@@ -195,7 +194,7 @@ button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
   content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
   background: var(--color-on-primary); box-shadow: var(--shadow-knob); transition: transform var(--duration) var(--ease);
 }
-.toggle[aria-checked="true"] { background: var(--color-primary-solid); }
+.toggle[aria-checked="true"] { background: var(--color-inverse); }
 .toggle[aria-checked="true"]::after { transform: translateX(20px); }
 .toggle:disabled { cursor: not-allowed; opacity: 0.5; }
 .toggle-row.is-disabled .toggle:disabled { opacity: 1; }
@@ -216,7 +215,7 @@ button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
 .sheet-grip { width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--color-border-strong); flex-shrink: 0; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-2) var(--space-5); flex-shrink: 0; }
 .sheet-title { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: 1.3; }
-.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; padding: var(--space-2) var(--space-5) var(--space-5); font-size: var(--text-base); line-height: 1.55; color: var(--color-text-soft); }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; padding: var(--space-2) var(--space-5) var(--space-5); font-size: var(--text-md); line-height: 1.55; color: var(--color-text-soft); }
 .sheet-foot { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-5) var(--space-4); border-top: 1px solid var(--color-border); flex-shrink: 0; }
 .sheet-foot > * { flex: 1; }
 @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -244,10 +243,10 @@ button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
 .menu-up { top: auto; bottom: calc(100% + 4px); }
 .menu-item {
   display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 40px; padding: 8px 10px;
-  border-radius: var(--radius-xs); background: none; color: var(--color-text); font-size: var(--text-base); text-align: left;
+  border-radius: var(--radius-xs); background: none; color: var(--color-text); font-size: var(--text-md); text-align: left;
 }
 .menu-item:hover:not(:disabled), .menu-item:focus-visible { background: var(--color-bg); }
-.menu-item:disabled { color: var(--warm-gray); cursor: default; }
+.menu-item:disabled { color: var(--color-text-disabled); cursor: default; }
 .menu-item.is-danger { color: var(--color-danger); }
 .menu-item svg { flex-shrink: 0; }
 /* A list to choose one from: the rows without a tick keep its room. */
@@ -256,22 +255,22 @@ button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (pointer: coarse) { .menu-item { min-height: 44px; } }
 
-/* ---------- Empty state (src/components/EmptyState.jsx) ---------- */
+/* ---------- Empty state (src/components/ui/EmptyState.jsx) ---------- */
 .empty { text-align: center; padding: 56px 0; }
 .empty-compact { padding: var(--space-2) 0; }
 .empty-icon { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
 .empty .empty-icon { margin-bottom: var(--space-4); }
-.empty-icon-warm { background: var(--color-tint-strong); color: var(--terracotta); }
-.empty-icon-good { background: var(--color-success-bg); color: var(--like-green); }
-.empty-icon-alert { background: var(--color-danger-bg); color: var(--pass-red); }
-.empty-icon-quiet { background: var(--sand-dark); color: var(--clay); }
+.empty-icon-warm { background: var(--color-tint-strong); color: var(--color-primary); }
+.empty-icon-good { background: var(--color-success-bg); color: var(--color-success-icon); }
+.empty-icon-alert { background: var(--color-danger-bg); color: var(--color-danger-icon); }
+.empty-icon-quiet { background: var(--color-surface-sunken); color: var(--color-icon-quiet); }
 /* A small heading, so DM Sans (the display font is for large page headings). */
 .empty-title { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: 1.3; color: var(--color-text); }
 .empty-title + .empty-text { margin-top: var(--space-2); }
-.empty-text { color: var(--text-muted); font-size: var(--text-sm-plus); line-height: 1.55; max-width: 360px; margin: 0 auto; }
+.empty-text { color: var(--text-muted); font-size: var(--text-sm); line-height: 1.55; max-width: 360px; margin: 0 auto; }
 .empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
 
-/* ---------- Skeletons (src/components/Skeleton.jsx; .skeleton is the shimmer) ---------- */
+/* ---------- Skeletons (src/components/ui/Skeleton.jsx; .skeleton is the shimmer) ---------- */
 .sk-card { background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); overflow: hidden; }
 .sk-card-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
 .sk-list { display: flex; flex-direction: column; gap: var(--space-5); }
@@ -286,8 +285,8 @@ button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
 
 /* ---------- Toast (react-hot-toast, mounted in src/main.jsx) ---------- */
 .toast {
-  background: var(--charcoal) !important; color: var(--white) !important;
-  font-family: var(--font-body); font-size: var(--text-sm-plus); line-height: 1.4;
+  background: var(--color-inverse) !important; color: var(--color-on-inverse) !important;
+  font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.4;
   border-radius: var(--radius-md) !important; box-shadow: var(--shadow-md) !important; max-width: min(420px, calc(100vw - 32px)) !important;
 }
 
@@ -317,14 +316,14 @@ button.chip:hover:not(:disabled) { border-color: var(--color-primary); }
    In the page header and the chat header. */
 .nb { position: relative; display: flex; }
 .nb-count { position: absolute; top: 2px; right: 2px; pointer-events: none; }
-.nb-scrim { position: fixed; inset: 0; z-index: 190; }
+.nb-scrim { position: fixed; inset: 0; z-index: var(--z-popover); }
 .nb-panel {
-  position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: 191; width: min(340px, calc(100vw - 32px));
+  position: absolute; right: 0; top: calc(100% + var(--space-1)); z-index: calc(var(--z-popover) + 1); width: min(340px, calc(100vw - 32px));
   background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
   box-shadow: var(--shadow-md); overflow: hidden;
 }
 .nb-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border-bottom: 1px solid var(--color-border); }
-.nb-title { font-size: var(--text-sm-plus); font-weight: 600; color: var(--color-text); }
+.nb-title { font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
 .nb-list { max-height: 60vh; overflow-y: auto; }
 .nb-row {
   display: flex; align-items: flex-start; gap: var(--space-3); width: 100%; min-height: var(--control-h); padding: var(--space-3) var(--space-4);

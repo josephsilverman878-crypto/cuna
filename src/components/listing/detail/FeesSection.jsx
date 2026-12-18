@@ -9,8 +9,7 @@ import '../../../styles/pages/listing.css'
 // no such field: a renter never pays the broker's fee on Cuna.
 
 // The sum lives in src/lib/moveInCost.js (pure, tested), so Saved's compare
-// table adds up the same way. Re-exported for older imports.
-export { totalDueAtSigning }
+// table adds up the same way.
 
 export default function FeesSection({ listing }) {
   if (!listing || isSale(listing)) return null

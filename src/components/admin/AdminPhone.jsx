@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { adminPhoneStats } from '../lib/phone'
-import { Card, TileGridSkeleton } from './ui'
-import { PanelError } from './AdminReports'
+import { adminPhoneStats } from '../../lib/phone'
+import { Card, TileGridSkeleton } from '../ui'
+import { PanelError, Stat, StatTable, usd, dayLabel } from './shared'
 
 // /admin → Phone: how much phone verification is used and what it costs.
 // Reads aggregates only (admin_phone_stats(), 55-phone.sql): codes sent and
@@ -21,52 +21,6 @@ const FAILURE_LABELS = {
   too_many_accounts: 'Number already on other accounts',
   changed: 'Number changed during the check',
   pending: 'Send not finished',
-}
-
-// ---- Shared by the two number panels (AdminAi imports these). ----
-
-// Dollar amounts appear on /admin only.
-export function usd(n) {
-  const v = Number(n) || 0
-  return '$' + (v >= 100 ? v.toFixed(0) : v >= 0.1 ? v.toFixed(2) : v.toFixed(3))
-}
-export function dayLabel(iso) {
-  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-// One number with its name under a heading.
-export function Stat({ label, value, big = false }) {
-  return (
-    <div className="ad-stat">
-      <div className="ad-stat-label">{label}</div>
-      <div className={'ad-stat-value' + (big ? ' is-big' : '')}>{value}</div>
-    </div>
-  )
-}
-
-// A table of numbers. The first column names the row. On a phone each row
-// stacks into a small card with the column names beside the numbers (the
-// data-label attributes; see .ad-table in admin.css).
-//   columns: [{ label, title, cell: (row) => node }]
-export function StatTable({ caption, columns, rows, rowKey }) {
-  const [first, ...rest] = columns
-  return (
-    <table className="ad-table">
-      <caption className="sr-only">{caption}</caption>
-      <thead>
-        <tr>{columns.map(c => <th key={c.label} scope="col" title={c.title}>{c.label}</th>)}</tr>
-      </thead>
-      <tbody>
-        {rows.map((r, i) => (
-          <tr key={rowKey ? rowKey(r) : i}>
-            <th scope="row">{first.cell(r)}</th>
-            {rest.map(c => <td key={c.label} data-label={c.label}>{c.cell(r)}</td>)}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
 }
 
 function countryName(iso) {

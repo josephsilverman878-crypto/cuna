@@ -22,8 +22,8 @@ test('the manifest parses and has every required field', () => {
   assert.equal(manifest.start_url, '/?source=pwa')
   assert.equal(manifest.scope, '/')
   assert.equal(manifest.display, 'standalone')
-  assert.equal(manifest.background_color, '#F5F0E8')
-  assert.equal(manifest.theme_color, '#C4714A')
+  assert.equal(manifest.background_color, '#FAF8F5') // --paper, the page
+  assert.equal(manifest.theme_color, '#FFFFFF') // the same as index.html's theme-color
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 4)
 })
 

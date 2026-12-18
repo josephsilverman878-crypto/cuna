@@ -31,7 +31,7 @@ export default function AiUsage({ style }) {
         <div aria-hidden="true" style={{ flex: 1, maxWidth: '120px', height: '4px', borderRadius: '2px', background: 'var(--color-surface-sunken)', overflow: 'hidden' }}>
           <div style={{ width: `${percent}%`, height: '100%', background: color, transition: 'width var(--duration-slow) var(--ease)' }} />
         </div>
-        <span style={{ fontSize: 'var(--text-2xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{percent}% of today's AI used</span>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{percent}% of today's AI used</span>
       </div>
       {note && <p style={{ fontSize: 'var(--text-xs)', lineHeight: 1.5, color: 'var(--color-text-soft)', margin: '6px 0 0' }}>{note}</p>}
     </div>

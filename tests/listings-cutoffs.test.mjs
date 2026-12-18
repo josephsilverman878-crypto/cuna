@@ -229,7 +229,7 @@ test('a long thread shows its newest messages, oldest first', async () => {
   assert.deepEqual([cut501.data.length, cut501.earlier, cut501.data[0].id, cut501.data[499].id], [500, true, idOf(2, 'm'), idOf(501, 'm')])
   // The two inbox threads say so in one line at the top.
   assert.match(read('src/lib/messaging.js'), /export const EARLIER_LINE = 'Earlier messages are not shown\.'/)
-  for (const file of ['src/pages/Inbox.jsx', 'src/components/OutsideThread.jsx']) {
+  for (const file of ['src/components/inbox/Thread.jsx', 'src/components/OutsideThread.jsx']) {
     assert.match(read(file), /\{earlier && <p className="ms-day">\{EARLIER_LINE\}<\/p>\}/, file)
     assert.match(read(file), /setEarlier\(earlier === true\)/, file)
   }
@@ -262,10 +262,10 @@ test('admin reports and flags: the newest 200 and the real total', async () => {
   assert.equal(out.data[0].id, idOf(1400, 'r'))
   const open = await adminRpcPage(db, 'admin_listing_reports', { p_status: 'open' })
   assert.deepEqual([open.data.length, open.count], [0, 0])
-  for (const [lib, fn] of [['src/lib/reports.js', 'admin_listing_reports'], ['src/lib/flags.js', 'admin_listing_flags']]) {
+  for (const [lib, fn] of [['src/lib/reports.js', 'admin_listing_reports'], ['src/lib/listingFlags.js', 'admin_listing_flags']]) {
     assert.match(read(lib), new RegExp(`adminRpcPage\\(supabase, '${fn}'`), lib)
   }
-  for (const panel of ['src/components/AdminReports.jsx', 'src/components/AdminFlags.jsx']) {
+  for (const panel of ['src/components/admin/AdminReports.jsx', 'src/components/admin/AdminFlags.jsx']) {
     assert.match(read(panel), /total > rows\.length && total > ADMIN_PAGE - 1/, panel)
   }
 })
@@ -302,14 +302,14 @@ test('review: "Show more" on the admin lists reaches every row, past the first s
   // The three screens have the button, keep the rows on screen while more
   // load, and say so when that fails.
   assert.match(read('src/lib/reports.js'), /adminListReports\(status = 'open', limit\)/)
-  assert.match(read('src/lib/flags.js'), /adminListFlags\(open = true, limit\)/)
-  const shared = read('src/components/AdminReports.jsx')
+  assert.match(read('src/lib/listingFlags.js'), /adminListFlags\(open = true, limit\)/)
+  const shared = read('src/components/admin/shared.jsx')
   assert.match(shared, /export function ShowMore\(\{ shown, total, noun, busy, onMore \}\)/)
   assert.match(shared, /if \(total === null \|\| total === undefined \|\| total <= shown\) return null/)
   assert.match(shared, />Show more<\/Button>/)
   for (const [file, noun, call] of [
-    ['src/components/AdminReports.jsx', 'reports', /adminListReports\(status, next\)/],
-    ['src/components/AdminFlags.jsx', 'flags', /adminListFlags\(open, next\)/],
+    ['src/components/admin/AdminReports.jsx', 'reports', /adminListReports\(status, next\)/],
+    ['src/components/admin/AdminFlags.jsx', 'flags', /adminListFlags\(open, next\)/],
     ['src/pages/Admin.jsx', 'posters', /adminPosters\(supabase, \{ verified: tab === 'verified', limit: next \}\)/],
   ]) {
     const code = read(file)

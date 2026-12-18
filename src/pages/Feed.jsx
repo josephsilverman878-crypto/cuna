@@ -826,7 +826,7 @@ export default function Feed() {
   return (
     <div ref={pageRef} className={pageClass} data-view={mapShowing ? 'map' : 'list'}>
       <div ref={headRef}>
-        {/* A visitor has no app shell: the one public header, carrying the way back to this search. */}
+        {/* A visitor on a phone: the one public header, carrying the way back to this search. On a desktop the shell's top bar is the header and this draws nothing. */}
         {visitor && <PublicHeader next={browsePath(criteria, neighborhoods)} />}
         <PageHeader
           title="Browse" back={false} large sticky={false} className="br-head"

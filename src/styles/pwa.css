@@ -1,26 +1,27 @@
 /* Install banner, iPhone "Add to Home Screen" guide and the "New version"
    notice (src/components/InstallPrompt.jsx). Every class starts with pw-.
-   Colors and fonts come from the variables in src/index.css. */
+   Tokens only: colours, type, spacing and layers come from
+   src/styles/tokens.css. */
 
 .pw-card {
   position: fixed;
-  left: 12px;
-  right: 12px;
+  left: var(--space-3);
+  right: var(--space-3);
   /* Phones: above the tab bar, a page's own bottom bar and the Ask Cuna
      button. The shell sets these variables (src/styles/shell.css); the
      button (.ck-fab in src/styles/chat.css) sits 18px above them and is
      about 46px tall, so 78px clears it. */
   bottom: calc(var(--shell-bottom-h, 0px) + var(--page-bar-h, 0px) + var(--shell-safe-b, 0px) + 78px);
-  z-index: 140;
+  z-index: var(--z-banner);
   max-width: 400px;
   margin: 0 auto;
-  padding: 16px;
-  background: var(--white, #FDFBF8);
-  color: var(--charcoal, #2C2420);
-  border: 1px solid var(--sand-dark, #EDE6D6);
-  border-radius: var(--radius, 16px);
-  box-shadow: var(--shadow-lg, 0 20px 60px rgba(44,36,32,0.18));
-  font-family: var(--font-body, 'DM Sans', system-ui, sans-serif);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-body);
   animation: pw-rise 0.22s ease;
 }
 
@@ -36,7 +37,7 @@
 
 /* Wider screens: bottom left, away from the Ask Cuna button on the right. */
 @media (min-width: 720px) {
-  .pw-card, .pw-card.pw-card-high { left: 24px; right: auto; bottom: 24px; width: 360px; margin: 0; }
+  .pw-card { left: var(--space-6); right: auto; bottom: var(--space-6); width: 360px; margin: 0; }
 }
 
 /* index.html sets viewport-fit=cover so the installed app fills the screen.
@@ -48,48 +49,48 @@ body {
   padding-right: env(safe-area-inset-right, 0px);
 }
 
-.pw-head { display: flex; align-items: flex-start; gap: 12px; padding-right: 28px; }
+.pw-head { display: flex; align-items: flex-start; gap: var(--space-3); padding-right: 28px; }
 
 .pw-mark {
   flex: none;
   display: flex; align-items: center; justify-content: center;
   width: 40px; height: 40px;
   border-radius: 11px;
-  background: var(--terracotta, #C4714A);
-  color: var(--sand, #F5F0E8);
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
-  font-size: 28px; font-weight: 600; line-height: 1;
-  padding-bottom: 4px;
+  background: var(--color-primary);
+  color: var(--color-bg);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl); font-weight: 600; line-height: 1;
+  padding-bottom: var(--space-1);
 }
 
-.pw-title { font-size: 16px; font-weight: 600; line-height: 1.3; }
-.pw-text { margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--charcoal-soft, #4A3F3A); }
-.pw-note { margin-top: 10px; font-size: 13px; line-height: 1.45; color: var(--text-muted, #6F625C); }
+.pw-title { font-size: var(--text-md); font-weight: 600; line-height: 1.3; }
+.pw-text { margin-top: 2px; font-size: var(--text-sm); line-height: 1.45; color: var(--color-text-soft); }
+.pw-note { margin-top: 10px; font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); }
 
 .pw-close {
   position: absolute; top: 6px; right: 6px;
   display: flex; align-items: center; justify-content: center;
-  width: 44px; height: 44px;
-  border: 0; border-radius: 50%;
-  background: transparent; color: var(--text-muted, #6F625C);
+  width: var(--control-h); height: var(--control-h);
+  border: 0; border-radius: var(--radius-full);
+  background: transparent; color: var(--text-muted);
   cursor: pointer;
 }
-.pw-close:hover { color: var(--charcoal, #2C2420); }
-.pw-close-inline { position: static; flex: none; margin: -8px -8px -8px 0; }
+.pw-close:hover { color: var(--color-text); }
+.pw-close-inline { position: static; flex: none; margin: calc(var(--space-2) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1) 0; }
 
-.pw-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.pw-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: 14px; }
 
 .pw-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
-.pw-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; color: var(--charcoal-soft, #4A3F3A); }
-.pw-steps svg { flex: none; margin-top: 1px; color: var(--terracotta, #C4714A); }
-.pw-steps strong { color: var(--charcoal, #2C2420); font-weight: 600; }
+.pw-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: var(--text-sm); line-height: 1.45; color: var(--color-text-soft); }
+.pw-steps svg { flex: none; margin-top: 1px; color: var(--color-primary); }
+.pw-steps strong { color: var(--color-text); font-weight: 600; }
 
 /* The iPhone guide sits a little higher in the stack so it also shows over
    a settings page when opened from InstallButton. */
-.pw-ios { z-index: 160; }
+.pw-ios { z-index: var(--z-banner-guide); }
 
-.pw-update { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
-.pw-update .pw-title { flex: 1; font-size: 15px; }
+.pw-update { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.pw-update .pw-title { flex: 1; font-size: var(--text-md); }
 
 /* A dialog is open (the welcome tour, a tour request, a filter sheet): the
    install banner waits underneath instead of competing with it. */

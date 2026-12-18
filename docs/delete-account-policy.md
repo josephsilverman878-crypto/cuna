@@ -6,14 +6,19 @@ people when either account is deleted. With in-app deletion
 (`delete_my_account()`, cuna-security/58-delete-account.sql) both statements
 stop being true. This file holds the exact replacement wording.
 
-Nothing here is applied yet. `src/pages/Privacy.jsx` and `src/pages/Terms.jsx`
-are being restyled by another team, so the edits are listed as "find this,
-replace with this". Publish them in the same release that puts the Delete my
-account card on Profile and applies 58, not before: the new wording describes
-behaviour that does not exist until then. Apply 58 BEFORE the card is merged.
-(If the card ever ships first, it refuses safely: it asks the database before
-touching anything and says deletion is not available yet. No file is removed.) Set both "Last updated" dates to the
-release date. The Privacy Policy was reviewed by an attorney; this wording has
+**Status (2026-12-18):** this wording is already in `src/pages/Privacy.jsx`
+and `src/pages/Terms.jsx`, each sentence behind `DEL` (`ACCOUNT_DELETE_ON` in
+`src/lib/deleteAccount.js`), next to the "by email" wording it replaces. With
+the flag off the pages read as before. What is still pending: apply
+`58-delete-account.sql`, then set `VITE_ACCOUNT_DELETE_ENABLED` and redeploy,
+in that order (the new wording describes behaviour that does not exist until
+58 is applied). If the card ever ships first, it refuses safely: it asks the
+database before touching anything and says deletion is not available yet. No
+file is removed. Set both "Last updated" dates to the release date.
+
+This file is the source text. The "find this, replace with this" blocks
+below are kept as the record of each change; keep them in step with the
+pages. The Privacy Policy was reviewed by an attorney; this wording has
 not been, and should be sent for the same review.
 
 Every "Replace with" block is plain text. Keep the `<strong>` labels the

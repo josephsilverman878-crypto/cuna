@@ -4,7 +4,8 @@ import { FormCard, Notice } from './post/FormBits'
 import '../styles/pages/post.css'
 
 // The sale-only fields of the Post / Edit forms (the costs part). `form`
-// holds strings; the page converts on submit. Co-ops carry maintenance,
+// holds strings; the page converts on submit (saleColumns() in
+// src/components/post/listingColumns.js). Co-ops carry maintenance,
 // condos and houses carry common charges and taxes; all are optional except
 // the type. `filled` is optional: Post listing passes it to outline a field
 // that "Fill from notes" filled and the poster has not checked yet.
@@ -48,19 +49,4 @@ export default function SaleFinancialsFields({ form, update, filled, errors = {}
       </FormCard>
     </>
   )
-}
-
-// Converts the sale fields of a form into listing columns (null when blank).
-export function saleColumns(form) {
-  const n = v => (v === '' || v === null || v === undefined ? null : Number(v))
-  const sale = form.listing_type === 'sale'
-  return {
-    listing_type: sale ? 'sale' : 'rent',
-    property_type: sale ? (form.property_type || null) : null,
-    common_charges: sale && form.property_type !== 'coop' ? n(form.common_charges) : null,
-    maintenance: sale && form.property_type === 'coop' ? n(form.maintenance) : null,
-    monthly_taxes: sale && form.property_type !== 'coop' ? n(form.monthly_taxes) : null,
-    tax_deductible_pct: sale ? n(form.tax_deductible_pct) : null,
-    financing_allowed_pct: sale ? n(form.financing_allowed_pct) : null,
-  }
 }

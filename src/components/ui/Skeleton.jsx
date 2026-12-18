@@ -3,7 +3,7 @@
 // is the .skeleton class in src/index.css; the shapes are the .sk- classes
 // in src/styles/components.css (the listing card's own are the .ls-sk- classes
 // in src/listings.css).
-import '../listings.css'
+import '../../listings.css'
 
 export function Bone({ width = '100%', height = 14, radius = 8, style }) {
   return <div className="skeleton" aria-hidden="true" style={{ width, height, borderRadius: radius, ...style }} />

@@ -265,7 +265,7 @@ test('review: until script 64 is run, /admin opens the review queue as before, o
   // Told by the Today tab that the function is missing: move to the review
   // queue the first time only, and only if the admin is still on Today.
   assert.match(admin, /function todayMissing\(\) \{\s*if \(leftToday\.current\) return\s*leftToday\.current = true\s*setTab\(t => \(t === 'today' \? 'pending' : t\)\)\s*\}/)
-  const c = src('src/components/AdminToday.jsx')
+  const c = src('src/components/admin/AdminToday.jsx')
   // Only "missing" does it. A refusal or a failed load stays on Today and says so.
   assert.equal(c.match(/onMissing\?\.\(\)/g).length, 1)
   assert.match(c, /if \(out\.state === 'missing'\) onMissing\?\.\(\)/)
@@ -290,14 +290,14 @@ test('review: a part the database did not give is "not available", never a zero 
   // Not known is not on the "needs your click" list, and the page has words for it.
   const v = todayView(RAW({ ai: { cost_today: 1, requests_today: 2, paused_today: null } }))
   assert.equal(needsClick(v, ['ai']).some(i => i.id === 'ai_paused'), false)
-  const c = src('src/components/AdminToday.jsx')
+  const c = src('src/components/admin/AdminToday.jsx')
   assert.match(c, /ai\.paused === null \? 'Not available' : ai\.paused \? 'Paused' : 'Running'/)
   assert.match(c, /Whether it is running or paused was not available here\./)
   assert.match(c, /listings\?\.statuses\?\.find/)
 })
 
 test('the page says so plainly when the numbers are missing or refused, before it draws any number', () => {
-  const c = src('src/components/AdminToday.jsx')
+  const c = src('src/components/admin/AdminToday.jsx')
   const fallback = c.indexOf("result.state === 'missing' || result.state === 'refused'")
   const firstNumber = c.indexOf('needsClick(view, tabIds)')
   assert.ok(fallback > 0 && firstNumber > fallback, 'the fallback returns before any number is worked out')
@@ -311,7 +311,7 @@ test('the page says so plainly when the numbers are missing or refused, before i
 })
 
 test('the page reads one database function and no table, and shows no person', () => {
-  const c = src('src/components/AdminToday.jsx')
+  const c = src('src/components/admin/AdminToday.jsx')
   const lib = src('src/lib/adminToday.js')
   assert.equal((lib.match(/\.rpc\(/g) || []).length, 1)
   assert.match(lib, /client\.rpc\('admin_today'\)/)
@@ -324,7 +324,7 @@ test('the page reads one database function and no table, and shows no person', (
 })
 
 test('copy: no em dash, and never "Cuna\'s assistant"', () => {
-  for (const f of ['src/components/AdminToday.jsx', 'src/lib/adminToday.js']) {
+  for (const f of ['src/components/admin/AdminToday.jsx', 'src/lib/adminToday.js']) {
     const text = src(f)
     assert.doesNotMatch(text, /—/, f)
     assert.doesNotMatch(text, /Cuna's assistant/, f)
@@ -342,6 +342,6 @@ test('styles: the Today classes use tokens only', () => {
     assert.doesNotMatch(line.replace(/1px solid/g, ''), /\b\d+(px|rem|em)\b/, line)
   }
   // Every class the component uses exists in admin.css.
-  const used = new Set([...src('src/components/AdminToday.jsx').matchAll(/ad-[a-z-]+/g)].map(m => m[0]))
+  const used = new Set([...src('src/components/admin/AdminToday.jsx').matchAll(/ad-[a-z-]+/g)].map(m => m[0]))
   for (const cls of used) assert.ok(css.includes('.' + cls), cls + ' is in admin.css')
 })

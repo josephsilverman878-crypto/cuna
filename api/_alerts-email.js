@@ -5,6 +5,8 @@
 // this file as a route. Used by api/alerts-digest.js and by the local sample
 // renderer in cuna-security/tools (so a sample can be shown without sending).
 
+import { esc } from './_links.js' // the one HTML escaper
+
 const STATUS_LABEL = {
   active: 'Active', in_contract: 'In contract', rented: 'Rented',
   off_market: 'Off-market', delisted: 'De-listed',
@@ -12,9 +14,6 @@ const STATUS_LABEL = {
 const FIELD_ORDER = ['description', 'photos', 'media', 'amenities', 'pet policy', 'size', 'lease terms', 'address']
 const KIND_ORDER = { status: 0, price: 1, available_date: 2, fees: 3, open_house: 4, details: 5 }
 
-export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-))
 
 // One line per change. Several `details` rows on the same listing collapse
 // into one line naming every field they covered (the database already keeps

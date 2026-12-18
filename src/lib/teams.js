@@ -20,10 +20,6 @@ export async function createBrokerageFor(ownerId, name) {
     .single()
 }
 
-export async function renameBrokerage(id, name) {
-  return supabase.from('brokerages').update({ name: name.trim().slice(0, 120) }).eq('id', id).select('id, name').maybeSingle()
-}
-
 // Adds a verified poster by the email they signed up with.
 export async function addMember(email) {
   return supabase.rpc('brokerage_add_member', { p_email: email.trim() })

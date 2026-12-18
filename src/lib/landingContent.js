@@ -276,6 +276,7 @@ export function brokersSub() {
   return BROKERS.sub
 }
 
+// Shared with the poster's Demand page (src/pages/Demand.jsx).
 export function bedsLabel(bedsMin) {
   const n = Number(bedsMin)
   if (n < 0 || Number.isNaN(n)) return 'Any bedrooms'

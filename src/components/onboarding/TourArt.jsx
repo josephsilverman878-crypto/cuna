@@ -18,7 +18,7 @@ function Ask() {
       <rect className="ob-art-main" x="112" y="30" width="168" height="44" rx="16" />
       <path className="ob-art-line-white" d="M130 46h132M130 60h84" />
       <circle className="ob-art-tint" cx="56" cy="118" r="18" />
-      <text className="ob-art-main" x="56" y="125" textAnchor="middle" fontSize="20" fontWeight="700" fontFamily="var(--font-display)">c</text>
+      <text className="ob-art-main" x="56" y="125" textAnchor="middle" fontSize="20" fontWeight="600" fontFamily="var(--font-display)">c</text>
       <rect className="ob-art-card" x="84" y="94" width="176" height="58" rx="16" />
       <path className="ob-art-line-soft" d="M102 112h140M102 126h140M102 140h70" />
     </Frame>
@@ -150,7 +150,6 @@ function Leads() {
 }
 
 const ART = { ask: Ask, home: Home, save: Save, tour: Tour, alerts: Alerts, post: Post, verify: Verify, leads: Leads }
-export const ART_KEYS = Object.keys(ART)
 
 export default function TourArt({ name }) {
   const Picture = ART[name] || Home

@@ -1,12 +1,12 @@
-import { ADMIN_PAGE, moreAdminRows } from '../lib/bigReads'
-import { cutNote } from '../lib/readAll'
+import { ADMIN_PAGE, moreAdminRows } from '../../lib/bigReads'
+import { cutNote } from '../../lib/readAll'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { adminListFlags, adminResolveFlag, flagLabel } from '../lib/flags'
-import { Button, Card, EmptyState } from './ui'
-import { PanelLoading, PanelError, OpenResolved, Fact, ResolveForm, ShowMore, resolvedText, MISSING } from './AdminReports'
+import { adminListFlags, adminResolveFlag, flagLabel } from '../../lib/listingFlags'
+import { Button, Card, EmptyState } from '../ui'
+import { PanelLoading, PanelError, OpenResolved, Fact, ResolveForm, ShowMore, resolvedText, MISSING } from './shared'
 
 // /admin → Flags: listings the database flagged as suspicious (price far
 // below the area, photos reused from another poster), open or resolved.

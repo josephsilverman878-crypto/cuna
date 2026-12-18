@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { adminAiCosts, adminAiDays, loadUsage, aiHealth, aiRequest, aiFeature } from '../lib/ai'
-import AiLabel from './AiLabel'
+import { adminAiCosts, adminAiDays, loadUsage, aiHealth, aiRequest, aiFeature } from '../../lib/ai'
+import AiLabel from '../AiLabel'
 import AdminWriteups from './AdminWriteups'
-import { Button, Card, Segmented, EmptyState, TileGridSkeleton } from './ui'
-import { PanelError } from './AdminReports'
-import { usd, dayLabel, Stat, StatTable } from './AdminPhone'
+import { Button, Card, Segmented, EmptyState, TileGridSkeleton } from '../ui'
+import { PanelError, usd, dayLabel, Stat, StatTable } from './shared'
 import { MessageCircle } from 'lucide-react'
 
 // /admin → AI: how much Cuna's assistant is used and what it costs.

@@ -2,14 +2,16 @@ import { createContext, useCallback, useContext, useEffect, useRef, useSyncExter
 
 // What the app shell is showing right now, for the few components that need
 // to know (the chat screen, the floating Ask Cuna button, page headers).
-//   chrome     any shell navigation is showing (signed in, not a quiet page)
-//   side       the desktop sidebar is showing (it holds the chat list)
+//   chrome     signed-in shell navigation is showing (not a quiet page)
+//   side       the desktop sidebar is showing (a poster, an admin; it holds the chat list)
+//   top        the desktop top bar is showing (a renter, or a signed-out
+//              visitor: then PublicHeader draws nothing)
 //   tabs       the phone tab bar is showing
 //   fab        the floating Ask Cuna button may show
 //   quiet      a sign-in / sign-up page, or "finish your profile"
 //   desktop    the window is 860px wide or more
 //   collapsed  the sidebar is an icon rail
-const NONE = { chrome: false, side: false, tabs: false, fab: true, quiet: false, desktop: false, collapsed: false, setPageBar: () => {} }
+const NONE = { chrome: false, side: false, top: false, tabs: false, fab: true, quiet: false, desktop: false, collapsed: false, setPageBar: () => {} }
 export const ShellContext = createContext(NONE)
 export const useShell = () => useContext(ShellContext)
 
@@ -28,7 +30,7 @@ export function useBottomBar(height = 0) {
 // The same, measured: put the returned ref on the bar itself and the shell
 // follows its real height, also when it wraps to a second row.
 //   const barRef = useBottomBarRef()
-//   <div ref={barRef} className="bar-center" style={{ position: 'fixed', bottom: 0, ... }}>
+//   <div className="pl-bar" ref={barRef}>   (src/components/post/FormShell.jsx)
 export function useBottomBarRef() {
   const { setPageBar } = useShell()
   const watcher = useRef(null)

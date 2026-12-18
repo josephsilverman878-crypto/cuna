@@ -25,60 +25,6 @@
 
 const DATA_NOTE = 'Sales: NYC DOF recorded sales, Oct 2025–Sep 2026. Rents: StreetEasy asking rents, same period. Verify current conditions.'
 
-// The scored fields, for building quiz questions and comparison UI.
-// `on: 'scores'` lives under neighborhood.scores; `on: 'root'` is a top-level key.
-export const DIMENSIONS = [
-  {
-    key: 'pace',
-    label: 'Pace',
-    on: 'scores',
-    low: 'Quiet streets, little activity after dark',
-    high: 'Busy sidewalks and street noise late into the night',
-  },
-  {
-    key: 'nightlife',
-    label: 'Nightlife',
-    on: 'scores',
-    low: 'Few bars or venues',
-    high: 'Dense run of bars, clubs and music venues',
-  },
-  {
-    key: 'dining',
-    label: 'Dining',
-    on: 'scores',
-    low: 'Limited restaurant options',
-    high: 'Multiple dense restaurant corridors',
-  },
-  {
-    key: 'green_space',
-    label: 'Green space',
-    on: 'scores',
-    low: 'Little park access within walking distance',
-    high: 'Large park at the edge of the neighborhood',
-  },
-  {
-    key: 'walkability',
-    label: 'Walkability',
-    on: 'scores',
-    low: 'Most errands need transit or a car',
-    high: 'Groceries and daily errands on foot',
-  },
-  {
-    key: 'transit_access',
-    label: 'Transit access',
-    on: 'scores',
-    low: 'One line, or a long walk to the nearest station',
-    high: 'Many lines converging, frequent service',
-  },
-  {
-    key: 'car_friendly',
-    label: 'Car ownership',
-    on: 'root',
-    low: 'Street parking is very difficult, garages are costly',
-    high: 'Street parking is usually findable, driveways exist',
-  },
-]
-
 export const NEIGHBORHOODS = [
   // ---------------------------------------------------------------- Brooklyn
   {

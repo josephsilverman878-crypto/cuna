@@ -7,11 +7,10 @@ import { scanDescription } from '../lib/fairHousing'
 import FillFromNotes from '../components/FillFromNotes'
 import ListingCheckup from '../components/ListingCheckup'
 import { validateListing } from '../lib/listingQuality'
-import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/flags'
-import { geocodeColumns } from '../lib/geocode'
-import { netEffective } from '../lib/netEffective'
+import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/listingFlags'
 import { embedUrl } from '../components/ListingMedia'
-import SaleFinancialsFields, { saleColumns } from '../components/SaleFinancialsFields'
+import SaleFinancialsFields from '../components/SaleFinancialsFields'
+import { leaseTerms, listingColumns, netPreview as netPreviewOf } from '../components/post/listingColumns'
 import { LISTING_TYPES, PROPERTY_TYPES } from '../lib/listingTypes'
 import toast from 'react-hot-toast'
 import { POSTER_PHONE_REQUIRED, myPhone } from '../lib/phone'
@@ -26,7 +25,7 @@ import {
   AmenitiesCard, DescriptionCard, FairHousingCard, FloorPlansCard, LocationCard, MAX_FLOOR_PLANS, MAX_PHOTOS,
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
 } from '../components/post/ListingSections'
-import { amenityNames, cleanOtherFees, duplicatePattern, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { duplicatePattern, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
 import { addNotes, moveToFront, pickImages, resizePhotos } from '../lib/photoResize'
 import { uploadListingImages } from '../lib/photoUpload'
 import { browserStorage, clearDraft, isDirty, loadDraft, saveDraft } from '../lib/listingDraft'
@@ -299,7 +298,7 @@ export default function PostListing() {
   const uploadPhotos = (listingId) => uploadImages(listingId, photos, '', 'photo')
   const uploadFloorPlans = (listingId) => uploadImages(listingId, floorPlans, 'floorplans/', 'floor plan')
 
-  const netPreview = netEffective(parseInt(form.price) || 0, parseFloat(form.months_free) || 0, parseInt(form.lease_term_months) || 12)
+  const netPreview = netPreviewOf(form)
   const videoOk = !form.video_url.trim() || Boolean(embedUrl('video', form.video_url.trim()))
   const tourOk = !form.tour_3d_url.trim() || Boolean(embedUrl('tour', form.tour_3d_url.trim()))
   const isSaleForm = form.listing_type === 'sale'
@@ -338,8 +337,7 @@ export default function PostListing() {
       setTab(0)
       return
     }
-    const monthsFree = isSaleForm ? 0 : (parseFloat(form.months_free) || 0)
-    const leaseTerm = isSaleForm ? 12 : (parseInt(form.lease_term_months) || 12)
+    const { monthsFree, leaseTerm } = leaseTerms(form)
     if (monthsFree < 0 || monthsFree >= leaseTerm || leaseTerm < 1 || leaseTerm > 36) {
       toast.error('Free months must be less than the lease term (1 to 36 months).')
       setTab(1)
@@ -377,8 +375,6 @@ export default function PostListing() {
     setSubmitting(true)
     let createdId = null
     try {
-      const amenitiesArray = amenityNames(form)
-
       // A live listing already at this address and unit: stop before anything
       // is saved or uploaded, as the form always has. (The row below starts
       // off market, which the database's own duplicate rule does not look at
@@ -400,31 +396,9 @@ export default function PostListing() {
           poster_id: user.id,
           source_url: form.source_url || null,
           source_platform: form.source_platform,
-          address: form.address,
-          city: form.city,
-          state: form.state,
-          // With a point, the database trigger sets the neighborhood from the
-          // map anyway; this is the same value so the dashboard shows it at once.
-          neighborhood: neighborhoodName || null,
-          zip_code: form.zip_code || geo?.zip || null,
-          ...geocodeColumns(geo),
-          price: parseInt(form.price),
-          bedrooms: parseInt(form.bedrooms),
-          bathrooms: parseFloat(form.bathrooms),
-          sqft: form.sqft ? parseInt(form.sqft) : null,
-          description: form.description || null,
-          ...saleColumns(form),
-          security_deposit: !isSaleForm && form.security_deposit ? parseInt(form.security_deposit) : null,
-          application_fee: !isSaleForm && form.application_fee ? parseInt(form.application_fee) : null,
-          move_in_fee: !isSaleForm && form.move_in_fee ? parseInt(form.move_in_fee) : null,
-          other_fees: isSaleForm ? [] : cleanOtherFees(form.other_fees),
-          amenities: amenitiesArray,
-          pets_policy: form.pets_policy,
-          available_date: form.available_date || null,
-          months_free: monthsFree,
-          lease_term_months: leaseTerm,
-          video_url: form.video_url.trim() || null,
-          tour_3d_url: form.tour_3d_url.trim() || null,
+          // Every column the form decides (src/components/post/listingColumns.js,
+          // shared with Edit listing).
+          ...listingColumns(form, { neighborhoodName, geo }),
           // Never live with no photos: the row starts off market, where no
           // renter is shown it and no saved-search alert goes out (the alert
           // trigger fires when a listing BECOMES active). It turns Active

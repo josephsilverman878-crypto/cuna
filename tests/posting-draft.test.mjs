@@ -212,9 +212,11 @@ test('other fees are saved whole: a $0 fee is kept, an empty row is not', () => 
   assert.deepEqual(cleanOtherFees([{ description: ' Amenity fee ', amount: '50' }, { description: '', amount: '' }, { description: 'Bike room', amount: 0 }]),
     [{ description: 'Amenity fee', amount: 50 }, { description: 'Bike room', amount: 0 }])
   assert.deepEqual(cleanOtherFees(null), [])
+  // Both pages save through listingColumns(), which cleans the fees.
+  assert.match(read('src/components/post/listingColumns.js'), /cleanOtherFees\(form\.other_fees\)/)
   for (const f of ['src/pages/PostListing.jsx', 'src/pages/EditListing.jsx']) {
     const src = read(f)
-    assert.match(src, /cleanOtherFees\(form\.other_fees\)/)
+    assert.match(src, /\.\.\.listingColumns\(form, \{ neighborhoodName, geo(, edit: true)? \}\)/)
     assert.match(src, /formProblem\(form\)/)
     assert.ok(!src.includes('.filter(f => f.description && f.amount)'), f + ' no longer drops half-filled fees silently')
   }

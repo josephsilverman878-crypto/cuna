@@ -10,6 +10,7 @@ import { normalizeFilters } from '../lib/search'
 import { ROUTE_COLORS, DARK_TEXT_ROUTES } from '../lib/subway'
 import AiLabel from '../components/AiLabel'
 import FairHousingNotice from '../components/FairHousingNotice'
+import { useShell } from '../components/shell/ShellContext'
 
 // /new-to-ny when the assistant is on (AI phase 2). The person describes what
 // they want in their own words; /api/ai returns 3 to 5 neighborhoods from
@@ -61,8 +62,8 @@ function Bullet({ route }) {
   return (
     <span aria-label={`${route} train`} style={{
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: '22px', height: '22px',
-      padding: route.length > 1 ? '0 6px' : 0, borderRadius: '11px', fontSize: 'var(--text-xs)', fontWeight: 700,
-      background: ROUTE_COLORS[route] || '#808183', color: DARK_TEXT_ROUTES.has(route) ? 'var(--charcoal)' : 'var(--color-on-primary)',
+      padding: route.length > 1 ? '0 6px' : 0, borderRadius: '11px', fontSize: 'var(--text-xs)', fontWeight: 600,
+      background: ROUTE_COLORS[route] || '#808183', color: DARK_TEXT_ROUTES.has(route) ? 'var(--color-text)' : 'var(--color-on-primary)',
     }}>{route}</span>
   )
 }
@@ -70,13 +71,14 @@ function Bullet({ route }) {
 const card = { background: 'var(--color-surface)', borderRadius: 'var(--radius)', padding: 'var(--space-5)', boxShadow: 'var(--shadow-sm)' }
 const input = {
   width: '100%', padding: '12px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)',
-  background: 'var(--color-surface)', fontSize: 'var(--text-base)', fontFamily: 'var(--font-body)', color: 'var(--color-text)',
+  background: 'var(--color-surface)', fontSize: 'var(--text-md)', fontFamily: 'var(--font-body)', color: 'var(--color-text)',
 }
 const label = { display: 'block', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', margin: '14px 0 6px' }
 
 export default function NeighborhoodGuide() {
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { chrome, top } = useShell()
   const stored = useRef(loadStored()).current
   const [mode, setMode] = useState(stored?.mode === 'buy' ? 'buy' : 'rent')
   const [text, setText] = useState(stored?.text || '')
@@ -160,21 +162,24 @@ export default function NeighborhoodGuide() {
   }
 
   const chips = criteriaChips(result)
+  // Inside the app shell (tab bar, sidebar or the desktop top bar) the shell
+  // already shows the logo, so the page keeps only its quiz link.
+  const shellLogo = chrome || top
   const seg = (on) => ({
-    flex: 1, padding: '10px 0', borderRadius: 'var(--radius-full)', border: 'none', cursor: 'pointer', fontSize: 'var(--text-sm-plus)', fontWeight: 600,
-    background: on ? 'var(--color-primary-solid)' : 'transparent', color: on ? 'var(--color-on-primary)' : 'var(--text-muted)',
+    flex: 1, padding: '10px 0', borderRadius: 'var(--radius-full)', border: 'none', cursor: 'pointer', fontSize: 'var(--text-sm)', fontWeight: 600,
+    background: on ? 'var(--color-selected)' : 'transparent', color: on ? 'var(--color-text)' : 'var(--text-muted)',
   })
 
   return (
     <div style={{ minHeight: '100dvh', background: 'var(--color-bg)' }}>
-      <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '20px 24px', gap: 'var(--space-3)' }}>
-        <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: '26px', fontWeight: 600, color: 'var(--color-primary-text)' }}>cuna</Link>
+      <header style={{ display: 'flex', alignItems: 'center', justifyContent: shellLogo ? 'flex-end' : 'space-between', padding: '20px 24px', gap: 'var(--space-3)' }}>
+        {!shellLogo && <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-2xl)', fontWeight: 600, color: 'var(--color-primary-text)' }}>cuna</Link>}
         <Link to={CLASSIC} style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', textDecoration: 'underline' }}>Step-by-step quiz</Link>
       </header>
 
       <main style={{ maxWidth: '560px', margin: '0 auto', padding: '8px 24px 48px' }}>
-        <h1 style={{ fontSize: '34px', lineHeight: 1.1, marginBottom: 'var(--space-2)' }}>Find your neighborhood</h1>
-        <p style={{ fontSize: 'var(--text-base)', color: 'var(--color-text-soft)', lineHeight: 1.5, marginBottom: 'var(--space-5)' }}>
+        <h1 style={{ fontSize: 'var(--text-2xl)', lineHeight: 1.1, marginBottom: 'var(--space-2)' }}>Find your neighborhood</h1>
+        <p style={{ fontSize: 'var(--text-md)', color: 'var(--color-text-soft)', lineHeight: 1.5, marginBottom: 'var(--space-5)' }}>
           Say what you are looking for in your own words: price, size, where you need to get to, what you want nearby.
         </p>
 
@@ -209,7 +214,7 @@ export default function NeighborhoodGuide() {
                     onClick={() => setHints(h => ({ ...h, bedrooms: h.bedrooms === v ? '' : v }))}
                     style={{
                       padding: '8px 14px', borderRadius: 'var(--radius-full)', fontSize: 'var(--text-sm)', fontWeight: 500, cursor: 'pointer',
-                      border: '1px solid ' + (hints.bedrooms === v ? 'var(--terracotta)' : 'var(--sand-dark)'),
+                      border: '1px solid ' + (hints.bedrooms === v ? 'var(--color-text)' : 'var(--color-border)'),
                       background: hints.bedrooms === v ? 'var(--color-primary-solid)' : 'var(--color-surface)', color: hints.bedrooms === v ? 'var(--color-on-primary)' : 'var(--color-text)',
                     }}>{l}</button>
                 ))}
@@ -229,7 +234,7 @@ export default function NeighborhoodGuide() {
         </form>
 
         {message && (
-          <div role="status" style={{ ...card, marginTop: 'var(--space-4)', fontSize: 'var(--text-sm-plus)', lineHeight: 1.5 }}>
+          <div role="status" style={{ ...card, marginTop: 'var(--space-4)', fontSize: 'var(--text-sm)', lineHeight: 1.5 }}>
             {message.text}
             {message.classic && (
               <div style={{ marginTop: '10px' }}>
@@ -245,13 +250,13 @@ export default function NeighborhoodGuide() {
 
         {result?.kind === 'picks' && (
           <section ref={resultsRef} aria-live="polite" style={{ marginTop: '28px', scrollMarginTop: '16px' }}>
-            <h2 style={{ fontSize: '26px', marginBottom: 'var(--space-2)' }}>
+            <h2 style={{ fontSize: 'var(--text-xl)', marginBottom: 'var(--space-2)' }}>
               {result.picks.length} neighborhood{result.picks.length === 1 ? '' : 's'} to look at
             </h2>
             {result.note && (
               <p style={{ ...card, padding: '12px 16px', fontSize: 'var(--text-sm)', lineHeight: 1.5, marginBottom: 'var(--space-3)' }}>{result.note}</p>
             )}
-            <p style={{ fontSize: 'var(--text-base)', lineHeight: 1.5, color: 'var(--color-text-soft)', marginBottom: 'var(--space-3)' }}>{result.intro}</p>
+            <p style={{ fontSize: 'var(--text-md)', lineHeight: 1.5, color: 'var(--color-text-soft)', marginBottom: 'var(--space-3)' }}>{result.intro}</p>
             {chips.length > 0 && (
               <div style={{ marginBottom: 'var(--space-4)' }}>
                 <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>What I used</div>
@@ -271,7 +276,7 @@ export default function NeighborhoodGuide() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
               {result.picks.map(p => (
                 <article key={p.slug} style={card}>
-                  <h3 style={{ fontSize: '24px', lineHeight: 1.15 }}>{p.name}</h3>
+                  <h3 style={{ fontSize: 'var(--text-xl)', fontWeight: 600, lineHeight: 1.15 }}>{p.name}</h3>
                   <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginBottom: '10px' }}>{p.borough}</div>
                   {p.lines.length > 0 ? (
                     <div style={{ display: 'flex', gap: 'var(--space-1)', flexWrap: 'wrap', marginBottom: 'var(--space-3)' }} aria-label="Subway lines">
@@ -280,7 +285,7 @@ export default function NeighborhoodGuide() {
                   ) : (
                     <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', marginBottom: 'var(--space-3)' }}>No subway station inside this neighborhood.</div>
                   )}
-                  <ul style={{ margin: '0 0 12px', paddingLeft: '18px', fontSize: 'var(--text-sm-plus)', lineHeight: 1.5 }}>
+                  <ul style={{ margin: '0 0 12px', paddingLeft: '18px', fontSize: 'var(--text-sm)', lineHeight: 1.5 }}>
                     {p.reasons.map((r, i) => <li key={i} style={{ marginBottom: 'var(--space-1)' }}>{r}</li>)}
                   </ul>
                   {p.commute && result.destination?.label && (
@@ -294,11 +299,11 @@ export default function NeighborhoodGuide() {
                     <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '10px', marginBottom: 'var(--space-3)' }}>
                       {p.figures.map(f => (
                         <div key={f.label} style={{ marginBottom: 'var(--space-2)' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--space-3)', fontSize: 'var(--text-sm-plus)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--space-3)', fontSize: 'var(--text-sm)' }}>
                             <span>{f.label}</span>
                             <span style={{ fontWeight: 600, textAlign: 'right' }}>{f.value}</span>
                           </div>
-                          <div style={{ fontSize: 'var(--text-2xs)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                             Source: {f.source}, {f.as_of}. Area: {f.boundary}.
                           </div>
                         </div>
@@ -310,11 +315,11 @@ export default function NeighborhoodGuide() {
                     </p>
                   )}
                   <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-                    <button className="btn btn-primary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm-plus)' }}
+                    <button className="btn btn-primary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm)' }}
                       onClick={() => navigate(`/feed?hood=${encodeURIComponent(p.id)}&type=${result.mode === 'buy' ? 'sale' : 'rent'}`)}>
                       See listings{p.listings_count > 0 ? ` (${p.listings_count})` : ''}
                     </button>
-                    <Link to={`/neighborhoods/${p.slug}`} className="btn btn-secondary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm-plus)' }}>
+                    <Link to={`/neighborhoods/${p.slug}`} className="btn btn-secondary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm)' }}>
                       About {p.name}
                     </Link>
                   </div>
@@ -325,7 +330,7 @@ export default function NeighborhoodGuide() {
             {result.missing && (
               <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, marginTop: 'var(--space-4)' }}>{result.missing}</p>
             )}
-            <p style={{ fontSize: 'var(--text-2xs)', color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 'var(--space-3)' }}>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 'var(--space-3)' }}>
               {result.boundary_note} Cuna data as of {result.data_as_of}.
             </p>
 

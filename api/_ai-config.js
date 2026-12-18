@@ -112,10 +112,6 @@ export const FEATURES = {
 // Bump when a prompt changes in a way that should not reuse old cached answers.
 export const PROMPT_VERSION = '2026-11-30.1'
 
-// Shown near every AI surface (the browser has its own copy in src/lib/ai.js).
-export const AI_LABEL =
-  'Cuna recommends neighborhoods in NYC, listings on Cuna, and homes it finds on the web, based on what you share.'
-
 // What the person sees when an allowance is used up. Friendly, never an
 // error, and never a dollar amount. Midnight is New York time.
 export const LIMIT_MESSAGES = {
