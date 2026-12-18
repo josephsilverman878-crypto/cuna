@@ -170,12 +170,12 @@ export default function SwipeHistory() {
                   // than dropping it, and offer only the action that still makes sense.
                   if (!listing) {
                     return (
-                      <Card key={swipe.id} padding="sm" className="br-gone">
+                      <Card key={swipe.id} variant="outline" padding="sm" className="br-gone">
                         <h2 className="card-title">This home is no longer available</h2>
                         <p className="br-gone-text">It was rented, taken off the market or removed. You can still try to open it, or remove it from this list.</p>
                         <div className="br-card-foot">
-                          <Button variant="secondary" size="sm" onClick={() => navigate('/listing/' + swipe.listing_id)}>View listing</Button>
-                          <Button variant="text" size="sm" icon={Trash2} onClick={() => setRemoving(swipe)}>Remove</Button>
+                          <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => navigate('/listing/' + swipe.listing_id)}>View listing</Button>
+                          <Button variant="text" size="sm" onClick={() => setRemoving(swipe)}>Remove</Button>
                         </div>
                       </Card>
                     )
@@ -230,8 +230,10 @@ export default function SwipeHistory() {
   )
 }
 
-// One saved or hidden home: the shared ListingCard, compact, with this
-// page's own two actions underneath. Module scope so the card keeps its
+// One saved or hidden home: the shared ListingCard, compact. This page's own
+// two actions (hide or show in Browse, remove) are rows in the card's "..."
+// menu, after Request a tour when the agent can be reached. The list is
+// memoised and the component sits at module scope, so the card keeps its
 // photo position when the list changes.
 const NO_CONTACT = { save: false, hide: false, message: false, tour: false }
 const CONTACT = { save: false, hide: false }
@@ -239,14 +241,15 @@ const CONTACT = { save: false, hide: false }
 function SavedCard({ swipe, tab, canContact, extras, onRequestTour, onSetHidden, onRemove }) {
   // A saved home can also be hidden, so the Saved view offers whichever applies.
   const hideNow = tab === 'saved' && !swipe.hidden
-  const footer = useMemo(() => (
-    <div className="br-card-foot">
-      <Button variant="text" size="sm" icon={hideNow ? EyeOff : Eye} onClick={() => onSetHidden(swipe, hideNow)}>
-        {hideNow ? 'Hide from Browse' : 'Show in Browse again'}
-      </Button>
-      <Button variant="text" size="sm" icon={Trash2} onClick={() => onRemove(swipe)}>Remove</Button>
-    </div>
-  ), [swipe, hideNow, onSetHidden, onRemove])
+  const menuItems = useMemo(() => [
+    {
+      key: 'hide',
+      label: hideNow ? 'Hide from Browse' : 'Show in Browse again',
+      icon: hideNow ? EyeOff : Eye,
+      onSelect: () => onSetHidden(swipe, hideNow),
+    },
+    { key: 'remove', label: 'Remove', icon: Trash2, danger: true, onSelect: () => onRemove(swipe) },
+  ], [swipe, hideNow, onSetHidden, onRemove])
   return (
     <ListingCard
       listing={swipe.listing}
@@ -256,7 +259,7 @@ function SavedCard({ swipe, tab, canContact, extras, onRequestTour, onSetHidden,
       extras={extras}
       showActions={canContact ? CONTACT : NO_CONTACT}
       onRequestTour={canContact ? onRequestTour : undefined}
-      footer={footer}
+      menuItems={menuItems}
     />
   )
 }

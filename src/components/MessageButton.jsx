@@ -12,7 +12,9 @@ import '../messaging.css'
 import '../styles/pages/contact.css'
 
 // "Message" on a Cuna listing: the one way a conversation starts. Used on
-// the listing page, the feed and saved cards, and Ask Cuna's listing cards.
+// the listing page (the bar with Request a tour). A listing card does not
+// draw it: a card is the photo, a few lines and the heart, and it opens the
+// listing page, where this button is.
 // Renders nothing when messaging is off, and nothing for a poster account
 // (a conversation about a listing starts from a renter).
 //

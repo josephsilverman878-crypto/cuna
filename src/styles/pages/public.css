@@ -56,7 +56,8 @@
 .pp-lines { display: flex; flex-direction: column; gap: var(--space-2); }
 
 /* Listing cards on these pages: compact, as many columns as fit. */
-.ls-grid.pp-homes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-4); }
+/* The cards have no box of their own, so the rows need more air than the columns. */
+.ls-grid.pp-homes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-6) var(--space-4); }
 
 /* The foot of every public page: the other public pages, so none is a dead end. */
 .pp-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-2); padding: var(--space-4) var(--space-4) var(--space-6); border-top: 1px solid var(--color-border); font-size: var(--text-sm); color: var(--text-muted); }

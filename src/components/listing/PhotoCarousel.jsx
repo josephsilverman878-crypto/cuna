@@ -10,7 +10,7 @@ import '../../listings.css'
 // mode="swipe" (default): a CSS scroll-snap row. A finger swipes it, a
 //   trackpad scrolls it, and the arrows move it one photo at a time. The
 //   arrows fade in under a mouse and are always reachable with Tab.
-// mode="static": one photo at a time with arrows and dots, and NO sideways
+// mode="static": one photo at a time with arrows and a count, and NO sideways
 //   scrolling of its own. Use it inside a row that already scrolls sideways
 //   (the chat's card row), where a second swipe area would fight the first.
 //
@@ -40,8 +40,6 @@ function Fallback({ text }) {
     </div>
   )
 }
-
-const MAX_DOTS = 5
 
 function PhotoCarousel({ photos, photo, alt = 'Home', mode = 'swipe', onActivate, onIndexChange, eager = false, className = '', children }) {
   const list = useMemo(() => clean(photos, photo), [photos, photo])
@@ -122,10 +120,6 @@ function PhotoCarousel({ photos, photo, alt = 'Home', mode = 'swipe', onActivate
     )
   }
 
-  const dots = Math.min(total, MAX_DOTS)
-  // With more photos than dots, the lit dot follows how far along you are.
-  const litDot = total <= MAX_DOTS ? index : Math.round((index / (total - 1)) * (dots - 1))
-
   return (
     <div
       className={cls} role="group" aria-roledescription="carousel"
@@ -156,11 +150,6 @@ function PhotoCarousel({ photos, photo, alt = 'Home', mode = 'swipe', onActivate
             <span aria-hidden="true">{index + 1} / {total}</span>
             <span className="sr-only">Photo {index + 1} of {total}</span>
           </span>
-          {isStatic && (
-            <span className="ls-photos-dots" aria-hidden="true">
-              {Array.from({ length: dots }, (_, i) => <span key={i} className={i === litDot ? 'is-on' : undefined} />)}
-            </span>
-          )}
         </>
       )}
       {children}

@@ -1,28 +1,28 @@
 import { memo } from 'react'
-import { BadgeCheck, CalendarDays, Clock, PawPrint, TrendingDown, Wallet } from 'lucide-react'
-import { Badge } from '../ui'
+import { BadgeCheck } from 'lucide-react'
 import { listingChips, MAX_CHIPS } from '../../lib/listingChips'
 import { ROUTE_COLORS, DARK_TEXT_ROUTES } from '../../lib/subway'
 import '../../listings.css'
 
-// The row of small facts on a listing card: New, Open house, Price drop,
+// The line of notes on a listing card: New, Open house, Price drop,
 // No broker fee, Verified, pets, days on Cuna. The order and the cut-off
 // are decided in src/lib/listingChips.js; this file only draws them.
-// They are labels, not buttons (ui/Badge), and facts about the home only.
-// "New" is a word on its own: no icon.
-const ICON = {
-  open_house: CalendarDays, price_drop: TrendingDown, no_fee: Wallet,
-  verified: BadgeCheck, pets: PawPrint, days: Clock,
-}
+// They are drawn as plain words on one line with a dot between them (the
+// dot is CSS), not as pills and not as buttons. Facts about the home only.
+// Only Verified has an icon, its tick; every other note is a word on its own.
+const ICON = { verified: BadgeCheck }
 
 function ListingChips({ listing, extras, size = 'full', max, className = '' }) {
   const chips = listingChips(listing, extras, { max: max ?? MAX_CHIPS[size] ?? MAX_CHIPS.full })
   if (chips.length === 0) return null
   return (
     <ul className={('ls-chips ' + className).trim()} aria-label="About this home">
-      {chips.map(c => (
-        <li key={c.key}><Badge tone={c.tone} icon={ICON[c.key]}>{c.label}</Badge></li>
-      ))}
+      {chips.map(c => {
+        const Icon = ICON[c.key]
+        return (
+          <li key={c.key} className={'ls-chip ls-chip-' + c.key}>{Icon && <Icon size={13} aria-hidden="true" />}{c.label}</li>
+        )
+      })}
     </ul>
   )
 }

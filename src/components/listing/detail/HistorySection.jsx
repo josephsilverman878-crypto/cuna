@@ -60,7 +60,6 @@ export default function HistorySection({ listing }) {
       <ol className="ld-history">
         {rows.map(r => (
           <li key={r.key} className={'ld-history-row' + (r.tone === 'good' ? ' is-good' : '')}>
-            <span className="ld-history-dot" aria-hidden="true" />
             <div className="ld-history-text">
               <strong>{r.title}</strong>
               {r.detail && <span>{r.detail}</span>}

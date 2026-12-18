@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Box, ChevronLeft, ChevronRight, ImageOff, Image as Images, LayoutTemplate, Play } from 'lucide-react'
-import { Chip, IconButton, Segmented, Sheet } from '../../ui'
+import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react'
+import { IconButton, Segmented, Sheet } from '../../ui'
 import PhotoCarousel from '../PhotoCarousel'
 import { EmbedFrame, mediaKinds } from '../../ListingMedia'
 import { cardPhotos } from '../../../lib/listingChips'
@@ -10,7 +10,7 @@ import '../../../styles/pages/listing.css'
 // they open.
 //
 // On the page: the same swipeable carousel the cards use (with two more
-// photos beside it on a wide screen), and one pill each for "All photos",
+// photos beside it on a wide screen), and one text link each for "All photos",
 // "Floor plan", "Video" and "3D tour", whichever this home has.
 //
 // The viewer is an overlay on this page, not a route. It is a ui/Sheet made
@@ -141,10 +141,10 @@ export default function Gallery({ listing }) {
   const heroIndex = useRef(0)
 
   const tabs = useMemo(() => [
-    photos.length > 0 && { value: 'photos', label: 'Photos', icon: Images, cta: photos.length === 1 ? 'See the photo' : `All ${photos.length} photos` },
-    plans.length > 0 && { value: 'floor', label: plans.length > 1 ? 'Floor plans' : 'Floor plan', icon: LayoutTemplate, cta: plans.length > 1 ? `${plans.length} floor plans` : 'Floor plan' },
-    video && { value: 'video', label: 'Video', icon: Play, cta: 'Video tour' },
-    tour && { value: 'tour', label: '3D tour', icon: Box, cta: '3D tour' },
+    photos.length > 0 && { value: 'photos', label: 'Photos', cta: photos.length === 1 ? 'See the photo' : `All ${photos.length} photos` },
+    plans.length > 0 && { value: 'floor', label: plans.length > 1 ? 'Floor plans' : 'Floor plan', cta: plans.length > 1 ? `${plans.length} floor plans` : 'Floor plan' },
+    video && { value: 'video', label: 'Video', cta: 'Video tour' },
+    tour && { value: 'tour', label: '3D tour', cta: '3D tour' },
   ].filter(Boolean), [photos.length, plans.length, video, tour])
 
   const openAt = useCallback((value, i = 0) => { setStart(i); setTab(value) }, [])
@@ -176,7 +176,7 @@ export default function Gallery({ listing }) {
       {tabs.length > 0 && (
         <div className="ld-gallery-tabs">
           {tabs.map(t => (
-            <Chip key={t.value} icon={t.icon} onClick={() => (t.value === 'photos' ? openPhotos() : openAt(t.value, 0))}>{t.cta}</Chip>
+            <button key={t.value} type="button" className="ld-gallery-link" onClick={() => (t.value === 'photos' ? openPhotos() : openAt(t.value, 0))}>{t.cta}</button>
           ))}
         </div>
       )}

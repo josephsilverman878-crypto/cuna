@@ -63,7 +63,9 @@ export default function AskCunaLauncher() {
 
 // A small "Ask Cuna" box inside a page (the listing page, the poster
 // dashboard). Typing in it opens the panel and sends the question there.
-export function AskCunaEntry({ title, text, placeholder, suggestions = [], listingId }) {
+// `plain` draws it as a section of the page (no white box, no round mark,
+// a serif heading) for the listing page; the styles are .ck-entry.is-plain.
+export function AskCunaEntry({ title, text, placeholder, suggestions = [], listingId, plain = false }) {
   const chat = useChat()
   const [q, setQ] = useState('')
   const inputId = useId()
@@ -75,8 +77,8 @@ export function AskCunaEntry({ title, text, placeholder, suggestions = [], listi
     setQ('')
   }
   return (
-    <section className="card ck-entry" aria-label={title}>
-      <h2><span className="ck-mark" aria-hidden="true">c</span> {title}</h2>
+    <section className={'card ck-entry' + (plain ? ' is-plain' : '')} aria-label={title}>
+      <h2>{!plain && <><span className="ck-mark" aria-hidden="true">c</span>{' '}</>}{title}</h2>
       {text && <p>{text}</p>}
       <form className="ck-input" onSubmit={e => { e.preventDefault(); ask(q) }}>
         <label className="sr-only" htmlFor={inputId}>{placeholder || title}</label>

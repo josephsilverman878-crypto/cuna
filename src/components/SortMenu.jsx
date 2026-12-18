@@ -17,7 +17,7 @@ export default function SortMenu({ value, onChange, listingType = 'rent', align 
       label={`Sort. Now: ${current.label}`}
       text={<><span className="sr-only">Sort: </span>{sortLabel(current.id)}</>}
       icon={ArrowUpDown} align={align} className={('ls-sort ' + className).trim()}
-      buttonClassName="btn-secondary btn-sm"
+      buttonClassName="btn-secondary btn-neutral btn-sm"
       items={options.map(o => ({
         key: o.id,
         label: o.label,

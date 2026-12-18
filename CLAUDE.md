@@ -94,8 +94,16 @@ browsing card and stays its own thing.
 - The card only shows things. It writes nothing and fetches nothing. The page
   passes handlers: `onToggleSave` (the page calls setLiked in swipes.js),
   `onHide` (setHidden), `onRequestTour` (the page opens its ONE RequestTour
-  modal). "Message" is the shared MessageButton. In the chat, Save and Tour
-  handlers still go through the confirmation card.
+  modal). In the chat, Save and Tour handlers still go through the
+  confirmation card.
+- The card's face is the photo and a few lines of words: price, facts,
+  address, area, one line of notes (ListingChips, at most 3, or 2 when
+  compact). On the photo: the heart and "...". There is no button row. The
+  whole card opens the listing page. "Request a tour" is the first row of the
+  "..." menu, then "Hide this home", then the page's `menuItems` (Saved puts
+  its Hide and Remove rows there). "Message" is on the listing page only
+  (the shared MessageButton); `showActions.message` and `tourVariant` are
+  still accepted and ignored. Don't put a button row back on the card.
 - It is declared at module scope and memoised. Pass stable handlers
   (useCallback), or every card re-renders and loses its photo position.
 - Price is always `priceText()` (a sale never says /mo). The net effective

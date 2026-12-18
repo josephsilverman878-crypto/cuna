@@ -53,7 +53,7 @@ export default function BuildingSection({ bbl, address, listingId, sale = false,
           <p className="ld-fine">From NYC property records (PLUTO), for the whole tax lot.</p>
         </>
       ) : null}
-      <Link className="btn-secondary ld-building-link" to={'/building/' + bbl}>
+      <Link className="btn-secondary btn-neutral ld-building-link" to={'/building/' + bbl}>
         See the building <ChevronRight size={17} aria-hidden="true" />
       </Link>
       <PastListings bbl={bbl} address={address} excludeId={listingId} />

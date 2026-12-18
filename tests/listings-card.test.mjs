@@ -310,5 +310,8 @@ test('the "New" chip is a word on its own: no sparkle, no icon', () => {
   assert.doesNotMatch(src, /Sparkles/)
   const icons = src.slice(src.indexOf('const ICON = {'), src.indexOf('}', src.indexOf('const ICON = {')))
   assert.doesNotMatch(icons, /\bnew:/)
-  for (const key of ['open_house', 'price_drop', 'no_fee', 'verified', 'pets', 'days']) assert.match(icons, new RegExp(`\\b${key}:`), key)
+  // The notes are plain words; only Verified keeps its tick.
+  assert.match(icons, /\bverified:/)
+  for (const key of ['open_house', 'price_drop', 'no_fee', 'pets', 'days']) assert.doesNotMatch(icons, new RegExp(`\\b${key}:`), key)
+  assert.doesNotMatch(src, /<Badge\b/)
 })

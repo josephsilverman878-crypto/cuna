@@ -6,13 +6,14 @@ import { useBottomBar } from '../../shell/ShellContext'
 import MessageButton from '../../MessageButton'
 import { MESSAGING_ON } from '../../../lib/messaging'
 import { isSale, priceText, money } from '../../../lib/listingTypes'
-import { hasConcession } from '../../../lib/netEffective'
+import { hasConcession, netEffective } from '../../../lib/netEffective'
 import '../../../styles/pages/listing.css'
 
 // The listing page's price and its three actions, always in reach:
-//   phone, narrow window   a bar fixed along the bottom, on top of the tab bar
+//   phone, narrow window   one row of buttons fixed along the bottom, on top
+//                          of the tab bar (the price is on the page above it)
 //   wide window            a card in the right-hand column that stays put
-// It is ONE element; src/styles/pages/listing.css decides which (at 1100px).
+// It is ONE element; src/styles/pages/listing.css decides which (at 1200px).
 //
 // It only shows things and reports presses. The page owns the work:
 //   onToggleSave()   setLiked() in src/lib/swipes.js (on and off)
@@ -53,13 +54,15 @@ export default function StickyActionBar({
   const sale = isSale(listing)
   const hasPrice = Number.isFinite(Number(listing.price)) && listing.price !== null && listing.price !== ''
   const concession = hasPrice && !sale && hasConcession(listing)
+  // The stored figure when the row carries it, otherwise the same sum worked out here.
+  const net = listing.net_effective_price ?? netEffective(listing.price, listing.months_free, listing.lease_term_months)
   const unreachable = 'The agent for this listing cannot be reached right now'
 
   return (
-    <div ref={bar} className="ld-actions" role="region" aria-label="Price and actions">
+    <div ref={bar} className="ld-actions" role="region" aria-label="Actions for this home">
       <div className="ld-actions-price">
         {hasPrice && <span className="ld-actions-amount">{priceText(listing)}</span>}
-        {concession && <span className="ld-actions-net">{money(listing.net_effective_price)}/mo net effective</span>}
+        {concession && <span className="ld-actions-net">{money(net)}/mo net effective</span>}
       </div>
 
       {viewer === 'other' ? (
@@ -67,7 +70,7 @@ export default function StickyActionBar({
           <p className="ld-fine">
             {isOwner ? `This is your listing. ${listing.listing_type === 'sale' ? 'Buyers' : 'Renters'} see Save, Message and Request a tour here.` : listing.listing_type === 'sale' ? 'Saving, messages and tour requests are not for accounts that post listings.' : 'Saving, messages and tour requests are for renter accounts.'}
           </p>
-          {isOwner && <Link className="btn-secondary ld-actions-btn" to={'/edit-listing/' + listing.id}><Pencil size={17} aria-hidden="true" />Edit listing</Link>}
+          {isOwner && <Link className="btn-secondary btn-neutral ld-actions-btn" to={'/edit-listing/' + listing.id}><Pencil size={17} aria-hidden="true" />Edit listing</Link>}
         </div>
       ) : (
         <div className="ld-actions-row">
@@ -77,15 +80,15 @@ export default function StickyActionBar({
           >{canRequestTour ? 'Request a tour' : 'Agent not reachable'}</Button>
           {/* With messaging on, Message takes the place of "Ask a question". */}
           {MESSAGING_ON ? (
-            <MessageButton listing={listing} label="Message" iconSize={17} className="btn-secondary ld-actions-btn ld-actions-msg" />
+            <MessageButton listing={listing} label="Message" iconSize={17} className="btn-secondary btn-neutral ld-actions-btn ld-actions-msg" />
           ) : (
             <Button
-              variant="secondary" className="ld-actions-btn ld-actions-msg"
+              variant="secondary" className="btn-neutral ld-actions-btn ld-actions-msg"
               onClick={onAskQuestion} disabled={!canRequestTour} title={canRequestTour ? undefined : unreachable}
             >Ask a question</Button>
           )}
           <Button
-            variant="secondary" icon={Heart} loading={saving}
+            variant="text" icon={Heart} loading={saving}
             className={['ld-actions-btn ld-save', saved && 'is-saved', justSaved && 'is-pop'].filter(Boolean).join(' ')}
             aria-pressed={saved ? 'true' : 'false'} aria-label="Save this home" title={saved ? 'Saved. Press to remove' : 'Save this home'}
             onClick={onToggleSave}

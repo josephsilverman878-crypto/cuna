@@ -687,11 +687,17 @@ export default function Feed() {
 
   const pageClass = ['br-page', sideBySide && 'br-wide', shell.fab && 'br-has-fab'].filter(Boolean).join(' ')
 
+  // The one quiet way out of the list. It sits after the homes (or after an
+  // empty screen), never above the first photo.
+  const exploreLink = (
+    <p className="br-explore"><Link to={ROUTES.neighborhoods} className="br-link">Explore neighborhoods</Link></p>
+  )
+
   return (
     <div ref={pageRef} className={pageClass} data-view={mapShowing ? 'map' : 'list'}>
       <div ref={headRef}>
         <PageHeader
-          title="Browse" back={false} large sticky={false}
+          title="Browse" back={false} large sticky={false} className="br-head"
           right={(
             <Segmented
               label="Rent or buy" size="sm" value={criteria.filters.listing_type} onChange={setListingType}
@@ -703,7 +709,7 @@ export default function Feed() {
       </div>
       {/* A direct child of the page, so it stays stuck to the top all the way down the list. */}
       <div ref={barRef} className="br-bar">
-        <Button variant="secondary" size="sm" icon={SlidersHorizontal} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
+        <Button variant="secondary" size="sm" className="btn-neutral" icon={SlidersHorizontal} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
           Filters
           {activeCount > 0 && <Badge tone="brand" className="br-bar-count"><span aria-hidden="true">{activeCount}</span><span className="sr-only">, {activeCount} on</span></Badge>}
         </Button>
@@ -728,7 +734,6 @@ export default function Feed() {
 
       <div className="br-split">
         <section className="br-list" aria-label={sale ? 'Homes for sale' : 'Homes for rent'}>
-          <p className="br-explore"><Link to={ROUTES.neighborhoods} className="br-link">Explore neighborhoods</Link></p>
           {ready && !CHAT_ENABLED && (
             <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next)} />
           )}
@@ -743,38 +748,48 @@ export default function Feed() {
           {loading ? (
             <ListingListSkeleton layout="grid" count={sideBySide ? 4 : 3} />
           ) : loadError ? (
-            <EmptyState icon={CloudArt} tone="alert" title="Homes did not load" text="Check your connection and try again. Your filters are still here.">
-              <Button variant="secondary" onClick={() => runSearch(criteriaRef.current, hiddenIds)}>Try again</Button>
-            </EmptyState>
+            <>
+              <EmptyState icon={CloudArt} tone="alert" title="Homes did not load" text="Check your connection and try again. Your filters are still here.">
+                <Button variant="secondary" onClick={() => runSearch(criteriaRef.current, hiddenIds)}>Try again</Button>
+              </EmptyState>
+              {exploreLink}
+            </>
           ) : listings.length === 0 ? (
             // Nothing to show is never a dead end: one solid next step, one quiet one.
             activeCount > 0 ? (
-              <EmptyState
-                title="No homes match these filters"
-                text="Widen the price or add neighborhoods. Or save this search and Cuna will tell you when one is posted."
-              >
-                <Button onClick={clearAll}>Clear filters</Button>
-                <Button variant="secondary" onClick={openSave}>Save this search</Button>
-              </EmptyState>
+              <>
+                <EmptyState
+                  title="No homes match these filters"
+                  text="Widen the price or add neighborhoods. Or save this search and Cuna will tell you when one is posted."
+                >
+                  <Button onClick={clearAll}>Clear filters</Button>
+                  <Button variant="secondary" onClick={openSave}>Save this search</Button>
+                </EmptyState>
+                {exploreLink}
+              </>
             ) : (
-              <EmptyState
-                title={sale ? 'No homes for sale to show right now' : 'No rentals to show right now'}
-                text={CHAT_ENABLED
-                  ? 'Ask Cuna and it will look on other sites for you. Save a search to hear when one is posted here.'
-                  : 'Save a search to hear when one is posted here.'}
-              >
-                {CHAT_ENABLED ? (
-                  <>
-                    <Button onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>
-                    <Button variant="secondary" onClick={openSave}>Save a search</Button>
-                  </>
-                ) : (
-                  <>
-                    <Button onClick={openSave}>Save a search</Button>
-                    <Button variant="secondary" onClick={() => navigate(ROUTES.neighborhoods)}>Explore neighborhoods</Button>
-                  </>
-                )}
-              </EmptyState>
+              <>
+                <EmptyState
+                  title={sale ? 'No homes for sale to show right now' : 'No rentals to show right now'}
+                  text={CHAT_ENABLED
+                    ? 'Ask Cuna and it will look on other sites for you. Save a search to hear when one is posted here.'
+                    : 'Save a search to hear when one is posted here.'}
+                >
+                  {CHAT_ENABLED ? (
+                    <>
+                      <Button onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>
+                      <Button variant="secondary" onClick={openSave}>Save a search</Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button onClick={openSave}>Save a search</Button>
+                      <Button variant="secondary" onClick={() => navigate(ROUTES.neighborhoods)}>Explore neighborhoods</Button>
+                    </>
+                  )}
+                </EmptyState>
+                {/* With the chat off this screen already has an "Explore neighborhoods" button. */}
+                {CHAT_ENABLED && exploreLink}
+              </>
             )
           ) : (
             <>
@@ -803,7 +818,7 @@ export default function Feed() {
               {moreError && !loadingMore && (
                 <div className="br-more" role="alert">
                   <p>More homes did not load.</p>
-                  <Button variant="secondary" size="sm" onClick={() => loadMore({ retry: true })}>Try again</Button>
+                  <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => loadMore({ retry: true })}>Try again</Button>
                 </div>
               )}
 
@@ -817,7 +832,10 @@ export default function Feed() {
                 </p>
               )}
 
-              <FairHousingNotice compact />
+              {/* Only once the list has ended, so it does not move down with each page. */}
+              {!hasMore && !loadingMore && exploreLink}
+
+              <FairHousingNotice compact plain />
             </>
           )}
         </section>
