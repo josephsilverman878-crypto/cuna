@@ -261,10 +261,9 @@ export default function ListingDetail() {
           </EmptyState>
         ) : (
           <EmptyState icon={HomeIcon} tone="quiet" title="This listing is no longer available" text="It may have been rented, sold or taken down.">
-            {CHAT_ENABLED && <Button onClick={() => navigate(ROUTES.ask)}>Find similar with Ask Cuna</Button>}
-            {profile?.role === 'renter'
-              ? <Button variant={CHAT_ENABLED ? 'secondary' : 'primary'} onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
-              : <Button variant={CHAT_ENABLED ? 'secondary' : 'primary'} onClick={() => navigate(ROUTES.neighborhoods)}>Explore neighborhoods</Button>}
+            {/* Browse is open to everyone, signed in or not, and comes first, as on the "page not found" screen. */}
+            <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+            {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Find similar with Ask Cuna</Button>}
           </EmptyState>
         )}
       </div>
@@ -431,7 +430,7 @@ export default function ListingDetail() {
           </div>
         </div>
 
-        <SimilarHomes listing={listing} canBrowse={profile?.role === 'renter'} />
+        <SimilarHomes listing={listing} canBrowse />
       </div>
 
       {/* The page owns the ONE tour request modal. */}

@@ -39,7 +39,7 @@ function IosGuide({ safari, onClose }) {
         <span className="pw-mark" aria-hidden="true">c</span>
         <div>
           <div className="pw-title">Add Cuna to your Home Screen</div>
-          <div className="pw-text">Your AI home-finder, one tap away. It takes two steps.</div>
+          <div className="pw-text">Cuna, one tap away. It takes two steps.</div>
         </div>
       </div>
       <ol className="pw-steps">
@@ -104,7 +104,7 @@ export default function InstallPrompt() {
           <span className="pw-mark" aria-hidden="true">c</span>
           <div>
             <div className="pw-title">Install Cuna</div>
-            <div className="pw-text">Keep your AI home-finder one tap away, full screen.</div>
+            <div className="pw-text">Keep Cuna one tap away, full screen.</div>
           </div>
         </div>
         <div className="pw-actions">

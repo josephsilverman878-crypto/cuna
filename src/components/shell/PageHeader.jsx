@@ -10,9 +10,8 @@ import { useShell } from './ShellContext'
 
 // ONE rule for the back arrow, on every page: go back to the page the
 // person came from when there is one in this tab's history; otherwise (a
-// link opened from an email, a refresh) go to their home: Ask Cuna or
-// Browse for a renter, the Dashboard for a poster, the front page for a
-// visitor. `fallback` overrides the home for a page with an obvious parent.
+// link opened from an email, a refresh) go to their home: Browse for a
+// renter, the Dashboard for a poster, the front page for a visitor. `fallback` overrides the home for a page with an obvious parent.
 export function useBack(fallback) {
   const navigate = useNavigate()
   const { profile } = useAuth()

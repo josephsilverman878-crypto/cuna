@@ -69,8 +69,8 @@ export default function PublicPage({
 }
 
 // Where an empty or not-found state sends the person next. Browse (/feed)
-// is a renter's page: a visitor would land on the sign-in page and a poster
-// would be bounced to the dashboard, so they get the neighborhoods instead.
+// is open to everyone (a visitor looks around without an account, a poster
+// can look but not save), so it is the same next step for all of them.
 //   const next = useNextStep()
 //   <Link className="btn-secondary" to={next.browse.to}>{next.browse.label}</Link>
 // home: "/" sends a signed-in person to their own first page.
@@ -80,7 +80,7 @@ export function useNextStep() {
   return {
     renter,
     signedOut: !user,
-    browse: renter ? { to: ROUTES.browse, label: 'Browse homes' } : { to: ROUTES.neighborhoods, label: 'See neighborhoods' },
+    browse: { to: ROUTES.browse, label: 'Browse homes' },
     home: { to: '/', label: user ? 'Go home' : 'Go to the front page' },
   }
 }

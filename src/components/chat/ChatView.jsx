@@ -64,17 +64,16 @@ function Dots() {
 }
 
 // What to do when today's questions are used up or Ask Cuna is paused.
-// A visitor is offered a free account (a larger daily allowance) and the
-// public neighborhood pages; /feed is for signed-in renters only.
+// A visitor is offered a free account (a larger daily allowance). Everyone
+// but a poster is pointed to Browse, which needs no account: search and
+// filters still work there.
 function NextSteps({ onSignIn }) {
   const { signedIn, role, closePanel } = useChat()
   if (signedIn && role === 'poster') return null
   return (
     <div className="ck-actions">
       {!signedIn && <Button size="sm" onClick={onSignIn}>Create a free account</Button>}
-      {signedIn
-        ? <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse homes</Link>
-        : <Link className="btn-text btn-sm" to={ROUTES.neighborhoods} onClick={closePanel}>Explore neighborhoods</Link>}
+      <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse homes</Link>
     </div>
   )
 }

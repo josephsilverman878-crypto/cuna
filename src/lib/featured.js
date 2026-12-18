@@ -1,10 +1,21 @@
 // The front page's "On Cuna now" row: Cuna's own active rentals, highest
 // rent first. One anonymous read of columns the public pages already read
 // (the same narrow row as fetchListingsIn in neighborhoodPage.js, plus the
-// two the net effective line needs). No new SQL.
+// two the net effective line needs). When that read finds no rental, one
+// more small read asks whether any home is active at all. No new SQL.
 //
-// The row is live data and there is never a stand-in: no rows, an error or
-// a read still under way all mean the section draws nothing at all.
+// The row is live data and there is never a stand-in home. fetchFeatured
+// answers three ways, so the page never has to guess:
+//   [home, ...]  homes to show
+//   []           both reads worked and Cuna has no active home at all,
+//                for rent or for sale
+//   null         nothing to show, and no ground to say Cuna has no homes:
+//                a read failed, the rentals found have no photo, or the
+//                only active homes are for sale
+// One case no read from the browser can tell apart: if the database hides
+// listings from a signed-out visitor, both reads come back empty with no
+// error and the answer is []. Check that a visitor can read `listings`
+// before trusting the "Cuna is new" line (see the grant check).
 // Takes the Supabase client as an argument, so it runs under plain Node.
 
 export const FEATURED_MAX = 6
@@ -26,17 +37,25 @@ export function pickFeatured(rows, max = FEATURED_MAX) {
     .slice(0, max)
 }
 
-// Never throws: a failed read is an empty row, and the page shows nothing.
+// Never throws: a failed read is null (see the top of this file).
 export async function fetchFeatured(client, max = FEATURED_MAX) {
   try {
     const { data, error } = await client.from('listings')
       .select(FEATURED_COLUMNS)
       .eq('status', 'active').eq('listing_type', 'rent')
       .order('price', { ascending: false }).limit(Math.max(max, FEATURED_READ))
-    if (error) { console.error('Featured homes could not load:', error.code || error.message); return [] }
-    return pickFeatured(data, max)
+    if (error) { console.error('Featured homes could not load:', error.code || error.message); return null }
+    if (!Array.isArray(data)) return null
+    if (data.length === 0) {
+      // No rental. "Cuna is new" is true only if nothing is for sale either.
+      const any = await client.from('listings').select('id').eq('status', 'active').limit(1)
+      if (any.error) { console.error('Featured homes could not load:', any.error.code || any.error.message); return null }
+      return Array.isArray(any.data) && any.data.length === 0 ? [] : null
+    }
+    const picked = pickFeatured(data, max)
+    return picked.length > 0 ? picked : null
   } catch (err) {
     console.error('Featured homes could not load:', err?.message || err)
-    return []
+    return null
   }
 }

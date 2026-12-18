@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
 import { useChat } from '../context/ChatContext'
@@ -6,22 +6,24 @@ import { CHAT_SMALL_PRINT, CHAT_FULL_PRINT, MAX_INPUT } from '../lib/chat'
 import { supabase } from '../lib/supabase'
 import { listNeighborhoods } from '../lib/areas'
 import { fetchFeatured } from '../lib/featured'
-import { LANDING, landingMeta, landingPhotos, heroCopy, countOn, pickGrid } from '../lib/landingContent'
+import { signUpDoor } from '../lib/keepPlace'
+import { LANDING, landingMeta, landingPhotos, heroCopy, countOn, pickGrid, searchHref } from '../lib/landingContent'
 import { ROUTES } from '../lib/nav'
 import { PublicHeader } from '../components/shell'
 import { Button, Sheet } from '../components/ui'
 import HomesGrid from '../components/public/HomesGrid'
+import SearchBar from '../components/landing/SearchBar'
 import SiteFooter from '../components/landing/SiteFooter'
 
-// The front page: what a signed-out visitor sees at /. One idea per screen.
-// The first screen is the real Ask Cuna box on a plain dark field: sending
-// from it starts the shared conversation and opens the chat page (/ask).
-// Under it: Cuna's own homes (FeaturedHomes, which draws nothing when there
-// are none), four plain lines, the neighborhoods as a list, one row for
-// agents and owners. No made-up home anywhere.
-// With Ask Cuna switched off there is no box, and the words change to ones
-// that are still true (landingContent.js). The same words are written into
-// static HTML at build time (scripts/prerender-static.mjs).
+// The front page: what a signed-out visitor sees at /. It is about homes.
+// Top to bottom: the headline and a plain search bar that opens Browse
+// (/feed), Cuna's own homes (FeaturedHomes), four plain lines, the
+// neighborhoods as a list, then Ask Cuna as a helper (only while the chat
+// is switched on), then one row for agents and owners.
+// No made-up home anywhere: with no homes the featured section says so in
+// one line and draws no card.
+// The same words are written into static HTML at build time
+// (scripts/prerender-static.mjs), so keep the two in step.
 // Photographs come from LANDING_PHOTOS in landingContent.js, which is empty
 // until the owner adds his own; with none, the page is finished as it is.
 const PHOTOS = landingPhotos()
@@ -31,11 +33,14 @@ export default function Landing() {
   const chat = useChat()
   const chatOn = Boolean(chat?.enabled)
   const [text, setText] = useState('')
-  const [hoods, setHoods] = useState([])
+  // Every neighborhood, for the search bar; the grid further down shows a chosen few.
+  const [allHoods, setAllHoods] = useState([])
+  const hoods = useMemo(() => pickGrid(allHoods), [allHoods])
   const [about, setAbout] = useState(false)
   const input = useRef(null)
 
-  // The hero is the chat's entry point here, so the floating button stays away.
+  // The Ask Cuna section further down is the chat's entry point here, so the
+  // floating button stays away and the first screen is homes only.
   const showInline = chat?.showInline, hideInline = chat?.hideInline
   useEffect(() => {
     if (!chatOn) return undefined
@@ -45,7 +50,7 @@ export default function Landing() {
   useEffect(() => { document.title = landingMeta(chatOn).title }, [chatOn])
 
   useEffect(() => {
-    listNeighborhoods().then(all => setHoods(pickGrid(all))).catch(err => console.error('Neighborhoods could not load:', err))
+    listNeighborhoods().then(all => setAllHoods(all || [])).catch(err => console.error('Neighborhoods could not load:', err))
   }, [])
 
   useLayoutEffect(() => {
@@ -64,13 +69,20 @@ export default function Landing() {
 
   const ongoing = chatOn && chat.messages.length > 0
   const hero = heroCopy(chatOn)
+  // The owner's wide photographs: the first under the featured homes, the rest under the neighborhoods.
+  const bands = PHOTOS.bands.map(p => (
+    <figure key={p.src} className="lp-band-photo">
+      <img src={p.src} alt={p.alt} loading="lazy" />
+      {p.caption && <figcaption>{p.caption}</figcaption>}
+    </figure>
+  ))
 
   return (
     <div className="lp">
       <PublicHeader>
         <Link className="btn-text ck-only-wide" to="/for-brokers">For agents and owners</Link>
         <Link className="btn-text" to={ROUTES.login}>Sign in</Link>
-        {/* Outlined: the one solid button on the first screen is in the hero. */}
+        {/* Outlined: the one solid button on the first screen is Search, in the hero. */}
         <Link className="btn-secondary ck-top-cta" to={ROUTES.register}>{LANDING.signUp}</Link>
       </PublicHeader>
 
@@ -80,8 +92,44 @@ export default function Landing() {
           <div className="lp-hero-in">
             <h1 id="lp-title" className="lp-h1">{hero.headline}</h1>
             <p className="lp-sub">{hero.sub}</p>
-            {chatOn ? (
-              <div className="lp-ask">
+            <SearchBar hoods={allHoods} />
+            <p className="lp-note">{LANDING.searchNote}</p>
+          </div>
+        </section>
+
+        <FeaturedHomes />
+
+        {bands[0]}
+
+        <section className="lp-section" aria-labelledby="lp-count">
+          <h2 id="lp-count" className="lp-h2">{LANDING.countTitle}</h2>
+          <ul className="lp-lines">
+            {countOn(chatOn).map(line => <li key={line}>{line}</li>)}
+          </ul>
+        </section>
+
+        <section className="lp-section" aria-labelledby="lp-hoods">
+          <h2 id="lp-hoods" className="lp-h2">{LANDING.hoodsTitle}</h2>
+          <p className="lp-lead">{LANDING.hoodsText}</p>
+          <ul className="lp-hoods">
+            {hoods.map(n => (
+              <li key={n.slug}><Link to={'/neighborhoods/' + n.slug} className="lp-hood"><span>{n.name}</span> <small>{n.borough}</small></Link></li>
+            ))}
+            <li><Link to="/neighborhoods" className="lp-hood lp-hood-all"><span>{LANDING.hoodsAll}</span></Link></li>
+          </ul>
+        </section>
+
+        {bands.slice(1)}
+
+        {chatOn && (
+          <section className="lp-ask" aria-labelledby="lp-ask-title">
+            <div className="lp-ask-in">
+              {/* Two halves: the words, then the box. Side by side on a desktop. */}
+              <div className="lp-ask-words">
+                <h2 id="lp-ask-title" className="lp-h2">{LANDING.askTitle}</h2>
+                <p className="lp-lead">{LANDING.askText}</p>
+              </div>
+              <div className="lp-ask-box">
                 <form className="ck-composer lp-composer" onSubmit={e => { e.preventDefault(); ask(text) }}>
                   <div className="ck-input">
                     <textarea
@@ -102,41 +150,9 @@ export default function Landing() {
                 </div>
                 {ongoing && <p className="lp-continue"><Link to="/ask">{LANDING.continueChat}</Link></p>}
               </div>
-            ) : (
-              <div className="lp-cta-row">
-                <Link className="btn-primary" to="/new-to-ny">{hero.primaryCta}</Link>
-                <Link className="btn-secondary" to={ROUTES.register}>{hero.secondaryCta}</Link>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <FeaturedHomes />
-
-        {PHOTOS.bands.map(p => (
-          <figure key={p.src} className="lp-band-photo">
-            <img src={p.src} alt={p.alt} loading="lazy" />
-            {p.caption && <figcaption>{p.caption}</figcaption>}
-          </figure>
-        ))}
-
-        <section className="lp-section" aria-labelledby="lp-count">
-          <h2 id="lp-count" className="lp-h2">{LANDING.countTitle}</h2>
-          <ul className="lp-lines">
-            {countOn(chatOn).map(line => <li key={line}>{line}</li>)}
-          </ul>
-        </section>
-
-        <section className="lp-section" aria-labelledby="lp-hoods">
-          <h2 id="lp-hoods" className="lp-h2">{LANDING.hoodsTitle}</h2>
-          <p className="lp-lead">{LANDING.hoodsText}</p>
-          <ul className="lp-hoods">
-            {hoods.map(n => (
-              <li key={n.slug}><Link to={'/neighborhoods/' + n.slug} className="lp-hood"><span>{n.name}</span> <small>{n.borough}</small></Link></li>
-            ))}
-            <li><Link to="/neighborhoods" className="lp-hood lp-hood-all"><span>{LANDING.hoodsAll}</span></Link></li>
-          </ul>
-        </section>
+            </div>
+          </section>
+        )}
 
         <section className="lp-section" aria-labelledby="lp-agents">
           {/* A smaller heading: this row is for agents and owners, not the renter the page is for. */}
@@ -163,21 +179,51 @@ export default function Landing() {
 }
 
 // "On Cuna now": Cuna's own active rentals, highest rent first, through the
-// shared ListingCard. Until there is at least one row the whole section,
-// heading included, is not drawn: no stand-in home, no skeleton.
+// shared ListingCard. The heading is always there. Under it, one of:
+//   still reading     one plain line and the way into Browse: exactly what
+//                     the pre-rendered page shows, so nothing moves when the
+//                     app takes over (no skeleton, no stand-in home)
+//   homes             the grid, then the way into Browse
+//   no homes at all   one honest line and two ways forward (FeaturedEmpty)
+//   could not tell    the same as still reading, never a guess that Cuna is empty
+// fetchFeatured (src/lib/featured.js) says which: rows, [] or null.
 function FeaturedHomes() {
-  const [rows, setRows] = useState([])
+  const [rows, setRows] = useState(undefined)
   useEffect(() => {
     let live = true
     fetchFeatured(supabase).then(found => { if (live) setRows(found) })
     return () => { live = false }
   }, [])
-  if (rows.length === 0) return null
+  const reading = rows === undefined
+  const none = Array.isArray(rows) && rows.length === 0
+  const some = Array.isArray(rows) && rows.length > 0
   return (
-    <section className="lp-section" aria-labelledby="lp-featured">
+    <section className="lp-section" aria-labelledby="lp-featured" aria-busy={reading ? 'true' : undefined}>
       <h2 id="lp-featured" className="lp-h2">{LANDING.featuredTitle}</h2>
-      <HomesGrid listings={rows} className="lp-homes" />
-      <p className="lp-more"><Link to="/neighborhoods">{LANDING.featuredMore}</Link></p>
+      {some && <HomesGrid listings={rows} className="lp-homes" />}
+      {none && <FeaturedEmpty />}
+      {!some && !none && <p className="lp-lead">{LANDING.featuredLead}</p>}
+      {!none && (
+        <p className={'lp-cta-row' + (some ? ' lp-after-homes' : '')}>
+          <Link className="btn-secondary" to={searchHref({ type: 'rent' })}>{LANDING.featuredAll}</Link>
+          <Link className="lp-link" to={searchHref({ type: 'sale' })}>{LANDING.featuredSales}</Link>
+        </p>
+      )}
     </section>
+  )
+}
+
+// Cuna has no active home yet, for rent or for sale. Words and two outlined buttons, nothing
+// that looks like a home: the alert button goes to sign-up and comes back
+// to Browse, where the same button saves the search.
+function FeaturedEmpty() {
+  return (
+    <>
+      <p className="lp-lead">{LANDING.featuredEmpty}</p>
+      <p className="lp-cta-row">
+        <Link className="btn-secondary" to={signUpDoor('/feed')}>{LANDING.alertCta}</Link>
+        <Link className="btn-secondary" to={ROUTES.registerPro}>{LANDING.postCta}</Link>
+      </p>
+    </>
   )
 }

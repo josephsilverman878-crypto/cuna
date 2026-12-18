@@ -24,9 +24,7 @@ const SHOWN = 12
 // Browse opened on this one neighborhood: Feed.jsx reads ?hood= once into
 // its filters and then takes it out of the address.
 const browseIn = (id) => `${ROUTES.browse}?hood=${encodeURIComponent(id)}`
-// Browse is a renter's page. A visitor signs in first and lands there, the
-// same round trip the old "see all" link made through the route guard.
-const browseAfterSignIn = (id) => `${ROUTES.login}?next=${encodeURIComponent(browseIn(id))}`
+// Browse is open to everyone, so the same link works signed in or out.
 
 // One part of the page: a card with a heading, its content and its source.
 // Declared here, outside the page, so it is the same component on every
@@ -48,6 +46,8 @@ export default function Neighborhood() {
   const { slug } = useParams()
   const { chrome } = useShell()
   const next = useNextStep()
+  // Who can save a search from here: a renter, and a visitor (after signing up).
+  const canSaveHere = next.renter || next.signedOut
   const saves = useSaves()
   const chat = useChat()
   const navigate = useNavigate()
@@ -146,14 +146,17 @@ export default function Neighborhood() {
         ) : listings === FAILED ? (
           <Card><InlineError text="Cuna's listings here did not load." onRetry={retry} /></Card>
         ) : rows.length === 0 ? (
+          // A renter and a visitor can both save a search for this place:
+          // Browse opens on it, and its Save button asks a visitor for an
+          // account and keeps the place. A poster cannot save one.
           <EmptyState compact title={`Nothing in ${hood.name} on Cuna right now`}
             text={!CHAT_ENABLED
-              ? (next.renter ? 'Save a search to hear when one is posted here.' : undefined)
-              : next.renter
+              ? (canSaveHere ? 'Save a search to hear when one is posted here.' : undefined)
+              : canSaveHere
                 ? 'Ask Cuna to look on other sites, or save a search to hear when one is posted here.'
                 : 'Cuna can look on other sites for you.'}>
             {CHAT_ENABLED && <Button onClick={() => askCuna(hood.name)}>Ask Cuna to look in {hood.name}</Button>}
-            {next.renter
+            {canSaveHere
               ? <Link to={browseIn(hood.id)} className={CHAT_ENABLED ? 'btn-secondary' : 'btn-primary'}>Save a search</Link>
               : !CHAT_ENABLED && <Link to={ROUTES.neighborhoods} className="btn-secondary">All neighborhoods</Link>}
           </EmptyState>
@@ -166,8 +169,7 @@ export default function Neighborhood() {
               </dl>
             )}
             <HomesGrid listings={rows.slice(0, SHOWN)} saves={saves} />
-            {rows.length > SHOWN && next.renter && <p><Link to={browseIn(hood.id)} className="btn-secondary">See all {rows.length} in Browse</Link></p>}
-            {rows.length > SHOWN && next.signedOut && <p><Link to={browseAfterSignIn(hood.id)} className="btn-secondary">Sign in to see all {rows.length}</Link></p>}
+            {rows.length > SHOWN && <p><Link to={browseIn(hood.id)} className="btn-secondary">See all {rows.length} in Browse</Link></p>}
           </>
         )}
         <p className="pp-source">Source: Cuna listings marked Active or In contract, read live.</p>

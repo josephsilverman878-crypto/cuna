@@ -67,28 +67,27 @@ export const DEST = {
 
 const pick = (...keys) => keys.filter(Boolean).map(k => DEST[k])
 
-// The phone tab bar. A renter: Ask Cuna, Browse, Saved, Inbox (no Ask Cuna
-// while the chat is off, since /ask does not exist). Messaging on or off
+// The phone tab bar. A renter: Browse, Saved, Inbox, Ask Cuna (no Ask Cuna
+// while the chat is off, since /ask does not exist). Browse is first because
+// it is a renter's home. Messaging on or off
 // makes no difference to a renter: the Inbox always holds their updates.
 // Profile is not a renter's tab; it is the round button at the top right
 // (headerButton below). A poster keeps five tabs, four with messaging off.
 export function tabItems({ role, messaging = false, chat = false } = {}) {
   if (role === 'poster') return pick('dashboard', 'listings', messaging && 'messages', 'post', 'profile')
-  return pick(chat && 'ask', 'browse', 'saved', 'inbox')
+  return pick('browse', 'saved', 'inbox', chat && 'ask')
 }
 
 // The desktop sidebar, top to bottom. The chat list follows these, with its
 // own small "New chat" button (DEST.newChat) beside the heading.
-// A renter's Ask Cuna is a plain link, first and a little heavier (`primary`).
+// A renter's list is the tab bar's, in the same order: Browse, Saved, Inbox,
+// Ask Cuna. Ask Cuna is a plain item like the others (no item is `primary`).
 export function sideItems({ role, messaging = false, chat = false, isAdmin = false } = {}) {
   if (role === 'poster') {
     return pick('dashboard', 'listings', 'post', 'leads', messaging && 'messages', 'alerts', 'team', 'demand', 'bulk', 'profile',
       chat && 'ask', isAdmin && 'admin')
   }
-  return [
-    ...(chat ? [{ ...DEST.ask, primary: true }] : []),
-    ...pick('browse', 'saved', 'inbox', isAdmin && 'admin'),
-  ]
+  return pick('browse', 'saved', 'inbox', chat && 'ask', isAdmin && 'admin')
 }
 
 // The bottom of the sidebar. A renter: Profile, Help. Anyone else: "What
@@ -145,10 +144,11 @@ export function inboxOpensOn({ sections = [], asked = '', unreadMessages = 0, un
 }
 
 // Where "home" is for each kind of person. Also where the back arrow goes
-// when there is no page to go back to.
+// when there is no page to go back to. A renter's home is Browse, with the
+// chat on or off (`chat` is kept for the callers that pass it).
 export function homePath(role, chat = false) {
   if (role === 'poster') return ROUTES.dashboard
-  if (role === 'renter') return chat ? ROUTES.ask : ROUTES.browse
+  if (role === 'renter') return ROUTES.browse
   return '/'
 }
 

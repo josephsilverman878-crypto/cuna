@@ -68,7 +68,7 @@ Add as a new section after the section about messaging, with this heading.
 > another website. When you use this:
 >
 > - **You are the sender.** Cuna delivers the message you wrote and approved.
->   Cuna is your AI home-finder. It does not represent you or the agent, it
+>   Cuna is a home search service. It does not represent you or the agent, it
 >   does not negotiate, and it does not arrange tours for homes on other
 >   websites.
 > - **Use it only to ask about a home you are really interested in.** No

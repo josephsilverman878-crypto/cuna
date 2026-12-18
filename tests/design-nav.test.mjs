@@ -17,10 +17,12 @@ const paths = (items) => items.map(i => i.path)
 
 // ---------- nav: the lists ----------
 
-test('renter phone tabs: Ask Cuna, Browse, Saved, Inbox (Profile is not a tab)', () => {
+test('renter phone tabs: Browse, Saved, Inbox, Ask Cuna (Browse is first; Profile is not a tab)', () => {
   const tabs = tabItems({ role: 'renter', messaging: true, chat: true })
-  assert.deepEqual(labels(tabs), ['Ask Cuna', 'Browse', 'Saved', 'Inbox'])
-  assert.deepEqual(paths(tabs), ['/ask', '/feed', '/history', '/inbox'])
+  assert.deepEqual(labels(tabs), ['Browse', 'Saved', 'Inbox', 'Ask Cuna'])
+  assert.deepEqual(paths(tabs), ['/feed', '/history', '/inbox', '/ask'])
+  // Browse is a renter's home, so it is the first tab.
+  assert.equal(tabs[0].path, homePath('renter', true))
   assert.equal(tabs.some(t => t.key === 'profile'), false)
   // One count, on Inbox.
   assert.deepEqual(tabs.filter(t => t.count).map(t => t.count), ['inbox'])
@@ -33,7 +35,7 @@ test('poster phone tabs: Dashboard, Listings, Messages, Post, Profile', () => {
 })
 
 test('messaging off: a renter keeps the same four tabs (the Inbox still holds updates); a poster loses Messages', () => {
-  assert.deepEqual(labels(tabItems({ role: 'renter', messaging: false, chat: true })), ['Ask Cuna', 'Browse', 'Saved', 'Inbox'])
+  assert.deepEqual(labels(tabItems({ role: 'renter', messaging: false, chat: true })), ['Browse', 'Saved', 'Inbox', 'Ask Cuna'])
   assert.deepEqual(
     sideItems({ role: 'renter', messaging: false, chat: true }).map(i => i.label),
     sideItems({ role: 'renter', messaging: true, chat: true }).map(i => i.label))
@@ -53,13 +55,18 @@ test('chat off: Browse, Saved, Inbox, and no Ask Cuna item anywhere (the /ask pa
   }
 })
 
-test('renter sidebar, in order: Ask Cuna, Browse, Saved, Inbox', () => {
+test('renter sidebar, in order: Browse, Saved, Inbox, Ask Cuna, and no item is heavier than the rest', () => {
   const items = sideItems({ role: 'renter', messaging: true, chat: true })
-  assert.deepEqual(items.map(i => i.label), ['Ask Cuna', 'Browse', 'Saved', 'Inbox'])
-  assert.deepEqual(paths(items), ['/ask', '/feed', '/history', '/inbox'])
-  // Ask Cuna is a plain link, first and marked `primary`. Not an action.
-  assert.equal(items[0].action, undefined)
-  assert.equal(items[0].primary, true)
+  assert.deepEqual(items.map(i => i.label), ['Browse', 'Saved', 'Inbox', 'Ask Cuna'])
+  assert.deepEqual(paths(items), ['/feed', '/history', '/inbox', '/ask'])
+  // Ask Cuna is a plain link like the others: not an action, not `primary`.
+  const ask = items.find(i => i.key === 'ask')
+  assert.equal(ask.action, undefined)
+  for (const role of ['renter', 'poster']) for (const chat of [true, false]) for (const isAdmin of [true, false]) {
+    for (const i of sideItems({ role, messaging: true, chat, isAdmin })) assert.equal('primary' in i, false, `${role}: ${i.label}`)
+  }
+  // An admin's link comes last, after Ask Cuna.
+  assert.deepEqual(sideItems({ role: 'renter', messaging: true, chat: true, isAdmin: true }).map(i => i.label), ['Browse', 'Saved', 'Inbox', 'Ask Cuna', 'Admin'])
   // One unread number.
   assert.deepEqual(items.filter(i => i.count).map(i => i.count), ['inbox'])
   // Gone for a renter: Map, Alerts, Profile and "New chat" as main items.
@@ -220,9 +227,10 @@ test('every nav label is plain: no em dash, and Cuna is never called a broker or
   }
 })
 
-test('home: Ask Cuna for a renter (Browse with the chat off), Dashboard for a poster, the front page otherwise', () => {
-  assert.equal(homePath('renter', true), '/ask')
+test('home: Browse for a renter (chat on or off), Dashboard for a poster, the front page otherwise', () => {
+  assert.equal(homePath('renter', true), '/feed')
   assert.equal(homePath('renter', false), '/feed')
+  assert.equal(homePath('renter'), '/feed')
   assert.equal(homePath('poster', true), '/dashboard')
   assert.equal(homePath(undefined, true), '/')
 })

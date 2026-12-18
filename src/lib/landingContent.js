@@ -6,18 +6,25 @@
 // Rules for this copy: plain and short, facts about homes only (doorman,
 // outdoor space, a full-service building), nothing about who lives anywhere
 // or who a home suits, no promise of a feature Cuna does not have. Cuna is
-// "your AI home-finder" (never a broker or an agent), and the chat is
-// "Ask Cuna". Anything that is only true while Ask Cuna is on comes from a
-// function that takes the switch (chatOn), so the page stays honest with it
-// off. tests/landing.test.mjs checks these rules.
+// a place to find a home in New York City (never a broker or an agent). The
+// page leads with homes and a plain search; the chat, "Ask Cuna", is a
+// helper further down and is drawn only while it is switched on (chatOn).
+// The title, the description, the hero and the /for-brokers words are the
+// same whatever that switch says, and none of them mentions the chat.
+// tests/landing.test.mjs checks these rules.
 //
-// One switch this file cannot see: web search. Every line that says Cuna
-// searches the web (the description, the hero, the first "count on" line)
-// is true only while AI_WEB_SEARCH_ENABLED is on. That switch is
-// server-only (api/_ai-config.js) and has no browser copy, the same
-// assumption AI_LABEL in src/lib/ai.js makes. It is on in Production. If it
-// is ever turned off while Ask Cuna stays on, these lines must change with it.
+// One switch this file cannot see: web search. The line that says Cuna
+// searches other sites (askText) is shown only with Ask Cuna on, and is
+// true only while AI_WEB_SEARCH_ENABLED is on.
+// That switch is server-only (api/_ai-config.js) and has no browser copy,
+// the same assumption AI_LABEL in src/lib/ai.js makes. It is on in
+// Production. If it is ever turned off while Ask Cuna stays on, that line
+// must change with it.
+//
+// Runs under plain Node (the pre-render script imports it), so it imports
+// only ./nav.js and ./searchFilters.js, both pure, with the .js ending.
 import { ROUTES, DEST, WHAT_CUNA_DOES_READY } from './nav.js'
+import { BEDS_OPTIONS } from './searchFilters.js'
 
 export const CONTACT_EMAIL = 'hello@hellocuna.com'
 
@@ -25,12 +32,13 @@ export const CONTACT_EMAIL = 'hello@hellocuna.com'
 // Files live in public/photos/. Never a link to another site, never a stock
 // or generated image.
 // { src: '/photos/<file>', alt: '<what is in the picture>', slot: 'hero' | 'band', caption?: '<a fact about the place>' }
-// Empty: the hero is a plain colour field and no picture is drawn anywhere.
-// White type sits on the left of the hero under a dark layer, so pick a
-// hero picture that is mid-toned or dark there; a bright white wall behind
-// the words makes the small lines hard to read.
+// Empty: the hero is a light band with type only and no picture is drawn
+// anywhere. With a hero photo, white type sits over it under a dark layer,
+// so pick a hero picture that is mid-toned or dark behind the words; a
+// bright white wall there makes the small lines hard to read.
 // The first 'hero' photo covers the hero; up to three 'band' photos each
-// run the full width of the page under the featured homes.
+// run the full width of the page: the first under the featured homes, the
+// rest under the neighborhoods.
 export const LANDING_PHOTOS = []
 export const MAX_BAND_PHOTOS = 3
 export function landingPhotos(list = LANDING_PHOTOS) {
@@ -39,10 +47,32 @@ export function landingPhotos(list = LANDING_PHOTOS) {
 }
 
 export const LANDING = {
-  title: 'Cuna | Your AI home-finder for New York City',
-  description: 'Cuna is your AI home-finder for New York City. Say what you want. Cuna searches its listings and the web and helps you reach the agent.',
-  headline: 'Tell Cuna the apartment you want.',
-  sub: 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.',
+  // The browser tab, search engines, link previews. index.html carries the
+  // same title.
+  title: 'Cuna | Find your home in New York City',
+  description: 'Browse New York City rentals and homes for sale from screened agents and owners, read up on any neighborhood, and get an alert when a new match is posted.',
+  headline: 'Find your home in New York City',
+  sub: 'Rentals and homes for sale from agents and owners Cuna has checked, with every fee on the page.',
+  // The search bar under the headline. It sends people to Browse (/feed).
+  searchLabel: 'Search homes',
+  typeLabel: 'Rent or buy',
+  hoodLabel: 'Neighborhood',
+  hoodAny: 'Any neighborhood',
+  priceLabel: 'Max price',
+  priceAny: 'No max',
+  // Read out (not shown) when switching Rent / Buy takes a chosen price away.
+  priceCleared: 'Max price cleared',
+  bedroomsLabel: 'Bedrooms',
+  searchCta: 'Search',
+  searchNote: 'No account needed to look around.',
+  // The Ask Cuna section, lower on the page, only while the chat is on.
+  askTitle: 'Not sure where to start? Ask Cuna.',
+  askText: 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.',
+  askCta: 'Ask Cuna',
+  // The honest line under the Ask Cuna box. The React page shows the chat's
+  // own CHAT_SMALL_PRINT (src/lib/chat.js); this copy is for the build
+  // script, which cannot import that file. A test keeps the two the same.
+  askPrint: 'Cuna is an AI and can be wrong. It recommends homes from Cuna and the web.',
   placeholder: 'What are you looking for?',
   // Rentals first, and at most one sale.
   examplesLabel: 'Example searches',
@@ -60,7 +90,17 @@ export const LANDING = {
   aboutLast: 'Nothing is saved, sent or booked until you confirm it yourself.',
   aboutClose: 'Got it',
   featuredTitle: 'On Cuna now',
-  featuredMore: 'More homes by neighborhood',
+  // Under the heading until the homes are read, and when the read cannot
+  // say what Cuna has. True either way, and the pre-rendered page says it too.
+  featuredLead: 'See what is on Cuna today.',
+  featuredAll: 'See all rentals',
+  featuredSales: 'Homes for sale',
+  // Shown only when the reads came back with no active home at all, for
+  // rent or for sale. The one place the page says Cuna is new, because here
+  // it is the plain fact.
+  featuredEmpty: 'Cuna is new. The first homes are being posted now.',
+  alertCta: 'Get an alert when homes are posted',
+  postCta: 'Post a listing free',
   countTitle: 'The rules here',
   hoodsTitle: 'Explore by neighborhood',
   hoodsText: 'Subway lines, public schools and recorded sales, from city records.',
@@ -71,32 +111,72 @@ export const LANDING = {
   signUp: 'Sign up free',
 }
 
-// The hero with Ask Cuna switched off: no chat to point at, so no AI claim.
-const HERO_NO_CHAT = {
-  headline: 'Find your home in New York City',
-  sub: 'Rentals and homes for sale from agents and owners Cuna has checked, with every fee on the page.',
-  primaryCta: 'Find your neighborhood',
-  secondaryCta: 'Create a free account',
-}
-// The page title and description (the browser tab, search engines, link
-// previews). With Ask Cuna off they claim no AI and no web search either.
-const LANDING_META_NO_CHAT = {
-  title: 'Cuna | Find your home in New York City',
-  description: 'Browse New York City rentals and homes for sale from screened agents and owners, read up on any neighborhood, and get an alert when a new match is posted.',
-}
-export function landingMeta(chatOn = true) {
-  return chatOn ? { title: LANDING.title, description: LANDING.description } : LANDING_META_NO_CHAT
+// The page title and description, and the hero's two lines. The pages and
+// the pre-render script still pass the chat switch; it is ignored, so the
+// answer is the same either way: the front page is about homes, not the chat.
+export function landingMeta() {
+  return { title: LANDING.title, description: LANDING.description }
 }
 
-export function heroCopy(chatOn = true) {
-  return chatOn ? { headline: LANDING.headline, sub: LANDING.sub } : HERO_NO_CHAT
+export function heroCopy() {
+  return { headline: LANDING.headline, sub: LANDING.sub }
 }
 
-// "The rules here": four plain lines, only things Cuna does today.
-// The first is about Ask Cuna's results, so it changes with the switch.
-export function countOn(chatOn = true) {
+// ---------------------------------------------------------------- the search bar
+// Max price choices, whole dollars. A rent and an asking price are both
+// shown as a plain figure: nothing here says "/mo".
+export const PRICE_CHOICES = {
+  rent: [2000, 2500, 3000, 3500, 4000, 5000, 6000, 8000, 10000, 15000, 20000],
+  sale: [500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000],
+}
+export function priceChoices(type) {
+  return type === 'sale' ? PRICE_CHOICES.sale : PRICE_CHOICES.rent
+}
+export function priceChoiceLabel(n) {
+  return '$' + String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
+// The neighborhood picker: one group per borough in this order, names A to
+// Z inside each. A borough spelled some other way is kept, after these.
+export const BOROUGH_ORDER = ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island']
+export function hoodGroups(rows) {
+  const groups = new Map()
+  for (const n of Array.isArray(rows) ? rows : []) {
+    if (!n || !n.slug || !n.name) continue
+    if (n.kind && n.kind !== 'neighborhood') continue
+    const borough = String(n.borough || '').trim() || 'Other'
+    if (!groups.has(borough)) groups.set(borough, [])
+    groups.get(borough).push({ slug: String(n.slug), name: String(n.name) })
+  }
+  const rank = (b) => { const i = BOROUGH_ORDER.indexOf(b); return i < 0 ? BOROUGH_ORDER.length : i }
+  return [...groups.entries()]
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
+    .map(([borough, hoods]) => ({ borough, hoods: hoods.sort((a, b) => a.name.localeCompare(b.name)) }))
+}
+
+// The address the search bar opens. Browse reads it with searchFromParams()
+// in searchFilters.js; the names and the order are the contract:
+//   /feed?type=<rent|sale>[&hood=<slug>][&price_max=<digits>][&beds_min=<0..4>]
+// type is always there. The other three are left out when not chosen.
+// Studio and up is beds_min=0, which IS sent.
+const BEDS_VALUES = BEDS_OPTIONS.map(o => o.value).filter(v => v !== '')
+export function searchHref({ type, hood, priceMax, bedsMin } = {}) {
+  let href = '/feed?type=' + (type === 'sale' ? 'sale' : 'rent')
+  const slug = String(hood ?? '').trim()
+  if (slug) href += '&hood=' + encodeURIComponent(slug)
+  const price = String(priceMax ?? '').trim()
+  if (/^\d{1,9}$/.test(price) && Number(price) > 0) href += '&price_max=' + encodeURIComponent(price)
+  const beds = String(bedsMin ?? '').trim()
+  if (BEDS_VALUES.includes(beds)) href += '&beds_min=' + encodeURIComponent(beds)
+  return href
+}
+
+// "The rules here": four plain lines, only things Cuna does today. All
+// four are about homes and the people who post them, so they read the same
+// with Ask Cuna on or off (the callers still pass the switch; it is ignored).
+export function countOn() {
   return [
-    chatOn ? 'Every result links to where it came from.' : 'Homes and neighborhood facts in one place.',
+    'Homes and neighborhood facts in one place.',
     'No tenant-paid broker fee on any Cuna listing, and every other fee is on the page.',
     'Agents and owners are checked against public license or property records, and a person approves each one.',
     'Neighborhood figures come from city records, with the source beside each one.',
@@ -105,7 +185,7 @@ export function countOn(chatOn = true) {
 
 // The neighborhood grid: these slugs, in this order, as far as they exist
 // in the neighborhoods table, twelve at most. It leads with the places the
-// example searches above it name, then spreads across the boroughs; the
+// example searches name, then spreads across the boroughs; the
 // "All neighborhoods" link covers the rest. A slug the table does not have
 // is skipped without an error, so a place is listed under each spelling the
 // table may use (city tabulation areas join names, as in
@@ -138,9 +218,9 @@ export const FOOTER_QUESTIONS = 'Questions? A person reads'
 
 export const BROKERS = {
   title: 'For brokers and owners | Post free on Cuna',
-  description: 'List New York City rentals and sales on Cuna, an AI home-finder, at no cost. Leads reach you by email, and you can see what people are searching for.',
+  description: 'List New York City rentals and sales on Cuna at no cost. Leads reach you by email, and you can see what people are searching for.',
   headline: 'Post free. Leads land in your inbox.',
-  sub: 'Cuna is an AI home-finder for New York City. Renters and buyers tell Cuna what they want. When your listing fits, Cuna shows it to them and sends you the lead.',
+  sub: 'Cuna is a home search for New York City. Renters and buyers look for what they want. When your listing fits, they find it and you get the lead.',
   cta: 'Create a free account to post',
   ctaPoster: 'Post a listing',
   ctaHelp: 'Posting help',
@@ -163,15 +243,12 @@ export const BROKERS = {
   closingTitle: 'Ready to post?',
   closingText: 'Signing up is free and takes a few minutes. A person approves your account before your first listing goes live.',
 }
-// With Ask Cuna switched off there is no AI to point at.
-export function brokersMeta(chatOn = true) {
-  return {
-    title: BROKERS.title,
-    description: chatOn ? BROKERS.description : 'List New York City rentals and sales on Cuna at no cost. Leads reach you by email, and you can see what people are searching for.',
-  }
+// One answer whatever the chat switch says (the callers still pass it; it is ignored).
+export function brokersMeta() {
+  return { title: BROKERS.title, description: BROKERS.description }
 }
-export function brokersSub(chatOn = true) {
-  return chatOn ? BROKERS.sub : 'Cuna is a home search for New York City. Renters and buyers look for what they want. When your listing fits, they find it and you get the lead.'
+export function brokersSub() {
+  return BROKERS.sub
 }
 
 export function bedsLabel(bedsMin) {

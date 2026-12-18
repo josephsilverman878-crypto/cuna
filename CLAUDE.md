@@ -8,6 +8,11 @@ platforms should work. NOT "Tinder for apartments."
 Discovery is the Instagram-style scroll-and-like feed in src/pages/Feed.jsx, at
 /feed. SwipeDeck.jsx is deleted; /swipe redirects to /feed.
 
+Browsing needs no account: /feed and /listing/:id can be read signed out.
+Save, Hide, Message, Request a tour and Save this search ask for an account
+through src/lib/keepPlace.js and bring the person back to the same place. A
+signed-out visitor writes nothing.
+
 ## Stack
 React + Vite on Vercel · Supabase (Postgres + Auth + Storage) · Resend for email
 Live: hellocuna.com (the Vercel project also answers at cuna-xi.vercel.app)
@@ -53,7 +58,9 @@ One look, built from a few shared files. Read them before adding a style.
   destination, label and "which bar shows where" rule is in src/lib/nav.js
   (pure, tested). A page never draws its own bottom bar or second logo
   header; it uses PageHeader.
-- A renter's phone has four tabs: Ask Cuna, Browse, Saved, Inbox. Profile is
+- A renter's phone has four tabs: Browse, Saved, Inbox, Ask Cuna (the
+  sidebar reads the same, and no item is heavier than the others). A
+  renter's home is /feed, with the chat on or off (`homePath()`). Profile is
   the round button at the top right (`headerButton()`); a poster keeps five
   tabs and the bell. A renter's Inbox (/inbox) holds Messages and Updates
   (the rows of `notifications`; /alerts sends a renter there) under ONE
@@ -81,8 +88,11 @@ One look, built from a few shared files. Read them before adding a style.
   landing; every other file is imported by its component. Don't add a
   second file for a group, and don't put page styles in index.css.
 - Copy: plain English, friendly, no em dashes. The assistant is "Cuna", the
-  entry point is "Ask Cuna", the line is "your AI home-finder". Never call
-  Cuna a broker or an agent.
+  entry point is "Ask Cuna". The line is "Find your home in New York City":
+  Cuna is a place to find a home first, and AI is a helper, not the
+  headline. No page title, heading, install prompt or first screen opens
+  with "AI". The honest labels stay ("Cuna is an AI and can be wrong", the
+  AI label on an answer). Never call Cuna a broker or an agent.
 - Tests: `npm run test:design`.
 
 ## ListingCard is the only listing card
@@ -228,7 +238,8 @@ supabase.from('swipes') anywhere else.
 `hiddenIds` is loaded once on mount and then frozen. It is the server-side
 exclusion list, and `.range()` offsets depend on it staying stable. Listings
 hidden during the session go into the separate `sessionHidden` Set and are
-filtered client-side.
+filtered client-side. For a signed-out visitor `hiddenIds` is an empty list,
+and still frozen.
 
 Do NOT "fix" this by keeping `hiddenIds` in sync with what the renter hides. That
 reintroduces a bug where one listing is silently skipped per hide: every later row
@@ -889,7 +900,15 @@ chat and no made-up home on it. `LANDING_PHOTOS` in landingContent.js is the
 one photo slot: the owner's own or licensed photos only, empty until he adds
 them, and the page looks finished without. "On Cuna now" (src/lib/featured.js)
 draws Cuna's own active rentals that have a photo, highest rent first, through
-ListingCard, and renders nothing when there are none. scripts/prerender-static.mjs writes the
+ListingCard. It always shows its heading: homes when there are some; "Cuna is
+new..." with two buttons only when fetchFeatured() answers an empty list (no
+active home at all); otherwise one plain line and the two links, the same as
+the pre-rendered page. The search bar (src/components/landing/SearchBar.jsx)
+opens /feed with type, hood, price_max, beds_min (SEARCH_PARAMS in
+src/lib/searchFilters.js). The way back to Browse is always browsePath(); it
+writes plain /feed when nothing was chosen, so a renter keeps their remembered
+search. Renter cards on /what-cuna-does lead with the plain things; cards that
+need the chat come last. scripts/prerender-static.mjs writes the
 static copy from the same landingContent.js; keep the two in step.
 
 ## iPhone app
