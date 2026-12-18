@@ -113,9 +113,12 @@ export function reloadForUpdate() { window.location.reload() }
 // ---- wiring (browser only) -----------------------------------------------
 
 let lastCheck = 0
-async function checkForNewBuild() {
-  if (state.updateReady || document.visibilityState !== 'visible') return
-  if (Date.now() - lastCheck < UPDATE_CHECK_EVERY) return
+// `force`: look now, even if the last look was a moment ago. Used when a
+// part of the app failed to download, which is the one moment the answer
+// matters at once.
+async function checkForNewBuild(force = false) {
+  if (state.updateReady) return
+  if (!force && (document.visibilityState !== 'visible' || Date.now() - lastCheck < UPDATE_CHECK_EVERY)) return
   lastCheck = Date.now()
   const entry = document.querySelector('script[type="module"][src^="/assets/"]')?.getAttribute('src')
   if (!entry) return
@@ -123,6 +126,15 @@ async function checkForNewBuild() {
     const res = await fetch(SHELL_URL, { cache: 'no-store' })
     if (res.ok && isNewBuild(await res.text(), entry)) set({ updateReady: true })
   } catch { /* offline: ask again later */ }
+}
+
+// A part of the app that loads when it is opened did not arrive
+// (src/components/ChunkBoundary.jsx). If that is because Cuna was deployed
+// while this tab was open, the "New version available. Refresh" card shows.
+// Offline, or the same build: nothing changes and the page offers a retry.
+export function checkAfterLoadFailure() {
+  if (!HAS_WINDOW) return Promise.resolve()
+  return checkForNewBuild(true)
 }
 
 async function removeWorker() {
@@ -146,6 +158,10 @@ function start() {
     deferredPrompt = null
     set({ canInstall: false, installed: true })
   })
+
+  // Vite says this when any late download fails (a page group, the map, a
+  // stylesheet). Not stopped here: the error still reaches whoever asked.
+  window.addEventListener('vite:preloadError', () => { checkForNewBuild(true) })
 
   if (!ENV.PROD || !('serviceWorker' in navigator)) return
   if (ENV.VITE_PWA_ENABLED === 'false') { removeWorker(); return }

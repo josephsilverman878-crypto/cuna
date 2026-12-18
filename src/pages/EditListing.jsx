@@ -25,6 +25,7 @@ import {
 } from '../components/post/ListingSections'
 import { amenityFlags, amenityNames, cleanOtherFees, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
 import { addNotes, moveToFront, orderPhotos, pickImages, resizePhotos } from '../lib/photoResize'
+import { uploadListingImages } from '../lib/photoUpload'
 import { needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import '../styles/pages/post.css'
 
@@ -242,21 +243,13 @@ export default function EditListing() {
     setExistingFloorPlans(prev => prev.filter((_, idx) => idx !== i))
   }
 
+  // Photos also get a card-size copy stored next to them (src/lib/photoUpload.js).
   async function uploadImages(items, folder, label) {
     if (!items.length) return []
-    const urls = []
-    for (let i = 0; i < items.length; i++) {
-      setUploadProgress(`Uploading ${label} ${i + 1} of ${items.length}...`)
-      const { file } = items[i]
-      const ext = file.name.split('.').pop()
-      const path = `${user.id}/${id}/${folder}${Date.now()}-${i}.${ext}`
-      const { error } = await supabase.storage
-        .from('listing-photos')
-        .upload(path, file, { cacheControl: '3600', upsert: false })
-      if (error) throw error
-      const { data } = supabase.storage.from('listing-photos').getPublicUrl(path)
-      urls.push(data.publicUrl)
-    }
+    const urls = await uploadListingImages({
+      storage: supabase.storage, userId: user.id, listingId: id, items, folder, withCards: folder === '',
+      onProgress: (i, n) => setUploadProgress(`Uploading ${label} ${i + 1} of ${n}...`),
+    })
     setUploadProgress('')
     return urls
   }

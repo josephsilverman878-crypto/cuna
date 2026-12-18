@@ -13,6 +13,8 @@
 //     fits, the original is used
 // Nothing here uploads anything; the page does that.
 
+import { CARD_QUALITY, CARD_SIDE } from './photoSizes.js'
+
 export const MAX_SIDE = 2000
 export const JPEG_QUALITY = 0.82
 const WEB_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -92,6 +94,33 @@ export async function resizePhoto(file, { max = MAX_SIDE, quality = JPEG_QUALITY
     return new File([blob], jpegName(file.name), { type: 'image/jpeg', lastModified: file.lastModified || Date.now() })
   } catch {
     return file
+  } finally {
+    try { opened?.close?.() } catch { /* nothing to free */ }
+  }
+}
+
+// The card-size copy of a photo that is about to be uploaded (see
+// src/lib/photoSizes.js): a JPEG whose longest side is at most CARD_SIDE.
+// Returns null, and the page uploads the photo alone under its old name, when
+// a copy would not help or cannot be made:
+//   - the photo already fits a card (nothing to shrink)
+//   - the browser cannot open it (some HEIC outside Safari), or the drawing
+//     failed
+//   - the copy came out no lighter than the photo itself
+// Never throws.
+export async function cardCopy(file, { max = CARD_SIDE, quality = CARD_QUALITY, open = openInBrowser, draw = drawInBrowser } = {}) {
+  let opened = null
+  try {
+    try { opened = await open(file) } catch { opened = null }
+    if (!opened?.width || !opened?.height) return null
+    const size = fitWithin(opened.width, opened.height, max)
+    if (!size.scaled) return null
+    const blob = await draw(opened.source, size.width, size.height, quality)
+    if (!blob || blob.type !== 'image/jpeg' || !blob.size) return null
+    if (file?.size && blob.size >= file.size) return null
+    return new File([blob], jpegName(file.name), { type: 'image/jpeg', lastModified: file.lastModified || Date.now() })
+  } catch {
+    return null
   } finally {
     try { opened?.close?.() } catch { /* nothing to free */ }
   }

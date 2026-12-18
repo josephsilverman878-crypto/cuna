@@ -275,6 +275,8 @@
 .ck-panel-wrap { --ck-z-panel: 400; position: fixed; top: 0; right: 0; bottom: 0; z-index: var(--ck-z-panel); width: min(440px, 100vw); display: flex; flex-direction: column; background: var(--color-bg); box-shadow: var(--shadow-lg); border-left: 1px solid var(--color-border); animation: ck-slide var(--duration) var(--ease); }
 @keyframes ck-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .ck-panel-head { display: flex; justify-content: space-between; align-items: center; min-height: 56px; padding: 6px var(--space-2) 6px var(--space-4); background: var(--color-surface); border-bottom: 1px solid var(--color-border); flex-shrink: 0; }
+/* The panel while the conversation is still arriving (AskCunaLauncher.jsx). */
+.ck-panel-wait { flex: 1; min-height: 0; padding: var(--space-4); }
 .ck-panel-title { display: flex; align-items: center; gap: 10px; font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; color: var(--color-text); }
 .ck-panel-tools { display: flex; align-items: center; gap: 2px; }
 .ck-panel .ck-thread { padding: var(--space-4) var(--space-4) var(--space-3); gap: var(--space-5); }

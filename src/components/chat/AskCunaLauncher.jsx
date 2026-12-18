@@ -1,9 +1,10 @@
-import { useEffect, useId, useState } from 'react'
+import { Suspense, useEffect, useId, useState } from 'react'
 import { X, PenSquare, ArrowUp } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
-import ChatView from './ChatView'
+import { ChatView, groups } from '../../routes'
+import ChunkBoundary from '../ChunkBoundary'
 import { useShell } from '../shell/ShellContext'
-import { Button, Chip, IconButton } from '../ui'
+import { Button, Chip, IconButton, RowListSkeleton } from '../ui'
 
 // The floating "Ask Cuna" button, on every page that is not itself a chat
 // screen. It opens the same conversation in a side panel (a full-screen
@@ -15,6 +16,15 @@ import { Button, Chip, IconButton } from '../ui'
 // not on the quiet pages, not where the phone tab bar already has an Ask
 // Cuna tab, and always above the tab bar and a page's own bottom bar
 // (--shell-bottom-h and --page-bar-h, read by .ck-fab in src/styles/chat.css).
+//
+// The button and the panel's frame are in the first download, so the button
+// is there at once. The conversation inside the panel (ChatView and the
+// cards it draws) is downloaded when the chat is first opened; pointing at
+// or focusing the button starts that download early, so a tap rarely waits.
+// While it arrives the panel shows row skeletons, and a short message with
+// a button if it cannot be fetched (ChunkBoundary).
+
+const warmChat = () => { groups.chat().catch(() => {}) }
 
 export default function AskCunaLauncher() {
   const chat = useChat()
@@ -42,7 +52,7 @@ export default function AskCunaLauncher() {
     // The panel can still be opened from a page (the "Ask Cuna" boxes) where the button is not shown.
     if (!shell.fab) return null
     return (
-      <Button variant="secondary" className="ck-fab" onClick={chat.openPanel} aria-haspopup="dialog">
+      <Button variant="secondary" className="ck-fab" onClick={chat.openPanel} onPointerEnter={warmChat} onFocus={warmChat} aria-haspopup="dialog">
         <span className="ck-mark" aria-hidden="true">c</span> Ask Cuna
       </Button>
     )
@@ -56,7 +66,11 @@ export default function AskCunaLauncher() {
           <IconButton label="Close Ask Cuna" icon={X} onClick={chat.closePanel} />
         </div>
       </div>
-      <ChatView variant="panel" focusOnMount />
+      <ChunkBoundary compact className="ck-panel-wait">
+        <Suspense fallback={<div className="ck-panel-wait"><RowListSkeleton count={3} avatar={false} /></div>}>
+          <ChatView variant="panel" focusOnMount />
+        </Suspense>
+      </ChunkBoundary>
     </aside>
   )
 }

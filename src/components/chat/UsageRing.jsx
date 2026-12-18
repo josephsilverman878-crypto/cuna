@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { AI_ENABLED, getUsage, subscribeUsage, loadUsage } from '../../lib/ai'
 import { useChat } from '../../context/ChatContext'
 import { Button } from '../ui'
-import { useSignIn } from './ChatCards'
+import { useSignIn } from './useSignIn'
 
 // The small ring under the Ask Cuna composer: how much of today's
 // allowance is used. A percentage only, never a dollar or token figure.

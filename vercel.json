@@ -2,11 +2,14 @@
   "rewrites": [
     { "source": "/sitemap-listings.xml", "destination": "/api/recorded-sales?share=sitemap" },
     { "source": "/listing/:id", "has": [{ "type": "header", "key": "user-agent", "value": ".*(facebookexternalhit|Facebot|Twitterbot|WhatsApp|Slackbot|Slack-ImgProxy|LinkedInBot|Discordbot|TelegramBot|Pinterestbot|redditbot|SkypeUriPreview|Embedly|Iframely|vkShare|Googlebot|Google-InspectionTool|bingbot|Applebot|DuckDuckBot|Bluesky|Mastodon).*" }], "destination": "/api/recorded-sales?share=listing&id=:id" },
-    { "source": "/(.*)", "destination": "/app.html" }
+    { "source": "/((?!assets/).*)", "destination": "/app.html" }
   ],
   "headers": [
     { "source": "/(admin|dashboard|profile|inbox|history|alerts|application|leads|team|demand|bulk|post-listing|edit-listing|get-verified|matches|swipe|auth|reset-password|offline\\.html)(/.*)?", "headers": [
       { "key": "X-Robots-Tag", "value": "noindex" }
+    ] },
+    { "source": "/assets/(.*)", "headers": [
+      { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
     ] },
     { "source": "/sw.js", "headers": [
       { "key": "Cache-Control", "value": "no-cache" }

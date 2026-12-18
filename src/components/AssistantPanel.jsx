@@ -11,6 +11,7 @@ import { EMPTY_FILTERS, normalizeFilters, describeFilters } from '../lib/search'
 import { priceText } from '../lib/listingTypes'
 import { logAiAction } from '../lib/aiActions'
 import AiLabel from './AiLabel'
+import CardPhoto from './listing/CardPhoto'
 
 // The assistant panel in the feed (AI phase 5).
 //
@@ -128,7 +129,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
                 {res.items.map(({ listing: l, reasons }) => (
                   <article key={l.id} style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
-                    {l.photos?.[0] && <img src={l.photos[0]} alt="" loading="lazy" style={{ width: '100%', height: '150px', objectFit: 'cover', display: 'block' }} />}
+                    {l.photos?.[0] && <CardPhoto src={l.photos[0]} style={{ width: '100%', height: '150px', objectFit: 'cover', display: 'block' }} />}
                     <div style={{ padding: 'var(--space-3)' }}>
                       <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 600 }}>{priceText(l)}</div>
                       <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-soft)' }}>

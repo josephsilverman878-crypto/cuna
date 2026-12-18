@@ -28,6 +28,7 @@ import {
 } from '../components/post/ListingSections'
 import { amenityNames, cleanOtherFees, duplicatePattern, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
 import { addNotes, moveToFront, pickImages, resizePhotos } from '../lib/photoResize'
+import { uploadListingImages } from '../lib/photoUpload'
 import { browserStorage, clearDraft, isDirty, loadDraft, saveDraft } from '../lib/listingDraft'
 import { browserPhotoStore, clearPhotoDraft, loadPhotoDraft, prunePhotoDrafts, savePhotoDraft } from '../lib/listingDraftPhotos'
 import { VERIFY_ON, WORK_EMAIL_ON, useMyVerification } from '../lib/verify'
@@ -285,21 +286,13 @@ export default function PostListing() {
     setFloorPlans(prev => { URL.revokeObjectURL(prev[i].preview); return prev.filter((_, idx) => idx !== i) })
   }
 
+  // Photos also get a card-size copy stored next to them (src/lib/photoUpload.js).
   async function uploadImages(listingId, items, folder, label) {
     if (!items.length) return []
-    const urls = []
-    for (let i = 0; i < items.length; i++) {
-      setUploadProgress(`Uploading ${label} ${i + 1} of ${items.length}...`)
-      const { file } = items[i]
-      const ext = file.name.split('.').pop()
-      const path = `${user.id}/${listingId}/${folder}${Date.now()}-${i}.${ext}`
-      const { error } = await supabase.storage
-        .from('listing-photos')
-        .upload(path, file, { cacheControl: '3600', upsert: false })
-      if (error) throw error
-      const { data } = supabase.storage.from('listing-photos').getPublicUrl(path)
-      urls.push(data.publicUrl)
-    }
+    const urls = await uploadListingImages({
+      storage: supabase.storage, userId: user.id, listingId, items, folder, withCards: folder === '',
+      onProgress: (i, n) => setUploadProgress(`Uploading ${label} ${i + 1} of ${n}...`),
+    })
     setUploadProgress('')
     return urls
   }

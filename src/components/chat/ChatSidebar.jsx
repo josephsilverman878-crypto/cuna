@@ -4,7 +4,7 @@ import { Plus, FolderPlus, Folder, FolderOpen, Pencil, Trash2, FolderInput, Fold
 import { useChat } from '../../context/ChatContext'
 import { dateGroup, DATE_GROUPS } from '../../lib/chat'
 import { Button, ConfirmDialog, Field, Menu, Sheet } from '../ui'
-import { useSignIn } from './ChatCards'
+import { useSignIn } from './useSignIn'
 
 // The chat list: "New chat", folders, and saved chats grouped by date. A
 // sheet on a phone; on a desktop the signed-in list sits in the app shell's

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Heart, CalendarCheck, ExternalLink, Search, BellPlus, Copy, Check, ClipboardPaste, ListChecks, Globe, FileText, LayoutList, MapPinned } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
@@ -22,6 +22,7 @@ import ListingCard from '../listing/ListingCard'
 import { SubwayRoutes } from '../listing/ListingChips'
 import RequestTour from '../RequestTour'
 import AgentContact from './AgentContact'
+import { useSignIn } from './useSignIn'
 
 // The cards Ask Cuna shows inside a chat. Every card is built by the server
 // from Cuna's own rows (or, for web finds, from a link that came back in
@@ -33,20 +34,10 @@ import AgentContact from './AgentContact'
 
 const money = (n) => '$' + Math.round(Number(n)).toLocaleString('en-US')
 
-// The way to an account, and back to this chat. A signed-out tap opens
-// Create account (/register, which sends someone who already has an account
-// in this browser on to Sign in); `door: 'login'` is the plain "Sign in"
-// link beside it. The chat is kept in this tab, copied for a new tab once
-// the sign-up page opens (ChatContext), and added to the account on sign-in.
-export function useSignIn(door = 'register') {
-  const navigate = useNavigate()
-  const location = useLocation()
-  const chat = useChat()
-  return () => {
-    try { if (chat?.panelOpen) sessionStorage.setItem('cuna_chat_panel', '1') } catch { /* private mode */ }
-    navigate((door === 'login' ? '/login' : '/register') + '?next=' + encodeURIComponent(location.pathname + location.search))
-  }
-}
+// The way to an account, and back to this chat: the hook is in its own
+// small file (./useSignIn.js) so the sidebar's chat list can use it without
+// downloading the cards. Still exported from here.
+export { useSignIn }
 
 function searchSummary(filters, neighborhoods = [], lines = []) {
   const names = lines.length ? [] : neighborhoods.map(n => n.name)
