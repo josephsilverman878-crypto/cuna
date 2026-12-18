@@ -8,8 +8,8 @@ import {
   messageSubject, parseReplyAddress, recipientFor, renderMessageEmail, replyAddress, replyByEmailOn, stripQuotedReply, threadHeaders,
   unsubscribeUrl, verifyWebhook,
 } from '../api/_messaging.js'
-import { cancelPending, queueNotification } from '../api/_messaging-store.js'
-import { handleInbound, isAutomatic } from '../api/inbound-email.js'
+import { QUEUE_CHANGES_PER_HOUR, cancelPending, makeMailer, queueNotification } from '../api/_messaging-store.js'
+import { handleInbound, isAutomatic, noteKey } from '../api/inbound-email.js'
 
 const CONV = '11111111-2222-4333-8444-555555555555'
 const RENTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -32,7 +32,7 @@ function world({ env = ENV, cancelWorks = true, sendWorks = true } = {}) {
     t: T0, env,
     conv: { id: CONV, listing_id: 'l1', renter_id: RENTER, poster_id: POSTER, renter_blocked_at: null, poster_blocked_at: null },
     listing: { id: 'l1', address: '12 Example St #3', bedrooms: 2, price: 3400, listing_type: 'rental', status: 'active' },
-    messages: [], reads: new Map(), batches: [], optedOut: new Set(), mails: [], cancelled: [], delivered: [],
+    messages: [], reads: new Map(), batches: [], optedOut: new Set(), mails: [], cancelled: [], delivered: [], keys: [],
   }
   const iso = (ms) => new Date(ms).toISOString()
   const now = () => w.t
@@ -78,9 +78,12 @@ function world({ env = ENV, cancelWorks = true, sendWorks = true } = {}) {
       return { id }
     },
     async setBatch(id, fields) { const b = w.batches.find(x => x.id === id); Object.assign(b, fields); return { id } },
+    async batchesSince(conv, user, since) { return w.batches.filter(b => b.recipient_id === user && Date.parse(b.created_at) > Date.parse(since)).length },
   }
   w.mail = {
-    async send(payload) {
+    // keys: the do-not-send-twice key each email was handed over with, or null.
+    async send(payload, opts) {
+      w.keys.push(opts?.idempotencyKey || null)
       if (!sendWorks) return { ok: false, id: null }
       const id = 're_' + (w.mails.length + 1)
       w.mails.push({ id, handedAt: w.t, ...payload })
@@ -202,6 +205,49 @@ test('if the provider cannot withdraw an email, its messages count as emailed an
   assert.ok(/\btwo\b/.test(got[1].text) && !/\bone\b/.test(got[1].text))
 })
 
+test('a cancel the provider never answers counts as "not withdrawn": the row never says cancelled while the email may still go out', async () => {
+  // The real mailer's cancel() throws when its time limit runs out or the
+  // connection drops. The batch was already marked cancelled by then.
+  const real = console.error
+  const logged = []
+  console.error = (...a) => logged.push(a.join(' '))
+  try {
+    const timeout = Object.assign(new Error('Resend did not answer in 10000 ms'), { code: 'timeout' })
+    for (const failure of [timeout, new Error(`connect ECONNRESET for ${POSTER_EMAIL}`)]) {
+      // A new message supersedes the waiting email.
+      const w = world()
+      w.mail.cancel = async () => { throw failure }
+      await w.say(RENTER, 'one')
+      w.wait(30 * SEC)
+      const second = await w.say(RENTER, 'two')
+      assert.deepEqual([second.queued, second.count], [true, 1], 'only the new message is queued')
+      assert.deepEqual(w.batches.map(b => [b.status, b.reason || null]), [['sent', 'cancel_failed'], ['pending', null]])
+      w.wait(10 * MIN)
+      const got = w.inbox()
+      assert.equal(got.length, 2)
+      assert.ok(/\bone\b/.test(got[0].text) && !/\btwo\b/.test(got[0].text))
+      assert.ok(/\btwo\b/.test(got[1].text) && !/\bone\b/.test(got[1].text), 'not sent a second time')
+
+      // The person switches message emails off (or reads, or blocks): the call
+      // does not throw, and the row is honest about the email.
+      const v = world()
+      v.mail.cancel = async () => { throw failure }
+      await v.say(RENTER, 'one')
+      const out = await cancelPending({ userId: POSTER, reason: 'opted_out' }, { store: v.store, mail: v.mail, now: v.now })
+      assert.equal(out.cancelled, 0)
+      assert.deepEqual(v.batches.map(b => [b.status, b.reason]), [['sent', 'cancel_failed']])
+    }
+  } finally { console.error = real }
+  // The log names the kind of failure and nothing from the error itself.
+  assert.deepEqual([...new Set(logged)], ['Cancelling a scheduled message email got no answer: timeout', 'Cancelling a scheduled message email got no answer: no_answer'])
+  // A cancel that answers anything but a plain yes is "not withdrawn" too.
+  const odd = world()
+  odd.mail.cancel = async () => undefined
+  await odd.say(RENTER, 'one')
+  assert.equal((await cancelPending({ userId: POSTER, reason: 'read' }, { store: odd.store, mail: odd.mail, now: odd.now })).cancelled, 0)
+  assert.equal(odd.batches[0].reason, 'cancel_failed')
+})
+
 test('the seventh email in an hour is held, and its messages go out with the next one', async () => {
   const w = world()
   for (let i = 1; i <= 6; i++) { await w.say(RENTER, 'burst ' + i); w.wait(5 * MIN) }
@@ -224,6 +270,186 @@ test('the seventh email in an hour is held, and its messages go out with the nex
   // Never more than six in any hour.
   const times = got.map(m => Date.parse(m.scheduled_at || new Date(m.handedAt).toISOString()))
   for (const t of times) assert.ok(times.filter(x => x > t - 60 * MIN && x <= t).length <= 6)
+})
+
+// ---------------------------------------------------------------- calls that change nothing
+// What /api/messages does for { action: 'notify' }, without a new message.
+const notifyAgain = (w, recipientId = POSTER) => queueNotification({ conversationId: CONV, recipientId }, { store: w.store, mail: w.mail, env: w.env, now: w.now, sleep: async () => {} })
+const closedCall = async (w) => {
+  for (const userId of [RENTER, POSTER]) await cancelPending({ userId, conversationId: CONV, reason: 'closed' }, { store: w.store, mail: w.mail, now: w.now })
+}
+function hush() {
+  const logged = []
+  const real = console.error
+  console.error = (...a) => logged.push(a.join(' '))
+  return { logged, restore() { console.error = real } }
+}
+
+test('"notify" again for a message whose email is already waiting does nothing at the email provider', async () => {
+  const w = world()
+  const first = await w.say(RENTER, 'Is it still available?')
+  assert.equal(first.kept, undefined)
+  // A script calling the route five hundred times.
+  for (let i = 0; i < 500; i++) {
+    const out = await notifyAgain(w)
+    assert.deepEqual(out, { queued: true, reason: null, kept: true, toSide: 'poster', immediate: false, held: false, count: 1, sendAt: first.sendAt })
+  }
+  assert.equal(w.mails.length, 1) // one send in all
+  assert.equal(w.cancelled.length, 0) // and not one cancel
+  assert.equal(w.batches.length, 1)
+  // It still goes out when it was due, with the message in it.
+  w.wait(2 * MIN + SEC)
+  assert.equal(w.inbox().length, 1)
+  assert.ok(w.inbox()[0].text.includes('Is it still available?'))
+  // Once it has gone there is nothing left to send, as before.
+  assert.equal((await notifyAgain(w)).reason, 'nothing_unsent')
+  assert.equal(w.mails.length, 1)
+})
+
+test('the waiting email is still replaced or withdrawn whenever something really changed', async () => {
+  // A new message: one cancel, one new email holding both.
+  let w = world()
+  await w.say(RENTER, 'one')
+  w.wait(20 * SEC)
+  const two = await w.say(RENTER, 'two')
+  assert.deepEqual([two.queued, two.kept, two.count], [true, undefined, 2])
+  assert.deepEqual([w.mails.length, w.cancelled.length], [2, 1])
+  assert.equal((await notifyAgain(w)).kept, true) // and now that one is the email to keep
+  assert.deepEqual([w.mails.length, w.cancelled.length], [2, 1])
+
+  // The recipient switched message emails off: the waiting one is withdrawn.
+  w = world()
+  await w.say(RENTER, 'one')
+  w.optedOut.add(POSTER)
+  assert.equal((await notifyAgain(w)).reason, 'opted_out')
+  assert.equal(w.cancelled.length, 1)
+
+  // The conversation was blocked: withdrawn.
+  w = world()
+  await w.say(RENTER, 'one')
+  w.conv.poster_blocked_at = 'x'
+  assert.equal((await notifyAgain(w)).reason, 'closed')
+  assert.equal(w.cancelled.length, 1)
+
+  // Read on Cuna meanwhile: withdrawn, and nothing new is sent.
+  w = world()
+  await w.say(RENTER, 'one')
+  w.wait(10 * SEC)
+  w.reads.set(POSTER, new Date(w.t).toISOString())
+  assert.equal((await notifyAgain(w)).reason, 'nothing_unsent')
+  assert.deepEqual([w.mails.length, w.cancelled.length], [1, 1])
+
+  // The same NUMBER of messages but not the same ones (the first was read on
+  // Cuna, another came in): the waiting email is out of date and is replaced.
+  w = world()
+  await w.say(RENTER, 'one')
+  w.wait(10 * SEC)
+  w.reads.set(POSTER, new Date(w.t).toISOString())
+  w.wait(10 * SEC)
+  w.messages.push({ id: 'm2', conversation_id: CONV, sender_id: RENTER, body: 'two', created_at: new Date(w.t).toISOString() })
+  const swapped = await notifyAgain(w)
+  assert.deepEqual([swapped.queued, swapped.kept, swapped.count], [true, undefined, 1])
+  assert.deepEqual([w.mails.length, w.cancelled.length], [2, 1])
+  assert.ok(/\btwo\b/.test(w.mails[1].text) && !/\bone\b/.test(w.mails[1].text))
+
+  // An email that is due is not "waiting" any more: it counts as sent.
+  w = world()
+  await w.say(RENTER, 'one')
+  w.wait(2 * MIN)
+  assert.equal((await notifyAgain(w)).reason, 'nothing_unsent')
+  assert.equal(w.cancelled.length, 0)
+  assert.equal(w.batches[0].status, 'sent')
+
+  // A row another call is still creating (no provider id yet) is never taken for a waiting email.
+  w = world()
+  await w.say(RENTER, 'one')
+  w.batches[0].provider_email_id = null
+  assert.equal((await notifyAgain(w)).reason, 'busy')
+
+  // The held-back state is reported the same on a repeat.
+  w = world()
+  for (let i = 1; i <= 6; i++) { await w.say(RENTER, 'burst ' + i); w.wait(5 * MIN) }
+  const seventh = await w.say(RENTER, 'burst 7')
+  const again = await notifyAgain(w)
+  assert.deepEqual([again.kept, again.held, again.sendAt], [true, true, seventh.sendAt])
+  assert.equal(w.mails.length, 7)
+})
+
+test('queueing and withdrawing in a loop stops at the hourly limit, and the limit lifts by itself', async () => {
+  // "notify" then "closed", over and over: each round used to cost the email
+  // provider a send and a cancel, with no end.
+  const { logged, restore } = hush()
+  const w = world()
+  try {
+    w.messages.push({ id: 'm1', conversation_id: CONV, sender_id: RENTER, body: 'one', created_at: new Date(w.t).toISOString() })
+    const reasons = []
+    for (let i = 0; i < 300; i++) {
+      const out = await notifyAgain(w)
+      reasons.push(out.queued ? 'queued' : out.reason)
+      await closedCall(w)
+    }
+    assert.equal(reasons.filter(r => r === 'queued').length, QUEUE_CHANGES_PER_HOUR)
+    assert.deepEqual([...new Set(reasons.slice(QUEUE_CHANGES_PER_HOUR))], ['too_many'])
+    assert.equal(w.mails.length, QUEUE_CHANGES_PER_HOUR)
+    assert.equal(w.cancelled.length, QUEUE_CHANGES_PER_HOUR)
+    assert.ok(QUEUE_CHANGES_PER_HOUR >= 100, 'far above the 60 messages an hour the database allows a sender')
+    // Nothing was lost: the message is saved, and an hour later it is emailed.
+    w.wait(61 * MIN)
+    const later = await notifyAgain(w)
+    assert.deepEqual([later.queued, later.count], [true, 1])
+    // The other direction was never touched.
+    assert.equal(w.batches.filter(b => b.recipient_id === RENTER).length, 0)
+  } finally { restore() }
+  // The log line has a count and nothing else: no id, no address, no text.
+  assert.equal(logged.length, 300 - QUEUE_CHANGES_PER_HOUR)
+  assert.deepEqual([...new Set(logged)], [`Message email: over ${QUEUE_CHANGES_PER_HOUR} queued for one conversation this hour; nothing more is queued for now`])
+})
+
+test('at the hourly limit a waiting email is left alone, and what it lacks goes out with the next one', async () => {
+  const { restore } = hush()
+  const w = world()
+  try {
+    w.messages.push({ id: 'm1', conversation_id: CONV, sender_id: RENTER, body: 'one', created_at: new Date(w.t).toISOString() })
+    for (let i = 0; i < QUEUE_CHANGES_PER_HOUR - 1; i++) { await notifyAgain(w); await closedCall(w) }
+    // The last one the hour allows: it stays waiting.
+    assert.equal((await notifyAgain(w)).queued, true)
+    const before = [w.mails.length, w.cancelled.length]
+    // A new message now: the waiting email is out of date, but it is not
+    // withdrawn, because nothing could be queued in its place.
+    w.wait(20 * SEC)
+    const out = await w.say(RENTER, 'two')
+    assert.deepEqual(out, { queued: false, reason: 'too_many' })
+    assert.deepEqual([w.mails.length, w.cancelled.length], before)
+    w.wait(3 * MIN)
+    const got = w.inbox()
+    assert.equal(got.length, 1)
+    assert.ok(/\bone\b/.test(got[0].text) && !/\btwo\b/.test(got[0].text))
+    // The message is on Cuna all the same, and the next one after the hour carries it.
+    assert.equal(w.messages.length, 2)
+    w.wait(60 * MIN)
+    const next = await w.say(RENTER, 'three')
+    assert.deepEqual([next.queued, next.count], [true, 2])
+    w.wait(3 * MIN)
+    const last = w.inbox().at(-1)
+    assert.ok(/\btwo\b/.test(last.text) && /\bthree\b/.test(last.text) && !/\bone\b/.test(last.text))
+  } finally { restore() }
+})
+
+test('an ordinary hour never reaches the hourly limit, and a store that cannot count queued emails is refused', async () => {
+  // Sixty messages in an hour is the most the database lets one person send.
+  const w = world()
+  for (let i = 0; i < 60; i++) { assert.notEqual((await w.say(RENTER, 'line ' + i)).reason, 'too_many'); w.wait(59 * SEC) }
+  // A store without the count would have no limit at all, and nothing would
+  // say so. It is refused before anything is read or sent, so the limit
+  // cannot be lost by leaving the method out of a new kind of store.
+  const plain = world()
+  delete plain.store.batchesSince
+  plain.messages.push({ id: 'm1', conversation_id: CONV, sender_id: RENTER, body: 'one', created_at: new Date(plain.t).toISOString() })
+  let reads = 0
+  const conversation = plain.store.conversation
+  plain.store.conversation = async (id) => { reads++; return conversation(id) }
+  await assert.rejects(() => notifyAgain(plain), /the store has no batchesSince\(\), which the hourly limit needs/)
+  assert.deepEqual([reads, plain.mails.length, plain.batches.length], [0, 0, 0])
 })
 
 // ---------------------------------------------------------------- what the emails say
@@ -570,8 +796,7 @@ test('an attachment is dropped and the thread says so', async () => {
   assert.ok(!JSON.stringify(w.messages).includes('lease.pdf'))
 })
 
-test('a reply that fails a check is rejected, nothing is added, and the sender gets a short note', async () => {
-  const flip = (a) => a.replace(/(.)@/, (m, c) => (c === 'f' ? 'e' : 'f') + '@')
+test('a reply to a real reply address that fails a check is rejected, nothing is added, and the sender gets a short note', async () => {
   const run = async (over, change = () => {}, extra) => {
     const w = world(); change(w)
     const out = await w.inbound(over, extra)
@@ -582,7 +807,6 @@ test('a reply that fails a check is rejected, nothing is added, and the sender g
   const cases = [
     ['sender', { from: 'someone@else.example' }],
     ['sender', { from: RENTER_EMAIL }], // the renter cannot post through the poster's address
-    ['token', { to: [flip(replyAddress(CONV, 'poster', ENV))] }],
     ['blocked', {}, (w) => { w.conv.renter_blocked_at = 'x' }],
     ['listing_closed', {}, (w) => { w.listing.status = 'off_market' }],
     ['listing_closed', {}, (w) => { w.listing.status = 'rented' }],
@@ -608,6 +832,164 @@ test('a reply that fails a check is rejected, nothing is added, and the sender g
   assert.deepEqual([r.out.rejected, r.out.noted, r.w.mails.length], ['sender', false, 0])
   r = await run({ from: 'someone@else.example' }, () => {}, { fetchEmail: async () => ({ text: 'Away.', headers: { 'Auto-Submitted': 'auto-replied' } }) })
   assert.deepEqual([r.out.rejected, r.out.noted, r.w.mails.length], ['sender', false, 0])
+})
+
+test('mail to a made-up or altered reply address is rejected with no note: nobody can make Cuna email an address of their choosing', async () => {
+  const flip = (a) => a.replace(/(.)@/, (m, c) => (c === 'f' ? 'e' : 'f') + '@')
+  const forged = [
+    // One letter of a real address changed, with a victim in the From line.
+    { to: [flip(replyAddress(CONV, 'poster', ENV))], from: 'Victim <victim@elsewhere.example>' },
+    // The same, and the From line names the OTHER person in the conversation.
+    { to: [flip(replyAddress(CONV, 'poster', ENV))], from: RENTER_EMAIL },
+    // Made up from nothing, in the right shape, with a victim in the From line.
+    { to: ['r.' + '0'.repeat(32) + '.p.' + 'a'.repeat(24) + '@leads.hellocuna.com'], from: 'Victim <victim@elsewhere.example>' },
+    // Made up for a conversation that does not exist, From a real member.
+    { to: ['r.' + '0'.repeat(32) + '.p.' + 'a'.repeat(24) + '@leads.hellocuna.com'], from: POSTER_EMAIL },
+    // A real address moved to the other side of the conversation.
+    { to: [replyAddress(CONV, 'poster', ENV).replace('.p.', '.r.')], from: POSTER_EMAIL },
+    // Not even the right shape after "r.".
+    { to: ['r.anything-at-all@leads.hellocuna.com'], from: 'victim@elsewhere.example' },
+    // The right shape with a signature of the wrong length, from the right person.
+    { to: [replyAddress(CONV, 'poster', ENV).replace(/\.[0-9a-f]{24}@/, '.abc@')] },
+    // In the list of addresses the mail was received for.
+    { to: ['someone@elsewhere.example'], received_for: [flip(replyAddress(CONV, 'renter', ENV))], from: 'victim@elsewhere.example' },
+    // With no email id at all.
+    { to: [flip(replyAddress(CONV, 'poster', ENV))], email_id: undefined },
+    // From a robot address.
+    { to: [flip(replyAddress(CONV, 'poster', ENV))], from: 'mailer-daemon@brokerage.example' },
+  ]
+  for (const over of forged) {
+    const w = world()
+    let fetched = 0
+    const out = await w.inbound(over, { fetchEmail: async () => { fetched++; return { text: 'Yes it is.', headers: {} } } })
+    // Still rejected, and the reason still reaches the log.
+    assert.deepEqual(out, { rejected: 'token', noted: false })
+    // No note, to anyone. The email is not even read from the provider.
+    assert.equal(w.mails.length, 0)
+    assert.equal(fetched, 0)
+    assert.equal(w.delivered.length, 0)
+    assert.equal(w.messages.length, 0)
+  }
+  // A hundred of them cost the email provider nothing.
+  const w = world()
+  for (let i = 0; i < 100; i++) await w.inbound({ to: [flip(replyAddress(CONV, 'poster', ENV))], from: `victim${i}@elsewhere.example`, email_id: 'em_' + i })
+  assert.equal(w.mails.length, 0)
+  // The real address still works, and still gets its note when the sender is wrong.
+  assert.equal((await world().inbound()).delivered, true)
+  assert.equal((await world().inbound({ from: 'someone@else.example' })).noted, true)
+})
+
+test('a reply to an address that stopped checking out (the signing key was changed) is not left in silence: one note, to the address on file', async () => {
+  // Every reply address already in people's inboxes was signed with the old
+  // key. A real person answers last week's email from their own address.
+  const NEW_KEY = { ...ENV, LINK_SIGNING_SECRET: 'another-secret-another-secret-another' }
+  const old = (side) => replyAddress(CONV, side, ENV)
+  const stale = async (over = {}, change = () => {}, fetchEmail) => {
+    const w = world({ env: NEW_KEY }); change(w)
+    let fetched = 0
+    const out = await w.inbound({ to: [old('poster')], ...over }, { fetchEmail: fetchEmail || (async () => { fetched++; return { text: 'Yes it is.', headers: {} } }) })
+    // Never filed, whatever else happens: the signature is the only way in.
+    assert.equal(out.rejected, 'token')
+    assert.equal(w.delivered.length, 0)
+    assert.equal(w.messages.length, 0)
+    return { out, w, fetched: () => fetched }
+  }
+  assert.equal(parseReplyAddress(old('poster'), NEW_KEY), null)
+
+  // The poster, from the poster's own address: told, at the address on file.
+  let r = await stale()
+  assert.deepEqual(r.out, { rejected: 'token', noted: true })
+  assert.equal(r.w.mails.length, 1)
+  assert.deepEqual(r.w.mails[0].to, [POSTER_EMAIL])
+  assert.equal(r.w.mails[0].subject, 'Your reply was not added on Cuna')
+  assert.equal(r.w.mails[0].headers['Auto-Submitted'], 'auto-replied')
+  assert.ok(!r.w.mails[0].text.includes('Yes it is.') && !r.w.mails[0].text.includes(CONV))
+  // Held to one a day by the same key as every other note about that address.
+  assert.deepEqual(r.w.keys, [`reply-note/listing/${CONV}/poster/2026-12-08`])
+  // The renter's old address, from the renter.
+  r = await stale({ to: [old('renter')], from: `Rae Renter <${RENTER_EMAIL}>` })
+  assert.deepEqual([r.out.noted, r.w.mails[0].to, r.w.keys], [true, [RENTER_EMAIL], [`reply-note/listing/${CONV}/renter/2026-12-08`]])
+
+  // Everything else stays silent, and the email is not even read:
+  for (const [why, over, change] of [
+    ['From is somebody else', { from: 'victim@elsewhere.example' }],
+    ['From is the other person in the conversation', { from: RENTER_EMAIL }],
+    ['the conversation is blocked', {}, (w) => { w.conv.poster_blocked_at = 'x' }],
+    ['the conversation is blocked by the other side', {}, (w) => { w.conv.renter_blocked_at = 'x' }],
+    ['no address on file', {}, (w) => { w.store.profile = async (id) => ({ id, name: 'Pat Poster', email: '' }) }],
+    ['the address on file is a robot address', { from: 'no-reply@brokerage.example' }, (w) => { w.store.profile = async (id) => ({ id, name: 'Pat Poster', email: 'no-reply@brokerage.example' }) }],
+    ['the database cannot say', {}, (w) => { w.store.conversation = async () => { throw new Error('db down') } }],
+    ['no email id', { email_id: undefined }],
+  ]) {
+    r = await stale(over, change)
+    assert.deepEqual([r.out.noted, r.w.mails.length, r.fetched()], [false, 0, 0], why)
+  }
+  // An out-of-office answer, or an email the provider cannot hand over: read, and no note.
+  r = await stale({}, () => {}, async () => ({ text: 'Away.', headers: { 'Auto-Submitted': 'auto-replied' } }))
+  assert.deepEqual([r.out.noted, r.w.mails.length], [false, 0])
+  r = await stale({}, () => {}, async () => null)
+  assert.deepEqual([r.out.noted, r.w.mails.length], [false, 0])
+  // The provider not answering never makes this route fail (no retry storm for mail that did not check out).
+  r = await stale({}, () => {}, async () => { throw new Error('Resend did not answer') })
+  assert.deepEqual(r.out, { rejected: 'token', noted: false })
+  r = await stale({}, (w) => { w.mail.send = async () => { throw new Error('timeout') } })
+  assert.deepEqual(r.out, { rejected: 'token', noted: false })
+
+  // The note never goes to the From line: outside Production it goes to the
+  // test inbox like every other email, or nowhere.
+  const PREVIEW = { ...NEW_KEY, VERCEL_ENV: 'preview' }
+  let w = world({ env: PREVIEW })
+  assert.equal((await w.inbound({ to: [replyAddress(CONV, 'poster', ENV)] })).noted, false)
+  assert.equal(w.mails.length, 0)
+  w = world({ env: { ...PREVIEW, INQUIRY_TEST_RECIPIENT: 'owner@example.com' } })
+  assert.equal((await w.inbound({ to: [replyAddress(CONV, 'poster', ENV)] })).noted, true)
+  assert.deepEqual(w.mails[0].to, ['owner@example.com'])
+})
+
+test('the short note goes out at most once a day per reply address', async () => {
+  // Every note carries a key made of the conversation, the side and the day.
+  // The email provider sends once per key, so a second bad reply the same day
+  // sends nothing more, whoever its From line names.
+  const w = world()
+  await w.inbound({ from: 'someone@else.example', email_id: 'em_a' })
+  await w.inbound({ from: 'victim@elsewhere.example', email_id: 'em_b' })
+  w.listing.status = 'off_market'
+  await w.inbound({ email_id: 'em_c' })
+  const today = `reply-note/listing/${CONV}/poster/2026-12-08`
+  assert.deepEqual(w.keys, [today, today, today])
+  assert.equal(noteKey('listing', { conversationId: CONV, side: 'poster' }, T0), today)
+  // The next day, and the other person's address, have their own.
+  w.wait(24 * 60 * MIN)
+  await w.inbound({ from: 'someone@else.example', email_id: 'em_d' })
+  assert.equal(w.keys[3], `reply-note/listing/${CONV}/poster/2026-12-09`)
+  await w.inbound({ from: 'someone@else.example', email_id: 'em_e', to: [replyAddress(CONV, 'renter', ENV)] })
+  assert.equal(w.keys[4], `reply-note/listing/${CONV}/renter/2026-12-09`)
+  assert.notEqual(noteKey('outside', { conversationId: CONV, side: 'renter' }, T0), noteKey('listing', { conversationId: CONV, side: 'renter' }, T0))
+  // No key holds an address or anything a person wrote.
+  assert.ok(w.keys.every(k => /^reply-note\/listing\/[0-9a-f-]{36}\/(renter|poster)\/\d{4}-\d{2}-\d{2}$/.test(k)))
+  // An ordinary message email carries no key: it is never held back this way.
+  const m = world()
+  await m.say(RENTER, 'Is it still available?')
+  assert.deepEqual(m.keys, [null])
+
+  // The mailer hands the key to the provider as a header, and only when given one.
+  const seen = []
+  const answers = (status, body) => async (url, init) => { seen.push(init); return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }) }
+  const mailer = makeMailer({ RESEND_API_KEY: 're_test' }, { fetchImpl: answers(200, { id: 'e1' }) })
+  assert.deepEqual(await mailer.send({ to: ['a@example.com'] }, { idempotencyKey: today }), { ok: true, id: 'e1' })
+  assert.equal(seen[0].headers['Idempotency-Key'], today)
+  assert.equal(seen[0].headers.Authorization, 'Bearer re_test')
+  await mailer.send({ to: ['a@example.com'] })
+  assert.equal('Idempotency-Key' in seen[1].headers, false)
+  // A key already used for a note to someone else: the provider refuses, and that is a plain "not sent".
+  const real = console.error
+  const logged = []
+  console.error = (...a) => logged.push(a.join(' '))
+  try {
+    const refused = makeMailer({ RESEND_API_KEY: 're_test' }, { fetchImpl: answers(409, { name: 'invalid_idempotent_request', message: 'victim@elsewhere.example' }) })
+    assert.deepEqual(await refused.send({ to: ['victim@elsewhere.example'] }, { idempotencyKey: today }), { ok: false, id: null })
+  } finally { console.error = real }
+  assert.deepEqual(logged, ['Message email failed: 409 invalid_idempotent_request'])
 })
 
 test('mail that is not a reply, is empty or is automatic is dropped silently', async () => {

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { z } from 'zod'
 import { runAi, collectStrings } from '../api/_ai.js'
 import { estimateCost, searchCost, allowance, capFor, usageView, featureAllowed, aiEnabled, LIMIT_MESSAGES } from '../api/_ai-config.js'
-import { getStore, identify, stableJson, sha256 } from '../api/_ai-store.js'
+import { CACHE_HIT_ROWS_PER_DAY, getStore, identify, nyDay, serviceStore, stableJson, sha256 } from '../api/_ai-store.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
 
 const Schema = z.object({ answer: z.string() })
@@ -244,6 +244,86 @@ test('production without the service-role key has no store; previews get in-memo
   const tiny = getStore({ VERCEL_ENV: 'preview', AI_DAILY_COST_CAP: '0.05' })
   const other = await tiny.takeSlot({ actor: { kind: 'user', key: 'u:fresh-' + Math.random(), userId: 'x' } })
   assert.equal(other.ok, false); assert.equal(other.reason, 'global')
+})
+
+// ai_usage as the real store uses it: a count of rows, and an insert.
+function fakeUsageDb(rows = []) {
+  const d = { rows, inserts: [], counts: 0, countError: null }
+  d.from = (table) => {
+    assert.equal(table, 'ai_usage')
+    return {
+      select(columns, options) {
+        assert.deepEqual([columns, options], ['id', { count: 'exact', head: true }]) // a count: no row leaves the table
+        const where = {}
+        const q = {
+          eq(k, v) { where[k] = v; return q },
+          then(resolve) {
+            d.counts++
+            if (d.countError) return resolve({ count: null, error: d.countError })
+            d.lastWhere = where
+            resolve({ count: d.rows.filter(r => Object.entries(where).every(([k, v]) => r[k] === v)).length, error: null })
+          },
+        }
+        return q
+      },
+      async insert(row) { d.inserts.push(row); d.rows.push(row); return { error: null } },
+    }
+  }
+  return d
+}
+
+test('cache hits are logged, but one person cannot add rows without end by asking a cached question over and over', async () => {
+  const day = nyDay()
+  const hit = (key = 'ip:a') => ({ request_id: 'r', feature: 'guide', actor_kind: 'ip', actor_key: key, user_id: null, day, model: 'm', cache_hit: true, status: 'ok', duration_ms: 3 })
+  const db = fakeUsageDb()
+  const store = serviceStore(db, {})
+  // A script asking the same cacheable question a thousand times.
+  for (let i = 0; i < 1000; i++) await store.log(hit())
+  assert.equal(db.inserts.length, CACHE_HIT_ROWS_PER_DAY)
+  assert.equal(CACHE_HIT_ROWS_PER_DAY, 200) // the rule ai_begin() has for refusals
+  // Every row written is the row it always was: /admin counts these rows as
+  // requests and as cache hits (admin_ai_costs, admin_ai_days).
+  assert.deepEqual(db.inserts[0], { counted: false, ...hit() })
+  assert.deepEqual(db.lastWhere, { day, actor_key: 'ip:a', cache_hit: true })
+  // Someone else is not held back by it, and neither is tomorrow.
+  await store.log(hit('u:b'))
+  assert.equal(db.inserts.at(-1).actor_key, 'u:b')
+  const tomorrow = fakeUsageDb(db.rows.map(r => ({ ...r, day: '2000-01-01' })))
+  await serviceStore(tomorrow, {}).log(hit())
+  assert.equal(tomorrow.inserts.length, 1)
+
+  // A row that carries a cost is ALWAYS written, and is never even counted
+  // first: the allowance and the daily cap are added up from these.
+  const before = [db.inserts.length, db.counts]
+  const second = { request_id: 'r', feature: 'guide', actor_kind: 'ip', actor_key: 'ip:a', user_id: null, day, model: 'm', status: 'ok', cost_usd: 0.012 }
+  for (let i = 0; i < 5; i++) await store.log(second)
+  await store.log({ ...second, cache_hit: false })
+  assert.deepEqual([db.inserts.length, db.counts], [before[0] + 6, before[1]])
+  // Rows with a cost do not use up the room for cache hits.
+  const mixed = fakeUsageDb(Array.from({ length: 500 }, () => ({ ...second })))
+  await serviceStore(mixed, {}).log(hit())
+  assert.equal(mixed.inserts.length, 1)
+
+  // If the count cannot be read, the row is written as before.
+  const blind = fakeUsageDb(Array.from({ length: 300 }, () => hit()))
+  blind.countError = { code: '57014', message: 'timeout' }
+  await serviceStore(blind, {}).log(hit())
+  assert.equal(blind.inserts.length, 1)
+
+  // Through the pipeline: a cached answer still reaches log() as a cache hit,
+  // and still takes no slot from the allowance.
+  const seen = []
+  const real = serviceStore(fakeUsageDb(), {})
+  const piped = {
+    ...fakeStore(),
+    async log(row) { seen.push(row); return real.log(row) },
+    async cacheGet() { return { output: { answer: 'kept' }, model: 'm', dataVersion: 'v1' } },
+  }
+  const r = await runAi(ctxOf(fakeClient([]), piped), spec())
+  assert.deepEqual([r.ok, r.cached, r.output.answer], [true, true, 'kept'])
+  assert.equal(piped.slots, 0)
+  assert.deepEqual([seen.length, seen[0].cache_hit, seen[0].status, seen[0].day], [1, true, 'ok', day])
+  assert.ok(!('cost_usd' in seen[0]))
 })
 
 test('the usage bar is a percentage and a level, never an amount', () => {

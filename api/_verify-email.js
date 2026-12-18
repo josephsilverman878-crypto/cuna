@@ -12,6 +12,7 @@
 
 import { COMPANY_FOOTER, baseUrl, esc, recipientFor } from './_links.js'
 import { licenseTypeLabel } from '../src/lib/verifyRules.js'
+import { timedFetch } from './_outbound.js'
 
 const FROM = 'Cuna <hello@hellocuna.com>'
 
@@ -80,13 +81,14 @@ export function renderReview({ name, owner, holderName, licenseType, businessNam
 
 // send({ to, subject, html, text, idempotencyKey }) -> { ok, skipped? }.
 // Never throws. No test inbox outside Production means nothing is sent.
-export function makeMailer(env = process.env, fetchImpl = fetch) {
+// The call has a time limit (api/_outbound.js); out of time is "no answer".
+export function makeMailer(env = process.env, fetchImpl, timeoutMs) {
   return async ({ to, subject, html, text, idempotencyKey }) => {
     const recipient = recipientFor(to, env)
     if (!recipient) return { ok: false, skipped: 'no_recipient' }
     if (!env.RESEND_API_KEY) return { ok: false, skipped: 'no_key' }
     try {
-      const resp = await fetchImpl('https://api.resend.com/emails', {
+      const resp = await timedFetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: 'Bearer ' + env.RESEND_API_KEY,
@@ -94,7 +96,7 @@ export function makeMailer(env = process.env, fetchImpl = fetch) {
           ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
         body: JSON.stringify({ from: FROM, to: [recipient], subject, html, text }),
-      })
+      }, { fetchImpl, timeoutMs, label: 'Resend' })
       if (!resp.ok) console.error('Verify email failed:', resp.status)
       return { ok: !!resp.ok }
     } catch {

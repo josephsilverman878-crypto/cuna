@@ -9,7 +9,13 @@
 //                                   where the limits live; this route reads
 //                                   it back with the service role, so the
 //                                   email can never say something the
-//                                   database does not hold.
+//                                   database does not hold. Calling it again
+//                                   while that email is still waiting and
+//                                   nothing has changed does nothing, and
+//                                   there is an hourly limit on queueing
+//                                   (QUEUE_CHANGES_PER_HOUR), so the route
+//                                   cannot be looped to use up the email
+//                                   provider's rate limit.
 //     read      { conversationId }  the caller read the conversation: the
 //                                   email waiting to go to them is cancelled.
 //     closed    { conversationId }  the caller blocked it: both waiting
