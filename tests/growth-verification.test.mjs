@@ -92,7 +92,9 @@ test('a failed send does not start the 4-day clock', async () => {
   const { send } = fakeMailer(false)
   const out = await run({ store, send, env: ENV, now: NOW })
   assert.equal(out.failed, 1)
-  assert.equal(store.state.fresh.get(L1).asked_at, null)
+  // The question is sent BEFORE anything is written, so a failed send leaves
+  // no row at all (it used to write asked_at first and take it back).
+  assert.equal(store.state.fresh.has(L1), false)
 })
 
 test('answer links: signed, tied to one listing and one answer, and they expire', () => {

@@ -19,6 +19,7 @@ import { createClient } from '@supabase/supabase-js'
 import {
   baseUrl, batchRules, fromLine, recipientFor, renderMessageEmail, replyAddress, replyByEmailOn, threadHeaders, unsubscribeUrl,
 } from './_messaging.js'
+import { resendErrorName, resendQuota, timedFetch } from './_outbound.js'
 
 // Service-role access. Everything here is a read, except: rows in
 // conversation_email_batches, an opt-out row, and a reply that arrived by
@@ -111,26 +112,57 @@ export function makeStore(env = process.env) {
     setBatch(id, fields) {
       return one(db.from('conversation_email_batches').update(fields).eq('id', id).select('id').maybeSingle())
     },
+    // How many emails were queued for this person about this conversation
+    // since a moment in time, whatever became of them (sent, cancelled or
+    // still waiting). A count only.
+    async batchesSince(conversationId, recipientId, sinceIso) {
+      const { count, error } = await db.from('conversation_email_batches').select('id', { count: 'exact', head: true })
+        .eq('conversation_id', conversationId).eq('recipient_id', recipientId).gt('created_at', sinceIso)
+      if (error) throw new Error(error.message)
+      return count || 0
+    },
   }
 }
 
 // send(payload) -> { ok, id }.  cancel(id) -> true when the provider says the
 // scheduled email will not go out.
-export function makeMailer(env = process.env) {
+//
+// Both calls have a time limit (api/_outbound.js). Out of time they THROW,
+// exactly as a dropped connection always did, and that difference is relied
+// on: for a first email to an outside agent, a refusal ({ ok: false }) is
+// undone, while no answer (a throw) keeps everything and is reported as
+// unconfirmed (api/_outside-store.js). Do not turn a timeout into ok: false.
+//
+// The log gets the status and the provider's error NAME. Never its message,
+// which can repeat an address.
+// The second argument is for the tests: { fetchImpl, timeoutMs }.
+//
+// send() takes an optional { idempotencyKey }: the provider then sends an
+// email once per key, however often it is asked (the short "your reply was
+// not added" note uses it, api/inbound-email.js). A key already used for a
+// different email is refused by the provider with 409, which is ok: false
+// here like any other refusal.
+export function makeMailer(env = process.env, { fetchImpl, timeoutMs } = {}) {
   if (!env.RESEND_API_KEY) return null
+  const limit = { fetchImpl, timeoutMs, label: 'Resend' }
   const auth = { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }
   return {
-    async send(payload) {
-      const resp = await fetch('https://api.resend.com/emails', { method: 'POST', headers: auth, body: JSON.stringify(payload) })
+    async send(payload, { idempotencyKey = '' } = {}) {
+      const headers = idempotencyKey ? { ...auth, 'Idempotency-Key': idempotencyKey } : auth
+      const resp = await timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(payload) }, limit)
       const out = await resp.json().catch(() => ({}))
-      if (!resp.ok) console.error('Message email failed:', resp.status, out?.name || '', out?.message || '')
+      if (!resp.ok) {
+        console.error('Message email failed:', resp.status, resendErrorName(out))
+        const quota = resendQuota(resp.status, out)
+        if (quota) console.error('Message email: the email provider says its ' + quota + ' quota is used up')
+      }
       return { ok: resp.ok && !!out?.id, id: out?.id || null }
     },
     async cancel(id) {
-      const resp = await fetch(`https://api.resend.com/emails/${encodeURIComponent(id)}/cancel`, { method: 'POST', headers: auth })
+      const resp = await timedFetch(`https://api.resend.com/emails/${encodeURIComponent(id)}/cancel`, { method: 'POST', headers: auth }, limit)
       if (!resp.ok) {
         const out = await resp.json().catch(() => ({}))
-        console.error('Cancelling a scheduled message email failed:', resp.status, out?.name || '', out?.message || '')
+        console.error('Cancelling a scheduled message email failed:', resp.status, resendErrorName(out))
       }
       return resp.ok
     },
@@ -152,8 +184,19 @@ async function settle(batch, reason, { store, mail, now }) {
     return (await store.closeBatch(batch.id, 'sent', null)) ? 'sent' : 'gone'
   }
   if (!(await store.closeBatch(batch.id, 'cancelled', reason))) return 'gone'
-  if (await mail.cancel(batch.provider_email_id)) return 'cancelled'
-  // The provider did not cancel it: it will go out, so its messages count as emailed.
+  // The row already says "cancelled". Only a plain yes from the provider
+  // makes that true. A no, and equally NO ANSWER (cancel() throws when its
+  // time limit runs out or the connection drops), means the email may still
+  // go out, so its messages count as emailed. Left as "cancelled" it would
+  // go out anyway and then be sent a second time with the next email.
+  let withdrawn = false
+  try {
+    withdrawn = (await mail.cancel(batch.provider_email_id)) === true
+  } catch (err) {
+    // The kind of failure only (the timeout's own message names no address).
+    console.error('Cancelling a scheduled message email got no answer:', err?.code === 'timeout' ? 'timeout' : 'no_answer')
+  }
+  if (withdrawn) return 'cancelled'
   await store.setBatch(batch.id, { status: 'sent', reason: 'cancel_failed' })
   return 'sent'
 }
@@ -172,10 +215,27 @@ export async function cancelPending({ userId, conversationId = null, reason }, {
   return { cancelled }
 }
 
+// Queueing an email costs calls to the email provider (a cancel, a new
+// scheduled send), and the provider allows the whole of Cuna only so many a
+// second. Two things keep one signed-in person from spending that on purpose
+// by calling the route over and over:
+//
+//   1. A call that changes nothing does nothing. If the email already
+//      waiting holds exactly the messages a new one would hold, it is left
+//      alone: no cancel, no second send.
+//   2. At most QUEUE_CHANGES_PER_HOUR emails are queued for one person about
+//      one conversation in an hour, counting the cancelled ones. Past that
+//      the waiting email (if any) is left as it is and nothing new is
+//      queued; the messages are saved and visible on Cuna all the same, and
+//      the next message after the hour is emailed with them. The database
+//      allows a sender 60 messages an hour, so ordinary use stays well under.
+export const QUEUE_CHANGES_PER_HOUR = 120
+
 // Called after a message was saved. Makes sure exactly one email is waiting
 // for the other person, holding every message they have not been emailed
 // about and have not read. Returns { queued, reason, ... }; never throws for
-// an ordinary "nothing to send".
+// an ordinary "nothing to send". `kept: true` means the email that was
+// already waiting covers everything and was left untouched.
 // Two optional hooks let another kind of conversation reuse the batching
 // (api/_outside-store.js, where the "poster" side is an agent who is not on
 // Cuna). Without them nothing here changes:
@@ -186,29 +246,28 @@ export async function queueNotification({ conversationId, recipientId }, {
   store, mail, env = process.env, now = () => Date.now(), sleep = (ms) => new Promise(r => setTimeout(r, ms)),
   compose = null, addressFor = null,
 }) {
+  // The hourly limit (rule 2 above) needs the store's count of queued
+  // emails. A store without one is refused outright, so the limit cannot be
+  // lost by leaving the method out of a new kind of store.
+  if (typeof store?.batchesSince !== 'function') throw new Error('queueNotification: the store has no batchesSince(), which the hourly limit needs')
   const conv = await store.conversation(conversationId)
   if (!conv) return { queued: false, reason: 'no_conversation' }
   if (recipientId !== conv.renter_id && recipientId !== conv.poster_id) return { queued: false, reason: 'not_participant' }
   const toSide = recipientId === conv.poster_id ? 'poster' : 'renter'
   const senderId = toSide === 'poster' ? conv.renter_id : conv.poster_id
   const rules = batchRules(env)
+  const closed = !!(conv.renter_blocked_at || conv.poster_blocked_at)
 
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const pending = await store.pendingBatch(conv.id, recipientId)
-    if (pending) {
-      const state = await settle(pending, 'superseded', { store, mail, now })
-      if (state === 'busy') { await sleep(700); continue }
-      if (state === 'gone') continue
-    }
-    if (conv.renter_blocked_at || conv.poster_blocked_at) return { queued: false, reason: 'closed' }
-    if (await store.optedOut(recipientId)) return { queued: false, reason: 'opted_out' }
-
+  // What an email written now would hold: every message that was neither
+  // emailed (by an email that went out) nor read on Cuna.
+  const unsent = async () => {
     const [sent, readAt] = await Promise.all([store.sentBatches(conv.id, recipientId), store.lastReadAt(conv.id, recipientId)])
     const emailedThrough = sent.reduce((acc, b) => laterOf(acc, b.through_message_at), null)
     const messages = await store.messagesAfter(conv.id, senderId, laterOf(emailedThrough, readAt))
-    // Nothing left: every message was already emailed, or read on Cuna.
-    if (!messages.length) return { queued: false, reason: 'nothing_unsent' }
-
+    return { sent, messages }
+  }
+  // When that email would go out, and whether the hourly cap holds it back.
+  const timing = ({ sent, messages }) => {
     const first = Date.parse(messages[0].created_at)
     const last = Date.parse(messages[messages.length - 1].created_at)
     let sendAt = Math.min(last + rules.quietMs, first + rules.ceilingMs)
@@ -221,12 +280,65 @@ export async function queueNotification({ conversationId, recipientId }, {
       held = true
       sendAt = Math.max(sendAt, Date.parse(recent[rules.perHour - 1].scheduled_for) + 3600000 + 1000)
     }
+    return { sendAt, held }
+  }
+  // Rule 2 above. Asked of the database at most once per call.
+  let changes = null
+  const tooMany = async () => {
+    if (changes === null) {
+      changes = Number(await store.batchesSince(conv.id, recipientId, new Date(now() - 3600000).toISOString())) || 0
+    }
+    if (changes < QUEUE_CHANGES_PER_HOUR) return false
+    // Counts only: no id, no address, no text.
+    console.error('Message email: over ' + QUEUE_CHANGES_PER_HOUR + ' queued for one conversation this hour; nothing more is queued for now')
+    return true
+  }
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const pending = await store.pendingBatch(conv.id, recipientId)
+    // May this person be emailed at all? Asked before anything is kept, so a
+    // waiting email is still withdrawn below when the answer is no.
+    const optedOut = closed ? false : await store.optedOut(recipientId)
+    let view = null
+    if (pending && !closed && !optedOut && pending.provider_email_id && Date.parse(pending.scheduled_for) > now() + 5000) {
+      // A real email is waiting at the provider and is not yet due.
+      view = await unsent()
+      const { messages } = view
+      if (messages.length > 0 && messages.length === pending.message_count
+        && Date.parse(messages[0].created_at) === Date.parse(pending.first_message_at)
+        && Date.parse(messages[messages.length - 1].created_at) === Date.parse(pending.through_message_at)) {
+        // Rule 1: it already holds exactly these messages. Nothing to do.
+        return {
+          queued: true, reason: null, kept: true, toSide, immediate: false, held: timing(view).held,
+          count: pending.message_count, sendAt: pending.scheduled_for,
+        }
+      }
+      // It is out of date, but replacing it is one change too many this hour.
+      if (await tooMany()) return { queued: false, reason: 'too_many' }
+    }
+    if (pending) {
+      const state = await settle(pending, 'superseded', { store, mail, now })
+      if (state === 'busy') { await sleep(700); continue }
+      if (state === 'gone') continue
+      // Counted as sent after all (it was due, or could not be withdrawn):
+      // what is left to send has changed, so it is read again.
+      if (state !== 'cancelled') view = null
+    }
+    if (closed) return { queued: false, reason: 'closed' }
+    if (optedOut) return { queued: false, reason: 'opted_out' }
+
+    if (!view) view = await unsent()
+    const { sent, messages } = view
+    // Nothing left: every message was already emailed, or read on Cuna.
+    if (!messages.length) return { queued: false, reason: 'nothing_unsent' }
+    const { sendAt, held } = timing(view)
 
     const [recipient, sender, listing] = await Promise.all([
       store.profile(recipientId), store.profile(senderId), store.listing(conv.listing_id),
     ])
     const to = addressFor ? addressFor({ recipient, toSide, conv }) : recipientFor(recipient?.email, env)
     if (!to) return { queued: false, reason: 'no_recipient' }
+    if (await tooMany()) return { queued: false, reason: 'too_many' }
 
     const immediate = sendAt <= now() + 15000
     const scheduledFor = new Date(immediate ? now() : sendAt).toISOString()

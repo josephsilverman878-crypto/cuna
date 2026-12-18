@@ -121,7 +121,20 @@ export async function isAdmin(actor, env = process.env) {
 //   spent(actor)         -> { actor, global } estimated dollars so far today
 // The allowance is measured in estimated cost, so it is counted from the
 // cost_usd of the rows themselves; a cache hit costs nothing and moves nothing.
-function serviceStore(db, env) {
+
+// A cached answer costs nothing, so no allowance ever stops it: a script
+// could ask the same cacheable question all day and add one ai_usage row
+// each time, and ai_begin() adds up every row of the day for every request.
+// The rows are what /admin counts (admin_ai_costs and admin_ai_days count
+// cache-hit ROWS), so they cannot simply go. Instead one person's (or one
+// address's) cache hits are logged up to this many a day and no further:
+// the same rule ai_begin() already applies to refusals. Below it every
+// number in /admin is exactly what it was; above it that person's cache
+// hits are undercounted, and their cost (zero) is unchanged.
+export const CACHE_HIT_ROWS_PER_DAY = 200
+
+// Exported for the tests, which hand it a fake database.
+export function serviceStore(db, env) {
   return {
     kind: 'service',
     async takeSlot({ requestId, feature, actor }) {
@@ -140,7 +153,15 @@ function serviceStore(db, env) {
     },
     // Extra rows: second model calls of one request, cache hits. Their cost
     // (zero for a cache hit) counts toward the allowance like any other row.
+    // A row that carries a cost is ALWAYS written. Only a cache hit can be
+    // left out, and only past CACHE_HIT_ROWS_PER_DAY for that person today.
     async log(row) {
+      if (row?.cache_hit === true) {
+        const { count, error } = await db.from('ai_usage').select('id', { count: 'exact', head: true })
+          .eq('day', row.day || nyDay()).eq('actor_key', row.actor_key).eq('cache_hit', true)
+        // If the count cannot be read the row is written as before.
+        if (!error && (count || 0) >= CACHE_HIT_ROWS_PER_DAY) return
+      }
       const { error } = await db.from('ai_usage').insert({ counted: false, ...row })
       if (error) console.error('ai_usage insert failed:', error.code, error.message)
     },

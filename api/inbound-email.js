@@ -21,8 +21,25 @@
 // delivered twice adds one message (email_id is checked there).
 //
 // A reply that fails 2, 3 or 5 is rejected: the log gets the reason and
-// nothing else, and the sender gets a short note pointing them to Cuna (never
-// to a robot address, never for an automatic reply).
+// nothing else.
+//   - Fails 2 (an address that was made up or altered): rejected, never
+//     filed, and NO note goes to the From line. Such mail proves nothing
+//     about who wrote it: the From line is whatever the sender typed, so a
+//     note to it would let anyone make Cuna email an address of their
+//     choosing. For almost all such mail the email is not even read.
+//     One case is not left in silence (staleNote() below): the address has
+//     the full shape of a reply address, names a conversation that exists
+//     and is not blocked, and the mail says it is from the very person that
+//     address was made for. That is what a real reply looks like after the
+//     signing key was changed (every address already in people's inboxes
+//     stops checking out at once). The note then goes to the address Cuna
+//     has ON FILE for that person, never to anything the mail supplied.
+//   - Fails 3 or 5 (the address is real and correctly signed, so it was
+//     handed out by Cuna): the sender gets a short note pointing them to
+//     Cuna.
+//   Every note: never to a robot address, never for an automatic reply, and
+//   at most one a day per reply address (noteKey() below), so a stream of
+//   bad replies cannot become a stream of notes.
 
 import {
   ATTACHMENT_LINE, DEFAULT_FROM, baseUrl, bareEmail, fromLine, htmlToText, inboundDomain, messagingOn, parseReplyAddress,
@@ -31,6 +48,7 @@ import {
 import { cancelPending, makeMailer, makeStore, queueNotification } from './_messaging-store.js'
 import { looksLikeOutsideReply, parseOutsideReplyAddress } from './_outside.js'
 import { handleOutsideInbound, makeOutsideStore, recordOutsideOutcome } from './_outside-store.js'
+import { timedFetch } from './_outbound.js'
 
 // The signature covers the exact bytes, so the body must not be parsed first.
 export const config = { api: { bodyParser: false } }
@@ -64,7 +82,32 @@ export function isAutomatic(headers) {
 const inboundOn = (env = process.env) => messagingOn(env) && replyByEmailOn(env) && !!inboundDomain(env)
 
 const ROBOT = /^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|bounces?|notifications?)([+.-]|@)/i
+
+// One "your reply was not added" note a day per reply address. The email
+// provider sends an email once per key: the same note again that day sends
+// nothing, and a note to a DIFFERENT address under the same key is refused.
+// So whoever holds one real reply address cannot use it to have note after
+// note sent, to themselves or to anyone else. Nothing is stored for this.
+export function noteKey(kind, target, nowMs) {
+  const day = new Date(nowMs).toISOString().slice(0, 10)
+  return `reply-note/${kind}/${target.conversationId}/${target.side}/${day}`
+}
 const OPEN_LISTING = ['active', 'in_contract']
+
+// Which conversation and side an address is SHAPED for. The signature is NOT
+// checked here, so this says nothing about who sent the mail and must never
+// be used to file a reply: parseReplyAddress() is the only way in. Its one
+// use is staleNote(), to find whose address on file a note may go to.
+function shapedFor(address, env) {
+  const domain = inboundDomain(env)
+  const m = /^r\.([0-9a-f]{32})\.([rp])\.[0-9a-f]{24}@([a-z0-9.-]+)$/.exec(String(address || '').trim().toLowerCase())
+  if (!m || !domain || m[3] !== domain) return null
+  const h = m[1]
+  return {
+    conversationId: `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`,
+    side: m[2] === 'r' ? 'renter' : 'poster',
+  }
+}
 
 // The decision, with everything it touches passed in (tested with fakes).
 // `mail` is { send, cancel } as in _messaging-store.js. `outside` is the
@@ -113,6 +156,18 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
   if (type !== 'email.received') return { ignored: 'event' }
   if (!inboundOn(env)) return { ignored: 'off' }
 
+  // The short "your reply was not added" note. Never throws; true when the
+  // provider took it. `key` is what holds it to one a day (noteKey()).
+  const sendNote = async (to, key) => {
+    const note = renderRejectionNote({ inboxUrl: baseUrl(env) + '/inbox' })
+    const sent = await Promise.resolve().then(() => mail.send({
+      from: replyByEmailOn(env) ? fromLine('', env) : DEFAULT_FROM,
+      to: [to], subject: note.subject, html: note.html, text: note.text,
+      headers: { 'Auto-Submitted': 'auto-replied', 'X-Auto-Response-Suppress': 'All' },
+    }, { idempotencyKey: key })).catch(() => ({ ok: false }))
+    return !!sent?.ok
+  }
+
   const domain = inboundDomain(env)
   const candidates = [...(data.to || []), ...(data.received_for || [])].map(bareEmail)
   let target = null
@@ -127,13 +182,7 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
         const sender = bareEmail(data.from)
         const to = sender && !ROBOT.test(sender) ? recipientFor(sender, env) : ''
         if (!to) return { rejected: reason, noted: false }
-        const note = renderRejectionNote({ inboxUrl: baseUrl(env) + '/inbox' })
-        const sent = await mail.send({
-          from: replyByEmailOn(env) ? fromLine('', env) : DEFAULT_FROM,
-          to: [to], subject: note.subject, html: note.html, text: note.text,
-          headers: { 'Auto-Submitted': 'auto-replied', 'X-Auto-Response-Suppress': 'All' },
-        }).catch(() => ({ ok: false }))
-        return { rejected: reason, noted: !!sent?.ok }
+        return { rejected: reason, noted: await sendNote(to, noteKey('outside', outsideTarget, now())) }
       }
       return handleOutsideInbound(event, outsideTarget, { outside, mail, fetchEmail, env, now, isAutomatic, reject: rejectRenter })
     }
@@ -144,30 +193,51 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
   // up or altered. Mail to any other address here is not a reply at all.
   const looksLikeReply = candidates.some(a => domain && a.startsWith('r.') && a.endsWith('@' + domain))
   if (!target && !looksLikeReply) return { ignored: 'address' }
+  const from = bareEmail(data.from)
+  // Made up or altered: rejected, with the reason in the log. Nothing is
+  // filed and no note goes to its From address, which is whatever the
+  // sender chose to write there.
+  if (!target) {
+    // The one case that gets a note, to the address on file (see the top of
+    // this file). Everything it needs must hold, in this order, and the
+    // email is read from the provider only once all the rest does. Any
+    // failure here is "no note": mail whose address did not check out never
+    // makes the route answer 500.
+    const staleNote = async () => {
+      const named = candidates.map(a => shapedFor(a, env)).find(Boolean)
+      if (!named || !data.email_id || !from || ROBOT.test(from)) return false
+      try {
+        const conv = await store.conversation(named.conversationId)
+        if (!conv || conv.renter_blocked_at || conv.poster_blocked_at) return false
+        const person = await store.profile(named.side === 'renter' ? conv.renter_id : conv.poster_id)
+        const onFile = bareEmail(person?.email)
+        if (!onFile || onFile !== from) return false
+        const body = await fetchEmail(data.email_id)
+        if (!body || isAutomatic(body.headers)) return false
+        const to = recipientFor(onFile, env)
+        // The same key as any other note about this reply address: one a day in all.
+        return to ? await sendNote(to, noteKey('listing', named, now())) : false
+      } catch {
+        return false
+      }
+    }
+    return { rejected: 'token', noted: await staleNote() }
+  }
   if (!data.email_id) return { ignored: 'no_email_id' }
 
-  const from = bareEmail(data.from)
   let email
   const loadEmail = async () => { if (email === undefined) email = (await fetchEmail(data.email_id)) || null; return email }
 
-  // Rejected: the reason is all that is kept. The sender is told where to go.
+  // Rejected: the reason is all that is kept. The sender is told where to go
+  // (from here on the address is one Cuna signed and handed out).
   const reject = async (reason) => {
     let noted = false
     const body = await loadEmail()
     const to = from && !ROBOT.test(from) && body && !isAutomatic(body.headers) ? recipientFor(from, env) : ''
-    if (to) {
-      const note = renderRejectionNote({ inboxUrl: baseUrl(env) + '/inbox' })
-      const out = await mail.send({
-        from: replyByEmailOn(env) ? fromLine('', env) : DEFAULT_FROM,
-        to: [to], subject: note.subject, html: note.html, text: note.text,
-        headers: { 'Auto-Submitted': 'auto-replied', 'X-Auto-Response-Suppress': 'All' },
-      }).catch(() => ({ ok: false }))
-      noted = !!out?.ok
-    }
+    if (to) noted = await sendNote(to, noteKey('listing', target, now()))
     return { rejected: reason, noted }
   }
 
-  if (!target) return reject('token')
   const conv = await store.conversation(target.conversationId)
   if (!conv) return reject('conversation')
   const senderId = target.side === 'renter' ? conv.renter_id : conv.poster_id
@@ -201,6 +271,19 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
   return { delivered: true, messageId, attachment: hadAttachment, queued: out.queued }
 }
 
+// Reads one received email from the provider, with a time limit
+// (api/_outbound.js). Out of time it THROWS: the route then answers 500 and
+// the provider delivers the event again. The second argument is for the
+// tests: { fetchImpl, timeoutMs }.
+export function makeFetchEmail(env = process.env, { fetchImpl, timeoutMs } = {}) {
+  return async (id) => {
+    const r = await timedFetch('https://api.resend.com/emails/receiving/' + encodeURIComponent(id), {
+      headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY },
+    }, { fetchImpl, timeoutMs, label: 'Resend' })
+    return r.ok ? r.json() : null
+  }
+}
+
 export default async function handler(req, res) {
   // With replies by email off this route does not exist, with one exception:
   // a bounce or a spam complaint for an email that went to an agent who is
@@ -230,12 +313,7 @@ export default async function handler(req, res) {
   const mail = makeMailer()
   if (!store || !mail) return res.status(503).json({ error: 'Not set up' })
   const outside = makeOutsideStore()
-  const fetchEmail = async (id) => {
-    const r = await fetch('https://api.resend.com/emails/receiving/' + encodeURIComponent(id), {
-      headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY },
-    })
-    return r.ok ? r.json() : null
-  }
+  const fetchEmail = makeFetchEmail()
 
   try {
     const out = await handleInbound(event, { store, mail, fetchEmail, outside })

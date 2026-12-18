@@ -1,6 +1,7 @@
 // Agent verification: the daily license re-check.
 //
-// Rides on the existing daily cron (api/alerts-digest.js). Behind
+// Rides on the existing daily cron (api/alerts-digest.js, the stages are in
+// api/_daily-job.js). Behind
 // LICENSE_RECHECK_ENABLED, and a DRY RUN unless LICENSE_RECHECK_DRY_RUN is
 // exactly 'false': it reads New York State's public list for the license
 // numbers Cuna already stores, counts what is the same, changed or missing,
@@ -8,7 +9,7 @@
 // (verify_recheck_record). In this build nobody is emailed, paused or
 // un-verified by a missing license.
 //
-// Never throws: the digest must still run. A leading underscore keeps Vercel
+// Never throws: the other stages must still run. A leading underscore keeps Vercel
 // from exposing this file as a route.
 
 import { makeState, makeStore } from './_verify-store.js'
@@ -16,9 +17,10 @@ import { licenseKey, recheckCompare, recheckSourceFault } from '../src/lib/verif
 
 export const RECHECK_LIMIT = 2000
 export const RECHECK_BATCH = 200
-// The whole re-check gets this long. The cron route it rides on has 60
-// seconds and still has the alerts digest to send, and a slow State could
-// otherwise use all of it (each read may wait 8 seconds).
+// The whole re-check gets this long at most. The daily job it rides on
+// (api/_daily-job.js) has 60 seconds for everything, and a slow State could
+// otherwise use all of it (each read may wait 8 seconds). The job hands in
+// less when its own clock is nearly up.
 export const RECHECK_DEADLINE_MS = 20000
 
 // The only place these two names are read.

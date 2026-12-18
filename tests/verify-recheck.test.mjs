@@ -4,6 +4,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { RECHECK_BATCH, RECHECK_DEADLINE_MS, recheckDryRun, recheckOn, run, runFromCron } from '../api/_verify-recheck.js'
+import cronRoute from '../api/alerts-digest.js'
 
 const num = (i) => '104' + String(i).padStart(8, '0')
 const stateRow = (i, over = {}) => ({ license_number: num(i), license_holder_name: 'PUBLIC JANE ' + i, license_type: 'REAL ESTATE SALESPERSON', business_name: 'COMPASS', ...over })
@@ -112,16 +113,53 @@ test('run() needs nothing from process.env', async () => {
   assert.equal((await run({ store: w.store, state: w.state, env: {} })).dry_run, true)
 })
 
-test('the cron calls it after the freshness check and before the alert-emails return', () => {
+// The daily job (api/_daily-job.js) now runs in stages: the alert digest
+// first, then the freshness check, then this re-check. What this test always
+// stood for is unchanged: the re-check runs after the freshness check, it
+// runs whether or not alert emails are on, its counts are in the answer as
+// license_recheck, and the cron secret is checked before anything.
+test('the cron calls it after the freshness check, whether or not alert emails are on', async () => {
+  const cron = async ({ env, secret = 'Bearer s3cret' }) => {
+    const order = []
+    const res = { code: 0, body: null, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } }
+    await cronRoute({ headers: { authorization: secret } }, res, {
+      env: { CRON_SECRET: 's3cret', ...env },
+      store: { ping: async () => { order.push('keepalive') }, unsent: async () => { order.push('digest'); return [] } },
+      send: async () => ({ ok: true }),
+      freshness: async () => { order.push('freshness'); return null },
+      licenseRecheck: async (e) => { order.push('recheck'); return recheckOn(e) ? { dry_run: true, checked: 3 } : null },
+    })
+    return { order, res }
+  }
+  const real = { log: console.log, error: console.error }
+  console.log = () => {}
+  console.error = () => {}
+  try {
+    // Alert emails off: the re-check still runs, after the freshness check.
+    const off = await cron({ env: ON })
+    assert.deepEqual(off.order, ['keepalive', 'freshness', 'recheck'])
+    assert.equal(off.res.code, 200)
+    assert.deepEqual(off.res.body.license_recheck, { dry_run: true, checked: 3 })
+    assert.equal(off.res.body.stages.license_recheck, 'ok')
+    assert.equal(off.res.body.skipped, 'ALERT_EMAILS_ENABLED is not true')
+    // Alert emails on: the digest goes first, the re-check is still last.
+    const on = await cron({ env: { ...ON, ALERT_EMAILS_ENABLED: 'true', RESEND_API_KEY: 're_test' } })
+    assert.deepEqual(on.order, ['keepalive', 'digest', 'freshness', 'recheck'])
+    assert.deepEqual(on.res.body.license_recheck, { dry_run: true, checked: 3 })
+    // Flag off: null, and the answer does not mention it.
+    const none = await cron({ env: {} })
+    assert.equal('license_recheck' in none.res.body, false)
+    assert.equal(none.res.body.stages.license_recheck, 'off')
+    // The cron secret check still comes first: nothing runs without it.
+    for (const secret of ['', 'Bearer wrong']) {
+      const refused = await cron({ env: ON, secret })
+      assert.equal(refused.res.code, 401)
+      assert.deepEqual(refused.order, [])
+    }
+  } finally { console.log = real.log; console.error = real.error }
+  // The route still reads the secret before it starts the job.
   const code = readFileSync(new URL('../api/alerts-digest.js', import.meta.url), 'utf8')
-  const fresh = code.indexOf('await runFreshness()')
-  const recheck = code.indexOf('await runLicenseRecheck()')
-  const early = code.indexOf("process.env.ALERT_EMAILS_ENABLED !== 'true'")
-  assert.ok(fresh > 0 && recheck > fresh && early > recheck)
-  assert.match(code, /license_recheck: licenseRecheck/)
-  assert.match(code, /if \(licenseRecheck\) \{/)
-  // The cron secret check still comes first.
-  assert.ok(code.indexOf('CRON_SECRET') < fresh)
+  assert.ok(code.indexOf('CRON_SECRET') > 0 && code.indexOf('CRON_SECRET', code.indexOf('export default')) < code.indexOf('runDaily({'))
 })
 
 // Review finding: a slow State (each read may wait 8 seconds, twelve reads
