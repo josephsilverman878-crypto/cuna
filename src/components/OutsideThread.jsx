@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import {
   NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
 } from '../lib/outside'
+import { EARLIER_LINE } from '../lib/messaging'
 import { isTypedUrl, safeHref } from '../lib/webCards'
 import { Button, ConfirmDialog, EmptyState, IconButton, Menu } from './ui'
 import '../messaging.css'
@@ -40,6 +41,7 @@ export function mergeConversations(cuna, outside) {
 export default function OutsideThread({ conv, onChanged }) {
   const navigate = useNavigate()
   const [messages, setMessages] = useState(null)
+  const [earlier, setEarlier] = useState(false)   // the thread is longer than what was read
   const [failed, setFailed] = useState(false)
   const [askBlock, setAskBlock] = useState(false)
   const [blocking, setBlocking] = useState(false)
@@ -53,9 +55,10 @@ export default function OutsideThread({ conv, onChanged }) {
   const countRef = useRef(0)
 
   const load = useCallback(async () => {
-    const { data, error } = await fetchOutsideMessages(conv.id)
+    const { data, error, earlier } = await fetchOutsideMessages(conv.id)
     if (error) { console.error('Outside thread failed:', error); setFailed(true); setMessages(prev => prev || []); return }
     setFailed(false)
+    setEarlier(earlier === true)
     setMessages(data || [])
   }, [conv.id])
 
@@ -187,6 +190,7 @@ export default function OutsideThread({ conv, onChanged }) {
                 <Button variant="text" size="sm" onClick={load}>Try again</Button>
               </div>
             )}
+            {earlier && <p className="ms-day">{EARLIER_LINE}</p>}
             {messages.map((m, i) => {
               const mine = m.sender === 'renter'
               const prev = messages[i - 1]

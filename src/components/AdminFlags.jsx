@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { ADMIN_PAGE, moreAdminRows } from '../lib/bigReads'
+import { cutNote } from '../lib/readAll'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { adminListFlags, adminResolveFlag, flagLabel } from '../lib/flags'
 import { Button, Card, EmptyState } from './ui'
-import { PanelLoading, PanelError, OpenResolved, Fact, ResolveForm, resolvedText, MISSING } from './AdminReports'
+import { PanelLoading, PanelError, OpenResolved, Fact, ResolveForm, ShowMore, resolvedText, MISSING } from './AdminReports'
 
 // /admin → Flags: listings the database flagged as suspicious (price far
 // below the area, photos reused from another poster), open or resolved.
@@ -13,21 +15,43 @@ export default function AdminFlags() {
   const [open, setOpen] = useState(true)
   const [rows, setRows] = useState(null)
   const [failed, setFailed] = useState(false)
+  const [total, setTotal] = useState(null)   // the database's own count; the list shows the newest 200
+  const [limit, setLimit] = useState(ADMIN_PAGE)   // how many rows were asked for; "Show more" raises it
+  const [moreBusy, setMoreBusy] = useState(false)
+  const loadSeq = useRef(0)   // only the newest read may fill the list
   const [attempt, setAttempt] = useState(0)
   const [note, setNote] = useState({})
   const [busy, setBusy] = useState(null)
 
   useEffect(() => {
-    let cancelled = false
+    const seq = ++loadSeq.current
     setRows(null)
     setFailed(false)
-    adminListFlags(open).then(({ data, error }) => {
-      if (cancelled) return
+    setLimit(ADMIN_PAGE)
+    setMoreBusy(false)
+    adminListFlags(open).then(({ data, error, count }) => {
+      if (seq !== loadSeq.current) return
+      setTotal(Number.isFinite(count) ? count : null)
       if (error) { console.error('Flags failed:', error); setFailed(true) }
       setRows(data || [])
     })
-    return () => { cancelled = true }
+    return () => { loadSeq.current += 1 }
   }, [open, attempt])
+
+  // The same list, 200 rows longer. The rows on screen stay until the longer
+  // list is here; a failed read leaves them as they are and says so.
+  async function showMore() {
+    const seq = ++loadSeq.current
+    const next = moreAdminRows(limit)
+    setMoreBusy(true)
+    const { data, error, count } = await adminListFlags(open, next)
+    if (seq !== loadSeq.current) return
+    setMoreBusy(false)
+    if (error) { console.error('Flags failed:', error); toast.error('Could not load more. Try again.'); return }
+    setLimit(next)
+    setTotal(Number.isFinite(count) ? count : null)
+    setRows(data || [])
+  }
 
   async function resolve(f) {
     setBusy(f.id)
@@ -35,6 +59,7 @@ export default function AdminFlags() {
     setBusy(null)
     if (error) { toast.error(error.message || 'Could not resolve that. Try again.'); return }
     setRows(prev => prev.filter(x => x.id !== f.id))
+    setTotal(t => (t === null ? t : Math.max(0, t - 1)))
     if (!data) toast('Someone already resolved that one')
     else toast.success('Flag resolved')
   }
@@ -47,6 +72,9 @@ export default function AdminFlags() {
       <p className="ad-note">
         The database flags a listing when it goes live priced under half the median of five or more comparable live listings in its neighborhood, or with a photo another poster already uses. A flag is a prompt to look, not a verdict. A second live listing at the same address and unit is blocked outright and never reaches this list.
       </p>
+      {rows !== null && !failed && total !== null && total > rows.length && total > ADMIN_PAGE - 1 && (
+        <p className="ad-note">{cutNote({ shown: rows.length, total, noun: 'flags' })}</p>
+      )}
       {rows === null ? (
         <PanelLoading />
       ) : failed ? (
@@ -60,6 +88,7 @@ export default function AdminFlags() {
               <Button variant="secondary" onClick={() => setOpen(true)}>See open flags</Button>
             </EmptyState>
       ) : (
+        <>
         <div className="ad-grid">
           {rows.map(f => (
             <Card key={f.id} padding="sm" className="ad-card">
@@ -85,6 +114,8 @@ export default function AdminFlags() {
             </Card>
           ))}
         </div>
+        <ShowMore shown={rows.length} total={total} noun="flags" busy={moreBusy} onMore={showMore} />
+        </>
       )}
     </div>
   )

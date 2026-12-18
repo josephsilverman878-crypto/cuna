@@ -147,6 +147,8 @@
 /* "Homes you hid" starts where the photos start. */
 .br-saved .page-quiet-row { justify-content: flex-start; }
 .br-saved .page-quiet-row .btn-text { padding-left: var(--space-3); padding-right: var(--space-3); margin-left: calc(var(--space-3) * -1); }
+/* "Showing 24 of 130. Show more" under a long saved or hidden list. */
+.br-saved-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding-top: var(--space-4); font-size: var(--text-sm-plus); color: var(--text-muted); }
 /* The two buttons on a saved home that is no longer available. */
 .br-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; }
 .br-gone { display: flex; flex-direction: column; }

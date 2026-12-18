@@ -54,9 +54,14 @@ export async function searchListings({ filters, neighborhoodIds, area, sort, exc
     .range(from, from + pageSize - 1)
 }
 
-// Every matching listing's point, for the map pins (capped). No ORDER BY:
-// pins have no order, and ordering an RPC by an unselected column fails.
-export async function searchListingPoints({ filters, neighborhoodIds, area, exclude, limit = 500 }) {
+// Every matching listing's point, for the map pins, up to MAP_PIN_LIMIT.
+// The map is a page, not the whole list: when it holds MAP_PIN_LIMIT pins
+// the feed says so (mapPinNote) and never calls that number the total.
+// No ORDER BY: pins have no order, and ordering an RPC by an unselected
+// column fails.
+export const MAP_PIN_LIMIT = 500
+
+export async function searchListingPoints({ filters, neighborhoodIds, area, exclude, limit = MAP_PIN_LIMIT }) {
   return supabase
     .rpc('search_listings', rpcParams({ filters, neighborhoodIds, area, exclude }))
     .select('id, lat, lng, price, bedrooms, address, neighborhood')

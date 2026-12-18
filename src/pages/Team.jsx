@@ -23,6 +23,7 @@ export default function Team() {
   const [team, setTeam] = useState(null)
   const [failed, setFailed] = useState(false)
   const [listings, setListings] = useState([])
+  const [listingsCut, setListingsCut] = useState(false)   // more listings than the page reads
   const [listingsFailed, setListingsFailed] = useState(false)
   const [name, setName] = useState('')
   const [nameError, setNameError] = useState('')
@@ -44,10 +45,11 @@ export default function Team() {
     const me = (data || []).find(m => m.user_id === user.id)
     if (me?.is_owner) {
       const ids = (data || []).map(m => m.user_id).filter(id => id !== user.id)
-      const { data: ls, error: lerr } = await teamListings(ids)
+      const { data: ls, error: lerr, truncated: cut } = await teamListings(ids)
       if (lerr) console.error('Team listings failed:', lerr)
       setListingsFailed(Boolean(lerr))
       setListings(ls || [])
+      setListingsCut(Boolean(cut))
     }
   }
 
@@ -188,7 +190,7 @@ export default function Team() {
 
             {isOwner && (
               <section className="pd-stack-sm" aria-labelledby="pd-team-listings">
-                <h2 className="pd-h2" id="pd-team-listings">Team listings{listingsFailed ? '' : ` (${listings.length})`}</h2>
+                <h2 className="pd-h2" id="pd-team-listings">Team listings{listingsFailed ? '' : listingsCut ? ` (the newest ${listings.length.toLocaleString('en-US')})` : ` (${listings.length})`}</h2>
                 {listingsFailed ? (
                   <EmptyState icon={AlertTriangle} tone="alert" title="We could not load the team's listings" text="This is a loading problem. The listings are safe." padding="32px 0">
                     <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>

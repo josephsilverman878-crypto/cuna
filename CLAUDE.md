@@ -394,6 +394,89 @@ are exactly the old ones, and nothing calls a table or function of 60.
   SOCRATA_APP_TOKEN (optional).
 - Tests: `npm run test:verify` (fake State, fake store, fake mailer).
 
+## Reads that can outgrow one request
+Supabase's API returns at most 1,000 rows per request and says nothing when
+it stops there. A bigger .limit() is not honoured. Every read that can grow
+picks one of three, and never a plain open query:
+- a count is meant: { count: 'exact', head: true }
+- every row is needed: readAll() in src/lib/readAll.js (pages with .range();
+  the query MUST end its ORDER BY in a unique column and should ask for
+  { count: 'exact' }). Ids go through readInChunks() (100 per request).
+- a page is meant: an explicit limit plus words on screen from cutNote()
+  ("Showing the newest 200 of 1,350 posters.") and a way to see the rest.
+- The growing reads live in src/lib/bigReads.js (client passed in, pure,
+  tested): dashboard listings, stats, leads, market prices, quiz listings,
+  admin pages, newestOf() for threads. Swipes reads stay in swipes.js
+  (getMySwipes pages by listing_id). The server's are readActiveListings()
+  in api/_freshness.js and readCityListings() in api/_ai-city.js.
+- A read that fails part way answers an error, never half a list. A caller
+  that hands on only { data, error } wraps readAll() in whole(), so meeting
+  the 20,000-row ceiling is an error too.
+- /admin Posters, Reports and Flags show the newest 200 and a "Show more"
+  button (ShowMore in AdminReports.jsx, moreAdminRows() in bigReads.js).
+  Don't cut an admin list without it.
+- A thread shows its newest 500 messages; newestOf() says `earlier` and the
+  inbox shows EARLIER_LINE (src/lib/messaging.js) at the top.
+- Saved (/history) reads all swipe rows but loads homes 24 at a time.
+- The map shows at most MAP_PIN_LIMIT pins and says so at the limit
+  (mapPinNote; Feed keeps the pin read's own row count in pointsCount).
+- Indexes: 63-indexes.sql (six; it skips any the database already has).
+- Tests: `npm run test:listings` and `npm run test:growth`
+  (tests/listings-cutoffs.test.mjs, tests/growth-cutoffs.test.mjs, fake
+  client in tests/cutoff-fakes.mjs). A test fails on any .limit() over
+  1,000 in src/ or api/.
+
+## Today (/admin, the first tab)
+The owner's morning page. Counts and states only.
+- ONE database function, admin_today() (64-admin-today.sql): security
+  definer, checks is_admin itself, returns one jsonb, granted to
+  authenticated only. It returns counts, sums, booleans, status names and
+  times. Never a name, an address, an id or any text a person typed. Don't
+  add a second function for this page and don't read a table from it.
+- A part whose table is missing comes back null, and the page says "Not
+  available". Never turn a null into a zero, or into "Running".
+- src/lib/adminToday.js is pure and takes the Supabase client as an
+  argument. loadAdminToday() answers ok, missing, refused or error and never
+  throws. src/components/AdminToday.jsx draws it.
+- Until 64 is applied the tab says the numbers are not available yet and
+  shows none, and /admin opens on the review queue (todayMissing() in
+  Admin.jsx, once per visit). After 64 it opens on Today with no code change.
+- The AI daily cap is a server setting, not in the database: the percent is
+  worked out from the admin part of /api/ai?feature=usage. No cap, no
+  percentage.
+- Not recorded, so not shown: when the daily job last ran (job_runs from 65
+  is not read by this page yet), and failures of tour request, question,
+  alert and sign-up emails. Only message emails record a failure.
+- "Needs your click" links only to tabs that exist in this build (the ids
+  in Admin.jsx's `tabs`). A new queue goes into needsClick() with its tab.
+- Tests: `npm run test:admin`.
+
+## Hearing about failures
+- The daily job (api/_daily-job.js) emails the owner ONLY when a stage
+  failed: one short plain-text email built by api/_job-report.js from stage
+  names, states and counts. Never a daily "all fine" email, never an
+  address, a name, a listing or email text in it. It goes to
+  VERIFY_ADMIN_EMAIL (default hello@hellocuna.com) through recipientFor(),
+  so outside Production only to INQUIRY_TEST_RECIPIENT.
+- One email per day per failure: the key (ownerAlertKey) is the day plus the
+  failed stage names and their codes. Never put the counts, the commit or a
+  time in the key. A repeat the provider refuses (409) counts as told.
+- The owner email and the run record happen AFTER the answer is decided and
+  never change the job's status. Both are time-limited (JOB_TAIL_MS; a test
+  holds it inside vercel.json's 60 seconds).
+- Each run is recorded with job_run_record() into job_runs
+  (65-job-runs.sql): times, states, short codes, counts. Service role only,
+  written only by that function. With the script not applied the job logs
+  one line and carries on. Don't add a text column to job_runs. The four 65
+  files are generated by cuna-security/tools/gen65.py; change that, not them.
+- GET /api/ai?feature=site (api/_health.js) is the uptime check: 200 or 503
+  and { ok, commit } only. Never add a reason, a count or a setting to the
+  answer. The reason goes to the function log as one word (not_configured,
+  timeout, unreachable, http_ and the status number). A good answer is kept
+  60 seconds, a bad one 10. /api/ai?feature=health is the older check of the
+  ASSISTANT and is a different thing.
+- Tests: `npm run test:growth`.
+
 ## Hard rules
 - Never use a VITE_ prefix for secrets. Vite bakes those into the browser bundle.
   Server-side keys go in Vercel env vars and are read only inside /api/ functions.

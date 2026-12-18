@@ -2,6 +2,11 @@
 // GET  /api/ai?feature=health               is the assistant configured?
 // GET  /api/ai?feature=usage                how much of today's AI this person
 //                                           has used, as a percentage
+// GET  /api/ai?feature=site                 is the SITE up (api/_health.js)?
+//                                           200 or 503, ok and the deployed
+//                                           commit only. For an uptime
+//                                           monitor. Not about the assistant:
+//                                           it answers with AI_ENABLED off.
 //
 // Kill switch: AI_ENABLED must be 'true' or every feature answers
 // { ok: false, reason: 'disabled' } and the browser hides its AI surfaces
@@ -25,6 +30,7 @@ import { handlers } from './_ai-registry.js'
 import { MODELS, aiEnabled, featureAllowed, webSearchEnabled, actionsEnabled, UNAVAILABLE_MESSAGE, allowance, capFor, usageView } from './_ai-config.js'
 import { getStore, identify, isAdmin, newRequestId } from './_ai-store.js'
 import { readWriteup } from './_ai-writeup.js'
+import { siteHealthRoute } from './_health.js'
 
 // ---------------------------------------------------------------- health
 // Confirms the key works by asking the Models API about the two configured
@@ -96,6 +102,8 @@ async function usage(req, res, env) {
 
 export default async function handler(req, res) {
   const env = process.env
+  // The uptime check, before anything about the assistant is read.
+  if ((req.method === 'GET' || req.method === 'HEAD') && req.query?.feature === 'site') return siteHealthRoute(req, res, { env })
   const feature = String((req.method === 'GET' ? req.query?.feature : req.body?.feature) || '')
   res.setHeader('Cache-Control', 'no-store')
 

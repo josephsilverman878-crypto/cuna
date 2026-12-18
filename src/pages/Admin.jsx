@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { ADMIN_PAGE, adminPosters, moreAdminRows } from '../lib/bigReads'
+import { cutNote } from '../lib/readAll'
 import { useAuth } from '../context/AuthContext'
-import AdminReports, { PanelLoading, PanelError, Fact } from '../components/AdminReports'
+import AdminReports, { PanelLoading, PanelError, Fact, ShowMore } from '../components/AdminReports'
 import AdminMessageReports from '../components/AdminMessageReports'
+import AdminToday from '../components/AdminToday'
 import { MESSAGING_ON } from '../lib/messaging'
 import AdminFlags from '../components/AdminFlags'
 import AdminAi from '../components/AdminAi'
@@ -60,13 +63,27 @@ export default function Admin() {
   const { profile } = useAuth()
   const navigate = useNavigate()
   const [posters, setPosters] = useState([])
+  const [postersTotal, setPostersTotal] = useState(null)   // the database's own count for this tab
+  const [postersLimit, setPostersLimit] = useState(ADMIN_PAGE)   // how many were asked for; "Show more" raises it
+  const [moreBusy, setMoreBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadedTab, setLoadedTab] = useState(null)   // which tab the rows in `posters` belong to
   const fetchSeq = useRef(0)
   const [approving, setApproving] = useState(null)
   const [revoking, setRevoking] = useState(null)   // the poster the "Revoke?" dialog is about
-  const [tab, setTab] = useState('pending')
+  // /admin opens on Today, the morning page. It loads its own numbers.
+  // Until 64-admin-today.sql is run there are none: the first time Today
+  // says so, the page opens the review queue, which is where /admin opened
+  // before this tab existed. Once only, so tapping Today afterwards still
+  // shows its "not available yet" card.
+  const [tab, setTab] = useState('today')
+  const leftToday = useRef(false)
+  function todayMissing() {
+    if (leftToday.current) return
+    leftToday.current = true
+    setTab(t => (t === 'today' ? 'pending' : t))
+  }
 
   // The two poster lists are the only tabs this page loads itself; every
   // other tab is a panel that loads its own numbers.
@@ -81,20 +98,44 @@ export default function Admin() {
     const seq = ++fetchSeq.current
     setLoading(true)
     setLoadFailed(false)
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('role', 'poster')
-      .eq('verified', tab === 'verified')
-      .order('created_at', { ascending: false })
+    // One screen (the newest 200) and the database's own total, so the list
+    // says when it is not everyone. It was an open read that stopped at
+    // 1,000 rows without a word.
+    const { data, error, count } = await adminPosters(supabase, { verified: tab === 'verified' })
     if (seq !== fetchSeq.current) return
     if (error) {
       console.error('Admin fetch error:', error)
       setLoadFailed(true)
     }
     setPosters(data || [])
+    setPostersTotal(count)
+    setPostersLimit(ADMIN_PAGE)
+    setMoreBusy(false)
     setLoadedTab(tab)
     setLoading(false)
+  }
+
+  // The same list, 200 people longer, so nobody past the first screen is out
+  // of reach (the person who has waited longest is the last row). The rows
+  // on screen stay until the longer list is here.
+  async function showMorePosters() {
+    const seq = ++fetchSeq.current
+    const next = moreAdminRows(postersLimit)
+    setMoreBusy(true)
+    const { data, error, count } = await adminPosters(supabase, { verified: tab === 'verified', limit: next })
+    if (seq !== fetchSeq.current) return
+    setMoreBusy(false)
+    if (error) { console.error('Admin fetch error:', error); toast.error('Could not load more. Try again.'); return }
+    setPosters(data || [])
+    setPostersTotal(count)
+    setPostersLimit(next)
+  }
+
+  // A person who left this list (approved, refused, revoked) leaves the
+  // total too, or the line under the list would say one is not shown.
+  function dropPoster(id) {
+    setPosters(prev => prev.filter(p => p.id !== id))
+    setPostersTotal(t => (t === null ? t : Math.max(0, t - 1)))
   }
 
   async function approve(poster) {
@@ -111,7 +152,7 @@ export default function Admin() {
       toast.error(error.message || 'Could not approve. Try again.')
     } else {
       toast.success((poster.name || 'Poster') + ' is approved')
-      setPosters(prev => prev.filter(p => p.id !== poster.id))
+      dropPoster(poster.id)
     }
     setApproving(null)
   }
@@ -125,7 +166,7 @@ export default function Admin() {
       toast.error(ADMIN_DECIDE_ERRORS[out.code] || out.message)
     } else {
       toast.success('Verification removed' + (out.emailed ? '. They have been emailed.' : '. No email went out.'))
-      setPosters(prev => prev.filter(p => p.id !== poster.id))
+      dropPoster(poster.id)
     }
     setApproving(null)
     setRevoking(null)
@@ -143,7 +184,7 @@ export default function Admin() {
       toast.error(error.message || 'Could not revoke. Try again.')
     } else {
       toast.success('Verification revoked')
-      setPosters(prev => prev.filter(p => p.id !== poster.id))
+      dropPoster(poster.id)
     }
     setApproving(null)
     setRevoking(null)
@@ -164,6 +205,7 @@ export default function Admin() {
   }
 
   const tabs = [
+    { id: 'today', label: 'Today' },
     { id: 'pending', label: VERIFY_ON ? 'Review' : 'Pending' },
     { id: 'verified', label: 'Verified' },
     { id: 'reports', label: 'Reports' },
@@ -178,7 +220,7 @@ export default function Admin() {
 
   return (
     <div className="ad-page">
-      <PageHeader title="Admin" subtitle="Posters, reports and usage" />
+      <PageHeader title="Admin" subtitle="Today, posters, reports and usage" />
 
       <div className="ad-body">
         <Tabs tabs={tabs} value={tab} onChange={setTab} />
@@ -188,7 +230,8 @@ export default function Admin() {
         {OUTSIDE_ON && tab !== 'outside' && <OutsidePausedNotice />}
 
         <div role="tabpanel" id="ad-panel" aria-labelledby={`ad-tab-${tab}`}>
-          {tab === 'reports' ? <AdminReports />
+          {tab === 'today' ? <AdminToday tabIds={tabs.map(t => t.id)} onOpenTab={setTab} onMissing={todayMissing} />
+            : tab === 'reports' ? <AdminReports />
             : tab === 'messages' ? <AdminMessageReports />
             : tab === 'flags' ? <AdminFlags />
             : tab === 'ai' ? <AdminAi />
@@ -222,6 +265,10 @@ export default function Admin() {
                         <Button variant="secondary" onClick={() => setTab('pending')}>See who is waiting</Button>
                       </EmptyState>
                 ) : (
+                  <>
+                  {postersTotal !== null && postersTotal > posters.length && (
+                    <p className="ad-note">{cutNote({ shown: posters.length, total: postersTotal, noun: 'posters' })}</p>
+                  )}
                   <div className="ad-grid">
                     {posters.map(p => (
                       <Card key={p.id} padding="sm" className="ad-card">
@@ -260,6 +307,8 @@ export default function Admin() {
                       </Card>
                     ))}
                   </div>
+                  <ShowMore shown={posters.length} total={postersTotal} noun="posters" busy={moreBusy} onMore={showMorePosters} />
+                  </>
                 )}
               </div>
             )}

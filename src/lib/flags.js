@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { adminRpcPage } from './bigReads.js'
 
 // Suspicious-listing flags (public.listing_flags, 46-wave4-broker-tools.sql).
 // The database writes them from a trigger when a listing goes live with a
@@ -15,8 +16,11 @@ export function flagLabel(kind) {
   return FLAG_KINDS[kind] || kind
 }
 
-export async function adminListFlags(open = true) {
-  return supabase.rpc('admin_listing_flags', { p_open: open })
+// The newest `limit` rows (one screen of 200 unless "Show more" asked for
+// more) and the database's own total.
+// -> { data, error, count }
+export async function adminListFlags(open = true, limit) {
+  return adminRpcPage(supabase, 'admin_listing_flags', { p_open: open }, { limit })
 }
 
 export async function adminResolveFlag(id, note) {

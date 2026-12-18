@@ -18,6 +18,7 @@
 import { NEIGHBORHOODS as REFERENCE } from '../src/lib/neighborhoods.js'
 import { geometryContains, bboxOf, median } from '../src/lib/neighborhoodPage.js'
 import { publicClient, sha256, stableJson, nyDay } from './_ai-store.js'
+import { readAll } from '../src/lib/readAll.js'
 
 export const REFERENCE_PERIOD = 'Oct 2025–Sep 2026'
 export const BOUNDARY_NOTE =
@@ -93,14 +94,36 @@ export function buildCity({ features = [], stations = [], listings = [], referen
   return { hoods, bySlug: new Map(hoods.map(h => [h.slug, h])), stations, version, asOf: today }
 }
 
+// Both lists are read in pages. The old .limit(2000) and .limit(5000) were
+// never honoured: the API stops at 1,000 rows without saying so, and the
+// medians the assistant quotes were then worked out from the first thousand
+// listings. Past the ceiling the answer is an error (no figure in place of
+// a wrong one).
+export const CITY_MAX_LISTINGS = 20000
+
+export function readCityStations(db) {
+  return readAll((from, to) => db
+    .from('subway_stations').select('name, routes, lat, lng', { count: 'exact' })
+    .order('gtfs_stop_id', { ascending: true }).range(from, to))
+}
+
+export async function readCityListings(db) {
+  const out = await readAll((from, to) => db
+    .from('listings').select('neighborhood_id, price, bedrooms, listing_type', { count: 'exact' })
+    .eq('status', 'active').not('neighborhood_id', 'is', null)
+    .order('id', { ascending: true }).range(from, to), { maxRows: CITY_MAX_LISTINGS })
+  if (!out.error && out.truncated) return { data: null, error: new Error('too many active listings to summarise') }
+  return out
+}
+
 export async function loadCity(env = process.env) {
   if (memo && Date.now() - memo.at < TTL_MS) return memo.city
   const db = publicClient(env)
   if (!db) throw Object.assign(new Error('public data client missing'), { code: 'data' })
   const [shapes, stations, listings] = await Promise.all([
     db.rpc('neighborhoods_geojson'),
-    db.from('subway_stations').select('name, routes, lat, lng').limit(2000),
-    db.from('listings').select('neighborhood_id, price, bedrooms, listing_type').eq('status', 'active').not('neighborhood_id', 'is', null).limit(5000),
+    readCityStations(db),
+    readCityListings(db),
   ])
   if (shapes.error || stations.error || listings.error) {
     throw Object.assign(new Error('grounding data could not be read'), { code: 'data' })
