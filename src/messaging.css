@@ -107,7 +107,7 @@
 .ms-bubble-row { display: flex; margin-bottom: var(--space-2); }
 .ms-bubble-row.ms-mine { justify-content: flex-end; }
 .ms-bubble {
-  max-width: min(80%, 520px); min-width: 0; padding: 10px var(--space-4);
+  max-width: min(80%, var(--measure)); min-width: 0; padding: 10px var(--space-4);
   background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-sm);
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--space-1);
 }
@@ -122,6 +122,16 @@
 }
 .ms-mine .ms-meta { color: inherit; }
 .ms-mine .ms-bubble a:focus-visible { outline-color: var(--color-on-inverse); }
+/* A quiet note under a poster's message that reads like a scam
+   (src/lib/scamWords.js, worked out in the renter's own browser). */
+.ms-caution {
+  display: flex; align-items: flex-start; gap: var(--space-2); max-width: min(80%, var(--measure));
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3); padding: 0 var(--space-1);
+  font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted);
+}
+.ms-caution svg { flex-shrink: 0; margin-top: calc(var(--space-1) / 2); color: var(--color-warning-icon); }
+.ms-caution .ms-caution-report { min-height: 0; padding: 0; font-size: var(--text-xs); color: var(--text-muted); text-decoration: underline; text-underline-offset: var(--underline-offset); }
+.ms-caution .ms-caution-report:hover { background: none; color: var(--color-text); }
 
 /* A message on its way, or one the database refused. */
 .ms-pending .ms-bubble { opacity: 0.7; }

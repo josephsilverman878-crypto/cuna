@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Download, Upload, Check, AlertTriangle, AlertCircle, FileSpreadsheet, Clock } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -10,12 +10,29 @@ import { POSTER_PHONE_REQUIRED, myPhone } from '../lib/phone'
 import { posterMayPublish } from '../lib/phoneShare'
 import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/listingFlags'
 import { DEST } from '../lib/nav'
+import { assessListing, serverRiskMessage } from '../lib/listingRisk'
+import { riskSqlReady } from '../lib/listingRiskFacts'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
 import { Button, Card, ConfirmDialog } from '../components/ui'
 import '../styles/pages/poster.css'
 
 const plural = (n) => `${n} listing${n === 1 ? '' : 's'}`
+
+// The listing risk check (src/lib/listingRisk.js) on one CSV row: a high
+// reason is a problem to fix in the file, a medium one is shown beside a
+// ready row. The database checks every row again when 68 is applied.
+function rowRisk(row) {
+  if (row.errors.length > 0) return { ...row, warnings: [] }
+  const risk = assessListing({
+    description: row.form.description, listingType: row.form.listing_type, price: row.form.price, bedrooms: row.form.bedrooms,
+  })
+  return {
+    ...row,
+    errors: risk.high.map(r => `${r.title}${r.match ? ` ("${r.match}")` : ''}. ${r.fix}`),
+    warnings: risk.medium.map(r => r.title),
+  }
+}
 
 // /bulk: post many listings from one CSV. Download the template, fill it in,
 // upload it, read the row-by-row preview, then create the valid rows. Every
@@ -37,6 +54,9 @@ export default function BulkUpload() {
   const [creating, setCreating] = useState(false)
   const [progress, setProgress] = useState(null)   // { done, total, address }
   const [results, setResults] = useState(null)
+  // 68-no-fake-listings.sql is applied: rows with a medium reason are looked at by Cuna.
+  const [riskReviewed, setRiskReviewed] = useState(false)
+  useEffect(() => { riskSqlReady(supabase).then(setRiskReviewed) }, [])
 
   function downloadTemplate() {
     const blob = new Blob([templateCsv()], { type: 'text/csv;charset=utf-8' })
@@ -81,7 +101,7 @@ export default function BulkUpload() {
     }
     if (!records.length) { refuseFile('We found no listing rows in that file.'); return }
     if (records.length > 200) { refuseFile('A file can hold up to 200 listings. Split it into smaller files.'); return }
-    setRows(records.map(rec => ({ rec, ...validateRow(rec), state: 'pending' })))
+    setRows(records.map(rec => ({ rec, ...rowRisk(validateRow(rec)), state: 'pending' })))
   }
 
   // The button under the row check. It runs the phone rule, then asks.
@@ -116,11 +136,13 @@ export default function BulkUpload() {
       } catch (err) {
         warn = `Address not placed on the map (${err.message}). Open the listing and fix the address.`
       }
-      const { data, error } = await supabase.from('listings').insert(rowToInsert(r, user.id, geo, null)).select('id').single()
+      const { data, error } = await supabase.from('listings').insert(rowToInsert(r, user.id, geo, null)).select('id, status').single()
       if (error) {
-        out.push({ address: r.form.address, ok: false, message: isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : error.message })
+        out.push({ address: r.form.address, ok: false, message: isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(error) || error.message) })
       } else {
-        out.push({ address: r.form.address, ok: true, id: data.id, message: warn })
+        // Saved, but held off market by 68 for a look by Cuna.
+        const held = data.status && data.status !== 'active'
+        out.push({ address: r.form.address, ok: true, id: data.id, message: [held ? 'Saved. It waits for a quick check by Cuna before it goes live.' : null, warn].filter(Boolean).join(' ') || null })
       }
     }
     setCreating(false)
@@ -212,6 +234,11 @@ export default function BulkUpload() {
                           ) : (
                             <>
                               <span className="pd-cell-state is-ok"><Check size={14} aria-hidden="true" /> Ready</span>
+                              {r.warnings?.length > 0 && (
+                                <div className="pd-cell-note">
+                                  {riskReviewed ? 'Cuna will look at this: ' : 'Worth a second look: '}{r.warnings.join('; ')}.
+                                </div>
+                              )}
                               {r.form.other_fees?.length > 0 && (
                                 <div className="pd-cell-note">
                                   Other fees: {r.form.other_fees.map(f => `${f.description} $${f.amount.toLocaleString()}`).join(', ')}
@@ -271,7 +298,9 @@ export default function BulkUpload() {
         open={asking}
         danger={false}
         title={`Create ${plural(validCount)} now?`}
-        message="They go live right away. You can edit any of them, or change its status, from your dashboard."
+        message={riskReviewed
+          ? 'They go live right away, except any Cuna holds for a quick check first. You can edit any of them, or change its status, from your dashboard.'
+          : 'They go live right away. You can edit any of them, or change its status, from your dashboard.'}
         confirmLabel={`Create ${plural(validCount)}`}
         onConfirm={createAll}
         onCancel={() => setAsking(false)}

@@ -229,6 +229,13 @@
 .ld-foot { align-items: stretch; }
 .ld-foot .ld-report { align-self: flex-start; padding-left: 0; padding-right: 0; color: var(--text-muted); text-decoration: underline; text-underline-offset: var(--underline-offset); }
 .ld-foot .ld-report:hover { background: none; color: var(--color-text); }
+/* "Stay safe": one calm line and Report this listing (SafetyNote.jsx). On a
+   phone it sits in the foot; on a wide window in the actions card. */
+.ld-safety { display: flex; align-items: flex-start; gap: var(--space-2); max-width: var(--measure); margin: 0; font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted); }
+.ld-safety svg { flex-shrink: 0; margin-top: calc(var(--space-1) / 2); }
+.ld-safety .ld-report { display: inline; min-height: 0; padding: 0; font-size: inherit; color: var(--text-muted); text-decoration: underline; text-underline-offset: var(--underline-offset); }
+.ld-safety .ld-report:hover { background: none; color: var(--color-text); }
+.ld-actions .ld-safety { display: none; }
 
 /* Similar homes: a sideways row on a phone, a grid on a wide screen. */
 .ld-similar { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding-top: var(--space-3); }
@@ -405,6 +412,8 @@
   .ld-save-text { display: inline; }
   .ld-actions-other { flex-direction: column; align-items: stretch; }
   .ld-actions-other .ld-fine { flex: none; }
+  .ld-actions .ld-safety { display: flex; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+  .ld-foot .ld-safety { display: none; }
 }
 /* With the full sidebar open the content is 272px narrower: between 1024
    and 1295px the card is a little narrower and the facts stay two across. */

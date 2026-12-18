@@ -370,8 +370,71 @@ page that filters down to fewer than 10 rows does not end the feed early.
 - /admin poster review also shows whether the email domain matches the
   brokerage and flags free-mail addresses (src/lib/emailDomainCheck.js).
   Information only. Approval stays a person's click.
+- Safety words for renters: SAFETY_LINE in src/lib/scamWords.js ("No one on
+  Cuna should ask you to pay before a viewing...", no rent or lease words so
+  it fits a sale) shows on every listing
+  (src/components/listing/detail/SafetyNote.jsx with Report this listing: in
+  the foot on a phone, in the actions card on a wide window) and as one line
+  in RequestTour.jsx. It shows with or without the Verified badge.
+- Message note: when a poster's message asks for money before a viewing, a
+  wire / Zelle / gift card / crypto payment, to move off Cuna, says the
+  owner cannot show the home, or asks for an SSN or a code, the renter sees
+  one quiet line under it (messageWarning() in src/lib/scamWords.js, run in
+  Thread.jsx in the renter's own browser). It never blocks a message, never
+  sends, stores or logs anything, and is not a server check. Don't move it
+  to the server: message text stays private. Rules match a request, not a
+  mention ("We accept Social Security income" and "out of town this
+  weekend" are fine).
+- /admin -> Flags shows one card per listing, riskiest first, each reason
+  with its code (src/lib/flagReview.js: words and default weights per code; a
+  `weight` column from the database wins; for 68's broad kinds the rule named
+  in `detail` gives the words). The only flag write is admin_resolve_flag().
+  Above it, with 68 applied, "Waiting for a check"
+  (src/components/admin/AdminHolds.jsx): held listings with reasons, open
+  flags and description, Approve / Refuse through admin_decide_hold() (Refuse
+  asks first). Before 68 it renders nothing. Tests: `npm run test:listings`.
 - Signed links in emails use api/_links.js. The key is LINK_SIGNING_SECRET,
   or one derived from SUPABASE_SERVICE_ROLE_KEY. Server only.
+- Listing risk check (no catfish listings): src/lib/listingRisk.js (pure,
+  tested) scores a listing from facts only: scam wording in the description
+  (money apps, paying by gift card, money before a viewing, keys by mail,
+  "No viewings.", WhatsApp / text only; a wire or crypto is high for a
+  rental, medium for a sale; an owner who is away is medium), a phone
+  number, email or link in the description, a price under a FIXED floor per
+  bedroom count (Cuna has too few listings for a typical price; DOF data is
+  sales only), the same address and unit under another poster, a photo that
+  matches the poster's own listing at another address (dHash,
+  src/lib/photoHash.js), a burst of new listings (more than 10 a day in a
+  poster's first week, 25 ever). Honest phrases ("no holding fee", "never
+  send money before...", "proof of funds", a BBL or licence number) are taken
+  out first (NEUTRAL). HONEST in tests/listings-risk.test.mjs is the list of
+  real sentences that must stay clean; add to it when a false positive is
+  found. High = not saved, the poster is told what to change. Medium = the poster is asked. Post
+  listing, Edit listing and BulkUpload run it before saving; the database
+  facts come from src/lib/listingRiskFacts.js (the pages keep their own
+  .from('listings') counts). Shown by src/components/post/RiskNotice.jsx.
+- Price bands (src/lib/listingQuality.js PRICE_BANDS): rent $500 to
+  $250,000 a month, sale $50,000 to $100,000,000. 68 refuses outside them
+  only when the price or type is set or changed.
+- 68-no-fake-listings.sql (cuna-security, DRAFT, NOT APPLIED) runs the same
+  wording and price rules in a trigger (listings_risk_gate), refuses high
+  with SQLSTATE P0001 and hint `cuna_listing_risk:<id>` (serverRiskMessage()
+  turns it into words), HOLDS a medium listing off market when its poster is
+  not established (no other listing approved here and none live 14 days ago
+  in listing_events; a listing inserted as Rented does not count), and
+  flags the rest (listing_flags gets four kinds: scam_wording,
+  contact_details, duplicate_address, posting_burst; `detail` names the
+  rule). An approval holds for that address; a live listing moved to
+  another address is asked about again. Wording is checked even while a hold
+  is open. It stores photo hashes in listing_photo_hashes (owner insert,
+  admin read through a function). LIMIT: only Post listing and Edit listing
+  send hashes; CSV rows and direct API writes are not photo-compared. The
+  pages feature-detect it with listing_risk_version(); before it is applied
+  nothing is held. listing_risk_wording()'s lines are GENERATED from
+  WORDING_RULES and NEUTRAL (sqlWordingRows(), sqlNeutralSteps()); the test
+  checks the script carries them word for word when the cuna-security
+  folder is next to the repo. Patterns use only what Postgres reads the same
+  way (see the comment in listingRisk.js). Tests: `npm run test:listings`.
 
 ## Agent verification (behind POSTER_VERIFY_ENABLED / VITE_POSTER_VERIFY_ENABLED)
 An agent is checked by machine before a listing can go live: the license

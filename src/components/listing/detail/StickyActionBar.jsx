@@ -4,6 +4,7 @@ import { CalendarCheck, Heart, Pencil } from 'lucide-react'
 import { Button } from '../../ui'
 import { useBottomBar } from '../../shell/ShellContext'
 import MessageButton from '../../MessageButton'
+import SafetyNote from './SafetyNote'
 import { MESSAGING_ON } from '../../../lib/messaging'
 import { isSale, priceText, money } from '../../../lib/listingTypes'
 import { hasConcession, netEffective } from '../../../lib/netEffective'
@@ -19,6 +20,8 @@ import '../../../styles/pages/listing.css'
 //   onToggleSave()   setLiked() in src/lib/swipes.js (on and off)
 //   onRequestTour()  opens the page's ONE <RequestTour />
 //   onAskQuestion()  opens AskQuestion (only when messaging is off)
+//   onReport()       the page's Report this listing (under the safety line,
+//                    shown in the card on a wide window only)
 // "Message" is the shared MessageButton, which has its own rules.
 //
 // viewer: 'visitor' (signed out), 'renter', or 'other' (a poster or admin
@@ -26,7 +29,7 @@ import '../../../styles/pages/listing.css'
 export default function StickyActionBar({
   listing, viewer = 'visitor', isOwner = false,
   saved = false, saving = false, justSaved = false, onToggleSave,
-  canRequestTour = true, onRequestTour, onAskQuestion,
+  canRequestTour = true, onRequestTour, onAskQuestion, onReport,
 }) {
   const bar = useRef(null)
   const [height, setHeight] = useState(0)
@@ -95,6 +98,7 @@ export default function StickyActionBar({
           ><span className="ld-save-text">{saved ? 'Saved' : 'Save'}</span></Button>
         </div>
       )}
+      {!isOwner && <SafetyNote onReport={onReport} />}
     </div>
   )
 }

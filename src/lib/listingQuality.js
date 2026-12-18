@@ -16,7 +16,7 @@ import { scanDescription } from './fairHousing.js'
 export const MIN_PHOTOS = 3
 
 export const PRICE_BOUNDS = {
-  rent: { min: 500, max: 50000, label: '$500 and $50,000 a month' },
+  rent: { min: 500, max: 250000, label: '$500 and $250,000 a month' },
   sale: { min: 50000, max: 100000000, label: '$50,000 and $100,000,000' },
 }
 
