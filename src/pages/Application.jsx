@@ -234,7 +234,7 @@ export default function Application() {
                 <ShieldCheck size={18} aria-hidden="true" />
                 <span>
                   Only you can see this page. An agent sees your application only when you tick "share my application" on a tour request, and then only that agent.
-                  Cuna charges no application fee and never asks for your Social Security number, bank or card numbers, or where your income comes from.
+                  Cuna never asks for your Social Security number, bank or card numbers, or where your income comes from.
                 </span>
               </p>
             </Card>

@@ -499,7 +499,7 @@ test('Saved has two parts, Homes and Searches, and the hidden homes are one quie
   assert.match(src, /data-tip="saved-hidden" onClick=\{\(\) => setView\('hidden'\)\}/)
   assert.match(src, /Homes you hid \(\{passedCount\}\)/)
   assert.match(src, />Back to saved homes</)
-  assert.match(src, /subtitle="Homes and searches you saved"/)
+  assert.match(src, /subtitle=\{savedSubtitle\(\{ messaging: MESSAGING_ON \}\)\}/)
   // Profile no longer repeats the saved searches, and a renter's phone gets a way back from it.
   const profile = readFileSync(new URL('../src/pages/Profile.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(profile, /SavedSearchesCard/)

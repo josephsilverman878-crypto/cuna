@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import {
   ADVISORY_LINES, WEB_AVAILABILITY, DATE_NOT_SHOWN, ASK_AVAILABLE_LABEL, ASK_AVAILABLE_MESSAGE, STREETEASY_LABEL,
 } from '../src/lib/chatNotes.js'
-import { TYPED_PREFIX, agentStatusLine, agoWords, firstMessage, isStockMessage, isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webPriceLine } from '../src/lib/webCards.js'
+import { TYPED_PREFIX, agentStatusLine, agoWords, firstMessage, isStockMessage, isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webFeeLines, webFeesNote, webPriceLine } from '../src/lib/webCards.js'
 import { PRICE_ON_SITE } from '../src/lib/chatNotes.js'
 import { streetEasyUrl } from '../src/lib/streetEasyLink.js'
 import { scanDescription } from '../src/lib/fairHousing.js'
@@ -175,9 +175,9 @@ test('a web card: one home, one link to that home, what the source says about da
   assert.deepEqual(hrefs(html), [HOME.url, UNDATED.url])
   assert.equal(count(html, /target="_blank" rel="noopener noreferrer nofollow"/g), 2)
   const t = text(html)
-  assert.match(t, /Zumper \$5,895\/mo 3 bed, 2 bath · 233 Broadway #12A Listed December 3, 2026 · Available January 1, 2027 View on Zumper/)
+  assert.match(t, /Zumper \$5,895\/mo as listed on Zumper See all fees on Zumper\. 3 bed, 2 bath · 233 Broadway #12A Listed December 3, 2026 · Available January 1, 2027 View on Zumper/)
   // No date on the source: it says so.
-  assert.match(t, /Example Realty \$4,200\/mo For rent Date not shown View on Example Realty/)
+  assert.match(t, /Example Realty \$4,200\/mo as listed on Example Realty See all fees on Example Realty\. For rent Date not shown View on Example Realty/)
   assert.equal(count(html, /<div class="ck-web-date ck-web-nodate">Date not shown<\/div>/g), 1)
   assert.equal(count(html, /<div class="ck-web-date">/g), 1)
   // Still nothing a Cuna home has: no photo, no Verified, no tour, no save.
@@ -195,13 +195,13 @@ const NO_PRICE = {
 test('the price line: a confirmed price, "See the price on [site]" for a card marked so, nothing for anything else', () => {
   assert.equal(PRICE_ON_SITE('Corcoran'), 'See the price on Corcoran')
   assert.equal(PRICE_ON_SITE(''), 'See the price on the other site')
-  assert.deepEqual(webPriceLine(HOME), { text: '$5,895/mo', onSite: false })
+  assert.deepEqual(webPriceLine(HOME), { text: '$5,895/mo', onSite: false, listedOn: 'Zumper' })
   assert.deepEqual(webPriceLine(NO_PRICE), { text: 'See the price on Corcoran', onSite: true })
   // a price always wins over the mark, and the mark must be the server's own true
-  assert.deepEqual(webPriceLine({ ...NO_PRICE, price: '$4,000' }), { text: '$4,000', onSite: false })
+  assert.deepEqual(webPriceLine({ ...NO_PRICE, price: '$4,000' }), { text: '$4,000', onSite: false, listedOn: 'Corcoran' })
   assert.equal(webPriceLine({ ...NO_PRICE, price_on_site: 'yes' }), null)
   // a card saved before this existed: its price as before, or no line at all
-  assert.deepEqual(webPriceLine({ url: HOME.url, source: 'Zumper', price: '$5,895/mo', beds: '3 bed', kind: 'rent' }), { text: '$5,895/mo', onSite: false })
+  assert.deepEqual(webPriceLine({ url: HOME.url, source: 'Zumper', price: '$5,895/mo', beds: '3 bed', kind: 'rent' }), { text: '$5,895/mo', onSite: false, listedOn: 'Zumper' })
   for (const none of [{}, null, undefined, { price: '' }, { price: '  ' }, { price: 4000 }, TYPED.item]) assert.equal(webPriceLine(none), null)
   assert.equal(webFacts(NO_PRICE), '88 Greenwich Street #1201')
   const found = scanDescription(PRICE_ON_SITE('Corcoran'))
@@ -211,7 +211,7 @@ test('the price line: a confirmed price, "See the price on [site]" for a card ma
 test('a web card with no confirmed price: "See the price on [site]" where the price would be, quieter, and the same link button', async () => {
   const html = await render({ type: 'web', note: WEB_AVAILABILITY, items: [HOME, NO_PRICE] }, { outside: false })
   assert.equal(count(html, /<article class="ck-web">/g), 2)
-  assert.equal(count(html, /<div class="ck-web-price">\$5,895\/mo<\/div>/g), 1)
+  assert.equal(count(html, /<div class="ck-web-price">\$5,895\/mo <span class="ck-web-asof">as listed on Zumper<\/span><\/div>/g), 1)
   assert.equal(count(html, /<div class="ck-web-onsite">See the price on Corcoran<\/div>/g), 1)
   assert.equal(count(html, /class="ck-web-price"/g), 1, 'the line without a price is not drawn as a price')
   // In the price's place: after the site's name, before the facts.
@@ -230,7 +230,7 @@ test('a web card with no confirmed price: "See the price on [site]" where the pr
   assert.match(/\.ck-web \{([^}]*)\}/.exec(CSS)[1], /min\(240px, 78vw\)/, 'a card is never wider than a 375px screen')
   // An old saved card (a price, no mark) is drawn as it always was.
   const old = await render({ type: 'web', items: [{ url: HOME.url, source: 'Zumper', price: '$5,895/mo', beds: '3 bed', area: 'Financial District', kind: 'rent' }] }, { outside: false })
-  assert.match(old, /<div class="ck-web-price">\$5,895\/mo<\/div>/)
+  assert.match(old, /<div class="ck-web-price">\$5,895\/mo <span class="ck-web-asof">as listed on Zumper<\/span><\/div>/)
   assert.doesNotMatch(old, /See the price/)
 })
 
@@ -496,9 +496,9 @@ test('"Get an alert": what it covers in plain words, one Confirm, and nothing sa
   assert.equal(await render(ALERT, { auth: POSTER }), '')
 })
 
-test('a visitor\'s confirmation card: "Create a free account" first, "Sign in" beside it, and the chat is kept', async () => {
+test('a visitor\'s confirmation card: "Create an account" first, "Sign in" beside it, and the chat is kept', async () => {
   const html = await render(ALERT, { auth: { user: null, profile: null } })
-  assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Create a free account', 'Sign in', 'Cancel'])
+  assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Create an account', 'Sign in', 'Cancel'])
   assert.match(text(html), /This chat will still be here\./)
   assert.doesNotMatch(html, />Confirm</)
   // New people land on Create account; the plain link goes to Sign in. Both come back to this page.
@@ -527,7 +527,7 @@ test('copy and style rules: plain words, no em dash, tokens only, no inline styl
   const words = [
     'More to look through on other sites. Cuna has not checked these pages.',
     'Get an alert', 'It does not cover other sites. Agents do not see it.', 'Alert on. Cuna will tell you when a match is posted on Cuna.',
-    'Create a free account', 'This chat will still be here.',
+    'Create an account', 'This chat will still be here.',
     'A home you found somewhere else',
     'This is what you told Cuna. Cuna has not opened the other site or checked the home. Nothing is sent until you see the message and tap Send.',
     'Want to look further?',
@@ -559,4 +559,31 @@ test('the conversation with an agent on another site says who wrote last, from t
   assert.match(THREAD_SRC, /const status = agentStatusLine\(messages\)/)
   assert.match(THREAD_SRC, /\{status && <p className="ms-day">\{status\}<\/p>\}/)
   assert.doesNotMatch(THREAD_SRC, /Verified/)
+})
+
+// ---------------------------------------------------------------- fees as the page lists them
+test('a web card: the fees its page states under the price, and a note that the site has all of them', async () => {
+  const FEES = { ...HOME, fees: ['No broker fee', 'Amenity fee: $150/mo'] }
+  assert.deepEqual(webFeeLines(FEES), ['No broker fee', 'Amenity fee: $150/mo'])
+  // only lines of the server's own shapes, never anything else
+  assert.deepEqual(webFeeLines({ fees: ['Broker fee: $4,200', 'Call me at 555', 42, '<b>x</b>', 'Application fee: $20'] }), ['Broker fee: $4,200', 'Application fee: $20'])
+  for (const none of [{}, null, { fees: 'No broker fee' }, HOME]) assert.deepEqual(webFeeLines(none), [])
+  // the note: under a price or a fee, never under "See the price on [site]" alone
+  assert.equal(webFeesNote(FEES), 'See all fees on Zumper.')
+  assert.equal(webFeesNote(NO_PRICE), '')
+  // a sale card has no fee lines, so its note says "costs"
+  assert.equal(webFeesNote({ ...FEES, kind: 'sale', fees: [] }), 'See all costs on Zumper.')
+  assert.equal(webFeesNote({ ...NO_PRICE, fees: ['No broker fee'] }), 'See all fees on Corcoran.')
+  const html = await render({ type: 'web', items: [FEES] }, { outside: false })
+  assert.match(html, /<ul class="ck-web-fees" aria-label="Fees"><li>No broker fee<\/li><li>Amenity fee: \$150\/mo<\/li><\/ul>/)
+  assert.match(text(html), /Zumper \$5,895\/mo as listed on Zumper No broker fee Amenity fee: \$150\/mo See all fees on Zumper\. 3 bed/)
+  // tokens only
+  for (const cls of ['ck-web-asof', 'ck-web-fees', 'ck-web-feenote']) {
+    const rule = new RegExp('\\.' + cls + ' \\{([^}]*)\\}').exec(CSS)[1]
+    assert.doesNotMatch(rule, /#[0-9a-f]{3}|rgb\(|\d+px/i, cls)
+  }
+  for (const line of [...webFeeLines(FEES), webFeesNote(FEES)]) {
+    const found = scanDescription(line)
+    assert.equal(found.blocked.length + found.flagged.length, 0, line)
+  }
 })

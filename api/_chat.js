@@ -133,7 +133,7 @@ function situation(ctx, listing) {
   } else if (ctx.actor?.kind === 'user') {
     lines.push('The person is signed in as a renter or buyer.')
   } else {
-    lines.push('The person is not signed in. They can chat and see results; a confirmation card will ask them to create a free account (or sign in) before anything is saved or sent, and this chat is kept while they do.')
+    lines.push('The person is not signed in. They can chat and see results; a confirmation card will ask them to create an account (or sign in) before anything is saved or sent, and this chat is kept while they do.')
   }
   if (!ctx.webSearch) lines.push('Web search is switched off: answer from Cuna\'s data only, and say so when it does not cover something.')
   if (ctx.outside) {

@@ -43,7 +43,7 @@ import { isPublicPath } from './nav.js'
 export const PAGE = {
   path: '/what-cuna-does',
   title: 'What can Cuna do? | Cuna',
-  description: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings for free.',
+  description: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings.',
   heading: 'What can Cuna do?',
   // The chat is on.
   intro: 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words. Here is everything it can help with.',
@@ -52,7 +52,7 @@ export const PAGE = {
   // Every AI switch is off (the kill switch): the page does not say "AI".
   // (The lines above no longer say it either; these stay so the kill switch
   // keeps its own words, whatever the others become.)
-  descriptionPlain: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings for free.',
+  descriptionPlain: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings.',
   introPlain: 'Cuna is your home-finder for New York City. Here is everything it can help with.',
   tryLabel: 'Try it',
   limitsTitle: 'Good to know',
@@ -213,8 +213,8 @@ export const GROUPS = [
       {
         // src/pages/PostListing.jsx and BulkUpload.jsx.
         id: 'post',
-        title: 'Post for free',
-        text: 'List rentals and homes for sale at no cost, one at a time or from a spreadsheet.',
+        title: 'Post your listings',
+        text: 'List rentals and homes for sale, one at a time or from a spreadsheet.',
         link: { to: '/post-listing', label: 'Post a listing' },
       },
       {
@@ -299,7 +299,7 @@ export const LIMITS = [
 // The section for people who list homes, as a signed-out visitor or a
 // renter sees it (a poster gets the links on the items instead).
 export const POSTER_CTA = {
-  create: { to: '/register/pro', label: 'Create a free poster account' },
+  create: { to: '/register/pro', label: 'Create a poster account' },
   learn: { to: '/for-brokers', label: 'How posting works' },
 }
 
@@ -316,15 +316,15 @@ export const CLOSING = {
   },
   visitor: {
     title: 'Ready when you are',
-    text: 'Cuna is free for renters and buyers. No account needed to look around.',
+    text: 'No account needed to look around.',
     primary: { to: '/feed', label: 'Browse homes' },
-    secondary: { to: '/register', label: 'Create a free account' },
+    secondary: { to: '/register', label: 'Create an account' },
   },
   visitorClassic: {
     title: 'Ready when you are',
-    text: 'Cuna is free for renters and buyers. No account needed to look around.',
+    text: 'No account needed to look around.',
     primary: { to: '/feed', label: 'Browse homes' },
-    secondary: { to: '/register', label: 'Create a free account' },
+    secondary: { to: '/register', label: 'Create an account' },
   },
   renter: {
     title: 'Ready when you are',
@@ -340,7 +340,7 @@ export const CLOSING = {
   },
   poster: {
     title: 'Ready to post?',
-    text: 'A listing takes a few minutes, and posting is free.',
+    text: 'A listing takes a few minutes.',
     primary: { to: '/post-listing', label: 'Post a listing' },
     secondary: { to: '/dashboard', label: 'Open Dashboard' },
   },

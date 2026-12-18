@@ -82,7 +82,7 @@ export const STATUS_WORD = { done: 'Done', todo: 'To do', look: 'In progress' }
 export const COPY = {
   page: { title: 'Get verified', loading: 'Loading your verification', failedTitle: 'That did not load', failedText: 'We could not load your verification. Check your connection, then try again.', retry: 'Try again' },
   signup: {
-    title: 'List on Cuna. It is free.',
+    title: 'List your homes on Cuna.',
     promise: 'Cuna checks every agent with New York State before a listing goes live. A person at Cuna usually answers within 1 business day, and you can write your listing while you wait.',
     // The first is true with the work-email shortcut on; the second without it.
     emailHint: 'Use your brokerage email if you have one. It is the fastest way to be confirmed.',

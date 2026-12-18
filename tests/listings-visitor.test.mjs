@@ -264,13 +264,13 @@ test('a visitor\'s heart: remembered as "save" for this search, then Create acco
   const body = feed.slice(at, feed.indexOf('const askToHide = '))
   assert.match(body, /const here = feedAddress\(\)/)
   assert.match(body, /rememberTap\(browserStorage\(\), \{ path: here, action: 'save', id: String\(listing\.id\) \}\)/)
-  assert.match(body, /toast\('Create a free account to save this home\.'\)/)
+  assert.match(body, /toast\('Create an account to save this home\.'\)/)
   assert.match(body, /navigate\(signUpDoor\(here\)\)/)
 })
 
 test('a visitor\'s Hide: a line and Create account; nothing is remembered', () => {
   const body = feed.slice(feed.indexOf('const askToHide = useCallback('), feed.indexOf('const askToTour = '))
-  assert.match(body, /toast\("Create a free account to hide homes you've seen\."\)/)
+  assert.match(body, /toast\("Create an account to hide homes you've seen\."\)/)
   assert.match(body, /navigate\(signUpDoor\(feedAddress\(\)\)\)/)
   assert.doesNotMatch(body, /rememberTap/)
 })
@@ -278,7 +278,7 @@ test('a visitor\'s Hide: a line and Create account; nothing is remembered', () =
 test('a visitor\'s tour tap: remembered for the listing page, which opens the ONE form', () => {
   const body = feed.slice(feed.indexOf('const askToTour = useCallback('), feed.indexOf('const onCardSave = '))
   assert.match(body, /rememberTap\(browserStorage\(\), \{ path: '\/listing\/' \+ listing\.id, action: 'tour', id: String\(listing\.id\) \}\)/)
-  assert.match(body, /toast\('Create a free account to request a tour\.'\)/)
+  assert.match(body, /toast\('Create an account to request a tour\.'\)/)
   assert.match(body, /navigate\(signUpDoor\('\/listing\/' \+ listing\.id\)\)/)
   // RequestTour stays the one tour path: imported once, rendered once, for a renter.
   assert.equal(count(feed, /import RequestTour from '\.\.\/components\/RequestTour'/g), 1)
@@ -290,7 +290,7 @@ test('a visitor\'s tour tap: remembered for the listing page, which opens the ON
 
 test('Save this search: a visitor is asked for an account; a poster or admin has no button', () => {
   const body = feed.slice(feed.indexOf('function openSave()'), feed.indexOf('async function saveSearch()'))
-  assert.match(body, /if \(visitor\) \{\n\s*toast\('Create a free account to save this search and get alerts\.'\)\n\s*navigate\(signUpDoor\(feedAddress\(\)\)\)\n\s*return\n\s*\}\n\s*if \(!isRenter\) return/)
+  assert.match(body, /if \(visitor\) \{\n\s*toast\('Create an account to save this search and get alerts\.'\)\n\s*navigate\(signUpDoor\(feedAddress\(\)\)\)\n\s*return\n\s*\}\n\s*if \(!isRenter\) return/)
   assert.match(feed, /const canSaveSearch = isRenter \|\| visitor/)
   assert.match(feed, /\{ready && activeCount > 0 && canSaveSearch && \(/)
 })
@@ -430,6 +430,6 @@ test('the other doors into Browse are open to everyone', () => {
   const chat = read('src/components/chat/ChatView.jsx')
   const steps = chat.slice(chat.indexOf('function NextSteps('), chat.indexOf('function Answer('))
   assert.match(steps, /if \(signedIn && role === 'poster'\) return null/)
-  assert.match(steps, /\{!signedIn && <Button size="sm" onClick=\{onSignIn\}>Create a free account<\/Button>\}\n\s*<Link className="btn-text btn-sm" to=\{ROUTES\.browse\} onClick=\{closePanel\}>Browse homes<\/Link>/)
+  assert.match(steps, /\{!signedIn && <Button size="sm" onClick=\{onSignIn\}>Create an account<\/Button>\}\n\s*<Link className="btn-text btn-sm" to=\{ROUTES\.browse\} onClick=\{closePanel\}>Browse homes<\/Link>/)
   assert.doesNotMatch(steps, /ROUTES\.neighborhoods|signedIn\n?\s*\?/)
 })

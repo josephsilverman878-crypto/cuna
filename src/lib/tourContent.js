@@ -35,7 +35,7 @@ function renterScreens({ chat }) {
 
 function posterScreens({ chat, messaging }) {
   return [
-    { art: 'post', title: 'Post your listings for free',
+    { art: 'post', title: 'Post your listings',
       text: 'Add photos, the details and every fee. Listing all fees is required, so renters know the full cost before they write to you.' },
     { art: 'verify', title: 'Verified before you publish',
       text: 'Cuna checks your details before any listing goes live. You can see your status on your dashboard.' },

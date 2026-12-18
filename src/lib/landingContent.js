@@ -26,6 +26,7 @@
 // only ./nav.js and ./searchFilters.js, both pure, with the .js ending.
 import { ROUTES, DEST, WHAT_CUNA_DOES_READY } from './nav.js'
 import { BEDS_OPTIONS } from './searchFilters.js'
+import { signUpDoor } from './keepPlace.js'
 
 export const CONTACT_EMAIL = 'hello@hellocuna.com'
 
@@ -52,8 +53,11 @@ export const LANDING = {
   // same title.
   title: 'Cuna | Find your home in New York City',
   description: 'Browse New York City rentals and homes for sale from screened agents and owners, read up on any neighborhood, and get an alert when a new match is posted.',
-  headline: 'Find your home in New York City',
-  sub: 'Rentals and homes for sale from agents and owners Cuna has checked, with every fee on the page.',
+  // The headline says the one thing Cuna wants a first-time visitor to know:
+  // there is no broker to hire. It never says what Cuna is (never a broker or
+  // an agent), and never a word about money for Cuna itself.
+  headline: 'Find your home. No broker to hire.',
+  sub: 'Search New York City rentals and homes for sale, reach the agent, request a tour and keep track of it all in one place.',
   // The search bar under the headline. It sends people to Browse (/feed).
   searchLabel: 'Search homes',
   typeLabel: 'Rent or buy',
@@ -111,12 +115,13 @@ export const LANDING = {
   // it is the plain fact.
   featuredEmpty: 'Cuna is new. The first homes are being posted now.',
   alertCta: 'Get an alert when homes are posted',
-  postCta: 'Post a listing free',
-  countTitle: 'How Cuna works',
+  postCta: 'Post a listing',
+  // The four steps under the search bar (landingSteps() below).
+  stepsTitle: 'How Cuna helps',
   hoodsTitle: 'Explore by neighborhood',
   hoodsText: 'Subway lines, public schools and recorded sales, from city records.',
   hoodsAll: 'All neighborhoods',
-  brokersHeadline: 'Agents and owners: post free.',
+  brokersHeadline: 'Agents and owners: post your listings here.',
   brokersText: 'Tour requests and questions reach you by email. Every fee is shown up front.',
   brokersCta: 'See what people are looking for',
   signUp: 'Sign up free',
@@ -196,15 +201,50 @@ export function searchHref({ type, hood, priceMax, bedsMin } = {}) {
   return href
 }
 
-// "How Cuna works": four plain lines, only things Cuna does today. All
-// four are about homes and the people who post them, so they read the same
-// with Ask Cuna on or off (the callers still pass the switch; it is ignored).
-export function countOn() {
+// "How Cuna helps": four big steps under the search bar, each with an
+// icon (a key; Landing.jsx turns it into a picture, the static page draws
+// none) and a link to where that step happens. Plain words, nothing
+// technical, no AI, nothing about money for Cuna itself.
+// messagingOn is MESSAGING_ON (src/lib/messaging.js; the build reads
+// VITE_MESSAGING_ENABLED). Off, the second step is the question path that
+// exists without messaging ("Ask a question" on a home, by email) and the
+// fourth step names no conversation. "Keep track" is Saved (/history), the
+// renter's hub (savedSections() in src/lib/nav.js, src/lib/mySearch.js):
+// homes saved and viewed, requests with their times, conversations with
+// messaging on. If that hub changes, change these words. No step promises that an
+// agent answers, and the tour step says "request", because the agent
+// confirms the time.
+export function landingSteps({ messagingOn = false } = {}) {
+  const browse = searchHref({ type: 'rent' })
   return [
-    'Homes and neighborhood facts in one place.',
-    'No tenant-paid broker fee on any Cuna listing, and every other fee is on the page.',
-    'Agents and owners are checked against public license or property records, and a person approves each one.',
-    'Neighborhood figures come from city records, with the source beside each one.',
+    {
+      key: 'find', icon: 'search', title: 'Find a home',
+      text: 'Search rentals and homes for sale across New York City. Every fee is on the page, and no tenant pays a broker fee on Cuna.',
+      to: browse, cta: 'Start looking',
+    },
+    messagingOn ? {
+      key: 'message', icon: 'message', title: 'Message the agent',
+      text: 'Tap "Message" on any home and write to the agent in seconds. Every conversation stays in one inbox.',
+      to: browse, cta: 'Find a home to message',
+    } : {
+      key: 'message', icon: 'question', title: 'Ask the agent a question',
+      text: 'Tap "Ask a question" on any home. The agent gets it by email, and you get a copy.',
+      to: browse, cta: 'Find a home to ask about',
+    },
+    {
+      key: 'tour', icon: 'calendar', title: 'Request a tour',
+      text: 'Tap "Request a tour" on any home and pick the times that suit you. Saved keeps each request with the times you asked for.',
+      to: browse, cta: 'Find a home to tour',
+    },
+    {
+      key: 'track', icon: 'heart', title: 'Keep track',
+      text: messagingOn
+        ? 'Saved is your one place for it all: the homes you liked and viewed, your tour requests and your conversations with agents.'
+        : 'Saved is your one place for it all: the homes you liked and viewed, and the tour requests and questions you sent.',
+      // The front page is for signed-out visitors: Saved needs an account,
+      // so the link is the sign-up door that comes back to Saved.
+      to: signUpDoor(ROUTES.saved), cta: 'Create an account',
+    },
   ]
 }
 
@@ -242,16 +282,16 @@ export const FOOTER_CONTACT = 'Contact'
 export const FOOTER_QUESTIONS = 'Questions? Email'
 
 export const BROKERS = {
-  title: 'For brokers and owners | Post free on Cuna',
-  description: 'List New York City rentals and sales on Cuna at no cost. Leads reach you by email, and you can see what people are searching for.',
-  headline: 'Post free. Leads land in your inbox.',
+  title: 'For agents and owners | Post your listings on Cuna',
+  description: 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.',
+  headline: 'Post your listings. Leads land in your inbox.',
   sub: 'Cuna is a home search for New York City. Renters and buyers look for what they want. When your listing fits, they find it and you get the lead.',
-  cta: 'Create a free account to post',
+  cta: 'Create an account to post',
   ctaPoster: 'Post a listing',
   ctaHelp: 'Posting help',
   pointsTitle: 'What you get',
   points: [
-    { title: 'Free to post', text: 'Rentals and sales, one at a time or from a spreadsheet. Cuna charges posters nothing.' },
+    { title: 'Rentals and sales', text: 'Post one at a time or many at once from a spreadsheet.' },
     { title: 'Fees shown up front', text: 'Every listing shows all of its fees, and no listing may charge a tenant a broker fee.' },
     { title: 'Leads in your inbox', text: 'Tour requests and questions reach you by email and sit in your Leads page with a status you set.' },
   ],
@@ -266,7 +306,7 @@ export const BROKERS = {
   demandEmpty: 'A count shows here once three or more people are looking for the same thing.',
   demandLoading: 'Loading what people are looking for',
   closingTitle: 'Ready to post?',
-  closingText: 'Signing up is free and takes a few minutes. A person approves your account before your first listing goes live.',
+  closingText: 'Signing up takes a few minutes. A person approves your account before your first listing goes live.',
 }
 // One answer whatever the chat switch says (the callers still pass it; it is ignored).
 export function brokersMeta() {

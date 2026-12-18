@@ -16,7 +16,7 @@ import { WEB_LABEL, WEB_WARNING, stashSearch } from '../../lib/chat'
 import { FOUND_ELSEWHERE_OFF, STREETEASY_LABEL, WEB_AVAILABILITY } from '../../lib/chatNotes'
 import { OUTSIDE_ON } from '../../lib/outside'
 import { streetEasySearch } from '../../lib/streetEasyLink'
-import { isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webPriceLine } from '../../lib/webCards'
+import { isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webFeeLines, webFeesNote, webPriceLine } from '../../lib/webCards'
 import { Badge, Button, Celebration, IconButton } from '../ui'
 import ListingCard from '../listing/ListingCard'
 import { SubwayRoutes } from '../listing/ListingChips'
@@ -165,13 +165,26 @@ function WebCards({ card }) {
     <div>
       <div className="ls-row ck-row" role="group" aria-label="Homes found on the web">
         {items.map(w => {
-          // A confirmed price, or "See the price on [site]" in its place.
+          // A confirmed price ("$4,200/mo as listed on StreetEasy"), or "See
+          // the price on [site]" in its place. Under it, the fees the page's
+          // passages state and a note that the site has all of them. All of
+          // it was read by the server from the page's cited passages.
           const price = webPriceLine(w)
+          const fees = webFeeLines(w)
+          const feesNote = webFeesNote(w)
           return (
           <article key={w.url} className="ck-web">
             <Badge icon={Globe} className="ck-web-badge">From the web</Badge>
             <h3 className="ck-web-site">{w.source}</h3>
-            {price && <div className={price.onSite ? 'ck-web-onsite' : 'ck-web-price'}>{price.text}</div>}
+            {price && (price.onSite
+              ? <div className="ck-web-onsite">{price.text}</div>
+              : <div className="ck-web-price">{price.text} <span className="ck-web-asof">as listed on {price.listedOn}</span></div>)}
+            {fees.length > 0 && (
+              <ul className="ck-web-fees" aria-label="Fees">
+                {fees.map(f => <li key={f}>{f}</li>)}
+              </ul>
+            )}
+            {feesNote && <div className="ck-web-feenote">{feesNote}</div>}
             <div className="ck-meta">{webFacts(w)}</div>
             <div className={'ck-web-date' + (webDateShown(w) ? '' : ' ck-web-nodate')}>{webDateLine(w)}</div>
             <a className="btn-secondary btn-sm ck-web-link" href={safeHref(w.url)} target="_blank" rel="noopener noreferrer nofollow">
@@ -381,7 +394,7 @@ function ActionCard({ card, onChange }) {
       <div className="ck-actions">
         {!user ? (
           <>
-            <Button size="sm" onClick={join}>Create a free account</Button>
+            <Button size="sm" onClick={join}>Create an account</Button>
             <Button variant="text" size="sm" onClick={signIn}>Sign in</Button>
           </>
         ) : profile?.role !== 'renter' ? (

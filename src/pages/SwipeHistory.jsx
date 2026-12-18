@@ -11,7 +11,9 @@ import { useListingExtras } from '../lib/listingExtras'
 import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
 import { listingsByIds } from '../lib/bigReads'
 import { CHAT_ENABLED } from '../lib/ai'
-import { ROUTES } from '../lib/nav'
+import { ROUTES, savedSections, savedSubtitle } from '../lib/nav'
+import { MESSAGING_ON } from '../lib/messaging'
+import { MessagesSection, RequestsSection } from '../components/saved/SearchActivity'
 import { recentIds, clearRecent } from '../lib/recentlyViewed'
 import { COMPARE_MAX, COMPARE_MIN, compareRows, toggleCompare } from '../lib/compare'
 import { PUBLIC_STATUSES } from '../lib/listingStatus'
@@ -20,7 +22,15 @@ import { ChevronLeft, CloudOff, Columns3, Eye, EyeOff, Trash2 } from 'lucide-rea
 import SavedSearchesCard from '../components/SavedSearchesCard'
 import '../styles/pages/browse.css'
 
-// Saved (/history): two parts under one switch. "Homes" is what a renter
+// Saved (/history): a renter's one place to keep track of the search. At the
+// top, two short summaries that only READ (src/components/saved/
+// SearchActivity.jsx, rules in src/lib/mySearch.js): the tour requests and
+// questions they sent, with the times asked for and "Add to calendar", and,
+// with messaging on, their conversations (unread first; each row opens it in
+// the Inbox). Each hides itself when empty or when its read fails. The order
+// and names are savedSections() in src/lib/nav.js.
+//
+// Then the saved part: two parts under one switch. "Homes" is what a renter
 // saved with the heart; "Searches" is their saved searches (the shared
 // SavedSearchesCard). The homes they hid from Browse are one quiet link at
 // the bottom of Homes, "Homes you hid", which opens that list with a way
@@ -62,6 +72,9 @@ export default function SwipeHistory() {
   const asked = useRef(new Set())
   const rowCache = useRef(new Map())
   const [tourListing, setTourListing] = useState(null)
+  // Bumped when a tour request is sent from this page, so the requests
+  // summary at the top reads again and shows it.
+  const [requestsRead, setRequestsRead] = useState(0)
   const [removing, setRemoving] = useState(null)   // the swipe waiting for "Remove?"
   const [busy, setBusy] = useState(false)
   // Compare: whether the picking is on, the ids picked (in tap order), and
@@ -220,11 +233,21 @@ export default function SwipeHistory() {
       ? 'It will show in Browse again.'
       : 'It leaves your saved homes. You can save it again any time.'
 
+  const sections = savedSections({ messaging: MESSAGING_ON })
+  const sectionOf = (key) => sections.find(s => s.key === key)
+
   return (
     <div className="br-screen">
-      <PageHeader title="Saved" subtitle="Homes and searches you saved" back={false} large />
+      <PageHeader title="Saved" subtitle={savedSubtitle({ messaging: MESSAGING_ON })} back={false} large />
 
       <div className="br-saved">
+        {view !== 'hidden' && (
+          <>
+            <RequestsSection key={requestsRead} userId={user.id} title={sectionOf('requests').label} />
+            {sectionOf('messages') && <MessagesSection title={sectionOf('messages').label} more={sectionOf('messages').more} />}
+          </>
+        )}
+
         {loading ? (
           <ListingListSkeleton layout="grid" size="compact" count={3} />
         ) : failed ? (
@@ -348,7 +371,7 @@ export default function SwipeHistory() {
             {view === 'homes' && recentShown.length > 0 && (
               <section className="br-recent" aria-labelledby="br-recent-h">
                 <div className="br-recent-head">
-                  <h2 id="br-recent-h" className="br-recent-title">Recently viewed</h2>
+                  <h2 id="br-recent-h" className="br-recent-title">{sectionOf('recent').label}</h2>
                   <Button variant="text" size="sm" onClick={clearRecentRow}>Clear</Button>
                 </div>
                 <div className="br-recent-row">
@@ -411,7 +434,7 @@ export default function SwipeHistory() {
       </Sheet>
 
       {tourListing && (
-        <RequestTour listing={tourListing} onClose={() => setTourListing(null)} />
+        <RequestTour listing={tourListing} onClose={() => setTourListing(null)} onSent={() => setRequestsRead(n => n + 1)} />
       )}
     </div>
   )

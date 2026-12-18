@@ -91,8 +91,8 @@ test('a used-up allowance returns the friendly message and makes no model call',
   const r = await runAi(ctxOf(client, store), spec())
   assert.equal(r.ok, false); assert.equal(r.reason, 'limit'); assert.equal(r.message, LIMIT_MESSAGES.user)
   assert.match(r.message, /^You've used today's questions\. They reset at midnight\./)
-  // A visitor is told what a free account gives; the pause says the rest of Cuna still works.
-  assert.equal(LIMIT_MESSAGES.ip, "You've used today's free questions. They reset at midnight. A free account gets a larger daily allowance.")
+  // A visitor is told what an account gives; the pause says the rest of Cuna still works.
+  assert.equal(LIMIT_MESSAGES.ip, "You've used today's questions. They reset at midnight. An account gets a larger daily allowance.")
   assert.equal(LIMIT_MESSAGES.global, 'Ask Cuna is paused for today and will be back at midnight. Everything else on Cuna still works.')
   for (const m of Object.values(LIMIT_MESSAGES)) assert.doesNotMatch(m, /[—–!]|\bAI\b/, m)
   assert.doesNotMatch(Object.values(LIMIT_MESSAGES).join(' '), /\$|dollar|cent/i, 'people never see an amount')

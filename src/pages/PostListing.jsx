@@ -645,8 +645,7 @@ export default function PostListing() {
               options={LISTING_TYPES.map(t => ({ value: t.id, label: t.verb }))} />
             {isSaleForm && (
               <Field label="Property type" required as="select" value={form.property_type}
-                onChange={e => update('property_type', e.target.value)} inputClassName={filled.property_type ? 'pl-filled' : ''}
-                hint="Sales listings are free to post." error={errors.property_type}>
+                onChange={e => update('property_type', e.target.value)} inputClassName={filled.property_type ? 'pl-filled' : ''} error={errors.property_type}>
                 <option value="">Choose one</option>
                 {PROPERTY_TYPES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
               </Field>

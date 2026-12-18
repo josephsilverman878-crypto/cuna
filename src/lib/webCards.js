@@ -79,11 +79,35 @@ export function webDateShown(item) {
 //                                   existed always carries its price)
 // The browser never makes up a price and never reads one from anywhere but
 // the card's own `price`.
+// A price also says where it was read: `listedOn` is the site's name, drawn
+// after it as "as listed on StreetEasy".
 export function webPriceLine(item) {
   const price = typeof item?.price === 'string' ? item.price.trim() : ''
-  if (price) return { text: price, onSite: false }
+  const source = typeof item?.source === 'string' ? item.source.trim() : ''
+  if (price) return { text: price, onSite: false, listedOn: source || 'the other site' }
   if (item?.price_on_site === true) return { text: PRICE_ON_SITE(typeof item.source === 'string' ? item.source : ''), onSite: true }
   return null
+}
+
+// The fee lines under the price. The server reads them from the passages
+// cited from the card's own page (listedFees in api/_chat-check.js) and
+// builds each line itself; the browser only draws lines of those shapes and
+// never adds one. A card saved before fees existed has none.
+const FEE_LINE = /^(?:No broker fee|(?:Broker|Amenity|Application) fee: \S.{0,40})$/
+export function webFeeLines(item) {
+  const fees = Array.isArray(item?.fees) ? item.fees : []
+  return fees.filter(f => typeof f === 'string' && FEE_LINE.test(f.trim())).map(f => f.trim()).slice(0, 4)
+}
+
+// The short line that says the other site has every fee, under a card that
+// shows a price or a fee. A card that shows neither already says "See the
+// price on [site]". Fees are read for rentals only, so a sale card says
+// "costs" (maintenance, taxes and the like live on the other site).
+export function webFeesNote(item) {
+  const price = webPriceLine(item)
+  if (!(price && !price.onSite) && !webFeeLines(item).length) return ''
+  const source = typeof item?.source === 'string' && item.source.trim() ? item.source.trim() : 'the other site'
+  return item?.kind === 'sale' ? `See all costs on ${source}.` : `See all fees on ${source}.`
 }
 
 // The line under the price: beds, then the street address when the page

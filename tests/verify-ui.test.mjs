@@ -208,7 +208,7 @@ const COPY_FILES = [
 
 test('the screens exist and the contract\'s sentences are word for word', () => {
   assert.equal(SRC_FILES.filter(f => f.startsWith('src/components/verify/')).length, 5)
-  assert.equal(COPY.signup.title, 'List on Cuna. It is free.')
+  assert.equal(COPY.signup.title, 'List your homes on Cuna.')
   // While a person does every check, the sign-up page promises the same time as every later screen.
   assert.equal(COPY.signup.promise, 'Cuna checks every agent with New York State before a listing goes live. A person at Cuna usually answers within 1 business day, and you can write your listing while you wait.')
   assert.equal(COPY.signup.emailHintPlain, 'Use your brokerage email if you have one.')

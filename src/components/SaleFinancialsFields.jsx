@@ -15,7 +15,7 @@ export default function SaleFinancialsFields({ form, update, filled, errors = {}
   const ring = (field) => (filled?.[field] ? 'pl-filled' : '')
   return (
     <>
-      <Notice tone="success" title="Sales listings are free to post">
+      <Notice title="What buyers pay each month">
         Enter the monthly charges a buyer will owe the building and the city. Buyers see them next to the asking price.
       </Notice>
 

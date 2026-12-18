@@ -7,9 +7,10 @@
 //   webCards        a web link card is kept only if its URL came back in
 //                   this message's search results, the page is one home
 //                   (api/_chat-pages.js), and its details stand in that
-//                   page's own title or cited passages. A price that does
-//                   not stand there is never shown: the card says "See the
-//                   price on [site]" instead
+//                   page's own title or cited passages. The price and any
+//                   fee are read from the cited passages by listedPrice()
+//                   and listedFees(), never taken from the model; with no
+//                   clear price the card says "See the price on [site]"
 //   homeCandidates  the single-home pages of this message's search results
 //                   that are not on a card yet, handed back to the model
 //                   once so it can make cards for the ones that fit. The
@@ -430,25 +431,177 @@ export function evidenceTokens(text) {
   return set
 }
 
-// The numbers a text gives AS A PRICE without a dollar sign: "3,900/mo",
-// "4200 per month", "Rent: 3,900", "asking 1.2M". A house number, a unit or
-// a ZIP code in a title is not one.
-function wordedPrices(text) {
-  const out = new Set()
-  const add = (raw, unitRaw) => {
-    const n = Number(String(raw).replace(/,/g, ''))
-    if (!Number.isFinite(n)) return
-    const unit = (unitRaw || '').toLowerCase()
-    out.add(Math.round(unit === 'k' || unit === 'thousand' ? n * 1000 : unit === 'm' || unit === 'million' ? n * 1_000_000 : n))
-  }
-  const t = String(text || '')
-  for (const m of t.matchAll(/(\d[\d,]*(?:\.\d+)?)\s?(k|thousand)?\s?(?:\/\s?(?:mo|month)\b|(?:per|a|each)\s+month\b|monthly\b|usd\b|dollars\b)/gi)) add(m[1], m[2])
-  for (const m of t.matchAll(/\b(?:rent|price|priced at|asking|listed (?:at|for)|offered (?:at|for))\b:?\s+(?:is\s+|of\s+)?(\d[\d,]*(?:\.\d+)?)\s?(k|m|million|thousand)?\b/gi)) add(m[1], m[2])
-  return out
-}
 // Words that make a label read as a price. A card's size, area and address
 // never carry one: the price has its own place, and is checked there.
 const PRICE_WORDS = /\$|\d\s?\/\s?mo\b|\b(?:per month|a month|monthly|usd|dollars?)\b/i
+
+// ------------------------------------------------------------- price and fees as listed
+// The price and the fees a web link card shows are read here, from the
+// passages cited from that card's own page, and from nothing else: never the
+// model's words, never a figure worked out from others. The reading is
+// strict on purpose. A price is shown only when a passage gives ONE dollar
+// figure as the price ("$4,200/mo", "$4,200 per month", "Rent: $4,200",
+// "Asking $1,250,000"). Nothing is shown when:
+//   - a figure is a range ("$3,500 - $4,200", "from $3,500", "$3,500+")
+//   - the passages give two different prices (one building's page that
+//     names several homes, "1 bed $3,500/mo, 2 bed $4,800/mo")
+//   - another dollar figure that may be a price stands next to it with no
+//     word saying what it is ("Unit 3A $4,200/mo, unit 5C $4,800")
+// A figure that a fee, a deposit, a charge or a concession word sits next to
+// is not a price. Fees are their own list (listedFees below).
+// The figure is shown as the passage writes it, with "/mo" after a rent.
+//   passages: [text]    kind: 'rent' | 'sale'
+//   -> { text: '$4,200/mo', value: 4200 } or null
+const FIGURE = /\$\s?(\d[\d,]*(?:\.\d+)?)\s?(k|m|mm|million|thousand)?\b/gi
+const MONTHLY_AFTER = /^\s*(?:\/\s?(?:mo|mth|month)\b|(?:per|a|each)\s+month\b|monthly\b|mo\b)/i
+const PRICE_BEFORE = /\b(rent|rents|rental price|price|priced at|asking|asking price|list price|listed at|listed for|offered at|sale price|for sale at)\b\s*(?:is|of|at|for)?\s*[:=-]?\s*$/i
+const OTHER_BEFORE = /\b(fees?|deposit|commission|charges?|maintenance|taxes|tax|hoa|common|utilities|parking|storage|insurance|concession|credit|discount|savings|save|off|net|net effective|effective|estimated|payment|mortgage|down|income|salary|earn|earns|sold|closed|last sold|previously|was|reduced|drop|dropped|cut)\b\s*(?:rent|price|payment)?\s*(?:is|of|at|for)?\s*[:=-]?\s*$/i
+const OTHER_AFTER = /^\s*(?:\/\s?(?:mo|month)\s*|(?:per|a)\s+month\s*|monthly\s*)?(?:broker|application|app|amenity|admin|move|security|pet|fees?|deposit|commission|charges?|maintenance|taxes|tax|hoa|common|utilities|credit|off|concession|net|gross|in (?:fees|savings|credits?))\b/i
+const RANGE_BEFORE = /(?:\b(?:from|starting at|starts at|start at|as low as|up to|between|under|over|below|above|less than|more than|min|max|range|ranging)\s*[:=]?\s*|\$\s?\d[\d,]*(?:\.\d+)?\s?(?:k|m)?\s*(?:-|\u2013|\u2014|to)\s*)$/i
+const RANGE_AFTER = /^\s*(?:\+|(?:-|\u2013|\u2014|to)\s*\$?\s?\d|and up\b|or more\b|or less\b|and above\b|and below\b)/i
+function figuresIn(text) {
+  const s = String(text || '')
+  const out = []
+  for (const m of s.matchAll(FIGURE)) {
+    let n = Number(m[1].replace(/,/g, ''))
+    const unit = (m[2] || '').toLowerCase()
+    if (unit === 'k' || unit === 'thousand') n *= 1000
+    if (unit === 'm' || unit === 'mm' || unit === 'million') n *= 1_000_000
+    if (!Number.isFinite(n)) continue
+    const start = m.index, end = m.index + m[0].length
+    out.push({
+      raw: m[0].replace(/\s+/g, ''), value: Math.round(n),
+      before: s.slice(Math.max(0, start - 40), start), after: s.slice(end, end + 40),
+    })
+  }
+  return out
+}
+// A number worded as a price but written without "$" ("Unit 5C: 4,800/mo",
+// "Rent 4,800"). Never shown: it only stops a price when it differs from it.
+const BARE_FIGURE = /(?<![$\d.,]\s?)\b(\d{1,3}(?:,\d{3})+|\d{3,7})(?![\d,]|\s?%)/g
+function bareFiguresIn(text) {
+  const s = String(text || '')
+  const out = []
+  for (const m of s.matchAll(BARE_FIGURE)) {
+    const start = m.index, end = m.index + m[0].length
+    const before = s.slice(Math.max(0, start - 40), start), after = s.slice(end, end + 40)
+    const monthly = MONTHLY_AFTER.test(after)
+    if (!monthly && !PRICE_BEFORE.test(before)) continue
+    if (OTHER_BEFORE.test(before) || OTHER_AFTER.test(after)) continue
+    const value = Number(m[1].replace(/,/g, ''))
+    if (!Number.isFinite(value) || value < 300) continue
+    out.push({ value, monthly })
+  }
+  return out
+}
+export function listedPrice(passages, kind = 'rent') {
+  const sale = kind === 'sale'
+  const prices = []
+  const others = []
+  for (const p of Array.isArray(passages) ? passages : []) {
+    for (const f of bareFiguresIn(p)) {
+      if (sale && f.monthly) continue                 // a monthly cost on a sale
+      others.push(f)
+    }
+    for (const f of figuresIn(p)) {
+      if (OTHER_BEFORE.test(f.before) || OTHER_AFTER.test(f.after)) continue   // a fee, a deposit, a concession
+      if (f.value < 300) continue                                               // too small to be a price
+      const range = RANGE_BEFORE.test(f.before) || RANGE_AFTER.test(f.after)
+      const monthly = MONTHLY_AFTER.test(f.after)
+      const cue = PRICE_BEFORE.exec(f.before)
+      if (range) return null
+      if (sale) {
+        if (monthly) continue                       // a monthly cost on a sale, not its price
+        if (cue && !/^rents?$/i.test(cue[1]) && f.value >= 50_000) prices.push(f)
+        else others.push(f)
+      } else if ((monthly || cue) && f.value <= 100_000 && !(cue && !monthly && !/rent/i.test(cue[1]) && f.value >= 50_000)) {
+        prices.push(f)
+      } else others.push(f)
+    }
+  }
+  const values = new Set(prices.map(f => f.value))
+  if (values.size !== 1) return null
+  const [value] = values
+  if (others.some(f => f.value !== value)) return null
+  const raw = prices[0].raw
+  return { text: sale ? raw : raw + '/mo', value }
+}
+
+// The fees a card's own passages state, as short lines built here:
+//   "No broker fee"            "no fee", "no broker fee", "no-fee"
+//   "Broker fee: $4,200"       a broker fee with an amount ($, % or one month)
+//   "Amenity fee: $100/mo"     an amenity fee with an amount
+//   "Application fee: $20"     an application fee with an amount
+// A fee with no amount, a range of amounts, or two different amounts for the
+// same fee is left out, and so are both broker lines when a page says "no
+// fee" and gives a broker fee too. The card always says the source page has
+// the full fees: this list is never all of them.
+//   passages: [text]  -> [string]
+const FEE_KINDS = [
+  { label: 'Broker fee', word: /\bbroker(?:'s|age)?\s+(?:fee|commission)\b/gi },
+  { label: 'Amenity fee', word: /\bamenit(?:y|ies)\s+fee\b/gi },
+  { label: 'Application fee', word: /\b(?:application|app)\s+fee\b/gi },
+]
+const FEE_AMOUNT_AFTER = /^\s*(?:is|of|:|=|-|\u2013)?\s*(?:about\s+)?(\$\s?\d[\d,]*(?:\.\d+)?|\d{1,2}(?:\.\d+)?\s?%|(?:one|1)\s+month'?s?(?:\s+rent)?)(\s*(?:\/\s?(?:mo|month|yr|year)\b|(?:per|a)\s+(?:month|year)\b|monthly\b|annually\b))?/i
+// Only an amount AFTER the fee's name counts: a figure before it is as often
+// the rent ("$4,200/mo broker fee applies") as the fee.
+// "No fee" counts only about this home: not "no fee apartments" (a site's
+// own links), not "no fee to apply", and not after "search", "similar" and
+// the like.
+const NO_FEE = /\bno[\s-]+(?:broker(?:'s|age)?[\s-]+)?fee\b|\bfee[\s-]?free\b/gi
+const NO_FEE_NOT_AFTER = /^[\s-]*(?:apartments?|apts?|rentals?|listings?|homes?|units?|nearby|search(?:es)?|to\b|for\b|on\b|when\b|if\b|options?|deals?|buildings?|places?)/i
+const NO_FEE_NOT_BEFORE = /\b(?:search|browse|find|similar|other|more|all|view|see|top|best|nyc|new york)\s*$/i
+function saysNoFee(s) {
+  for (const m of s.matchAll(NO_FEE)) {
+    const after = s.slice(m.index + m[0].length, m.index + m[0].length + 30)
+    const before = s.slice(Math.max(0, m.index - 20), m.index)
+    if (NO_FEE_NOT_AFTER.test(after) || NO_FEE_NOT_BEFORE.test(before)) continue
+    return true
+  }
+  return false
+}
+// A percentage is kept only with what it is of ("15% of annual rent"); a
+// percentage followed by "of" something else is left out.
+const PCT_OF = /^\s*of\s+(?:the\s+)?(annual|yearly|first year'?s|1st year'?s|the first year'?s|first month'?s|one month'?s|monthly)\s+rent\b/i
+export function listedFees(passages) {
+  const found = new Map(FEE_KINDS.map(k => [k.label, new Set()]))
+  const ruined = new Set()
+  let noFee = false
+  for (const p of Array.isArray(passages) ? passages : []) {
+    const s = String(p || '')
+    if (saysNoFee(s)) noFee = true
+    for (const k of FEE_KINDS) {
+      for (const m of s.matchAll(k.word)) {
+        // "no broker fee" is the no-fee line, not an amount
+        if (/\bno[\s-]+$/i.test(s.slice(Math.max(0, m.index - 4), m.index))) continue
+        const after = s.slice(m.index + m[0].length, m.index + m[0].length + 50)
+        const hit = FEE_AMOUNT_AFTER.exec(after)
+        if (!hit) continue
+        const rest = after.slice(hit[0].length)
+        if (RANGE_AFTER.test(rest)) { ruined.add(k.label); continue }
+        const amount = hit[1].replace(/\s+/g, ' ').replace(/^\$ /, '$').replace(/ %$/, '%')
+        const per = (hit[2] || '').trim().toLowerCase()
+        let every = !per ? '' : /mo|month/.test(per) ? '/mo' : '/yr'
+        if (amount.endsWith('%') && !per) {
+          const of = PCT_OF.exec(rest)
+          if (of) every = /annual|yearly|year/i.test(of[1]) ? ' of annual rent' : " of one month's rent"
+          else if (/^\s*of\b/i.test(rest)) continue        // a percentage of something unclear
+        }
+        found.get(k.label).add(amount + every)
+      }
+    }
+  }
+  const lines = []
+  const broker = found.get('Broker fee')
+  if (noFee && broker.size === 0 && !ruined.has('Broker fee')) lines.push('No broker fee')
+  for (const k of FEE_KINDS) {
+    const amounts = found.get(k.label)
+    if (ruined.has(k.label) || amounts.size !== 1) continue
+    if (k.label === 'Broker fee' && noFee) continue
+    lines.push(`${k.label}: ${[...amounts][0]}`)
+  }
+  return lines
+}
 
 const isCunaPage = (url) => /(^|\.)hellocuna\.com$/i.test(new URL(url).hostname)
 
@@ -473,8 +626,10 @@ export function browseLabel({ beds, area, kind, source }) {
 //     message. An area that does not stand there is left blank, and so is a
 //     date.
 //   - its few words pass the fair-housing scan
-// The price is shown only when it stands there too (a card with a confirmed
-// price). When it does not, or none was given, the card is kept WITHOUT a
+// The price is shown only when listedPrice() reads exactly one from the
+// passages cited from that page, and the model named no other figure (a card
+// with a confirmed price). Fees the passages state ride along as `fees`.
+// When there is no such price, the card is kept WITHOUT a
 // price (price '', price_on_site true: the app prints "See the price on
 // [site]"), but only when a street address stands on the page, given by the
 // model or read from the opening of the page's own title. With no confirmed
@@ -495,7 +650,7 @@ export function browseLabel({ beds, area, kind, source }) {
 // The dates are the result's own words; no page is fetched for them.
 // A list page may be shown through `browse` instead, as a plainly labelled
 // link with no price and no address.
-//   -> { cards: [{ url, source, price, beds, area, kind, ..., price_on_site? }],
+//   -> { cards: [{ url, source, price, beds, area, kind, ..., price_on_site?, fees? }],
 //        browse: [{ url, source, label, kind }], dropped, reasons }
 export const MAX_ITEMS = 24   // items read from one show_web_listings call
 export const MAX_CARDS = 10   // cards kept in one group
@@ -536,11 +691,16 @@ export function webCards(items, results, { browse = [], personText = '', areas =
     // carry no dollar sign at all is a bare number accepted, and then only
     // one the page words as a price ("3,900/mo", "Rent: 3,900"): never a
     // house number, a unit or a ZIP code from the title.
-    const stated = dollarAmounts(evidence)
-    const numbers = stated.length ? new Set(stated.map(d => d.value)) : wordedPrices(evidence)
-    // A price that does not stand there is not shown and not kept.
-    const amounts = dollarAmounts(given)
-    const price = /\$\s?\d/.test(given) && amounts.length && amounts.every(d => numbers.has(d.value)) ? given : ''
+    // The price shown is the one listedPrice() reads from the passages cited
+    // from this page, in the passage's own figure. The model's figure is
+    // never shown: it can only take the price away, when it names a
+    // different one or words that are not a dollar figure ("call"; the model
+    // may mean another home), never add one.
+    const kindAsked = it?.kind === 'sale' ? 'sale' : 'rent'
+    const listedAt = listedPrice(page.passages || [], kindAsked)
+    const modelSaid = dollarAmounts(given)
+    const price = listedAt && (!given || (modelSaid.length > 0 && modelSaid.every(d => d.value === listedAt.value))) ? listedAt.text : ''
+    const amounts = price ? [{ value: listedAt.value }] : []
     let path = ''
     try { path = decodeURIComponent(new URL(url).pathname) } catch { path = '' }
     const withPath = evidence + ' \n ' + path.replace(/[-_/+.]/g, ' ')
@@ -598,6 +758,8 @@ export function webCards(items, results, { browse = [], personText = '', areas =
     const ageOf = (t) => (t === null ? null : Math.max(0, Math.floor((utcDay(now) - t) / DAY_MS)))
     if (listingDate && ageOf(listedDay) > STALE_DAYS[kind]) { drop('stale'); continue }
     const age = listedDay !== null ? ageOf(listedDay) : ageOf(pageDay)
+    // Fees as the passages state them (a rental's only): never the model's.
+    const fees = kind === 'rent' ? listedFees(page.passages || []).filter(f => scanAssistantOutput(f).ok) : []
     seen.add(key)
     cards.push({
       url, source: siteName(url), price, beds, area, kind,
@@ -611,6 +773,7 @@ export function webCards(items, results, { browse = [], personText = '', areas =
       date_shown: !!(listed || available || pageDate),
       portal: isPortalHost(hostOf(url)),
       ...(price ? {} : { price_on_site: true }),
+      ...(fees.length ? { fees } : {}),
     })
   }
   // The same home twice: keep the brokerage's own page over a portal's copy.
