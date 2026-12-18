@@ -238,6 +238,15 @@ shifts down by one, so the next page starts a row late.
 page that filters down to fewer than 10 rows does not end the feed early.
 
 ## Verification
+- The daily job is api/_daily-job.js, run by the cron route
+  api/alerts-digest.js. Four stages in this order, each isolated so one
+  failing does not stop the next: a small database read, the alert digest,
+  the freshness check, the licence re-check. The answer names each stage
+  ok, failed, off or deferred, and is HTTP 500 when a stage failed. Digest
+  and freshness emails carry an idempotency key, so a repeated run sends
+  nothing twice. The freshness question is SENT before asked_at is written:
+  a listing never goes Off-market when its poster was not asked. Don't
+  reorder that.
 - Freshness check (behind LISTING_FRESHNESS_ENABLED, off in Production):
   api/_freshness.js, run from the existing daily cron in
   api/alerts-digest.js. Every 14 days the poster of an active listing gets
@@ -629,11 +638,20 @@ One conversation per renter per listing; only a renter can start one.
   that person's own signed relay address, so neither real address appears in
   any relayed email. Off: Reply-To is the sender's own address and both the
   email and the app say so.
-- An inbound reply is rejected (reason logged, never content; the sender gets
-  a short note pointing to Cuna) when the address was altered, the From is
-  not the person that address belongs to, the conversation is blocked or its
-  listing is no longer active or in contract. Attachments are dropped and the
+- An inbound reply to an altered or made-up address is rejected and never
+  filed, and no note goes to its From line. Only when the address names a
+  real, unblocked conversation and the From line is that person's address on
+  file does a short note go to the address on file. Other rejections (wrong
+  sender, blocked, listing no longer active or in contract) send the short
+  note to the sender. At most one note a day per reply address (noteKey).
+  The reason is logged, never content. Attachments are dropped and the
   thread gets ATTACHMENT_LINE.
+- Every call to Resend or NYC Open Data goes through `timedFetch` in
+  api/_outbound.js (a time limit on every call); a test fails if a file in
+  api/ reaches those hosts without it. /api/market and /api/recorded-sales
+  accept one spelling of each question (api/_query.js), and recorded sales
+  are looked up only for a lot that has a home on Cuna (404 otherwise; the
+  page then shows nothing).
 - Messaging agents of listings found on the web is the next section.
 - Tests: `npm run test:growth`.
 

@@ -136,6 +136,14 @@ export function makeOutsideStore(env = process.env) {
         .eq('id', id).eq('status', 'pending').select('id').maybeSingle())
     },
     setSend(id, fields) { return one(db.from('outside_sends').update(fields).eq('id', id).select('id').maybeSingle()) },
+    // How many emails were queued for one side of a conversation since a
+    // moment in time, whatever became of them. A count only.
+    async sendsSince(conversationId, toSide, sinceIso) {
+      const { count, error } = await db.from('outside_sends').select('id', { count: 'exact', head: true })
+        .eq('conversation_id', conversationId).eq('to_side', toSide).gt('created_at', sinceIso)
+      if (error) throw new Error(error.message)
+      return count || 0
+    },
   }
 }
 
@@ -195,6 +203,8 @@ export function batchStore(outside) {
     },
     closeBatch(id, status, reason) { return outside.closeSend(id, status, reason) },
     setBatch(id, fields) { return outside.setSend(id, fields) },
+    // For the hourly limit on queued emails (QUEUE_CHANGES_PER_HOUR).
+    batchesSince(conversationId, id, sinceIso) { return outside.sendsSince(conversationId, sideOf(id), sinceIso) },
   }
 }
 

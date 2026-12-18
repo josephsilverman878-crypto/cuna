@@ -12,6 +12,7 @@ import {
   outsideStopUrl, outsideSubject, parseOutsideReplyAddress, passedOnLine, pauseDecision, renderOutsideLeadEmail, renderOutsideReplyEmail, typedHomeUrl,
 } from '../api/_outside.js'
 import { queueOutsideNotification, sendFirstContact, stopAgent } from '../api/_outside-store.js'
+import { QUEUE_CHANGES_PER_HOUR } from '../api/_messaging-store.js'
 import { handleInbound } from '../api/inbound-email.js'
 import handler, { outsideAction, outsideStop } from '../api/messages.js'
 import { COMPANY_FOOTER } from '../api/_links.js'
@@ -56,9 +57,10 @@ function world(envOver = {}) {
   w.state = { paused_at: null, paused_reason: null, resumed_at: null }
   w.optOuts = new Set()
   w.mail = {
-    sent: [], cancelled: [], fail: false, noAnswer: false,
+    sent: [], cancelled: [], keys: [], fail: false, noAnswer: false,
     // fail: the provider answered "no". noAnswer: no answer at all (a timeout).
-    async send(p) { if (w.mail.noAnswer) throw new Error('timeout'); if (w.mail.fail) return { ok: false, id: null }; const mid = 'em_' + (w.mail.sent.length + 1); w.mail.sent.push({ ...p, id: mid }); return { ok: true, id: mid } },
+    // keys: the do-not-send-twice key each call was handed, or null.
+    async send(p, opts) { w.mail.keys.push(opts?.idempotencyKey || null); if (w.mail.noAnswer) throw new Error('timeout'); if (w.mail.fail) return { ok: false, id: null }; const mid = 'em_' + (w.mail.sent.length + 1); w.mail.sent.push({ ...p, id: mid }); return { ok: true, id: mid } },
     async cancel(mid) { w.mail.cancelled.push(mid); return true },
   }
   const isBlocked = (email) => w.dnc.emails.has(email) || w.dnc.domains.has(email.split('@')[1])
@@ -193,6 +195,7 @@ function world(envOver = {}) {
       const s = { id: id('5'), provider_email_id: null, status: 'pending', created_at: iso(), ...row }
       w.sends.push(s); return s
     },
+    async sendsSince(cid, side, since) { return w.sends.filter(s => s.conversation_id === cid && s.to_side === side && Date.parse(s.created_at) > Date.parse(since)).length },
     async closeSend(sid, status, reason) { const s = w.sends.find(x => x.id === sid && x.status === 'pending'); if (!s) return null; s.status = status; s.reason = reason; return { id: sid } },
     failSetSend: 0,
     async setSend(sid, fields) { if (o.failSetSend > 0) { o.failSetSend--; throw new Error('db down') } const s = w.sends.find(x => x.id === sid); if (!s) return null; Object.assign(s, fields); return { id: sid } },
@@ -932,6 +935,45 @@ test('a follow-up is batched like every Cuna message: one scheduled email, threa
   assert.equal((await outsideAction('outside_send', {}, R1, w.deps({ env: {} }))).status, 404)     // feature off
 })
 
+test('asking again for a follow-up whose email is already waiting costs the email provider nothing, and a loop stops at the hourly limit', async () => {
+  const w = world()
+  await send(w)
+  const conv = w.convs[0].id
+  w.t += 30 * MIN
+  await receivedBy(w, conv, 'agent', { from: 'jane.roe@examplerealty.com' })
+  w.t += 5 * MIN
+  const m1 = w.followUp(conv, 'Great. Saturday at 11?')
+  const first = await outsideAction('outside_notify', { messageId: m1 }, R1, w.deps())
+  assert.deepEqual([first.json.queued, first.json.delivered], [true, true])
+  const sent = w.mail.sent.length
+  const rows = w.sends.length
+  // The same call, fifty more times: the renter is still told it is on its
+  // way, and nothing is sent, withdrawn or written.
+  for (let i = 0; i < 50; i++) {
+    const again = await outsideAction('outside_notify', { messageId: m1 }, R1, w.deps())
+    assert.deepEqual([again.status, again.json.queued, again.json.delivered, again.json.reason], [200, true, true, null])
+  }
+  assert.equal(w.mail.sent.length, sent)
+  assert.deepEqual(w.mail.cancelled, [])
+  assert.equal(w.sends.length, rows)
+
+  // Withdraw and queue again, over and over: it ends at the hourly limit, and
+  // the renter is told plainly that no email is going out.
+  const real = console.error
+  console.error = () => {}
+  let last
+  try {
+    for (let i = 0; i < 200; i++) {
+      await outsideAction('outside_closed', { conversationId: conv }, R1, w.deps())
+      last = await outsideAction('outside_notify', { messageId: m1 }, R1, w.deps())
+    }
+  } finally { console.error = real }
+  assert.deepEqual([last.json.queued, last.json.delivered, last.json.reason], [false, false, 'too_many'])
+  // Every email queued for the agent this hour counts, the first one included.
+  assert.equal(w.sends.filter(x => x.to_side === 'agent').length, QUEUE_CHANGES_PER_HOUR)
+  assert.equal(w.mail.sent.filter(m => m.to[0] === 'jane.roe@examplerealty.com').length, QUEUE_CHANGES_PER_HOUR)
+})
+
 test('an out-of-office or other automatic reply is not a message and confirms nothing', async () => {
   const w = world()
   await send(w)
@@ -994,6 +1036,23 @@ test('the renter can answer by email from their own address only', async () => {
   const wrong = await receivedBy(w, conv, 'renter', { from: 'jane.roe@examplerealty.com', text: 'pretending' })
   assert.equal(wrong.rejected, 'sender')
   assert.ok(!w.messages.some(m => m.body === 'pretending'))
+  // The "your reply was not added" note is held to one a day per reply
+  // address: each one is handed over with the same key (the conversation,
+  // the side, the day), whoever the From line names, so the email provider
+  // sends it once. Without the key, whoever holds this address could have
+  // note after note sent to an address of their choosing.
+  const before = w.mail.keys.length
+  const again = await receivedBy(w, conv, 'renter', { from: 'victim@elsewhere.example', text: 'pretending again' })
+  assert.deepEqual([again.rejected, again.noted], ['sender', true])
+  const today = `reply-note/outside/${conv}/renter/2026-12-14`
+  assert.equal(w.mail.keys[before], today)
+  assert.deepEqual(w.mail.keys.filter(k => k && k.startsWith('reply-note/')), [today, today])
+  w.t += DAY
+  await receivedBy(w, conv, 'renter', { from: 'victim@elsewhere.example', text: 'the next day' })
+  assert.equal(w.mail.keys.at(-1), `reply-note/outside/${conv}/renter/2026-12-15`)
+  w.t -= DAY
+  // An ordinary email to the agent or the renter carries no such key.
+  assert.ok(w.mail.keys.slice(0, before - 1).every(k => k === null))
   const ok = await receivedBy(w, conv, 'renter', { from: 'sam@renter.example', text: 'Saturday works for me.' })
   assert.equal(ok.delivered, true)
   assert.equal(w.messages.at(-1).sender, 'renter')

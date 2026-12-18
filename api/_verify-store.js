@@ -11,6 +11,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { DATASET_ID, licenseKey } from '../src/lib/verifyRules.js'
+import { timedFetch } from './_outbound.js'
 
 export function makeStore(env = process.env) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
@@ -74,10 +75,11 @@ const RESOURCE = `https://data.ny.gov/resource/${DATASET_ID}.json`
 const VIEW = `https://data.ny.gov/api/views/${DATASET_ID}.json`
 export const STATE_TIMEOUT_MS = 8000
 
-export function makeState(env = process.env, fetchImpl = fetch) {
+export function makeState(env = process.env, fetchImpl, timeoutMs = STATE_TIMEOUT_MS) {
   const headers = { Accept: 'application/json', ...(env.SOCRATA_APP_TOKEN ? { 'X-App-Token': env.SOCRATA_APP_TOKEN } : {}) }
   async function get(url) {
-    const resp = await fetchImpl(url, { headers, signal: AbortSignal.timeout(STATE_TIMEOUT_MS) })
+    // The shared time limit (api/_outbound.js): headers and body together.
+    const resp = await timedFetch(url, { headers }, { timeoutMs, fetchImpl, label: 'data.ny.gov' })
     if (!resp.ok) throw new Error('data.ny.gov answered ' + resp.status)
     return resp.json()
   }

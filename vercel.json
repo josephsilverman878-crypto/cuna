@@ -23,8 +23,15 @@
   "functions": {
     "api/ai.js": { "maxDuration": 60 },
     "api/alerts-digest.js": { "maxDuration": 60 },
+    "api/alerts-unsubscribe.js": { "maxDuration": 30 },
     "api/chat.js": { "maxDuration": 60 },
+    "api/inbound-email.js": { "maxDuration": 30 },
+    "api/listing-freshness.js": { "maxDuration": 30 },
+    "api/market.js": { "maxDuration": 30 },
     "api/messages.js": { "maxDuration": 30 },
+    "api/phone.js": { "maxDuration": 30 },
+    "api/recorded-sales.js": { "maxDuration": 30 },
+    "api/send-inquiry.js": { "maxDuration": 30 },
     "api/verify.js": { "maxDuration": 30 }
   }
 }

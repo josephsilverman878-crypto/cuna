@@ -11,20 +11,27 @@ import '../styles/pages/listing.css'
 export default function RecordedSales({ bbl, propertyType }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
+  // 404: the server only looks up lots that have a home on Cuna. Nothing to
+  // show, and trying again cannot change that.
+  const [none, setNone] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (!bbl) return
     let cancelled = false
     setError(false)
+    setNone(false)
     fetch(`/api/recorded-sales?bbl=${encodeURIComponent(bbl)}`)
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
-      .then(d => { if (!cancelled) setData(d) })
+      .then(r => {
+        if (r.status === 404) { if (!cancelled) setNone(true); return null }
+        return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))
+      })
+      .then(d => { if (!cancelled && d) setData(d) })
       .catch(err => { console.error('Recorded sales failed:', err); if (!cancelled) setError(true) })
     return () => { cancelled = true }
   }, [bbl, attempt])
 
-  if (!bbl) return null
+  if (!bbl || none) return null
 
   // One list: DOF rows first (they carry the unit), then ACRIS deeds not
   // already covered by a DOF row on the same date and price.

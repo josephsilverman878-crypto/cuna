@@ -11,9 +11,16 @@
 // which only the server writes. The decisions are in plan() and run(), which
 // take their store and mailer as arguments so the tests can hand them fakes.
 // A leading underscore keeps Vercel from exposing this file as a route.
+//
+// THE ORDER THAT MATTERS: the question is SENT first, and only when the email
+// provider has said yes is asked_at written. asked_at is what starts the
+// 4-day clock, so a listing can never go Off-market over a question its
+// poster was not sent. If the write then fails, the poster is asked again the
+// next day: a second email, which is the safe side of that mistake.
 
 import { createClient } from '@supabase/supabase-js'
 import { COMPANY_FOOTER, baseUrl, esc, isUuid, recipientFor, safeEqual, sign } from './_links.js'
+import { RESEND_TIMEOUT_MS, resendEmail } from './_outbound.js'
 
 export const ASK_EVERY_DAYS = 14
 export const ANSWER_WITHIN_DAYS = 4
@@ -95,38 +102,89 @@ export function renderExpired({ listing, yesUrl, dashboardUrl }) {
 }
 
 // ---------------------------------------------------------------- the run
-export async function run({ store, send, env = process.env, now = Date.now(), cap = 100 }) {
+// A mailer may answer true / false (the tests' fakes) or what resendEmail()
+// returns ({ ok, quota, ... }).
+const sendResult = (r) => ({ ok: r === true || r?.ok === true, quota: (r && r.quota) || null })
+
+// The provider keeps a key for 24 hours and sends one email under it. A
+// second run on the same day builds the very same email (the links carry the
+// day, not the second), so the provider answers "already sent" and nothing
+// goes out twice.
+export const freshnessEmailKey = (kind, listingId, day) => `freshness-${kind}/${listingId}/${day}`
+
+// `now` is the moment the run stands for (plan() and the stamps use it).
+// `clock` and `deadline` are the real clock: past the deadline nothing new is
+// started. `mail` is shared with the rest of the daily job: once the provider
+// has said its quota is used up, nobody else tries.
+export async function run({ store, send, env = process.env, now = Date.now(), cap = 100, deadline = Infinity, clock = Date.now, mail = { quota: null } }) {
   const out = { checked: 0, asked: 0, expired: 0, skipped: 0, failed: 0 }
   const listings = await store.activeListings()
   const fresh = await store.freshness(listings.map(l => l.id))
+  const stamp = new Date(now).toISOString()
+  const day = stamp.slice(0, 10)
+  // The time written into the links: the day. checkAnswer() only needs it to
+  // be signed and less than 30 days old.
+  const linkStamp = day + 'T00:00:00.000Z'
+  // Counted, not acted on: what was due but waits for tomorrow's run.
+  const hold = () => { out.held = (out.held || 0) + 1 }
   for (const listing of listings) {
     out.checked += 1
     const action = plan(listing, fresh.get(listing.id), now)
     if (!action) continue
     if (out.asked + out.expired >= cap) { out.skipped += 1; continue }
-    const poster = await store.poster(listing.poster_id)
-    const to = recipientFor(poster?.email, env)
-    const stamp = new Date(now).toISOString()
+    // Out of time, or the provider is known to take no more email today.
+    // Nothing is written, so no clock starts and the listing stays as it is.
+    // (The one listing whose own email is where the quota is first met is the
+    // exception on the expire side: see `untold` below.)
+    if (mail.quota) { out.quota = mail.quota; hold(); continue }
+    if (clock() >= deadline) { out.cut_off = true; hold(); continue }
     try {
+      const poster = await store.poster(listing.poster_id)
+      const to = recipientFor(poster?.email, env)
       if (action === 'ask') {
         // No reachable address (a preview without a test inbox): do not start
         // a clock the poster never hears about.
         if (!to) { out.skipped += 1; continue }
-        const mail = renderAsk({
-          listing, yesUrl: answerUrl(listing.id, 'yes', stamp, env), noUrl: answerUrl(listing.id, 'no', stamp, env),
+        const message = renderAsk({
+          listing, yesUrl: answerUrl(listing.id, 'yes', linkStamp, env), noUrl: answerUrl(listing.id, 'no', linkStamp, env),
         })
-        if (!mail.html.includes('/api/listing-freshness?')) { out.failed += 1; continue }
-        await store.setAsked(listing.id, stamp)
-        if (await send({ to: [to], subject: mail.subject, html: mail.html, text: mail.text })) out.asked += 1
-        else { await store.clearAsked(listing.id); out.failed += 1 }
+        if (!message.html.includes('/api/listing-freshness?')) { out.failed += 1; continue }
+        // Send first. Nothing has been written yet, so a refusal, a timeout or
+        // a function cut off right here leaves no clock running.
+        const sent = sendResult(await send(
+          { to: [to], subject: message.subject, html: message.html, text: message.text },
+          { idempotencyKey: freshnessEmailKey('ask', listing.id, day) },
+        ))
+        if (sent.quota) { mail.quota = sent.quota; out.quota = sent.quota; hold(); continue }
+        if (!sent.ok) { out.failed += 1; continue }
+        // The provider said yes: now the clock may start. One more try if the
+        // write fails, because a miss means a second question tomorrow.
+        try { await store.setAsked(listing.id, stamp) } catch { await store.setAsked(listing.id, stamp) }
+        out.asked += 1
       } else {
+        // The poster was asked 4 days ago and did not answer. Off-market
+        // first, then the email saying so: never an email about something
+        // that then does not happen.
         await store.expire(listing.id, stamp)
         out.expired += 1
         if (to) {
-          const mail = renderExpired({
-            listing, yesUrl: answerUrl(listing.id, 'yes', stamp, env), dashboardUrl: baseUrl(env) + '/dashboard',
+          const message = renderExpired({
+            listing, yesUrl: answerUrl(listing.id, 'yes', linkStamp, env), dashboardUrl: baseUrl(env) + '/dashboard',
           })
-          if (!(await send({ to: [to], subject: mail.subject, html: mail.html, text: mail.text }))) out.failed += 1
+          let sent = { ok: false, quota: null }
+          try {
+            sent = sendResult(await send(
+              { to: [to], subject: message.subject, html: message.html, text: message.text },
+              { idempotencyKey: freshnessEmailKey('expired', listing.id, day) },
+            ))
+          } catch (err) {
+            console.error('Freshness: the "now Off-market" email failed:', String(err?.message || '').slice(0, 120))
+          }
+          if (sent.quota) { mail.quota = sent.quota; out.quota = sent.quota }
+          // The listing IS Off-market and its poster was not told by this
+          // run (refused, quota, or no answer). Counted under its own name,
+          // because no later run looks at this listing again.
+          if (!sent.ok) { out.failed += 1; out.untold = (out.untold || 0) + 1 }
         }
       }
     } catch (err) {
@@ -177,8 +235,8 @@ export function makeStore(env = process.env) {
       return map
     },
     poster: (id) => must(db.from('profiles').select('id, name, email').eq('id', id).maybeSingle()),
+    // Written only after the provider took the question (see run()).
     setAsked: (id, at) => upsert({ listing_id: id, asked_at: at }),
-    clearAsked: (id) => upsert({ listing_id: id, asked_at: null }),
     confirm: (id, at) => upsert({ listing_id: id, confirmed_at: at }),
     async expire(id, at) {
       // Only an active listing, so a status the poster set is never overwritten.
@@ -192,27 +250,35 @@ export function makeStore(env = process.env) {
   }
 }
 
-export function makeMailer(env = process.env) {
+// send(payload, { idempotencyKey }) -> what resendEmail() answers. Never
+// throws: a provider that does not answer in time is a failed send.
+export function makeMailer(env = process.env, { fetchImpl, timeoutMs = RESEND_TIMEOUT_MS } = {}) {
   if (!env.RESEND_API_KEY) return null
-  return async (payload) => {
-    const resp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: 'Cuna <hello@hellocuna.com>', ...payload }),
+  return async (payload, { idempotencyKey } = {}) => {
+    const out = await resendEmail({ from: 'Cuna <hello@hellocuna.com>', ...payload }, {
+      apiKey: env.RESEND_API_KEY, idempotencyKey, timeoutMs, fetchImpl,
     })
-    if (!resp.ok) console.error('Freshness email failed:', resp.status)
-    return resp.ok
+    // The status and the provider's error name. Never its message.
+    if (!out.ok) console.error('Freshness email failed:', out.status, out.name)
+    return out
   }
 }
 
-// Called by the daily cron route. Never throws: the digest must still run.
-export async function runFromCron(env = process.env) {
+// Called by the daily job (api/_daily-job.js). Never throws: the other
+// stages must still run. `opts` carries the job's clock and what it knows
+// about the email provider: { deadline, clock, mail, timeoutMs }.
+export async function runFromCron(env = process.env, opts = {}) {
   if (!freshnessOn(env)) return null
   try {
     const store = makeStore(env)
-    const send = makeMailer(env)
+    const send = makeMailer(env, { timeoutMs: opts.timeoutMs })
     if (!store || !send || !sign(['probe'], env)) return { error: 'not_configured' }
-    return await run({ store, send, env })
+    return await run({
+      store, send, env,
+      ...(opts.deadline != null ? { deadline: opts.deadline } : {}),
+      ...(opts.clock ? { clock: opts.clock } : {}),
+      ...(opts.mail ? { mail: opts.mail } : {}),
+    })
   } catch (err) {
     console.error('Freshness run failed:', err.message)
     return { error: 'failed' }

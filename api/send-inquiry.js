@@ -19,6 +19,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { sendInquiryEmails } from './_inquiry.js'
+import { resendErrorName, resendQuota, timedFetch } from './_outbound.js'
 
 export function makeStore(env = process.env) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
@@ -59,15 +60,21 @@ export function makeStore(env = process.env) {
   }
 }
 
-export function makeMailer(env = process.env) {
+// The second argument is for the tests: { fetchImpl, timeoutMs }.
+export function makeMailer(env = process.env, { fetchImpl, timeoutMs } = {}) {
   if (!env.RESEND_API_KEY) return null
   return {
     // `idempotencyKey`: the provider keeps a key for 24 hours and does not
     // send a second email under it, whichever server instance asks. A repeat
     // of the same email answers 200 with the first one's id; anything else
     // under a used key answers 409.
+    //
+    // The call has a time limit (api/_outbound.js). A provider that does not
+    // answer in time throws here, as a dropped connection always did, and the
+    // renter is told the email failed instead of waiting on a spinner. The
+    // key makes their retry safe: an email that did go out is not sent again.
     async send(payload, { idempotencyKey } = {}) {
-      const r = await fetch('https://api.resend.com/emails', {
+      const r = await timedFetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           Authorization: 'Bearer ' + env.RESEND_API_KEY,
@@ -75,12 +82,15 @@ export function makeMailer(env = process.env) {
           ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
         },
         body: JSON.stringify(payload),
-      })
+      }, { fetchImpl, timeoutMs, label: 'Resend' })
       if (!r.ok) {
         const err = await r.json().catch(() => ({}))
         // The status and the provider's error name only. Never its message,
         // which could repeat an address, and never the email.
-        console.error('Inquiry email refused:', r.status, String(err?.name || '').slice(0, 60))
+        console.error('Inquiry email refused:', r.status, resendErrorName(err))
+        // Said in its own words, so it is not read as one refused email.
+        const quota = resendQuota(r.status, err)
+        if (quota) console.error('Inquiry email: the email provider says its ' + quota + ' quota is used up')
       }
       return { ok: r.ok, duplicate: r.status === 409 }
     },

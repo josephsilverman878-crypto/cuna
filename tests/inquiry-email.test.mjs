@@ -234,6 +234,58 @@ test('the real mailer sends the Idempotency-Key header, reports a 409 as a dupli
   assert.equal(makeMailer({}), null)
 })
 
+// ------------------------------------------------- a provider that is slow
+// Review finding (2026-12-17): the call to the email provider had no time
+// limit, so a provider that did not answer left the renter on a spinner
+// until the platform killed the function.
+
+test('a provider that never answers: the renter is told the email failed, quickly, and trying again works', async () => {
+  const never = (url, init) => new Promise((_, reject) => { init.signal.addEventListener('abort', () => reject(new Error('aborted'))) })
+  const realError = console.error
+  const logged = []
+  console.error = (...a) => logged.push(a.join(' '))
+  const sent = new Map()
+  const started = Date.now()
+  try {
+    const slow = await call({ mail: makeMailer({ RESEND_API_KEY: 'test-key' }, { fetchImpl: never, timeoutMs: 30 }), sent })
+    assert.equal(slow.status, 502)
+    assert.deepEqual(slow.json, { ok: false, code: 'email_failed', error: 'Email send failed' })
+    assert.ok(Date.now() - started < 2000)
+    assert.equal(sent.size, 0, 'the claim is given back, so a retry is not answered "already"')
+
+    // The retry reaches a provider that answers. It carries the same key, so
+    // if the first email did go out after all, the provider sends no second one.
+    const seen = []
+    const answers = async (url, init) => { seen.push(init); return new Response('{"id":"e1"}', { status: 200 }) }
+    const again = await call({ mail: makeMailer({ RESEND_API_KEY: 'test-key' }, { fetchImpl: answers }), sent })
+    assert.equal(again.status, 200)
+    assert.deepEqual(again.json, { ok: true, renterCopy: true })
+    assert.equal(seen[0].headers['Idempotency-Key'], 'inquiry-email/' + INQUIRY + '/agent')
+    assert.ok(seen[0].signal instanceof AbortSignal, 'every call to the provider carries the time limit')
+  } finally { console.error = realError }
+  assert.deepEqual(logged, ['Agent email failed: Resend did not answer in 30 ms'])
+})
+
+test('the provider\'s quota being used up is said in its own log line, with no address', async () => {
+  const realError = console.error
+  const logged = []
+  console.error = (...a) => logged.push(a.join(' '))
+  try {
+    const full = async () => new Response(JSON.stringify({ name: 'daily_quota_exceeded', message: 'paula@brokerage.example: You have exceeded your daily email sending quota.' }), { status: 429 })
+    const r = await call({ mail: makeMailer({ RESEND_API_KEY: 'test-key' }, { fetchImpl: full }) })
+    assert.equal(r.status, 502)
+    assert.equal(r.json.code, 'email_failed')
+    // "Slow down" is a 429 as well, and is not a quota.
+    const busy = async () => new Response(JSON.stringify({ name: 'rate_limit_exceeded', message: 'Too many requests' }), { status: 429 })
+    await call({ mail: makeMailer({ RESEND_API_KEY: 'test-key' }, { fetchImpl: busy }) })
+  } finally { console.error = realError }
+  assert.deepEqual(logged, [
+    'Inquiry email refused: 429 daily_quota_exceeded',
+    'Inquiry email: the email provider says its daily quota is used up',
+    'Inquiry email refused: 429 rate_limit_exceeded',
+  ])
+})
+
 // ------------------------------------------------- where the values come from
 
 test('addresses, names, text and links in the body are ignored', async () => {
