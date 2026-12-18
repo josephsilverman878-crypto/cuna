@@ -22,6 +22,8 @@ import { useShell } from '../components/shell/ShellContext'
 import { Button, Badge, Card, Menu, Segmented, ConfirmDialog, EmptyState, Bone, RowListSkeleton } from '../components/ui'
 import VerifyBanner, { useVerifyBanner } from '../components/verify/VerifyBanner'
 import { VERIFY_ON } from '../lib/verify'
+import { DRAFT_COPY } from '../lib/verifyCopy'
+import { browserStorage, draftSummary } from '../lib/listingDraft'
 import '../styles/pages/poster.css'
 
 // The tabs of /dashboard. The address bar holds the open one (?tab=listings),
@@ -52,6 +54,9 @@ export default function PosterDashboard() {
   const [openStats, setOpenStats] = useState(null)
   const [changing, setChanging] = useState(null)   // id of the listing whose status is being saved
   const [asking, setAsking] = useState(null)       // { listing, status } waiting for "are you sure?"
+  // A listing this person started on this device and has not posted
+  // (src/lib/listingDraft.js). It is not in the database, so it is not a row below.
+  const [draft] = useState(() => draftSummary(browserStorage(), user?.id))
   const [searchParams, setSearchParams] = useSearchParams()
   const wanted = searchParams.get('tab')
   const tab = TABS.includes(wanted) ? wanted : 'overview'
@@ -210,7 +215,21 @@ export default function PosterDashboard() {
   const activeCount = listings.filter(l => l.status === 'active').length
   const offMarket = listings.filter(l => l.status === 'off_market')
   const unverified = Boolean(profile && !profile.verified)
-  const calm = !(VERIFY_ON ? verifyBanner : unverified) && !leadsFailed && newLeads === 0 && offMarket.length === 0
+  const calm = !(VERIFY_ON ? verifyBanner : unverified) && !draft && !leadsFailed && newLeads === 0 && offMarket.length === 0
+  // Before the account can publish, the first listing is written as a draft.
+  // A refused account is the exception: Post a listing is shut for it
+  // (draftGate), so nothing here invites it in or says "soon".
+  const refused = VERIFY_ON && verifyBanner?.stage === 'refused'
+  const empty = unverified && !refused
+    ? { title: DRAFT_COPY.emptyTitle, text: DRAFT_COPY.emptyText, button: DRAFT_COPY.emptyButton }
+    : null
+  // With a draft on this device, the empty Listings tab talks about the draft.
+  const emptyListings = draft
+    ? { title: DRAFT_COPY.dashTitle(draft.address), text: refused ? DRAFT_COPY.dashRefused : unverified ? DRAFT_COPY.dashWaiting : DRAFT_COPY.dashReady, button: DRAFT_COPY.dashOpen }
+    : empty
+  // Where an empty state's button goes: the form, or the reason for a refused account.
+  const emptyGo = () => navigate(refused ? '/get-verified' : DEST.post.path)
+  const emptyButton = (e) => (refused ? verifyBanner.button : e?.button || DEST.post.label)
 
   function inquiryCountFor(listingId) {
     return inquiries.filter(i => i.listing_id === listingId).length
@@ -264,7 +283,7 @@ export default function PosterDashboard() {
               { value: 'overview', label: 'Overview' },
               { value: 'listings', label: DEST.listings.label },
               { value: 'saves', label: `Saves (${totalSaves})` },
-              { value: 'leads', label: `Leads (${inquiries.length})`, tip: 'dashboard-leads' },
+              { value: 'leads', label: `Leads (${inquiries.length})`, tip: unverified ? undefined : 'dashboard-leads' },
             ]}
           />
         </div>
@@ -286,6 +305,16 @@ export default function PosterDashboard() {
                         <div className="pd-notice-sub">You can publish listings as soon as your account is verified.</div>
                       </div>
                       <Button variant="secondary" size="sm" onClick={() => navigate(DEST.profile.path)}>View status</Button>
+                    </li>
+                  )}
+                  {draft && (
+                    <li className="pd-notice">
+                      <span className="pd-notice-icon"><Pencil size={20} aria-hidden="true" /></span>
+                      <div className="pd-notice-text">
+                        <div className="pd-notice-title">{DRAFT_COPY.dashTitle(draft.address)}</div>
+                        <div className="pd-notice-sub">{refused ? DRAFT_COPY.dashRefused : unverified ? DRAFT_COPY.dashWaiting : DRAFT_COPY.dashReady}</div>
+                      </div>
+                      {!refused && <Button variant="secondary" size="sm" onClick={() => navigate(DEST.post.path)}>{DRAFT_COPY.dashOpen}</Button>}
                     </li>
                   )}
                   {leadsFailed && (
@@ -344,9 +373,9 @@ export default function PosterDashboard() {
               ))}
             </ul>
 
-            {listings.length === 0 && (
-              <EmptyState icon={HomeIcon} title="No listings yet" text="Post your first listing and it shows up here, with its views, saves and leads.">
-                <Button variant="secondary" onClick={() => navigate(DEST.post.path)}>{DEST.post.label}</Button>
+            {listings.length === 0 && !draft && (
+              <EmptyState icon={HomeIcon} title={empty?.title || 'No listings yet'} text={empty?.text || 'Post your first listing and it shows up here, with its views, saves and leads.'}>
+                <Button variant="secondary" onClick={emptyGo}>{emptyButton(empty)}</Button>
               </EmptyState>
             )}
 
@@ -381,8 +410,8 @@ export default function PosterDashboard() {
 
         {tab === 'listings' && (
           listings.length === 0 ? (
-            <EmptyState icon={HomeIcon} title="No listings yet" text="Post your first listing to start hearing from renters and buyers.">
-              <Button variant="secondary" onClick={() => navigate(DEST.post.path)}>{DEST.post.label}</Button>
+            <EmptyState icon={HomeIcon} title={emptyListings?.title || 'No listings yet'} text={emptyListings?.text || 'Post your first listing to start hearing from renters and buyers.'}>
+              <Button variant="secondary" onClick={emptyGo}>{emptyButton(emptyListings)}</Button>
             </EmptyState>
           ) : (
             <ul className="pd-rows">

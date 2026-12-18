@@ -81,7 +81,10 @@ test('the route file: 12 routes, the stub is gone, nothing secret is VITE_', () 
   const rpcs = [...store.matchAll(/rpc\('([a-z_]+)'/g)].map(m => m[1]).sort()
   assert.deepEqual(rpcs, ['verify_admin_decide', 'verify_claim_gate', 'verify_event', 'verify_license_store', 'verify_recheck_list',
     'verify_recheck_record', 'verify_review_request', 'verify_work_email_begin', 'verify_work_email_check', 'verify_work_email_pass'])
-  assert.deepEqual([...store.matchAll(/\.from\('([a-z_]+)'\)/g)].map(m => m[1]).sort(), ['poster_verification', 'profiles'])
+  // Three plain reads: my row, my profile, and how many accounts are waiting.
+  assert.deepEqual([...store.matchAll(/\.from\('([a-z_]+)'\)/g)].map(m => m[1]).sort(), ['poster_verification', 'poster_verification', 'profiles'])
+  // The queue count reads times only: no name, no license, no address.
+  assert.match(store, /from\('poster_verification'\)\.select\('review_requested_at'\)\s*\.eq\('state', 'in_review'\)/)
   assert.ok(!/\.(insert|update|upsert|delete)\(/.test(store), 'the store writes only through functions')
 })
 
@@ -458,6 +461,39 @@ test('review_request: a lost admin email does not undo the request', async () =>
   let res
   try { res = await w.post({ action: 'review_request' }) } finally { console.error = real }
   assert.deepEqual(res.body, { ok: true, state: 'in_review' })
+})
+
+test('review_request: the notice counts everyone waiting, so a lost one is made up for', async () => {
+  const w = world()
+  await atLevelOne(w)
+  await w.post({ action: 'review_request' })
+  assert.equal(w.mailer.sent[0].subject, 'Cuna: someone is waiting for review', 'one waiting: the plain subject')
+  assert.doesNotMatch(w.mailer.sent[0].text, /accounts are waiting/)
+  assert.match(w.mailer.sent[0].text, /This person was told: we usually answer within 1 business day\./)
+  // A second person asks. The notice names the whole queue and the first day.
+  w.store.addUser('33333333-3333-4333-8333-333333333333', { name: 'Olive Owner', email: 'olive.owner@gmail.com', license_type: 'owner' })
+  assert.equal((await w.post({ action: 'review_request' }, '33333333-3333-4333-8333-333333333333')).body.ok, true)
+  const second = w.mailer.sent[1]
+  assert.equal(second.subject, 'Cuna: 2 accounts are waiting for review')
+  assert.match(second.text, /2 accounts are waiting for review in all\. The longest has waited since December 17\./)
+  assert.match(second.text, /Account name: Olive Owner/)
+  // Counts and a day only: neither person's address, and not the first person's name.
+  assert.ok(!/gmail|olive\.owner|jane\.reader|Jane Public/.test(second.text + second.html))
+})
+
+test('review_request: the notice still goes when the queue cannot be counted, and a refused send is logged without a name', async () => {
+  const w = world()
+  await atLevelOne(w)
+  w.store.waiting = async () => { throw new Error('boom') }
+  w.mailer.fail = true
+  const lines = []
+  const real = console.error; console.error = (...a) => lines.push(a.join(' '))
+  let res
+  try { res = await w.post({ action: 'review_request' }) } finally { console.error = real }
+  assert.deepEqual(res.body, { ok: true, state: 'in_review' }, 'the request stands')
+  assert.equal(w.mailer.sent.length, 1, 'the notice was tried')
+  assert.equal(w.mailer.sent[0].subject, 'Cuna: someone is waiting for review')
+  assert.deepEqual(lines, ['Verify: review notice not sent: failed waiting: unknown'])
 })
 
 test('review_request: an owner gets a row and the queue', async () => {

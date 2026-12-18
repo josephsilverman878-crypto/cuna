@@ -1,7 +1,7 @@
 // Agent verification: the real database store and the State lookup.
 //
 // The store uses the service role. Every write goes through a function of
-// 60-verify-agents.sql, called by parameter NAME; the two reads are plain
+// 60-verify-agents.sql, called by parameter NAME; the three reads are plain
 // selects the service role is granted. The caller's token is used for one
 // thing only: asking Supabase Auth who it belongs to.
 //
@@ -12,6 +12,9 @@
 import { createClient } from '@supabase/supabase-js'
 import { DATASET_ID, licenseKey } from '../src/lib/verifyRules.js'
 import { timedFetch } from './_outbound.js'
+
+// The review notice counts at most this many waiting accounts.
+export const WAITING_LIMIT = 200
 
 export function makeStore(env = process.env) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
@@ -56,6 +59,14 @@ export function makeStore(env = process.env) {
     },
     reviewRequest(profileId) {
       return one(db.rpc('verify_review_request', { p_profile: profileId }))
+    },
+    // How many accounts are waiting for a person, and since when the longest
+    // has waited. Times only: no name, no license, no address.
+    async waiting() {
+      const rows = await one(db.from('poster_verification').select('review_requested_at')
+        .eq('state', 'in_review').order('review_requested_at', { ascending: true }).limit(WAITING_LIMIT))
+      const list = Array.isArray(rows) ? rows : []
+      return { count: list.length, oldest: list[0]?.review_requested_at || null }
     },
     adminDecide(actor, profileId, decision, reason) {
       return one(db.rpc('verify_admin_decide', { p_actor: actor, p_profile: profileId, p_decision: decision, p_reason: reason }))

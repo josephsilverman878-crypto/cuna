@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url'
 import { join, relative } from 'node:path'
 
 import {
-  ADMIN_COPY, ADMIN_DECIDE_ERRORS, COPY, STAGES, badgeLicenseLine, bannerFor, checklistFor, codeSentLine, enterWorkEmailLine,
-  isOldFlow, licenseCountLine, oldFlowLine, pillSheet, refuseOptions, refusedLine, verifyStage, workEmailRefusal, wrongCodeLine,
+  ANSWER_TIME,
+  ADMIN_COPY, ADMIN_DECIDE_ERRORS, COPY, DRAFT_COPY, STAGES, badgeLicenseLine, bannerFor, checklistFor, codeSentLine, draftGate, enterWorkEmailLine,
+  isOldFlow, licenseCountLine, nextSteps, oldFlowLine, pillSheet, refuseOptions, refusedLine, verifyStage, workEmailRefusal, wrongCodeLine,
 } from '../src/lib/verifyCopy.js'
 import { REFUSE_REASONS } from '../src/lib/verifyRules.js'
 
@@ -208,7 +209,10 @@ const COPY_FILES = [
 test('the screens exist and the contract\'s sentences are word for word', () => {
   assert.equal(SRC_FILES.filter(f => f.startsWith('src/components/verify/')).length, 5)
   assert.equal(COPY.signup.title, 'List on Cuna. It is free.')
-  assert.equal(COPY.signup.promise, 'Cuna checks every agent with New York State before a listing goes live. Most agents are done the same day.')
+  // While a person does every check, the sign-up page promises the same time as every later screen.
+  assert.equal(COPY.signup.promise, 'Cuna checks every agent with New York State before a listing goes live. A person at Cuna usually answers within 1 business day, and you can write your listing while you wait.')
+  assert.equal(COPY.signup.emailHintPlain, 'Use your brokerage email if you have one.')
+  assert.match(src('src/components/verify/RegisterProVerify.jsx'), /hint=\{WORK_EMAIL_ON \? COPY\.signup\.emailHint : COPY\.signup\.emailHintPlain\}/, 'the "fastest way" half only with the shortcut on')
   assert.equal(COPY.signup.emailHint, 'Use your brokerage email if you have one. It is the fastest way to be confirmed.')
   assert.equal(COPY.signup.licenseHint, 'The number on your New York license. Also called your Unique ID.')
   assert.equal(COPY.signup.ownerLine, 'Owners and property managers are checked by a person at Cuna for now, usually within 1 business day.')
@@ -218,7 +222,7 @@ test('the screens exist and the contract\'s sentences are word for word', () => 
   assert.equal(COPY.proof.why, 'License numbers are public, so we need one more step to tie this license to you.')
   assert.equal(COPY.proof.emailTitle, 'Use my work email')
   assert.equal(COPY.proof.personTitle, 'Have a person at Cuna check')
-  assert.equal(COPY.review.text, 'A person at Cuna is looking at your account. We usually answer within 1 business day. We will email you.')
+  assert.equal(COPY.review.text, 'A person at Cuna is looking at your account. We usually answer within 1 business day, and we email you either way.')
   assert.equal(COPY.verified.title, 'You are verified.')
   assert.equal(COPY.verified.text, 'Renters will see \'Licensed agent\' on your page and your listings.')
   assert.equal(COPY.post.title, 'Get verified to publish')
@@ -331,13 +335,116 @@ test('every changed page reads VERIFY_ON before its new branch, and keeps today\
   assert.ok(dash.indexOf('useVerifyBanner(profile)') > 0 && dash.indexOf('useVerifyBanner(profile)') < dash.indexOf('if (loading) {'))
   assert.ok(dash.includes('We are checking your license'))
 
+  // Post a listing: an account that cannot publish finds the form open as a
+  // draft, with the flag on or off. The words differ; the rule does not.
   const post = src('src/pages/PostListing.jsx')
-  assert.match(post, /if \(profile && !profile\.verified\) \{\s*\/\/[^\n]*\n\s*if \(VERIFY_ON\) \{/)
-  assert.ok(post.includes('You can post as soon as you are verified') && post.includes('<ol className="pl-steps">'))
+  assert.match(post, /const gate = draftGate\(profile, verification, \{ verifyOn: VERIFY_ON, workEmailOn: WORK_EMAIL_ON \}\)/)
+  assert.match(post, /if \(gate && VERIFY_ON && !verifyLoaded\) \{/)
+  assert.ok(post.includes('<ol className="pl-steps"'))
 
   const profile = src('src/pages/Profile.jsx')
   assert.match(profile, /\{VERIFY_ON && <VerifiedLicenseCard profile=\{profile\} \/>\}\s*\{!VERIFY_ON && \(/)
   assert.ok(profile.includes('Save license details') && profile.includes('Pending review'))
+})
+
+// ---------------------------------------------------------------- a draft before approval
+
+test('before approval: the form is open as a draft, and the page says what happens next and how long', () => {
+  assert.equal(draftGate(null, null), null)
+  assert.equal(draftGate({ ...AGENT, verified: true }, null), null, 'a verified account has no gate')
+  assert.equal(draftGate({ ...AGENT, verified: true }, V()), null, 'nor one that keeps publishing while it finishes')
+
+  const start = draftGate(AGENT, null)
+  assert.equal(start.closed, false)
+  assert.equal(start.title, 'Write your listing now. Post it when you are verified.')
+  assert.deepEqual([start.button, start.to], ['Get verified', '/get-verified'])
+  assert.equal(start.steps.length, 3)
+  assert.match(start.steps[0], /about a minute/)
+
+  const waiting = draftGate(AGENT, V({ state: 'in_review' }))
+  assert.equal(waiting.button, 'See status')
+  assert.match(waiting.steps[0], /A person at Cuna is looking at your account now\./)
+  assert.match(waiting.steps[1], /usually answer within 1 business day, and we email you either way/)
+  assert.match(waiting.steps[2], /press Post listing/)
+
+  // Every stage that waits says the same time, and ends with the same last step.
+  for (const [p, v] of [[AGENT, null], [AGENT, V({ level: 0, name_match: false })], [AGENT, V()], [AGENT, V({ state: 'in_review' })], [OWNER, null]]) {
+    const steps = nextSteps(p, v)
+    assert.equal(steps.length, 3, verifyStage(p, v))
+    assert.match(steps[1], /usually answer within 1 business day/, verifyStage(p, v))
+    // The promise names its two limits: this device, and 30 days or a sign-out.
+    assert.match(steps[2], /come back here on this device and press Post listing\. Your draft stays here for 30 days, or until you sign out\./)
+  }
+  assert.deepEqual(nextSteps(AGENT, V({ level: 2 })), [])
+  // One wording of the promise on the banner, /get-verified and the Post page.
+  assert.ok(bannerFor(AGENT, V({ state: 'in_review' })).text.endsWith(ANSWER_TIME))
+  assert.ok(COPY.review.text.endsWith(ANSWER_TIME))
+  // A new agent's second step says what to do. With the work-email shortcut
+  // off, asking a person is the only way, and the step says so.
+  assert.equal(nextSteps(AGENT, null)[1], 'Ask a person at Cuna to confirm it is you. It is one button. ' + ANSWER_TIME)
+  assert.match(nextSteps(AGENT, null, { workEmailOn: true })[1], /^Confirm it is you\. When a person at Cuna checks/)
+
+  // A refused account has nothing to wait for: the form stays shut.
+  const refused = draftGate(AGENT, V({ state: 'refused' }))
+  assert.deepEqual([refused.closed, refused.button, refused.steps.length], [true, 'See why', 0])
+
+  // With the flag off a person checks the sign-up details, and no time is promised.
+  const off = draftGate(AGENT, null, { verifyOn: false })
+  assert.deepEqual([off.closed, off.to, off.steps.length], [false, '/profile', 3])
+  assert.ok(!off.steps.join(' ').includes('business day'))
+})
+
+test('before approval: the words never say a draft is live, sent to Cuna, or posted by itself', () => {
+  const words = Object.values(DRAFT_COPY).map(v => (typeof v === 'function' ? v('12 Main St') + ' ' + v('') : v))
+  for (const w of [...words, ...nextSteps(AGENT, null), ...nextSteps(OWNER, null), ...nextSteps(AGENT, null, { verifyOn: false })]) {
+    assert.ok(!/[!—–]/.test(w), w)
+    assert.doesNotMatch(w, /\bAI\b|is live|goes live (by itself|automatically)|saved to Cuna|we (will )?post it/i, w)
+  }
+  for (const k of ['kept', 'keptNoPhotos']) assert.match(DRAFT_COPY[k], /nothing goes live until you are verified and press Post listing/)
+  assert.match(DRAFT_COPY.kept, /kept on this device/)
+  // A sign-out and 30 days both remove the draft, and the page says so before
+  // anyone relies on it.
+  for (const k of ['kept', 'keptNoPhotos', 'back']) assert.match(DRAFT_COPY[k], /30 days, or until you sign out/, k)
+  assert.match(DRAFT_COPY.keptNoPhotos, /cannot keep photos/)
+  assert.equal(DRAFT_COPY.dashTitle('12 Main St'), 'Draft: 12 Main St')
+  assert.equal(DRAFT_COPY.dashTitle(''), 'You have a draft listing')
+
+  // The page: no Post button and no write while the gate is up.
+  const post = src('src/pages/PostListing.jsx')
+  assert.match(post, /async function handleSubmit\(\) \{\n(\s*\/\/[^\n]*\n)*\s*if \(gate\) return\n/, 'Post does nothing for an account that cannot publish')
+  const bar = post.slice(post.indexOf('children: gate ? ('), post.indexOf(') : savedId ? ('))
+  assert.ok(bar.includes('{DRAFT_COPY.save}') && !bar.includes('handleSubmit') && !bar.includes('Post listing'), 'the draft bar has Save draft only')
+  assert.match(post, /\{gate\s*\? <Notice icon=\{Clock\} title="A draft for now">/, 'the fair housing tick waits for posting')
+  assert.match(post, /if \(gate\?\.closed\) \{/)
+  // Still exactly one insert, and it is inside handleSubmit, after the gate.
+  assert.equal((post.match(/\.insert\(/g) || []).length, 1)
+  assert.ok(post.indexOf('if (gate) return') < post.indexOf('.insert('))
+
+  // Get verified offers the form while a person is looking; the dashboard shows the draft.
+  const page = src('src/pages/GetVerified.jsx')
+  assert.match(page, /stage === 'in_review' && !profile\?\.verified && \(\s*<div className="ac-vchoice">\s*<Link className="btn-secondary btn-block" to="\/post-listing">\{DRAFT_COPY\.whileYouWait\}/)
+  const dash = src('src/pages/PosterDashboard.jsx')
+  assert.match(dash, /useState\(\(\) => draftSummary\(browserStorage\(\), user\?\.id\)\)/)
+  assert.match(dash, /\{refused \? DRAFT_COPY\.dashRefused : unverified \? DRAFT_COPY\.dashWaiting : DRAFT_COPY\.dashReady\}/)
+  // A refused account finds Post a listing shut, so the dashboard never
+  // sends it there or says "soon": no draft wording in its empty state, no
+  // Open draft button, and every empty-state button leads to the reason.
+  assert.match(dash, /const refused = VERIFY_ON && verifyBanner\?\.stage === 'refused'/)
+  assert.match(dash, /const empty = unverified && !refused\n/)
+  assert.match(dash, /\{!refused && <Button variant="secondary" size="sm" onClick=\{\(\) => navigate\(DEST\.post\.path\)\}>\{DRAFT_COPY\.dashOpen\}<\/Button>\}/)
+  assert.match(dash, /const emptyGo = \(\) => navigate\(refused \? '\/get-verified' : DEST\.post\.path\)/)
+  assert.doesNotMatch(DRAFT_COPY.dashRefused, /soon|Open draft/)
+  // The Listings tab with a draft talks about the draft, not a first listing.
+  assert.match(dash, /const emptyListings = draft\n\s*\? \{ title: DRAFT_COPY\.dashTitle\(draft\.address\)/)
+  // Sign out removes the draft, so Profile asks first when there is one.
+  const prof = src('src/pages/Profile.jsx')
+  assert.match(prof, /const leave = \(\) => \(draftSummary\(browserStorage\(\), user\?\.id\) \? setAskSignOut\(true\) : signOut\(\)\)/)
+  assert.match(prof, /icon=\{LogOut\} onClick=\{leave\}>Sign out</)
+  assert.match(DRAFT_COPY.signOutText, /removes your draft listing and its photos from this device/)
+  // Coming back to a draft: one short notice, not the long one plus "Draft restored".
+  assert.match(post, /\{gate && !restored && \(/)
+  assert.match(post, /\{gate && restored && \(/)
+  assert.match(post, /\{restored && !gate && \(/)
 })
 
 test('the people badge: "Licensed agent" behind the flag, "Verified by Cuna" without it', () => {

@@ -138,8 +138,13 @@ test('vercel.json serves the worker uncached and the manifest with its content t
   assert.equal(header('/sw.js', 'cache-control'), 'no-cache')
   assert.match(header('/manifest.webmanifest', 'content-type'), /^application\/manifest\+json/)
   assert.equal(header('/offline.html', 'cache-control'), 'no-cache')
-  // The existing settings are untouched.
-  assert.deepEqual(vercel.rewrites, [{ source: '/(.*)', destination: '/app.html' }])
+  // The existing settings are untouched: every address without a file of its
+  // own still ends at the app shell. The only rewrites before that one are
+  // the two for link previews and the listings sitemap, which go to a server
+  // function (tests/growth-share.test.mjs); neither touches the worker.
+  assert.deepEqual(vercel.rewrites[vercel.rewrites.length - 1], { source: '/(.*)', destination: '/app.html' })
+  assert.deepEqual(vercel.rewrites.slice(0, -1).map(r => r.source), ['/sitemap-listings.xml', '/listing/:id'])
+  for (const r of vercel.rewrites.slice(0, -1)) assert.match(r.destination, /^\/api\/recorded-sales\?share=/)
   assert.equal(vercel.crons.length, 1)
 })
 

@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { devPreview } from '../lib/devRole'
 import { clearAllDrafts } from '../lib/listingDraft'
+import { browserPhotoStore, clearAllPhotoDrafts } from '../lib/listingDraftPhotos'
 
 const AuthContext = createContext({})
 
@@ -128,6 +129,7 @@ export function AuthProvider({ children }) {
     await supabase.auth.signOut()
     // A half-filled Post listing form kept on this device goes with the sign-out.
     clearAllDrafts(browserStorage())
+    clearAllPhotoDrafts(browserPhotoStore())
     setProfile(null)
   }
 

@@ -5,15 +5,29 @@
 // copied from dist/index.html, so a visitor gets the live React page (the
 // router takes over on load) while a crawler reads the static content.
 //
-// Also writes dist/neighborhoods/index.html and dist/sitemap.xml.
+// Also writes dist/neighborhoods/index.html and dist/sitemap-pages.xml.
 //
 // Data: public.neighborhoods + neighborhoods_geojson() (Cuna / NYC DCP NTA
 // 2020), public.subway_stations, public listings, NYC DOE school locations,
 // NYS DOH facilities, NYC DOF Rolling Sales medians. Everything is fetched
 // ONCE and assigned to neighborhoods by point-in-polygon here; about ten
-// requests in all. Any failure is logged and the build still succeeds:
-// pages are written with whatever loaded, or skipped entirely if the
-// neighborhoods themselves cannot be read.
+// requests in all. A failure of one outside source (schools, hospitals,
+// recorded sales, subway, listings) is logged and the page is written with
+// whatever loaded.
+//
+// If the neighborhoods themselves cannot be read, what happens depends on
+// where the build runs. On a preview or a laptop the pages are skipped and
+// the build goes on, as before. In PRODUCTION (VERCEL_ENV=production) the
+// build FAILS, loudly, and so does one that writes far fewer pages than
+// Cuna has neighborhoods (buildProblem() in prerender-sitemap.mjs). A
+// failed build is never put live, so the previous deploy keeps serving its
+// pages; a "successful" build with no neighborhood pages would have
+// replaced 200 pages with the empty app shell without anyone noticing.
+// PRERENDER=0 still skips everything on purpose, in Production too.
+//
+// The sitemap: this script writes dist/sitemap-pages.xml (the public pages
+// and each neighborhood). /sitemap.xml and /robots.txt are committed files
+// in public/; the build does not write them.
 //
 // Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (Vercel build env, or
 // .env.local when run by hand). Set PRERENDER=0 to skip.
@@ -26,6 +40,7 @@ import {
   geometryContains, shapeSchool, shapeHospital, groupStations, listingSummary, dofRowsFor, fetchDofMedians,
   sinceTwelveMonths, pageTitle, pageDescription, GROUP_LABELS, BOROUGH_DIGIT, MIN_RECORDS,
 } from '../src/lib/neighborhoodPage.js'
+import { writePagesSitemap, buildProblem } from './prerender-sitemap.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = resolve(ROOT, 'dist')
@@ -109,19 +124,23 @@ function renderIndex(template, hoods) {
   return template.replace(/<title>[^<]*<\/title>/, head).replace('<div id="root"></div>', `<div id="root">${body}</div>`)
 }
 
+// Returns { skipped } | { reason } | { written, total } for buildProblem().
 async function main() {
-  if (process.env.PRERENDER === '0') { console.log('[prerender] skipped (PRERENDER=0)'); return }
+  if (process.env.PRERENDER === '0') { console.log('[prerender] skipped (PRERENDER=0)'); return { skipped: true } }
   loadEnv()
   const url = process.env.VITE_SUPABASE_URL, key = process.env.VITE_SUPABASE_ANON_KEY
   const templatePath = resolve(DIST, 'index.html')
-  if (!url || !key || !existsSync(templatePath)) { console.log('[prerender] skipped: no Supabase env or no dist/index.html'); return }
+  if (!existsSync(templatePath)) { console.log('[prerender] skipped: no dist/index.html'); return { reason: 'dist/index.html is missing' } }
+  // The public pages go in the sitemap whatever happens next.
+  writePagesSitemap(DIST, SITE)
+  if (!url || !key) { console.log('[prerender] skipped: no Supabase env'); return { reason: 'the database address or public key is not set for this build' } }
   const template = readFileSync(templatePath, 'utf8')
   const supabase = createClient(url, key, { auth: { persistSession: false } })
 
   const { data: hoods, error } = await supabase.from('neighborhoods').select('id, slug, name, borough, area_km2').eq('kind', 'neighborhood').order('name')
-  if (error || !hoods?.length) { console.warn('[prerender] skipped: neighborhoods unreadable', error?.message); return }
+  if (error || !hoods?.length) { console.warn('[prerender] skipped: neighborhoods unreadable', error?.message); return { reason: 'the neighborhoods could not be read from the database' } }
   const { data: geo, error: gerr } = await supabase.rpc('neighborhoods_geojson')
-  if (gerr || !geo?.features) { console.warn('[prerender] skipped: shapes unreadable', gerr?.message); return }
+  if (gerr || !geo?.features) { console.warn('[prerender] skipped: shapes unreadable', gerr?.message); return { reason: 'the neighborhood boundaries could not be read from the database' } }
   const shapeById = {}
   geo.features.forEach(f => { shapeById[f.properties?.id || f.id] = f.geometry })
 
@@ -138,7 +157,7 @@ async function main() {
   const schools = schoolsRaw.map(shapeSchool).filter(s => Number.isFinite(s.lat))
   const hospitals = hospitalsRaw.map(shapeHospital).filter(h => Number.isFinite(h.lat))
 
-  const urls = [`${SITE}/`, `${SITE}/neighborhoods`, `${SITE}/market`, `${SITE}/help`, `${SITE}/what-cuna-does`, `${SITE}/new-to-ny`]
+  const urls = []
   let written = 0
   for (const hood of hoods) {
     const geometry = shapeById[hood.id]
@@ -160,9 +179,24 @@ async function main() {
   }
   mkdirSync(resolve(DIST, 'neighborhoods'), { recursive: true })
   writeFileSync(resolve(DIST, 'neighborhoods', 'index.html'), renderIndex(template, hoods))
-  writeFileSync(resolve(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${u}</loc></url>`).join('\n')}\n</urlset>\n`)
-  if (!existsSync(resolve(DIST, 'robots.txt'))) writeFileSync(resolve(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`)
+  writePagesSitemap(DIST, SITE, urls)
   console.log(`[prerender] ${written} neighborhood pages, index and sitemap written (schools ${schools.length}, hospitals ${hospitals.length}, stations ${stationsRaw.length}, listings ${listingsRaw.length})`)
+  return { written, total: hoods.length }
 }
 
-main().catch(err => { console.warn('[prerender] failed, build continues:', err.message) })
+// Production must not go live without its neighborhood pages; anywhere else
+// a failure is logged and the build continues, as before.
+function finish(result) {
+  const production = process.env.VERCEL_ENV === 'production'
+  const problem = buildProblem({ production, ...result })
+  if (!problem) return
+  console.error(`[prerender] BUILD STOPPED: ${problem}. The previous deploy keeps serving. Usually the database was paused or restoring: open the Supabase dashboard, wait until it is up, then redeploy.`)
+  process.exit(1)
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().then(finish, err => {
+    console.warn('[prerender] failed:', err.message)
+    finish({ reason: 'the script stopped with an error: ' + err.message })
+  })
+}

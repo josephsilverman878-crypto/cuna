@@ -1,0 +1,19 @@
+# Cuna (hellocuna.com). A committed file: the build does not write it.
+#
+# Public pages are open to every crawler. The server functions under /api/
+# are not for crawling, except the two that public pages load their numbers
+# from (the Market page, and recorded sales on a home's page): a search
+# engine that draws the page must be allowed to fetch them, or it sees the
+# page empty. Pages that only make sense signed in (the account,
+# the inbox, the dashboard, the admin pages) are not listed here on purpose:
+# they answer with "X-Robots-Tag: noindex" (vercel.json), which keeps them
+# out of search results, and a crawler has to be allowed to fetch a page to
+# see that.
+
+User-agent: *
+Allow: /
+Allow: /api/market
+Allow: /api/recorded-sales
+Disallow: /api/
+
+Sitemap: https://hellocuna.com/sitemap.xml

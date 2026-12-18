@@ -20,11 +20,12 @@ import { APPLICATIONS_ENABLED } from '../lib/applications'
 import { readOptionalPhone, PHONE_MAX_LENGTH } from '../lib/optionalPhone'
 import { ROUTES } from '../lib/nav'
 import { PageHeader, useShell } from '../components/shell'
-import { Badge, Bone, Button, Card, Field, Segmented, Toggle } from '../components/ui'
+import { Badge, Bone, Button, Card, ConfirmDialog, Field, Segmented, Toggle } from '../components/ui'
 import VerifyBanner from '../components/verify/VerifyBanner'
 import { VERIFY_ON, useMyVerification } from '../lib/verify'
 import { licenseTypeLabel } from '../lib/verifyRules'
-import { bannerFor } from '../lib/verifyCopy'
+import { DRAFT_COPY, bannerFor } from '../lib/verifyCopy'
+import { browserStorage, draftSummary } from '../lib/listingDraft'
 import '../styles/pages/account.css'
 
 const SAVE_FAILED = 'That did not save. Please try again.'
@@ -148,6 +149,10 @@ export default function Profile() {
   const [savingAgent, setSavingAgent] = useState(false)
   const [agentForm, setAgentForm] = useState({ bio: '', owner_property_address: '', owner_property_bbl: '' })
   const navigate = useNavigate()
+  // Signing out removes a draft listing kept on this device (AuthContext), so
+  // a person who has one is asked first. Nobody else sees the question.
+  const [askSignOut, setAskSignOut] = useState(false)
+  const leave = () => (draftSummary(browserStorage(), user?.id) ? setAskSignOut(true) : signOut())
   // What each section's Save row says. The refs above stay the guards; these
   // only drive what is on screen.
   const [renterLoad, setRenterLoad] = useState('loading')   // 'loading' | 'ready' | 'error'
@@ -657,7 +662,10 @@ export default function Profile() {
         </div>
 
         <div className="ac-end">
-          <Button variant="secondary" icon={LogOut} onClick={signOut}>Sign out</Button>
+          <Button variant="secondary" icon={LogOut} onClick={leave}>Sign out</Button>
+          <ConfirmDialog open={askSignOut} title={DRAFT_COPY.signOutTitle} message={DRAFT_COPY.signOutText}
+            confirmLabel={DRAFT_COPY.signOutConfirm} cancelLabel={DRAFT_COPY.signOutCancel} danger={false}
+            onConfirm={() => { setAskSignOut(false); signOut() }} onCancel={() => setAskSignOut(false)} />
 
           {/* After Sign out, in this order and nowhere else on this page. The
               tips row and the install button render nothing when they have

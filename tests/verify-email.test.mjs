@@ -2,7 +2,7 @@
 //   npm run test:verify
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { makeMailer, renderCode, renderRefused, renderReview, renderVerified } from '../api/_verify-email.js'
+import { makeMailer, renderCode, renderRefused, renderReview, renderVerified, waitingLine } from '../api/_verify-email.js'
 import { COMPANY_FOOTER } from '../api/_links.js'
 
 const PROD = { VERCEL_ENV: 'production', RESEND_API_KEY: 're_test' }
@@ -33,6 +33,21 @@ test('the bodies say what the contract says', () => {
   assert.match(review.text, /https:\/\/hellocuna\.com\/admin/)
   assert.match(renderReview({ name: 'J', holderName: 'X Y', nameMatch: false }, PROD).text, /does NOT match/)
   assert.match(renderReview({ name: 'J', holderName: 'X Y', nameMatch: null }, PROD).text, /does NOT match/, 'unknown is not a match')
+})
+
+test('the review notice: how many are waiting, and since when', () => {
+  assert.equal(waitingLine(1, '2026-12-15T15:00:00Z'), '', 'one waiting is this notice itself')
+  assert.equal(waitingLine(undefined, null), '')
+  assert.equal(waitingLine('many', null), '')
+  assert.equal(waitingLine(3, '2026-12-15T15:00:00Z'), '3 accounts are waiting for review in all. The longest has waited since December 15.')
+  // New York's day, not the server's: 03:00 UTC on the 16th is still the 15th there.
+  assert.match(waitingLine(2, '2026-12-16T03:00:00Z'), /since December 15\./)
+  assert.equal(waitingLine(2, 'not a time'), '2 accounts are waiting for review in all.')
+  const m = renderReview({ name: 'J', owner: true, waiting: 4, oldest: '2026-12-10T15:00:00Z' }, PROD)
+  assert.equal(m.subject, 'Cuna: 4 accounts are waiting for review')
+  assert.match(m.text, /Owner or property manager \(no license\)\./)
+  assert.match(m.html, /4 accounts are waiting for review in all\. The longest has waited since December 10\./)
+  assert.ok(!/—|–/.test(m.subject + m.text + m.html))
 })
 
 test('every email: footer, plain wording, no em dash, nothing Cuna must not say', () => {

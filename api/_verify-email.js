@@ -60,10 +60,29 @@ export function renderRefused({ reason }) {
   return { subject, html, text: [...lines, '', COMPANY_FOOTER].join('\n') }
 }
 
+// "December 15", New York time. '' for a time that cannot be read.
+function nyDay(at) {
+  const d = new Date(at || '')
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'America/New_York' })
+}
+
+// One line about everyone in the queue, so a notice that was lost on an
+// earlier day is made up for by the next one. '' when this account is the
+// only one waiting, or the count is not known.
+export function waitingLine(waiting, oldest) {
+  const n = Math.floor(Number(waiting))
+  if (!Number.isFinite(n) || n < 2) return ''
+  const since = nyDay(oldest)
+  return `${n} accounts are waiting for review in all.` + (since ? ` The longest has waited since ${since}.` : '')
+}
+
 // To the admin. Public State fields and the account name only: no email
-// address of the person waiting.
-export function renderReview({ name, owner, holderName, licenseType, businessName, nameMatch }, env = process.env) {
-  const subject = 'Cuna: someone is waiting for review'
+// address of the person waiting. waiting and oldest (optional): how many
+// accounts are in the queue and when the first of them asked.
+export function renderReview({ name, owner, holderName, licenseType, businessName, nameMatch, waiting, oldest }, env = process.env) {
+  const queue = waitingLine(waiting, oldest)
+  const subject = queue ? `Cuna: ${Math.floor(Number(waiting))} accounts are waiting for review` : 'Cuna: someone is waiting for review'
   const url = baseUrl(env) + '/admin'
   const lines = owner && !holderName
     ? [`Account name: ${name || '(none)'}`, 'Owner or property manager (no license).']
@@ -74,9 +93,11 @@ export function renderReview({ name, owner, holderName, licenseType, businessNam
         `Brokerage: ${businessName || '(none)'}`,
         nameMatch === true ? 'The name matches.' : 'The name does NOT match.',
       ]
-  const html = shell(h('Someone is waiting for review') + lines.map(l => p(l, 'margin-bottom:6px')).join('') + button(url, 'Open the review queue'),
+  const promise = 'This person was told: we usually answer within 1 business day.'
+  const html = shell(h('Someone is waiting for review') + lines.map(l => p(l, 'margin-bottom:6px')).join('') +
+    p(promise, 'margin-top:12px') + (queue ? p(queue, 'font-weight:bold') : '') + button(url, 'Open the review queue'),
     'Sent to the Cuna admin address when an account asks for a person to check it.')
-  return { subject, html, text: [...lines, '', 'Review: ' + url, '', COMPANY_FOOTER].join('\n') }
+  return { subject, html, text: [...lines, '', promise, ...(queue ? [queue] : []), '', 'Review: ' + url, '', COMPANY_FOOTER].join('\n') }
 }
 
 // send({ to, subject, html, text, idempotencyKey }) -> { ok, skipped? }.
