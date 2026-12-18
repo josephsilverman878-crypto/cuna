@@ -37,7 +37,7 @@ export default function FeesSection({ listing }) {
         ))}
         <div className="ld-row ld-row-total"><dt>Total due at signing</dt><dd>{money(totalDueAtSigning(listing))}</dd></div>
       </dl>
-      <p className="ld-fine">First month's rent plus the fees above, as entered by the poster.</p>
+      <p className="ld-fine">First month's rent plus the fees above, as entered by the agent or owner.</p>
     </div>
   )
 }

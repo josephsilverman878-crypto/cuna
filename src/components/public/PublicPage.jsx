@@ -27,6 +27,9 @@ import '../../styles/pages/public.css'
 // cuts its subtitle to one line. So with heading (the default) the subtitle
 // is written out at the top of the page in both views; only a page with its
 // own header card (heading={false}) hands a short one to the PageHeader.
+//
+// headerRight replaces the signed-out header's Sign in / Sign up links, for
+// a signed-in person on a quiet page (no shell) such as WrongAccount.
 const FOOT = [
   { label: 'Neighborhoods', to: ROUTES.neighborhoods },
   { label: 'Market', to: ROUTES.market },
@@ -37,7 +40,7 @@ const FOOT = [
 
 export default function PublicPage({
   title, subtitle, fallback, back = true, right, width = 'page', heading = true, foot = true,
-  className = '', mainClassName = '', children,
+  className = '', mainClassName = '', headerRight, children,
 }) {
   const { chrome } = useShell()
   const { loading } = useAuth()
@@ -47,7 +50,7 @@ export default function PublicPage({
     <div className={('pp ' + className).trim()}>
       {chrome
         ? <PageHeader title={title} subtitle={ownSub ? undefined : subtitle} fallback={fallback} back={back} right={right} />
-        : loading ? <div className="pp-top-wait" aria-hidden="true" /> : <PublicHeader next={pathname} />}
+        : loading ? <div className="pp-top-wait" aria-hidden="true" /> : <PublicHeader next={pathname}>{headerRight}</PublicHeader>}
       <main className={['pp-main', `pp-w-${width}`, mainClassName].filter(Boolean).join(' ')}>
         {!chrome && heading === 'hidden' && title && <h1 className="sr-only">{title}</h1>}
         {!chrome && heading === true && title && (

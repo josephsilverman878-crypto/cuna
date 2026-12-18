@@ -1177,7 +1177,8 @@ person.
   (the sharing section's heading), Inbox.jsx (the id, passed as `tip` to
   inbox/Thread.jsx, whose conversation menu carries it only when it holds
   "Share my contact info"), FillFromNotes.jsx,
-  ListingCheckup.jsx, PosterDashboard.jsx (the Leads tab).
+  ListingCheckup.jsx, PosterDashboard.jsx (the Leads number on Overview,
+  which opens /leads; the dashboard has no Leads tab).
 - The tour and tips wait while any dialog, sheet or the chat panel is open
   (OVERLAY_SELECTOR in src/lib/tipPlace.js, plus any window-sized fixed
   layer). A new kind of overlay needs `role="dialog"` or `aria-modal`.

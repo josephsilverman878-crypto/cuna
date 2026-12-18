@@ -50,6 +50,13 @@ import '../styles/pages/listing.css'
 // already says, so the facts grid under it does not say it again.
 const IN_SUMMARY_LINE = ['type', 'beds', 'baths', 'sqft']
 
+// Why a visitor's tap went to sign-up, in Browse's words (Feed.jsx).
+const ACCOUNT_REASON = {
+  save: 'Create an account to save this home.',
+  tour: 'Create an account to request a tour.',
+  question: 'Create an account to ask a question.',
+  report: 'Create an account to report this listing.',
+}
 // A signed-in account that posts listings tapped Save, tour or question.
 // The same words for a rental and a sale: the account type is "posts
 // listings", never "renter", so a buyer is never told it needs a renter account.
@@ -119,7 +126,7 @@ export default function ListingDetail() {
   }, [listing?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleReport() {
-    if (!user) { requireAccount(); return }
+    if (!user) { requireAccount('report'); return }
     setShowReport(true)
   }
 
@@ -176,24 +183,30 @@ export default function ListingDetail() {
   // in this browser (src/lib/keepPlace.js) and they go to Create account,
   // or to Sign in when this browser has had an account. When they are back
   // on this page, the effect below opens the same thing again.
+  // A short line says why first, as on Browse (Feed.jsx).
   function requireAccount(action) {
     const here = '/listing/' + id
     if (action) rememberTap(browserStorage(), { path: here, action, id: String(id) })
+    if (ACCOUNT_REASON[action]) toast(ACCOUNT_REASON[action])
     navigate(signUpDoor(here))
   }
 
   // Back from creating an account or signing in: open what was tapped. It
   // only opens a form (each still waits for its own Send); a save is the
   // renter's own private row. An action in the address bar does nothing:
-  // only a tap this browser remembered counts.
+  // only a tap this browser remembered counts. Report is open to any
+  // account (handleReport), so it reopens for any role; the other three are
+  // a renter's only.
   const reopened = useRef('')
   useEffect(() => {
-    if (!user || profile?.role !== 'renter' || !listing || String(listing.id) !== String(id)) return
+    if (!user || !profile?.role || !listing || String(listing.id) !== String(id)) return
     if (reopened.current === id) return
     reopened.current = id
-    const tap = takeTap(browserStorage(), '/listing/' + id, { actions: ['tour', 'question', 'save'], id: String(id) })
+    const actions = profile.role === 'renter' ? ['tour', 'question', 'save', 'report'] : ['report']
+    const tap = takeTap(browserStorage(), '/listing/' + id, { actions, id: String(id) })
     if (!tap) return
-    if (tap.action === 'tour') handleRequestTour()
+    if (tap.action === 'report') setShowReport(true)
+    else if (tap.action === 'tour') handleRequestTour()
     else if (tap.action === 'question') handleAskQuestion()
     else if (tap.action === 'save') saveAfterSignUp()
   }, [user?.id, profile?.role, listing?.id, id]) // eslint-disable-line react-hooks/exhaustive-deps

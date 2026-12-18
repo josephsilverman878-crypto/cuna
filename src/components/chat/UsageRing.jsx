@@ -79,7 +79,7 @@ export default function UsageRing({ usage }) {
         <span className="ck-ring-tip" id={tipId} role="tooltip">
           <span className="ck-ring-tip-main">{line}</span>
           <span className="ck-ring-tip-sub">It starts fresh at midnight, New York time.</span>
-          {!chat?.signedIn && <Button variant="text" size="sm" className="ck-ring-tip-link" onClick={signIn}>Create an account</Button>}
+          {!chat?.signedIn && <Button variant="text" size="sm" className="ck-ring-tip-link" onClick={signIn}>Sign up</Button>}
         </span>
       )}
     </span>

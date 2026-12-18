@@ -340,7 +340,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
             <div className="ct-foot">
               <div className="ct-foot-row">
                 {!onSavedPage && (
-                  <Button variant="secondary" onClick={() => { onClose?.(); navigate(ROUTES.saved) }}>See saved homes</Button>
+                  <Button variant="secondary" onClick={() => { onClose?.(); navigate(ROUTES.saved) }}>Open Saved</Button>
                 )}
                 <Button data-autofocus onClick={onClose}>Done</Button>
               </div>

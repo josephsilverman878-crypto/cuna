@@ -325,7 +325,7 @@ export default function Profile() {
                   { label: 'Name', value: profile?.name },
                   { label: 'Email', value: profile?.email },
                   // The database role is 'renter' for anyone looking, to rent or to buy.
-                  { label: 'Account', value: isRenter ? 'Looking for a home' : 'Landlord or agent' },
+                  { label: 'Account', value: isRenter ? 'Looking for a home' : 'Agent or owner' },
                 ].map(({ label, value }) => (
                   <div key={label} className="ac-dl-row">
                     <dt>{label}</dt>
@@ -344,7 +344,7 @@ export default function Profile() {
                 <Card className="ac-card">
                   <div>
                     <h2 className="ac-h">Search preferences</h2>
-                    <p className="ac-sub">Where Browse starts for rentals. Buying? Pick Buy in Browse. Agents and landlords never see these.</p>
+                    <p className="ac-sub">Where Browse starts for rentals. Buying? Pick Buy in Browse. Agents and owners never see these.</p>
                   </div>
                   {renterLoad === 'loading' ? renterSkeleton : renterLoad === 'error' ? renterError : (
                     <>

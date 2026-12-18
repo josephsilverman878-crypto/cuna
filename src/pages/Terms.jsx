@@ -13,7 +13,7 @@ import { OUTSIDE_ON } from '../lib/outside'
 // "by email" wording, which is true until 58-delete-account.sql is applied.
 export default function Terms() {
   return (
-          <LegalPage title="Terms of Service" updated="December 14, 2026">
+          <LegalPage title="Terms of Service" updated="December 18, 2026">
           <P>
             Welcome to Cuna. These Terms of Service ("Terms") govern your access to and use of the
             Cuna website, application, and services (collectively, the "Service"), operated by{' '}
@@ -263,7 +263,7 @@ export default function Terms() {
             available date, open houses, or its details), Cuna tells you in the app, in your Inbox under Updates.
             Saving a listing also signs you up for email summaries of its changes, sent only when
             something has changed and at most twice a day; unsaving the listing stops them, and every
-            such email links to your Saved listings. Notifications are informational: they are not a
+            such email links to Saved. Notifications are informational: they are not a
             promise that a listing is or will be available, and we may change or discontinue them.
           </P>
 

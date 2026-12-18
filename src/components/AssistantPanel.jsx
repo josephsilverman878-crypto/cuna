@@ -12,6 +12,7 @@ import { priceText } from '../lib/listingTypes'
 import { logAiAction } from '../lib/aiActions'
 import AiLabel from './AiLabel'
 import CardPhoto from './listing/CardPhoto'
+import { savedSearchError } from '../lib/friendlyError'
 
 // The assistant panel in the feed (AI phase 5).
 //
@@ -81,10 +82,10 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
       const { error } = await setLiked(user.id, l.id, true)
       setWorking(false)
       if (error) { console.error('Assistant save failed:', error); toast.error('Could not save that listing'); return }
-      await logAiAction({ kind: 'save_listing', listingId: l.id, summary: `Saved ${l.address} to your saved listings.` })
+      await logAiAction({ kind: 'save_listing', listingId: l.id, summary: `Saved ${l.address} to Saved.` })
       onSavedListing?.(l.id)
       setDone(d => ({ ...d, [l.id]: true })); setConfirm(null)
-      toast.success('Saved to your listings')
+      toast.success('Saved. Find it under Saved.')
     } else if (confirm.type === 'save_search') {
       const c = res.criteria
       const name = (criteriaSummary || 'Assistant search').slice(0, 80)
@@ -92,7 +93,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
         name, filters: normalizeFilters({ ...EMPTY_FILTERS, ...c.filters }), neighborhoodIds: (c.neighborhoods || []).map(n => n.id),
       })
       setWorking(false)
-      if (error) { console.error('Assistant save search failed:', error); toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one under Saved first.' : 'Could not save the search'); return }
+      if (error) { console.error('Assistant save search failed:', error); toast.error(savedSearchError(error)); return }
       await logAiAction({ kind: 'save_search', savedSearchId: data?.id || null, summary: `Saved the search "${name}".` })
       setDone(d => ({ ...d, search: true })); setConfirm(null)
       toast.success('Search saved')
@@ -155,7 +156,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
                         <div role="alertdialog" aria-label="Confirm saving this listing" style={{ marginTop: '10px', background: 'var(--color-bg)', borderRadius: 'var(--radius-sm)', padding: 'var(--space-3)' }}>
                           <div style={{ fontSize: 'var(--text-sm)', fontWeight: 600, marginBottom: 'var(--space-1)' }}>Save this listing?</div>
                           <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '0 0 10px' }}>
-                            <strong>What will happen:</strong> {l.address} is added to your saved listings.<br />
+                            <strong>What will happen:</strong> {l.address} is added to Saved.<br />
                             <strong>What is shared:</strong> nothing. Saves are private; the agent is not told.
                           </p>
                           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>

@@ -7,7 +7,8 @@ import {
 } from '../lib/outside'
 import { EARLIER_LINE } from '../lib/messaging'
 import { agentStatusLine, isTypedUrl, safeHref } from '../lib/webCards'
-import { Button, ConfirmDialog, EmptyState, IconButton, Menu } from './ui'
+import { Badge, Button, ConfirmDialog, EmptyState, IconButton, Menu } from './ui'
+import { ThreadSkeleton } from './inbox/Thread'
 import '../messaging.css'
 
 // One conversation with an agent who is not on Cuna (a home the renter
@@ -29,7 +30,7 @@ import '../messaging.css'
 // The small tag for a conversation row in the inbox list.
 export function OutsideRowTag() {
   return (
-    <span className="ms-web-tag"><Globe size={12} aria-hidden="true" /> Found on the web</span>
+    <Badge icon={Globe}>Found on the web</Badge>
   )
 }
 
@@ -180,7 +181,8 @@ export default function OutsideThread({ conv, onChanged }) {
           This agent is not on Cuna, and Cuna has not checked who they are. You found this home on {site}. Cuna passes your messages on by email and the answers come back here. Never send money or financial details before you have confirmed who you are dealing with.
         </div>
         {messages === null ? (
-          <div className="ms-loading" role="status" aria-label="Loading"><div className="spinner" /></div>
+          // The same skeleton as a Cuna conversation: the two share one list.
+          <ThreadSkeleton bare />
         ) : failed && messages.length === 0 ? (
           <EmptyState icon={AlertCircle} tone="alert" title="These messages did not load" text="This is usually a connection hiccup. Nothing was lost.">
             <Button variant="secondary" onClick={load}>Try again</Button>

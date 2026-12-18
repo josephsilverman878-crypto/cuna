@@ -23,6 +23,7 @@ import { SubwayRoutes } from '../listing/ListingChips'
 import RequestTour from '../RequestTour'
 import AgentContact from './AgentContact'
 import { useSignIn } from './useSignIn'
+import { savedSearchError } from '../../lib/friendlyError'
 
 // The cards Ask Cuna shows inside a chat. Every card is built by the server
 // from Cuna's own rows (or, for web finds, from a link that came back in
@@ -149,7 +150,7 @@ function NeighborhoodCards({ card }) {
 
 // ---------------------------------------------------------------- web finds
 // A link to ONE home on another site, and nothing more. It looks different
-// from a Cuna home on purpose (dashed edge, no photo, "From the web"), and
+// from a Cuna home on purpose (dashed edge, no photo, "Found on the web"), and
 // it NEVER gets the Verified badge or Request a tour: Cuna has not checked
 // it. The server only makes one of these from a page that is a single home,
 // with details that are on that same page (api/_chat-check.js).
@@ -174,7 +175,7 @@ function WebCards({ card }) {
           const feesNote = webFeesNote(w)
           return (
           <article key={w.url} className="ck-web">
-            <Badge icon={Globe} className="ck-web-badge">From the web</Badge>
+            <Badge icon={Globe} className="ck-web-badge">Found on the web</Badge>
             <h3 className="ck-web-site">{w.source}</h3>
             {price && (price.onSite
               ? <div className="ck-web-onsite">{price.text}</div>
@@ -353,7 +354,7 @@ function ActionCard({ card, onChange }) {
       const { error } = await setLiked(user.id, l.id, true)
       setWorking(false)
       if (error) { console.error('Chat save failed:', error); toast.error('Could not save that home. Please try again.'); return }
-      await logAiAction({ kind: 'save_listing', listingId: l.id, summary: `Saved ${l.address} to your saved listings.` })
+      await logAiAction({ kind: 'save_listing', listingId: l.id, summary: `Saved ${l.address} to Saved.` })
       setFresh(true)
       if (markFirst(user.id, 'first_save')) setParty(true)
       onChange({ done: `Saved ${l.address}. Find it under Saved.` })
@@ -363,7 +364,7 @@ function ActionCard({ card, onChange }) {
         name, filters: normalizeFilters({ ...EMPTY_FILTERS, ...card.search.filters }), neighborhoodIds: card.search.neighborhoods.map(n => n.id),
       })
       setWorking(false)
-      if (error) { console.error('Chat save search failed:', error); toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one under Saved first.' : 'Could not save the search. Please try again.'); return }
+      if (error) { console.error('Chat save search failed:', error); toast.error(savedSearchError(error)); return }
       await logAiAction({ kind: 'save_search', savedSearchId: data?.id || null, summary: `Saved the search "${name}".` })
       setFresh(true)
       onChange({ done: 'Alert on. Cuna will tell you when a match is posted on Cuna.' })
@@ -394,7 +395,7 @@ function ActionCard({ card, onChange }) {
       <div className="ck-actions">
         {!user ? (
           <>
-            <Button size="sm" onClick={join}>Create an account</Button>
+            <Button size="sm" onClick={join}>Sign up</Button>
             <Button variant="text" size="sm" onClick={signIn}>Sign in</Button>
           </>
         ) : profile?.role !== 'renter' ? (

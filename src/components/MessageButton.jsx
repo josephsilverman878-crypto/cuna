@@ -50,6 +50,7 @@ export default function MessageButton({ listing, className, style, label = 'Mess
     if (!user) {
       const here = location.pathname + location.search
       rememberTap(browserStorage(), { path: here, action: 'message', id: String(listing.id) })
+      toast('Create an account to message the agent.')
       navigate(signUpDoor(here))
       return
     }

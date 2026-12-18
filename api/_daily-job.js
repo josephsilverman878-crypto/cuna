@@ -42,6 +42,7 @@
 import { createHash } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { renderDigest } from './_alerts-email.js'
+import { ROUTES } from '../src/lib/nav.js'
 import { freshnessOn, runFromCron as runFreshness } from './_freshness.js'
 import { RECHECK_DEADLINE_MS, recheckOn, runFromCron as runLicenseRecheck } from './_verify-recheck.js'
 import { resendEmail } from './_outbound.js'
@@ -178,7 +179,7 @@ export async function runDigest({ store, send, env = process.env, now = Date.now
         byListing.get(lid).rows.push(r)
       }
 
-      const savedUrl = `${base}/history`
+      const savedUrl = `${base}${ROUTES.saved}`
       const { subject, html, text } = renderDigest({ name: prof.name, groups, matches, base, savedUrl })
       const out = await send(
         { from: 'Cuna <hello@hellocuna.com>', to: [testRecipient || prof.email], subject, html, text },

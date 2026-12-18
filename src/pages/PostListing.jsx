@@ -32,7 +32,8 @@ import { browserStorage, clearDraft, isDirty, loadDraft, saveDraft } from '../li
 import { browserPhotoStore, clearPhotoDraft, loadPhotoDraft, prunePhotoDrafts, savePhotoDraft } from '../lib/listingDraftPhotos'
 import { VERIFY_ON, WORK_EMAIL_ON, useMyVerification } from '../lib/verify'
 import { DRAFT_COPY, draftGate } from '../lib/verifyCopy'
-import { REVIEW_MESSAGE, assessListing, blockMessage, hashToBigintText, serverRiskMessage } from '../lib/listingRisk'
+import { REVIEW_MESSAGE, assessListing, blockMessage, hashToBigintText } from '../lib/listingRisk'
+import { friendlyDbError } from '../lib/friendlyError'
 import { listingReview, loadRiskFacts, riskSqlReady, storePhotoHashes } from '../lib/listingRiskFacts'
 import { hashImages } from '../lib/photoHash'
 import RiskNotice, { RiskList } from '../components/post/RiskNotice'
@@ -530,7 +531,8 @@ export default function PostListing() {
         setSavedId(createdId)
         toast.error(SAVED[why].line)
       } else {
-        const message = isDuplicateAddressError(err) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(err) || missingColumnMessage(err) || err.message || 'We could not post the listing. Check your connection and try again.')
+        console.error('Post listing failed:', err)
+        const message = missingColumnMessage(err) || friendlyDbError(err, 'We could not post the listing. Check your connection and try again.')
         setSaveError(message)
         toast.error(message)
       }

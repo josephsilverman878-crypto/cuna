@@ -8,9 +8,9 @@ import { templateCsv, parseCsv, validateRow, rowToInsert, CSV_COLUMNS } from '..
 import { geocodeAddress } from '../lib/geocode'
 import { POSTER_PHONE_REQUIRED, myPhone } from '../lib/phone'
 import { posterMayPublish } from '../lib/phoneShare'
-import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/listingFlags'
+import { friendlyDbError } from '../lib/friendlyError'
 import { DEST } from '../lib/nav'
-import { assessListing, serverRiskMessage } from '../lib/listingRisk'
+import { assessListing } from '../lib/listingRisk'
 import { riskSqlReady } from '../lib/listingRiskFacts'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
@@ -138,7 +138,8 @@ export default function BulkUpload() {
       }
       const { data, error } = await supabase.from('listings').insert(rowToInsert(r, user.id, geo, null)).select('id, status').single()
       if (error) {
-        out.push({ address: r.form.address, ok: false, message: isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(error) || error.message) })
+        console.error('Bulk row failed:', error)
+        out.push({ address: r.form.address, ok: false, message: friendlyDbError(error, 'This listing was not saved. Check the row and try again.') })
       } else {
         // Saved, but held off market by 68 for a look by Cuna.
         const held = data.status && data.status !== 'active'

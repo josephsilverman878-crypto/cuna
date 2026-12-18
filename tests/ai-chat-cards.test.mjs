@@ -182,7 +182,8 @@ test('a web card: one home, one link to that home, what the source says about da
   assert.equal(count(html, /<div class="ck-web-date">/g), 1)
   // Still nothing a Cuna home has: no photo, no Verified, no tour, no save.
   assert.doesNotMatch(html, /<img|Verified<|Request a tour|Save this home/)
-  assert.match(html, /From the web/)
+  // The same words and the same Badge as the inbox row (OutsideRowTag).
+  assert.match(html, /Found on the web/)
 })
 
 // A home whose price Cuna could not confirm: no price, and where to see it.
@@ -216,7 +217,7 @@ test('a web card with no confirmed price: "See the price on [site]" where the pr
   assert.equal(count(html, /class="ck-web-price"/g), 1, 'the line without a price is not drawn as a price')
   // In the price's place: after the site's name, before the facts.
   assert.match(text(html), /Corcoran See the price on Corcoran 88 Greenwich Street #1201 Date not shown View on Corcoran/)
-  assert.doesNotMatch(text(html).split('From the web').at(-1).split('View on Corcoran')[0], /\$/)
+  assert.doesNotMatch(text(html).split('Found on the web').at(-1).split('View on Corcoran')[0], /\$/)
   // The link button is the same one.
   assert.deepEqual(hrefs(html), [HOME.url, NO_PRICE.url])
   assert.equal(count(html, /<a class="btn-secondary btn-sm ck-web-link" href="[^"]+" target="_blank" rel="noopener noreferrer nofollow">/g), 2)
@@ -355,7 +356,7 @@ test('a page of many homes is a "browse" card: a labelled link, never a home', a
   assert.match(html, /\(opens in a new tab\)/)
   assert.match(text(html), /More to look through on other sites\. Cuna has not checked these pages\./)
   // Clearly not a home: none of a home card's parts, no price, no address, no agent button.
-  assert.doesNotMatch(html, /ck-web\b|ck-web-price|ck-web-date|<article|<button|\$\d|Message agent|still available|From the web/)
+  assert.doesNotMatch(html, /ck-web\b|ck-web-price|ck-web-date|<article|<button|\$\d|Message agent|still available|From the web|Found on the web/)
   // The server's label is shown as it is; extra fields are never drawn.
   const sneaky = await render({ type: 'web_browse', items: [{ ...BROWSE.items[0], price: '$5,895/mo', address: '233 Broadway' }] })
   assert.doesNotMatch(sneaky, /5,895|233 Broadway/)
@@ -496,9 +497,9 @@ test('"Get an alert": what it covers in plain words, one Confirm, and nothing sa
   assert.equal(await render(ALERT, { auth: POSTER }), '')
 })
 
-test('a visitor\'s confirmation card: "Create an account" first, "Sign in" beside it, and the chat is kept', async () => {
+test('a visitor\'s confirmation card: "Sign up" first, "Sign in" beside it, and the chat is kept', async () => {
   const html = await render(ALERT, { auth: { user: null, profile: null } })
-  assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Create an account', 'Sign in', 'Cancel'])
+  assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Sign up', 'Sign in', 'Cancel'])
   assert.match(text(html), /This chat will still be here\./)
   assert.doesNotMatch(html, />Confirm</)
   // New people land on Create account; the plain link goes to Sign in. Both come back to this page.
@@ -527,7 +528,7 @@ test('copy and style rules: plain words, no em dash, tokens only, no inline styl
   const words = [
     'More to look through on other sites. Cuna has not checked these pages.',
     'Get an alert', 'It does not cover other sites. Agents do not see it.', 'Alert on. Cuna will tell you when a match is posted on Cuna.',
-    'Create an account', 'This chat will still be here.',
+    'Sign up', 'This chat will still be here.',
     'A home you found somewhere else',
     'This is what you told Cuna. Cuna has not opened the other site or checked the home. Nothing is sent until you see the message and tap Send.',
     'Want to look further?',

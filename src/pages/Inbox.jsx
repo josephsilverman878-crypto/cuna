@@ -7,8 +7,7 @@ import { PageHeader } from '../components/shell'
 import { Badge, Button, EmptyState, RowListSkeleton, Segmented } from '../components/ui'
 import UpdatesList, { MarkAllRead, useUpdates } from '../components/inbox/UpdatesList'
 import Thread, { ThreadSkeleton, nameOf } from '../components/inbox/Thread'
-import { CHAT_ENABLED } from '../lib/ai'
-import { ROUTES, inboxOpensOn, inboxSections } from '../lib/nav'
+import { DEST, ROUTES, inboxOpensOn, inboxSections } from '../lib/nav'
 import { MESSAGING_ON, myConversations, timeLabel } from '../lib/messaging'
 import { PHONE_ON } from '../lib/phone'
 import { OUTSIDE_ON, myOutsideConversations } from '../lib/outside'
@@ -167,19 +166,19 @@ export default function Inbox() {
               {poster ? (
                 <EmptyState
                   icon={MessageCircle}
-                  title="No leads yet"
+                  title="No messages yet"
                   text="When someone taps Message on one of your live listings, the conversation shows up here and in your email."
                 >
-                  <Button variant="secondary" onClick={() => navigate('/dashboard?tab=listings')}>See your listings</Button>
+                  <Button variant="secondary" onClick={() => navigate(ROUTES.listings)}>See your listings</Button>
                 </EmptyState>
               ) : (
                 <EmptyState
                   title="No messages yet"
-                  text="When you message an agent about a home on Cuna, the conversation shows here. Tour requests go to the agent by email, not here."
+                  text="When you message an agent about a home on Cuna, the conversation shows here. Tour requests go to the agent by email, not here. Yours are listed in Saved."
                 >
-                  {CHAT_ENABLED
-                    ? <Button onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>
-                    : <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>}
+                  {/* Message is a button on a home, so the way on is Browse. */}
+                  <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+                  <Button variant="secondary" onClick={() => navigate(ROUTES.saved)}>Open {DEST.saved.label}</Button>
                 </EmptyState>
               )}
             </div>

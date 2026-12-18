@@ -1,11 +1,12 @@
 // Builds the saved-listing summary email: subject, HTML and plain text.
-// Pure: no env, no network. The footer links to Saved listings: emails follow
+// Pure: no env, no network. The footer links to Saved: emails follow
 // the save itself, so unsaving a listing is how a renter stops them.
 // A leading underscore keeps Vercel from exposing
 // this file as a route. Used by api/alerts-digest.js and by the local sample
 // renderer in cuna-security/tools (so a sample can be shown without sending).
 
 import { esc } from './_links.js' // the one HTML escaper
+import { ROUTES } from '../src/lib/nav.js'
 
 const STATUS_LABEL = {
   active: 'Active', in_contract: 'In contract', rented: 'Rented',
@@ -33,7 +34,7 @@ export function linesForListing(rows) {
   }
   if (fields.size) {
     const ordered = FIELD_ORDER.filter(f => fields.has(f)).concat([...fields].filter(f => !FIELD_ORDER.includes(f)))
-    lines.push(`The poster updated the listing details (${ordered.join(', ')})`)
+    lines.push(`The agent or owner updated the details (${ordered.join(', ')})`)
   }
   return lines
 }
@@ -44,16 +45,18 @@ export function linesForListing(rows) {
 //          new listings that match one of the renter's saved searches
 //          (only when SAVED_SEARCH_EMAILS_ENABLED=true; otherwise empty)
 export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
-  savedUrl = savedUrl || `${base}/history`
+  savedUrl = savedUrl || `${base}${ROUTES.saved}`
+  // The stop line for saved searches opens Saved on its Searches view.
+  const searchesUrl = `${base}${ROUTES.savedSearches}`
   const first = (name || '').trim().split(/\s+/)[0]
   const hi = first ? `Hi ${first},` : 'Hi,'
   const count = groups.length
   const mcount = matches.length
   const subject = count === 0 && mcount > 0
-    ? 'New listings for your saved searches'
+    ? 'New homes for your saved searches'
     : 'Updates on homes you saved'
   const intro = count === 0 && mcount > 0
-    ? (mcount === 1 ? 'A new listing on Cuna matches one of your saved searches.' : `${mcount} new listings on Cuna match your saved searches.`)
+    ? (mcount === 1 ? 'A new home on Cuna matches one of your saved searches.' : `${mcount} new homes on Cuna match your saved searches.`)
     : count === 1
       ? "Here's what changed on a home you saved on Cuna."
       : `Here's what changed on ${count} homes you saved on Cuna.`
@@ -69,12 +72,12 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
         <p style="margin:0 0 2px;font-size:16px;font-weight:700"><a href="${link}" style="color:#2C2420;text-decoration:none">${esc(listing.address)}</a></p>
         ${sub ? `<p style="margin:0 0 10px;font-size:13px;color:#9B8E88">${esc(sub)}</p>` : '<div style="height:8px"></div>'}
         <ul style="padding-left:18px;margin:0 0 12px">${items}</ul>
-        <a href="${link}" style="font-size:14px;color:#B44A36;font-weight:600">View listing</a>
+        <a href="${link}" style="font-size:14px;color:#B44A36;font-weight:600">View home</a>
       </div>`
   }).join('')
 
   const matchesHtml = mcount === 0 ? '' : `
-      ${count > 0 ? '<p style="margin:22px 0 10px;font-size:15px;font-weight:700">New listings for your saved searches</p>' : ''}
+      ${count > 0 ? '<p style="margin:22px 0 10px;font-size:15px;font-weight:700">New homes for your saved searches</p>' : ''}
       ${matches.map(({ listing, line }) => {
         const link = `${base}/listing/${listing.id}`
         const where = [listing.neighborhood, listing.city].filter(Boolean).join(', ')
@@ -83,13 +86,13 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
         <p style="margin:0 0 2px;font-size:16px;font-weight:700"><a href="${link}" style="color:#2C2420;text-decoration:none">${esc(listing.address)}</a></p>
         ${where ? `<p style="margin:0 0 10px;font-size:13px;color:#9B8E88">${esc(where)}</p>` : '<div style="height:8px"></div>'}
         <p style="margin:0 0 12px;font-size:14px">${esc(line)}</p>
-        <a href="${link}" style="font-size:14px;color:#B44A36;font-weight:600">View listing</a>
+        <a href="${link}" style="font-size:14px;color:#B44A36;font-weight:600">View home</a>
       </div>`
       }).join('')}`
 
   const footerStop = mcount > 0 && count === 0
-    ? `You get these because you saved a search on Cuna. To stop them, delete the saved search in your <a href="${base}/profile" style="color:#9B8E88">Profile</a>.`
-    : `You get these updates because you saved these homes on Cuna. To stop updates for a home, unsave it in your <a href="${savedUrl}" style="color:#9B8E88">Saved listings</a>.${mcount > 0 ? ` To stop saved-search matches, delete the search in your <a href="${base}/profile" style="color:#9B8E88">Profile</a>.` : ''}`
+    ? `You get these because you saved a search on Cuna. To stop them, delete the saved search in <a href="${searchesUrl}" style="color:#9B8E88">Saved</a>, under Searches.`
+    : `You get these updates because you saved these homes on Cuna. To stop updates for a home, unsave it in <a href="${savedUrl}" style="color:#9B8E88">Saved</a>.${mcount > 0 ? ` To stop saved-search matches, delete the search in <a href="${searchesUrl}" style="color:#9B8E88">Saved</a>, under Searches.` : ''}`
 
   const html = `
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#2C2420;line-height:1.5">
@@ -99,7 +102,7 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
       ${blocksHtml}
       ${matchesHtml}
       <p style="margin:18px 0 0;font-size:14px">
-        <a href="${base}/feed" style="color:#B44A36">Open Cuna</a> to see everything you saved.
+        <a href="${savedUrl}" style="color:#B44A36">Open Saved</a> to see everything you saved.
       </p>
       <p style="color:#9B8E88;font-size:12px;margin-top:28px;line-height:1.6">
         ${footerStop}<br>
@@ -121,17 +124,17 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
       ]
     }),
     ...(mcount > 0 ? [
-      count > 0 ? 'New listings for your saved searches:' : '',
+      count > 0 ? 'New homes for your saved searches:' : '',
       ...matches.flatMap(({ listing, line }) => {
         const where = [listing.neighborhood, listing.city].filter(Boolean).join(', ')
         return [listing.address + (where ? ` (${where})` : ''), `  - ${line}`, `  ${base}/listing/${listing.id}`, '']
       }),
     ].filter(l => l !== '') : []),
-    `Open Cuna: ${base}/feed`, '',
+    `See everything you saved: ${savedUrl}`, '',
     ...(mcount > 0 && count === 0
-      ? ['You get these because you saved a search on Cuna.', `To stop them, delete the saved search in your Profile: ${base}/profile`]
-      : ['You get these updates because you saved these homes on Cuna.', `To stop updates for a home, unsave it in your Saved listings: ${savedUrl}`,
-         ...(mcount > 0 ? [`To stop saved-search matches, delete the search in your Profile: ${base}/profile`] : [])]),
+      ? ['You get these because you saved a search on Cuna.', `To stop them, delete the saved search in Saved, under Searches: ${searchesUrl}`]
+      : ['You get these updates because you saved these homes on Cuna.', `To stop updates for a home, unsave it in Saved: ${savedUrl}`,
+         ...(mcount > 0 ? [`To stop saved-search matches, delete the search in Saved, under Searches: ${searchesUrl}`] : [])]),
     'Cuna LLC · 433 Broadway, New York, NY 10013 · hello@hellocuna.com',
   ].join('\n')
 

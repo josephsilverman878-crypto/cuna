@@ -6,6 +6,7 @@ import { listSavedSearches, updateSavedSearch, deleteSavedSearch } from '../lib/
 import { activeFilterChips, normalizeFilters } from '../lib/search'
 import { listNeighborhoods } from '../lib/areas'
 import { ROUTES } from '../lib/nav'
+import { friendlyDbError } from '../lib/friendlyError'
 import { Bone, Button, Card, ConfirmDialog, Field, IconButton } from './ui'
 import '../styles/pages/browse.css'
 
@@ -67,7 +68,7 @@ export default function SavedSearchesCard({ userId }) {
     setBusy(editing.id)
     const { data, error } = await updateSavedSearch(userId, editing.id, { name })
     setBusy(null)
-    if (error) { setEditing(ed => ({ ...ed, error: error.message || 'The name did not save. Please try again.' })); return }
+    if (error) { console.error('Rename search failed:', error); setEditing(ed => ({ ...ed, error: friendlyDbError(error, 'The name did not save. Please try again.') })); return }
     setRows(prev => prev.map(r => r.id === data.id ? data : r))
     stopEditing()
     toast.success('Renamed')
@@ -79,7 +80,7 @@ export default function SavedSearchesCard({ userId }) {
     setBusy(row.id)
     const { error } = await deleteSavedSearch(userId, row.id)
     setBusy(null)
-    if (error) { toast.error(error.message || 'That did not delete. Please try again.'); return }
+    if (error) { console.error('Delete search failed:', error); toast.error(friendlyDbError(error, 'That did not delete. Please try again.')); return }
     setRows(prev => prev.filter(r => r.id !== row.id))
     setDeleting(null)
     toast.success('Saved search deleted')

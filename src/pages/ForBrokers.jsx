@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { CHAT_ENABLED } from '../lib/ai'
 import { BROKERS, brokersMeta, brokersSub, demandSections } from '../lib/landingContent'
-import { DEST, ROUTES } from '../lib/nav'
+import { DEST, ROUTES, wrongAccount } from '../lib/nav'
 import { PublicHeader } from '../components/shell'
 import SiteFooter from '../components/landing/SiteFooter'
 
@@ -33,10 +33,15 @@ export default function ForBrokers() {
   }, [])
 
   const poster = profile?.role === 'poster'
+  // A signed-in renter cannot post from this account, and /register/pro
+  // would only send them away: say so here instead of a sign-up button.
+  const renter = Boolean(user) && profile?.role === 'renter'
   const filled = (sections || []).filter(s => s.rows.length > 0)
   const mainCta = poster
     ? <Link className="btn-primary" to={ROUTES.post}>{BROKERS.ctaPoster}</Link>
-    : <Link className="btn-primary" to={ROUTES.registerPro}>{BROKERS.cta}</Link>
+    : renter
+      ? <p className="lp-lead">{wrongAccount('poster').text}</p>
+      : <Link className="btn-primary" to={ROUTES.registerPro}>{BROKERS.cta}</Link>
 
   return (
     <div className="lp">
@@ -58,7 +63,7 @@ export default function ForBrokers() {
           <p className="lp-sub">{brokersSub(CHAT_ENABLED)}</p>
           <div className="lp-cta-row">
             {mainCta}
-            <Link className="btn-secondary" to={ROUTES.help}>{BROKERS.ctaHelp}</Link>
+            <Link className="btn-secondary" to={ROUTES.help + '#posters'}>{BROKERS.ctaHelp}</Link>
           </div>
         </section>
 
@@ -116,9 +121,7 @@ export default function ForBrokers() {
         <section className="lp-section" aria-labelledby="fb-closing">
           <h2 id="fb-closing" className="lp-h2">{BROKERS.closingTitle}</h2>
           <p className="lp-lead">{BROKERS.closingText}</p>
-          {poster
-            ? <Link className="btn-primary" to={ROUTES.post}>{BROKERS.ctaPoster}</Link>
-            : <Link className="btn-primary" to={ROUTES.registerPro}>{BROKERS.cta}</Link>}
+          {mainCta}
         </section>
       </main>
 

@@ -6,6 +6,7 @@ import { scanDescription } from '../lib/fairHousing'
 import ListingCheckup from '../components/ListingCheckup'
 import { validateListing } from '../lib/listingQuality'
 import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/listingFlags'
+import { friendlyDbError, statusChangeError } from '../lib/friendlyError'
 import { embedUrl } from '../components/ListingMedia'
 import SaleFinancialsFields from '../components/SaleFinancialsFields'
 import { leaseTerms, listingColumns, netPreview as netPreviewOf } from '../components/post/listingColumns'
@@ -26,11 +27,12 @@ import { amenityFlags, fieldErrors, formProblem, missingColumnMessage, reviewRow
 import { addNotes, moveToFront, orderPhotos, pickImages, resizePhotos } from '../lib/photoResize'
 import { uploadListingImages } from '../lib/photoUpload'
 import { needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
-import { REVIEW_MESSAGE, assessListing, blockMessage, hashToBigintText, serverRiskMessage } from '../lib/listingRisk'
+import { REVIEW_MESSAGE, assessListing, blockMessage, hashToBigintText } from '../lib/listingRisk'
 import { listingReview, loadRiskFacts, riskSqlReady, storePhotoHashes } from '../lib/listingRiskFacts'
 import { hashImages } from '../lib/photoHash'
 import RiskNotice, { RiskList } from '../components/post/RiskNotice'
 import '../styles/pages/post.css'
+import { ROUTES } from '../lib/nav'
 
 export default function EditListing() {
   const { user } = useAuth()
@@ -402,7 +404,8 @@ export default function EditListing() {
       else toast.success(goLive ? 'Photos saved. Your listing is live now.' : 'Listing updated.')
       navigate('/dashboard')
     } catch (err) {
-      const message = isDuplicateAddressError(err) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(err) || missingColumnMessage(err) || err.message || 'We could not save your changes. Check your connection and try again.')
+      console.error('Edit listing save failed:', err)
+      const message = missingColumnMessage(err) || friendlyDbError(err, 'We could not save your changes. Check your connection and try again.')
       setSaveError(message)
       toast.error(message)
     } finally {
@@ -432,7 +435,7 @@ export default function EditListing() {
       ? await updateOpenHouse(ohForm.id, startsAt, endsAt)
       : await addOpenHouse(id, startsAt, endsAt)
     setOhSaving(false)
-    if (error) { toast.error(`Could not save the open house: ${error.message}`); return }
+    if (error) { console.error('Open house save failed:', error); toast.error(friendlyDbError(error, 'The open house was not saved. Please try again.')); return }
     setOpenHouses(prev => {
       const rest = prev.filter(o => o.id !== data.id)
       return [data, ...rest].sort((a, b) => new Date(b.starts_at) - new Date(a.starts_at))
@@ -450,7 +453,7 @@ export default function EditListing() {
     const { data, error } = await cancelOpenHouse(oh.id)
     setOhCancelling(false)
     setOhAsking(null)
-    if (error) { toast.error(`Could not cancel: ${error.message}`); return }
+    if (error) { console.error('Open house cancel failed:', error); toast.error(friendlyDbError(error, 'The open house was not cancelled. Please try again.')); return }
     setOpenHouses(prev => prev.map(o => o.id === data.id ? data : o))
     toast.success('Open house cancelled')
   }
@@ -474,8 +477,7 @@ export default function EditListing() {
       .select('status')
       .maybeSingle()
     setStatusSaving(false)
-    if (error) { toast.error(isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(error) || `Could not change status: ${error.message}`)); return }
-    if (!data) { toast.error('Could not change status: the listing was not updated'); return }
+    if (error || !data) { if (error) console.error('Status change failed:', error); toast.error(statusChangeError(error)); return }
     setStatus(data.status)
     // Asked for Active, still off market: 68 is holding it for a look by Cuna.
     if (data.status !== newStatus) {
@@ -493,7 +495,7 @@ export default function EditListing() {
   if (loading) {
     return (
       <div className="pl-page">
-        <PageHeader title="Edit listing" fallback="/dashboard" />
+        <PageHeader title="Edit listing" fallback={ROUTES.listings} />
         <div className="pl-center pl-stack" aria-busy="true">
           <span className="sr-only" role="status">Loading the listing</span>
           {[0, 1].map(n => (
@@ -514,7 +516,7 @@ export default function EditListing() {
   if (loadError) {
     return (
       <div className="pl-page">
-        <PageHeader title="Edit listing" fallback="/dashboard" />
+        <PageHeader title="Edit listing" fallback={ROUTES.listings} />
         <div className="pl-center">
           <EmptyState icon={CloudOff} tone="alert" title="We could not load this listing"
             text="Check your connection and try again. Nothing was changed.">

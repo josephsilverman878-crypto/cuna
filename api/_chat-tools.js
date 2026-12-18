@@ -407,7 +407,7 @@ async function setSearch(ctx, input) {
   if (Object.keys(c.filters).length === 0 && hoods.length === 0) return { text: 'No filter was given. Ask what to search for.', cards: [] }
   const sort = SORTS.includes(input.sort) ? input.sort : null
   return {
-    text: `A search card is shown: ${criteriaWords(c)}. The feed changes when the person taps "Show these listings". ${c.unmatched.length ? 'Not a Cuna neighborhood name, left out: ' + c.unmatched.join(', ') + '.' : ''}`,
+    text: `A search card is shown: ${criteriaWords(c)}. The feed changes when the person taps "Show these homes". ${c.unmatched.length ? 'Not a Cuna neighborhood name, left out: ' + c.unmatched.join(', ') + '.' : ''}`,
     cards: [{ type: 'search', filters: c.filters, neighborhoods: hoods.slice(0, 40), sort, lines: c.lines }],
   }
 }

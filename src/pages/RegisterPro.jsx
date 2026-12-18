@@ -75,7 +75,7 @@ function RegisterProClassic() {
     <AuthLayout
       wide
       title="List your homes on Cuna"
-      promise="Create an agent or landlord account to post your listings."
+      promise="Create an agent or owner account to post your listings."
       footer={(
         <>
           <span>Already have an account? <Link to="/login" className="au-link">Sign in</Link></span>

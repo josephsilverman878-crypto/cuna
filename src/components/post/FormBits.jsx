@@ -148,7 +148,7 @@ export function Thumbs({ items, cover = false, plan = false, flagNew = false, wh
       <ConfirmDialog
         open={Boolean(item)} title={`Remove this ${what}?`}
         message={item?.isNew ? `It has not been uploaded yet. You can add it again from your device.` : `It will be taken off the listing. ${saved}`}
-        confirmLabel={`Remove ${what}`} cancelLabel="Keep it"
+        confirmLabel={`Remove ${what}`}
         onCancel={() => setAsking(null)}
         onConfirm={() => { const it = item; setAsking(null); it?.onRemove() }}
       />

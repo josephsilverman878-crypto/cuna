@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { attachPosterContacts, hasPosterContact } from '../lib/posterContacts'
 import { useAuth } from '../context/AuthContext'
@@ -53,12 +53,24 @@ import '../styles/pages/browse.css'
 // (the id list no longer fits in one request) and every card then said "no
 // longer available".
 const SAVED_PAGE = 24
+const SAVED_VIEWS = ['homes', 'searches', 'hidden']
 
 
 export default function SwipeHistory() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const [view, setView] = useState('homes')   // 'homes' | 'searches' | 'hidden'
+  // 'homes' | 'searches' | 'hidden'. Kept in the address (?view=searches,
+  // ?view=hidden), so an email or a toast can open a view and the browser's
+  // Back button returns to Saved homes instead of leaving Saved.
+  const [params, setParams] = useSearchParams()
+  const view = SAVED_VIEWS.includes(params.get('view')) ? params.get('view') : 'homes'
+  const setView = useCallback((next) => {
+    setParams(prev => {
+      const p = new URLSearchParams(prev)
+      if (next === 'homes') p.delete('view'); else p.set('view', next)
+      return p
+    })
+  }, [setParams])
   const tab = view === 'hidden' ? 'passed' : 'saved'
   const [swipes, setSwipes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -311,7 +323,7 @@ export default function SwipeHistory() {
                         <h2 className="card-title">This home is no longer available</h2>
                         <p className="br-gone-text">It was rented, taken off the market or removed. You can still try to open it, or remove it from this list.</p>
                         <div className="br-card-foot">
-                          <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => navigate('/listing/' + swipe.listing_id)}>View listing</Button>
+                          <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => navigate('/listing/' + swipe.listing_id)}>View home</Button>
                           <Button variant="text" size="sm" onClick={() => setRemoving(swipe)}>Remove</Button>
                         </div>
                       </Card>
@@ -393,7 +405,7 @@ export default function SwipeHistory() {
         open={Boolean(removing)}
         title={removing?.liked ? 'Remove this home from Saved?' : 'Remove this home?'}
         message={removeText}
-        confirmLabel="Remove"
+        confirmLabel="Remove home"
         loading={busy}
         onConfirm={handleRemoveSwipe}
         onCancel={() => setRemoving(null)}
@@ -430,7 +442,7 @@ export default function SwipeHistory() {
             </tbody>
           </table>
         </div>
-        <p className="br-compare-note">As entered by each home's poster. Total due at signing is first month's rent, the security deposit and the listed fees.</p>
+        <p className="br-compare-note">As entered by each home's agent or owner. Total due at signing is first month's rent, the security deposit and the listed fees.</p>
       </Sheet>
 
       {tourListing && (

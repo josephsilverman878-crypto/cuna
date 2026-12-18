@@ -380,7 +380,7 @@ test('the digest keeps its older rules: no address, saved-search rows, the test 
     const on = digestWorld([note('n1', U1, L1, { kind: 'saved_search' })])
     const out = await runDigest({ store: on.store, send: on.mailer(), env: { ...ENV, SAVED_SEARCH_EMAILS_ENABLED: 'true' }, now: () => NOW })
     assert.equal(out.sent, 1)
-    assert.equal(on.sent[0].payload.subject, 'New listings for your saved searches')
+    assert.equal(on.sent[0].payload.subject, 'New homes for your saved searches')
     // With a test inbox set, every email goes there.
     const t = digestWorld([note('n1', U1, L1)])
     await runDigest({ store: t.store, send: t.mailer(), env: { ...ENV, INQUIRY_TEST_RECIPIENT: 'owner@example.com' }, now: () => NOW })
@@ -1148,4 +1148,13 @@ test('the site check reads one row through timedFetch, and the route sets what a
   const health = read('api/_health.js')
   assert.equal((health.match(/json: \{/g) || []).length, 2)
   assert.ok(!/env\.(?!SUPABASE_URL|VITE_SUPABASE_URL|VITE_SUPABASE_ANON_KEY|SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)[A-Z_]+/.test(health), 'it reads the database settings and nothing else')
+})
+
+test('the digest: "stop saved-search matches" opens Saved on its Searches view', async () => {
+  const { renderDigest } = await import('../api/_alerts-email.js')
+  const listing = { id: 'l1', address: '1 Main St', neighborhood: 'Astoria', city: 'Queens' }
+  const only = renderDigest({ name: 'A', groups: [], matches: [{ listing, line: 'New' }], base: 'https://x.test' })
+  assert.match(only.html, /href="https:\/\/x\.test\/history\?view=searches"[^>]*>Saved<\/a>, under Searches/)
+  assert.match(only.text, /under Searches: https:\/\/x\.test\/history\?view=searches/)
+  assert.match(only.text, /See everything you saved: https:\/\/x\.test\/history\n/)
 })

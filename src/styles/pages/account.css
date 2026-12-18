@@ -72,7 +72,7 @@
 .au-oauth .au-small { text-align: center; }
 .au-oauth-first { margin-top: 0; margin-bottom: var(--space-5); }
 
-/* The other door: renter <-> agent or landlord. */
+/* The other door: renter <-> agent or owner. */
 .au-door {
   display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md); border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-text);

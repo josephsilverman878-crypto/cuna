@@ -287,7 +287,9 @@ test('the three posting pages run the check before anything is saved', () => {
   for (const f of ['src/pages/PostListing.jsx', 'src/pages/EditListing.jsx', 'src/pages/BulkUpload.jsx']) {
     const src = read(f)
     assert.match(src, /assessListing\(/, f)
-    assert.match(src, /serverRiskMessage\(/, f)
+    // The database's refusal is read by serverRiskMessage(), directly or
+    // through friendlyDbError() in src/lib/friendlyError.js.
+    assert.match(src, /serverRiskMessage\(|friendlyDbError\(/, f)
     assert.ok(!src.includes("from('listing_flags')"), f + ' never writes a flag')
     assert.ok(!src.includes("from('listing_review_holds')"), f + ' never writes a hold')
   }

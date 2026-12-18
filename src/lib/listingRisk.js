@@ -407,7 +407,7 @@ export function duplicateReasons({ address, live, posterId }) {
   if (!other) return []
   return [{
     id: 'duplicate_address', level: 'medium',
-    title: 'Another poster already has this address and unit live',
+    title: 'Another account already has this address and unit live',
     fix: 'If this is a different unit, add the unit to the address. If it is the same home, only one listing can be live for it.',
   }]
 }

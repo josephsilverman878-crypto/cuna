@@ -77,7 +77,7 @@ export default function Register() {
       footer={(
         <>
           <span>Already have an account? <Link to={loginHref} className="au-link">Sign in</Link></span>
-          <DoorLink to="/register/pro" icon={Building2} title="Listing a property?" text="Create an agent or landlord account" />
+          <DoorLink to="/register/pro" icon={Building2} title="Listing a property?" text="Create an agent or owner account" />
         </>
       )}
     >

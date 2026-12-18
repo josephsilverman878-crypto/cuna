@@ -299,7 +299,7 @@ export const LIMITS = [
 // The section for people who list homes, as a signed-out visitor or a
 // renter sees it (a poster gets the links on the items instead).
 export const POSTER_CTA = {
-  create: { to: '/register/pro', label: 'Create a poster account' },
+  create: { to: '/register/pro', label: 'Create an agent or owner account' },
   learn: { to: '/for-brokers', label: 'How posting works' },
 }
 
@@ -318,13 +318,13 @@ export const CLOSING = {
     title: 'Ready when you are',
     text: 'No account needed to look around.',
     primary: { to: '/feed', label: 'Browse homes' },
-    secondary: { to: '/register', label: 'Create an account' },
+    secondary: { to: '/register', label: 'Sign up' },
   },
   visitorClassic: {
     title: 'Ready when you are',
     text: 'No account needed to look around.',
     primary: { to: '/feed', label: 'Browse homes' },
-    secondary: { to: '/register', label: 'Create an account' },
+    secondary: { to: '/register', label: 'Sign up' },
   },
   renter: {
     title: 'Ready when you are',

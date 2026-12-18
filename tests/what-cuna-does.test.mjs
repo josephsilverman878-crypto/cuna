@@ -364,7 +364,7 @@ test('a signed-in person who has not finished their profile is not sent to the s
     assert.equal(c.secondary, undefined)
   }
   assert.match(PAGE_SRC, /user \? 'unfinished' : 'visitor'/)
-  // "Create a poster account" is for a signed-out visitor only.
+  // "Create an agent or owner account" is for a signed-out visitor only.
   assert.match(PAGE_SRC, /role === 'visitor' && <Link className="btn-secondary" to=\{POSTER_CTA\.create\.to\}/)
   assert.match(PAGE_SRC, /closing\.secondary && /)
   for (const role of ['visitor', 'renter', 'poster']) for (const chatOn of [true, false]) assert.ok(closingFor(role, chatOn).secondary, role)
@@ -383,7 +383,7 @@ test('the closing call to action never points at the chat while it is off', () =
   }
   for (const chatOn of [true, false]) {
     assert.equal(closingFor('visitor', chatOn).text, 'No account needed to look around.')
-    assert.deepEqual(closingFor('visitor', chatOn).secondary, { to: '/register', label: 'Create an account' })
+    assert.deepEqual(closingFor('visitor', chatOn).secondary, { to: '/register', label: 'Sign up' })
   }
   // Ask Cuna stays one press away for a renter, as the second button.
   assert.deepEqual(closingFor('renter', true).secondary, { to: '/ask', label: 'Ask Cuna' })
@@ -704,7 +704,7 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   assert.equal(tries(html), GROUPS[0].items.filter(i => i.prompt).length)
   for (const i of GROUPS[0].items.filter(x => x.link)) assert.ok(html.includes(`href="${i.link.to}"`), i.link.to)
   for (const to of ['/post-listing', '/leads', '/demand', '/dashboard?tab=listings']) assert.ok(!html.includes(`href="${to}"`), to)
-  assert.match(html, /href="\/register\/pro"[^>]*>Create a poster account/)
+  assert.match(html, /href="\/register\/pro"[^>]*>Create an agent or owner account/)
   assert.match(html, /href="\/for-brokers"/)
   assert.match(html, /<a class="btn-primary" href="\/feed">Browse homes<\/a>/)
   assert.match(html, /No account needed to look around\./)
@@ -733,7 +733,7 @@ test('rendered for a poster: their group comes first with its links and prompts;
   for (const to of ['/history', '/alerts', '/inbox?tab=updates']) assert.ok(!html.includes(`href="${to}"`), to)
   // Browse is open to everyone (read-only for a poster), so its links show.
   for (const to of ['/feed', '/feed?map=1']) assert.ok(html.includes(`href="${to}"`), to)
-  assert.doesNotMatch(html, /Create a poster account|How posting works/)
+  assert.doesNotMatch(html, /Create an agent or owner account|How posting works/)
   assert.match(html, /<a class="btn-primary" href="\/post-listing">Post a listing<\/a>/)
 })
 

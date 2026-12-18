@@ -432,7 +432,7 @@ test('limit: one first message per renter per agent per listing', async () => {
   const w = world()
   assert.equal((await send(w)).ok, true)
   const again = await send(w)
-  assert.equal(again.ok, false); assert.match(again.message, /already written to this agent about this home/)
+  assert.equal(again.ok, false); assert.match(again.message, /already written to this agent about this home/); assert.match(again.message, /show up in your Inbox\./)
   assert.equal(w.mail.sent.length, 1)
   // Another renter may write about the same home; the same renter may write about another home.
   assert.equal((await send(w, { userId: R2 })).ok, true)

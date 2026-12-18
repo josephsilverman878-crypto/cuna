@@ -9,7 +9,7 @@ import {
   DEST, ROUTES, LEGAL_LINKS, WHAT_CUNA_DOES_READY, tabItems, sideItems, footerItems, legalLinks, headerButton,
   inboxCount, inboxSections, inboxOpensOn, homePath, isActive, countLabel,
   isQuietPath, isPublicPath, needsCompleteProfile, pageBarHeight, hidesTabBar, fabHiddenOn, shellMode,
-  topLinks, topActions, topActiveKey, authLinks, usesSidebar,
+  topLinks, topActions, topActiveKey, authLinks, usesSidebar, pageRoleFor, afterCompleteProfile,
 } from '../src/lib/nav.js'
 import { FIRST_KEYS, markFirst, hasFirst } from '../src/lib/firsts.js'
 
@@ -776,10 +776,12 @@ test('a production build, when there is one, does not contain the preview people
 test('review fixes: wording points at places that exist, and the quiet screens are plain', () => {
   const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
   // Saved searches left Profile for Saved: no message may still send a person to Profile for them.
+  // The sentence lives once, in src/lib/friendlyError.js; every save-a-search path uses it.
   for (const f of ['src/pages/NeighborhoodGuide.jsx', 'src/components/AssistantPanel.jsx']) {
     assert.doesNotMatch(src(f), /Remove one in Profile/, f)
-    assert.match(src(f), /Remove one under Saved first\./, f)
+    assert.match(src(f), /savedSearchError\(error\)/, f)
   }
+  assert.match(src('src/lib/friendlyError.js'), /Remove one under Saved first\./)
   // A renter's place is "Inbox", not "Messages".
   assert.doesNotMatch(src('src/components/chat/AgentContact.jsx'), /Open Messages/)
   assert.match(src('src/components/chat/AgentContact.jsx'), />Open Inbox</)
@@ -810,4 +812,22 @@ test('review fixes: wording points at places that exist, and the quiet screens a
   // Create account: the one-tap way in comes before the form.
   const reg = src('src/pages/Register.jsx')
   assert.ok(reg.indexOf('<OAuthButtons next={next} first />') > 0 && reg.indexOf('<OAuthButtons next={next} first />') < reg.indexOf('<form onSubmit={handleSubmit}'))
+})
+
+test('finishing the profile stays on the page only when it is for the role picked', () => {
+  assert.equal(pageRoleFor('/history'), 'renter')
+  assert.equal(pageRoleFor('/post-listing'), 'poster')
+  assert.equal(pageRoleFor('/edit-listing/abc'), 'poster')
+  assert.equal(pageRoleFor('/register/pro'), 'poster')
+  assert.equal(pageRoleFor('/profile'), null)
+  assert.equal(afterCompleteProfile('/post-listing', 'renter'), '/')
+  assert.equal(afterCompleteProfile('/register/pro', 'renter'), '/')
+  assert.equal(afterCompleteProfile('/history', 'poster'), '/')
+  assert.equal(afterCompleteProfile('/post-listing', 'poster'), 'stay')
+  assert.equal(afterCompleteProfile('/inbox', 'renter'), 'stay')
+  // Every role-gated route in main.jsx is covered.
+  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  for (const m of main.matchAll(/path="([^"]+)" element=\{[^\n]*\n?\s*<ProtectedRoute role="(renter|poster)"/g)) {
+    assert.equal(pageRoleFor(m[1].replace(':id', 'x')), m[2], m[1])
+  }
 })

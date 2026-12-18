@@ -300,7 +300,7 @@ test('back as a renter: the remembered heart is saved once, through swipes.js, t
   assert.match(body, /const tap = takeTap\(browserStorage\(\), '\/feed', \{ actions: \['save'\] \}\)/)
   assert.match(body, /if \(!tap\?\.id\) return/)
   assert.match(body, /await setLiked\(uid, tap\.id, true\)/)
-  assert.match(body, /toast\.success\('Saved\. Find it any time under Saved\.'\)/)
+  assert.match(body, /toast\.success\('Saved\. Find it under Saved\.'\)/)
   assert.doesNotMatch(body, /setHidden|hidden:/)
   // An action is never read from the address bar.
   assert.doesNotMatch(feed, /searchParams\.get\('(action|tap|open|save|like)'\)/)
@@ -430,6 +430,6 @@ test('the other doors into Browse are open to everyone', () => {
   const chat = read('src/components/chat/ChatView.jsx')
   const steps = chat.slice(chat.indexOf('function NextSteps('), chat.indexOf('function Answer('))
   assert.match(steps, /if \(signedIn && role === 'poster'\) return null/)
-  assert.match(steps, /\{!signedIn && <Button size="sm" onClick=\{onSignIn\}>Create an account<\/Button>\}\n\s*<Link className="btn-text btn-sm" to=\{ROUTES\.browse\} onClick=\{closePanel\}>Browse homes<\/Link>/)
+  assert.match(steps, /\{!signedIn && <Button size="sm" onClick=\{onSignIn\}>Sign up<\/Button>\}\n\s*<Link className="btn-text btn-sm" to=\{ROUTES\.browse\} onClick=\{closePanel\}>Browse homes<\/Link>/)
   assert.doesNotMatch(steps, /ROUTES\.neighborhoods|signedIn\n?\s*\?/)
 })

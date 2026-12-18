@@ -23,8 +23,15 @@ import { urlKey } from './_chat-check.js'
 import { FREE_MAIL } from '../src/lib/emailDomainCheck.js'
 
 // A database function refused, with a sentence written for the person.
+// The site calls the message list "Inbox"; script 57 was written when it was
+// "Messages", so its one sentence that names the place is reworded here.
+// Applied in the Refusal constructor and again where sendFirstContact hands
+// a refusal back, so a store that throws its own refusal is covered too.
+export function refusalText(message) {
+  return String(message || '').replace(/show up in Messages\./, 'show up in your Inbox.')
+}
 class Refusal extends Error {
-  constructor(message) { super(message); this.refusal = true }
+  constructor(message) { super(refusalText(message)); this.refusal = true }
 }
 
 // Service-role access to the outside_ tables. Needs only the service-role
@@ -321,7 +328,7 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   try {
     begun = await outside.beginSend({ userId, contact, card, message, limits, dryRun })
   } catch (err) {
-    if (err?.refusal) return { ok: false, reason: 'refused', message: err.message }
+    if (err?.refusal) return { ok: false, reason: 'refused', message: refusalText(err.message) }
     throw err
   }
 
