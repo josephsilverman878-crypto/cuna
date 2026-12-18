@@ -27,6 +27,13 @@ import '../styles/pages/contact.css'
 // The button itself takes its look from the caller (className, or a style
 // object the caller owns) so it can sit in a card, a chip row or a bar. With
 // neither, it is the shared secondary button.
+// A listing with no status (an older row, a card built elsewhere) is not
+// second-guessed here; the database still decides.
+export function takesMessages(listing) {
+  const s = listing?.status
+  return !s || s === 'active' || s === 'in_contract'
+}
+
 export default function MessageButton({ listing, className, style, label = 'Message', iconSize = 15, onDone }) {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
@@ -45,6 +52,18 @@ export default function MessageButton({ listing, className, style, label = 'Mess
 
   if (!MESSAGING_ON || !listing?.id) return null
   if (user && profile && profile.role !== 'renter') return null
+  // start_conversation (53-growth.sql) only takes a new conversation on an
+  // active or in-contract listing. Say so on the button instead of letting
+  // someone write a message the database will refuse. A conversation that
+  // already exists still opens from the Inbox.
+  if (!takesMessages(listing)) {
+    return (
+      <button type="button" className={className || (style ? undefined : 'btn-secondary')} style={style} disabled
+        title="This home is off the market, so it isn't taking new messages">
+        <MessageCircle size={iconSize} aria-hidden="true" />{label ? ' Messages closed' : null}
+      </button>
+    )
+  }
 
   async function start() {
     if (!user) {

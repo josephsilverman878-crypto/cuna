@@ -49,7 +49,17 @@ export function RequestsSection({ userId, title }) {
       const res = await listingsByIds(supabase, ids, HOME_COLUMNS)
       if (cancelled) return
       if (res.error) { console.error('Homes for tour requests did not load:', res.error); setHomesFailed(true); return }
-      setHomes(new Map((res.data || []).map(l => [String(l.id), l])))
+      const found = new Map((res.data || []).map(l => [String(l.id), l]))
+      // The table only shows live homes. A home that went off market, was
+      // rented or sold is still there: ask get_listing_public() (the same
+      // read the listing page uses) for each one the table did not return,
+      // so the row shows its address and status instead of "no longer listed".
+      const missing = ids.filter(id => !found.has(String(id))).slice(0, 20)
+      const extra = await Promise.all(missing.map(id =>
+        supabase.rpc('get_listing_public', { p_id: id }).then(r => (r.error ? null : r.data), () => null)))
+      if (cancelled) return
+      for (const l of extra) if (l?.id) found.set(String(l.id), l)
+      setHomes(found)
     })()
     return () => { cancelled = true }
   }, [userId])
@@ -78,6 +88,12 @@ export function RequestsSection({ userId, title }) {
   )
 }
 
+// A plain word for a home that is no longer live; nothing for a live one.
+const STATUS_WORDS = { off_market: 'Off the market', rented: 'Rented', sold: 'Sold', in_contract: 'In contract', delisted: 'No longer listed' }
+function statusWord(listing) {
+  return listing && listing.status !== 'active' ? STATUS_WORDS[listing.status] || '' : ''
+}
+
 // failed: the homes' read failed, so nothing is known about the home.
 // Only a read that worked and did not return the home says it is gone, and
 // that row has no link (the page would say not found).
@@ -94,7 +110,7 @@ function RequestRow({ row, listing, failed }) {
       <Thumb src={photo} />
       <span className="br-hub-main">
         <span className="br-hub-name">{where}</span>
-        <span className="br-hub-sub">{requestKindLabel(row)} · {sentLabel(row.created_at)}</span>
+        <span className="br-hub-sub">{requestKindLabel(row)} · {sentLabel(row.created_at)}{statusWord(listing) ? ' · ' + statusWord(listing) : ''}</span>
       </span>
     </>
   )
