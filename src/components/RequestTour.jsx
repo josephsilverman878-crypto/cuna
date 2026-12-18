@@ -11,6 +11,7 @@ import { ROUTES } from '../lib/nav'
 import { Button, Chip, Field, IconBadge, Segmented, Sheet, Toggle } from './ui'
 import AddToCalendar from './AddToCalendar'
 import { icsFileName, tourTimeEvent } from '../lib/calendarFile'
+import { SAFETY_LINE } from '../lib/scamWords'
 import '../styles/pages/contact.css'
 
 const MAX_TIMES = 3
@@ -502,6 +503,8 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
             hint={`A copy goes to this agent with this request only${docCount ? ` (${docCount} document${docCount === 1 ? '' : 's'})` : ''}.`}
           />
         )}
+
+        <p className="ct-fine">{SAFETY_LINE}</p>
       </div>
     </Sheet>
   )

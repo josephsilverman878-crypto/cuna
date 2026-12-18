@@ -8,6 +8,8 @@ import { myTeam, createBrokerageFor, addMember, removeMember, teamListings } fro
 import { priceText } from '../lib/listingTypes'
 import { statusesFor, statusLabel, needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import { DEST } from '../lib/nav'
+import { REVIEW_MESSAGE, serverRiskMessage } from '../lib/listingRisk'
+import { DUPLICATE_ADDRESS_MESSAGE, isDuplicateAddressError } from '../lib/listingFlags'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
 import { Button, IconButton, Badge, Card, Field, ConfirmDialog, EmptyState, RowListSkeleton } from '../components/ui'
@@ -102,8 +104,13 @@ export default function Team() {
     setChanging(listing.id)
     const { data, error } = await supabase.from('listings').update({ status: newStatus }).eq('id', listing.id).select('id, status').maybeSingle()
     setChanging(null)
-    if (error || !data) { toast.error(error?.message || 'The listing was not updated'); return }
+    if (error || !data) {
+      toast.error(isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(error) || error?.message || 'The listing was not updated'))
+      return
+    }
     setListings(prev => prev.map(l => l.id === listing.id ? { ...l, status: data.status } : l))
+    // 68-no-fake-listings.sql may keep it off market for a check by Cuna.
+    if (data.status !== newStatus) { toast(REVIEW_MESSAGE, { duration: 8000 }); return }
     toast.success(`Marked ${statusLabel(newStatus).toLowerCase()}`)
   }
 

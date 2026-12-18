@@ -32,6 +32,10 @@ import { browserStorage, clearDraft, isDirty, loadDraft, saveDraft } from '../li
 import { browserPhotoStore, clearPhotoDraft, loadPhotoDraft, prunePhotoDrafts, savePhotoDraft } from '../lib/listingDraftPhotos'
 import { VERIFY_ON, WORK_EMAIL_ON, useMyVerification } from '../lib/verify'
 import { DRAFT_COPY, draftGate } from '../lib/verifyCopy'
+import { REVIEW_MESSAGE, assessListing, blockMessage, hashToBigintText, serverRiskMessage } from '../lib/listingRisk'
+import { listingReview, loadRiskFacts, riskSqlReady, storePhotoHashes } from '../lib/listingRiskFacts'
+import { hashImages } from '../lib/photoHash'
+import RiskNotice, { RiskList } from '../components/post/RiskNotice'
 import '../styles/pages/post.css'
 
 // The one sentence a poster reads when the listing was saved but is not live.
@@ -45,6 +49,8 @@ const SAVED = {
   duplicate: { line: SAVED_DUPLICATE, strong: 'Saved off market.', bar: 'A live listing already has this address and unit.', title: 'Saved off market', button: 'Open the listing' },
   status: { line: SAVED_NOT_LIVE, strong: 'Saved off market.', bar: 'Open the listing and set it to Active.', title: 'Saved off market', button: 'Open the listing' },
   unknown: { line: SAVED_UNCHECKED, strong: 'Saved.', bar: 'Open the listing to check it.', title: 'Saved, but not finished', button: 'Open the listing' },
+  // 68-no-fake-listings.sql held it for a look by Cuna (a medium reason from a poster not yet established).
+  review: { line: REVIEW_MESSAGE, strong: 'Waiting for a check.', bar: 'Cuna looks at it before it goes live.', title: 'Waiting for a quick check', button: 'Open the listing' },
 }
 
 const EMPTY_FORM = {
@@ -128,6 +134,12 @@ export default function PostListing() {
   // someone on a new device may have posted before.
   const [posted, setPosted] = useState(null)
   const [party, setParty] = useState(false)
+  // The listing risk check (src/lib/listingRisk.js) found medium reasons:
+  // { risk, ctx } while the poster is asked whether to post it as it is.
+  const [riskAsk, setRiskAsk] = useState(null)
+  // 68-no-fake-listings.sql is applied: medium reasons are looked at by Cuna.
+  const [riskReviewed, setRiskReviewed] = useState(false)
+  useEffect(() => { riskSqlReady(supabase).then(setRiskReviewed) }, [])
 
   // Photos and floor plans are kept on this device too
   // (src/lib/listingDraftPhotos.js), so a draft comes back whole.
@@ -174,6 +186,8 @@ export default function PostListing() {
   const setTab = (n) => jumpToSection(sectionForTab(n))
 
   const fhScan = scanDescription(form.description)
+  // Wording and price, as the poster types (the rest is checked on Post).
+  const typedRisk = assessListing({ description: form.description, listingType: form.listing_type, price: form.price, bedrooms: form.bedrooms })
   const neighborhoodName = geo?.neighborhoodName || (geo ? '' : form.neighborhood)
 
   function clearFilled(field) {
@@ -372,6 +386,48 @@ export default function PostListing() {
       }
     }
 
+    // The listing risk check (src/lib/listingRisk.js): scam wording, contact
+    // details, a price far below the area, the same home under another
+    // poster, reused photos, a burst of new listings. High: not posted, the
+    // poster is told what to change. Medium: the poster is asked; with 68
+    // applied the database holds a first listing for a look and flags the
+    // rest (it runs the same wording and price checks itself).
+    setSubmitting(true)
+    let ctx = { reviewed: false, hashes: [] }
+    let risk
+    try {
+      const reviewed = await riskSqlReady(supabase)
+      const hashes = await hashImages(photos.map(p => p.file))
+      const facts = await loadRiskFacts(supabase, { posterId: user.id, form, neighborhoodName, hashKnown: !reviewed })
+      risk = assessListing({
+        description: form.description, listingType: form.listing_type, price: form.price, bedrooms: form.bedrooms,
+        address: form.address, posterId: user.id, ...facts, newHashes: hashes,
+      })
+      ctx = { reviewed, hashes }
+    } catch {
+      // A fact could not be found: judge the words and the price alone (the
+      // database judges them again when 68 is applied).
+      risk = assessListing({ description: form.description, listingType: form.listing_type, price: form.price, bedrooms: form.bedrooms })
+    } finally {
+      setSubmitting(false)
+    }
+    if (risk.level === 'high') {
+      const message = blockMessage(risk)
+      setSaveError(message)
+      toast.error(message)
+      setTab(0)
+      return
+    }
+    if (risk.level === 'medium') {
+      setRiskAsk({ risk, ctx })
+      return
+    }
+    await publish(ctx)
+  }
+
+  // Everything checked: save the row, upload the pictures, go live.
+  async function publish(ctx) {
+    setRiskAsk(null)
     setSubmitting(true)
     let createdId = null
     try {
@@ -419,7 +475,12 @@ export default function PostListing() {
 
       const photoUrls = await uploadPhotos(listing.id)
       const planUrls = await uploadFloorPlans(listing.id)
-      const attach = (cols) => supabase.from('listings').update(cols).eq('id', listing.id).select('id')
+      // With 68: the photos' picture hashes go in before the listing goes
+      // live, so the database can compare them with every other listing.
+      if (ctx.reviewed && photoUrls.length > 0) {
+        await storePhotoHashes(supabase, listing.id, ctx.hashes.map((h, index) => ({ index, bigint: hashToBigintText(h) })))
+      }
+      const attach = (cols) => supabase.from('listings').update(cols).eq('id', listing.id).select('id, status')
       let { data: attached, error: updateError } = await attach({ photos: photoUrls, floor_plans: planUrls, ...(photoUrls.length > 0 ? { status: 'active' } : {}) })
       // A live listing already has this address and unit: keep the photos on
       // this one, leave it off market, and say why.
@@ -431,6 +492,14 @@ export default function PostListing() {
         setSavedWhy(duplicate ? 'duplicate' : 'photos')
         setSavedId(createdId)
         toast.error(duplicate ? SAVED_DUPLICATE : SAVED_NO_PHOTOS)
+        return
+      }
+      // Asked to go live, still off market: 68 held it for a look by Cuna.
+      if (attached[0].status && attached[0].status !== 'active') {
+        const review = await listingReview(supabase, listing.id)
+        setSavedWhy(review?.held ? 'review' : 'status')
+        setSavedId(createdId)
+        toast(review?.held ? REVIEW_MESSAGE : SAVED_NOT_LIVE, { duration: 8000 })
         return
       }
 
@@ -461,7 +530,7 @@ export default function PostListing() {
         setSavedId(createdId)
         toast.error(SAVED[why].line)
       } else {
-        const message = isDuplicateAddressError(err) ? DUPLICATE_ADDRESS_MESSAGE : (missingColumnMessage(err) || err.message || 'We could not post the listing. Check your connection and try again.')
+        const message = isDuplicateAddressError(err) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(err) || missingColumnMessage(err) || err.message || 'We could not post the listing. Check your connection and try again.')
         setSaveError(message)
         toast.error(message)
       }
@@ -654,6 +723,7 @@ export default function PostListing() {
           <LocationCard form={form} update={update} filled={filled} errors={errors} geo={geo} setGeo={setGeo} />
           <UnitCard form={form} update={update} filled={filled} errors={errors} />
           <DescriptionCard form={form} update={update} fhScan={fhScan} />
+          <RiskNotice risk={typedRisk} reviewed={riskReviewed} />
         </Group>
 
         <Group id="costs" step={2} of={5} title={isSaleForm ? 'Sale details' : 'Costs and fees'}>
@@ -669,7 +739,7 @@ export default function PostListing() {
 
         <Group id="photos" step={4} of={5} title="Photos and media">
           {savedId && (
-            <Notice tone="danger" role="alert" title={SAVED[savedWhy].title}>
+            <Notice tone={savedWhy === 'review' ? 'brand' : 'danger'} role="alert" title={SAVED[savedWhy].title}>
               {savedWhy === 'photos' ? `${SAVED_NO_PHOTOS} They are still on your device.` : SAVED[savedWhy].line}
               <div className="pl-note-actions">
                 <Button variant="secondary" size="sm" onClick={() => navigate(`/edit-listing/${savedId}`)}>{SAVED[savedWhy].button}</Button>
@@ -703,6 +773,16 @@ export default function PostListing() {
         message="Everything typed on this form is cleared, and any photos you added here are removed. This cannot be undone."
         confirmLabel="Start over" cancelLabel="Keep it" onCancel={() => setAskStartOver(false)} onConfirm={startOver}
       />
+      <ConfirmDialog
+        open={Boolean(riskAsk)} title="Before this goes live" danger={false}
+        message={riskAsk?.ctx.reviewed
+          ? 'Cuna noticed something worth a look. You can change it first, or post it as it is: Cuna checks it, and a first listing waits for that check before it goes live.'
+          : 'Cuna noticed something worth a look. You can change it first, or post it as it is.'}
+        confirmLabel="Post it as it is" cancelLabel="Change it first"
+        onCancel={() => setRiskAsk(null)} onConfirm={() => publish(riskAsk.ctx)}
+      >
+        <RiskList reasons={riskAsk?.risk.medium} />
+      </ConfirmDialog>
       <Celebration active={party} onDone={() => setParty(false)} />
       <Sheet open={Boolean(posted)} onClose={() => navigate('/dashboard')} title="Your listing is live"
         footer={posted && (

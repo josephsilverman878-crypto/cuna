@@ -28,6 +28,7 @@ import FactsGrid from '../components/listing/detail/FactsGrid'
 import FeesSection from '../components/listing/detail/FeesSection'
 import HistorySection from '../components/listing/detail/HistorySection'
 import AgentCard from '../components/listing/detail/AgentCard'
+import SafetyNote from '../components/listing/detail/SafetyNote'
 import BuildingSection from '../components/listing/detail/BuildingSection'
 import SimilarHomes from '../components/listing/detail/SimilarHomes'
 import { isSale, priceText, propertyTypeLabel, money } from '../lib/listingTypes'
@@ -329,6 +330,7 @@ export default function ListingDetail() {
               listing={listing} viewer={viewer} isOwner={isOwner}
               saved={saved} saving={saving} justSaved={justSaved} onToggleSave={handleToggleSave}
               canRequestTour={canRequestTour} onRequestTour={handleRequestTour} onAskQuestion={handleAskQuestion}
+              onReport={handleReport}
             />
           </aside>
 
@@ -443,9 +445,7 @@ export default function ListingDetail() {
 
             <section className="ld-section ld-foot" aria-label="Fair housing and reporting">
               <FairHousingNotice plain />
-              {!isOwner && (
-                <Button variant="text" size="sm" className="ld-report" onClick={handleReport}>Report this listing</Button>
-              )}
+              {!isOwner && <SafetyNote onReport={handleReport} />}
             </section>
           </div>
         </div>

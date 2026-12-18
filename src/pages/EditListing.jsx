@@ -26,6 +26,10 @@ import { amenityFlags, fieldErrors, formProblem, missingColumnMessage, reviewRow
 import { addNotes, moveToFront, orderPhotos, pickImages, resizePhotos } from '../lib/photoResize'
 import { uploadListingImages } from '../lib/photoUpload'
 import { needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
+import { REVIEW_MESSAGE, assessListing, blockMessage, hashToBigintText, serverRiskMessage } from '../lib/listingRisk'
+import { listingReview, loadRiskFacts, riskSqlReady, storePhotoHashes } from '../lib/listingRiskFacts'
+import { hashImages } from '../lib/photoHash'
+import RiskNotice, { RiskList } from '../components/post/RiskNotice'
 import '../styles/pages/post.css'
 
 export default function EditListing() {
@@ -89,6 +93,13 @@ export default function EditListing() {
   })
 
   const fhScan = scanDescription(form.description)
+  // Wording and price, as the poster types (the rest is checked on Save).
+  const typedRisk = assessListing({ description: form.description, listingType: form.listing_type, price: form.price, bedrooms: form.bedrooms })
+  // The listing risk check found medium reasons: { risk, ctx } while asking.
+  const [riskAsk, setRiskAsk] = useState(null)
+  // 68-no-fake-listings.sql is applied: medium reasons are looked at by Cuna.
+  const [riskReviewed, setRiskReviewed] = useState(false)
+  useEffect(() => { riskSqlReady(supabase).then(setRiskReviewed) }, [])
   const neighborhoodName = geo?.neighborhoodName || (geo ? '' : form.neighborhood)
   const netPreview = netPreviewOf(form)
   const videoOk = !form.video_url.trim() || Boolean(embedUrl('video', form.video_url.trim()))
@@ -310,12 +321,54 @@ export default function EditListing() {
       return
     }
 
+    // The listing risk check (src/lib/listingRisk.js), as on Post listing.
+    // High: not saved. Medium: the poster is asked first. (No posting pace
+    // here: an edit adds no listing.)
+    setSubmitting(true)
+    let ctx = { reviewed: false, hashes: [] }
+    let risk
+    try {
+      const reviewed = await riskSqlReady(supabase)
+      const hashes = await hashImages(photos.map(p => p.file))
+      const facts = await loadRiskFacts(supabase, { posterId: user.id, listingId: id, form, neighborhoodName, hashKnown: !reviewed })
+      risk = assessListing({
+        description: form.description, listingType: form.listing_type, price: form.price, bedrooms: form.bedrooms,
+        address: form.address, posterId: user.id, ...facts, own: undefined, newHashes: hashes,
+      })
+      ctx = { reviewed, hashes }
+    } catch {
+      risk = assessListing({ description: form.description, listingType: form.listing_type, price: form.price, bedrooms: form.bedrooms })
+    } finally {
+      setSubmitting(false)
+    }
+    if (risk.level === 'high') {
+      const message = blockMessage(risk).replace(/^Not posted:/, 'Not saved:')
+      setSaveError(message)
+      toast.error(message)
+      setTab(0)
+      return
+    }
+    if (risk.level === 'medium') {
+      setRiskAsk({ risk, ctx })
+      return
+    }
+    await saveChanges(ctx)
+  }
+
+  // Everything checked: upload the new pictures and save.
+  async function saveChanges(ctx) {
+    setRiskAsk(null)
     setSubmitting(true)
     try {
       const newUrls = await uploadNewPhotos()
       const allPhotos = orderPhotos(existingPhotos, newUrls, newFirst)
       const newPlanUrls = await uploadNewFloorPlans()
       const allFloorPlans = [...existingFloorPlans, ...newPlanUrls]
+      // With 68: the new photos' picture hashes, before the save that may
+      // put the listing live.
+      if (ctx.reviewed && newUrls.length > 0) {
+        await storePhotoHashes(supabase, id, ctx.hashes.map((h, i) => ({ index: Math.min(59, existingPhotos.length + i), bigint: hashToBigintText(h) })))
+      }
 
       // A listing held off market for having no photos goes Active in the
       // same write that gives it photos (that is the moment renters with a
@@ -330,7 +383,7 @@ export default function EditListing() {
         ...listingColumns(form, { neighborhoodName, geo, edit: true }),
         floor_plans: allFloorPlans,
         photos: allPhotos,
-      }).eq('id', id).select('id')
+      }).eq('id', id).select('id, status')
 
       let { data: savedRows, error } = await save(goLive ? { status: 'active' } : {})
       // A live listing already has this address and unit: save everything
@@ -342,11 +395,14 @@ export default function EditListing() {
       // this person may no longer edit), so "updated" is said only for a row
       // that really came back.
       if (!savedRows || savedRows.length === 0) throw new Error('Nothing was saved. This listing may no longer be yours to edit. Reload the page and try again.')
+      // Asked to go live, still off market: 68 held it for a look by Cuna.
+      const waiting = goLive && !duplicate && savedRows[0].status && savedRows[0].status !== 'active'
       if (duplicate) toast.error('Your changes are saved, but the listing stays off market. ' + DUPLICATE_ADDRESS_MESSAGE)
+      else if (waiting) toast((await listingReview(supabase, id))?.held ? REVIEW_MESSAGE : 'Your changes are saved, but the listing is still off market.', { duration: 8000 })
       else toast.success(goLive ? 'Photos saved. Your listing is live now.' : 'Listing updated.')
       navigate('/dashboard')
     } catch (err) {
-      const message = isDuplicateAddressError(err) ? DUPLICATE_ADDRESS_MESSAGE : (missingColumnMessage(err) || err.message || 'We could not save your changes. Check your connection and try again.')
+      const message = isDuplicateAddressError(err) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(err) || missingColumnMessage(err) || err.message || 'We could not save your changes. Check your connection and try again.')
       setSaveError(message)
       toast.error(message)
     } finally {
@@ -418,9 +474,15 @@ export default function EditListing() {
       .select('status')
       .maybeSingle()
     setStatusSaving(false)
-    if (error) { toast.error(isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : `Could not change status: ${error.message}`); return }
+    if (error) { toast.error(isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(error) || `Could not change status: ${error.message}`)); return }
     if (!data) { toast.error('Could not change status: the listing was not updated'); return }
     setStatus(data.status)
+    // Asked for Active, still off market: 68 is holding it for a look by Cuna.
+    if (data.status !== newStatus) {
+      const review = await listingReview(supabase, id)
+      toast(review?.held ? REVIEW_MESSAGE : `Still ${statusLabel(data.status).toLowerCase()}.`, { duration: 8000 })
+      return
+    }
     toast.success(`Marked ${statusLabel(data.status).toLowerCase()}`)
   }
 
@@ -595,6 +657,7 @@ export default function EditListing() {
             )}
           </UnitCard>
           <DescriptionCard form={form} update={update} fhScan={fhScan} />
+          <RiskNotice risk={typedRisk} reviewed={riskReviewed} editing />
         </Group>
 
         <Group id="costs" step={3} of={6} title={isSaleForm ? 'Sale details' : 'Costs and fees'}>
@@ -635,6 +698,16 @@ export default function EditListing() {
         confirmLabel="Cancel open house" cancelLabel="Keep it" loading={ohCancelling}
         onCancel={() => setOhAsking(null)} onConfirm={() => handleCancelOpenHouse(ohAsking)}
       />
+      <ConfirmDialog
+        open={Boolean(riskAsk)} title="Before you save" danger={false}
+        message={riskAsk?.ctx.reviewed
+          ? 'Cuna noticed something worth a look. You can change it first, or save it as it is and Cuna checks it.'
+          : 'Cuna noticed something worth a look. You can change it first, or save it as it is.'}
+        confirmLabel="Save it as it is" cancelLabel="Change it first"
+        onCancel={() => setRiskAsk(null)} onConfirm={() => saveChanges(riskAsk.ctx)}
+      >
+        <RiskList reasons={riskAsk?.risk.medium} />
+      </ConfirmDialog>
     </>
   )
 }

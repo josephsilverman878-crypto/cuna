@@ -172,7 +172,7 @@ test('a listing is never live with no photos', () => {
 
 test('"Listing updated" is said only when a row really came back', () => {
   const edit = read('src/pages/EditListing.jsx')
-  assert.match(edit, /\.eq\('id', id\)\.select\('id'\)/)
+  assert.match(edit, /\.eq\('id', id\)\.select\('id(, status)?'\)/)
   const check = edit.indexOf('savedRows.length === 0')
   const said = edit.indexOf("'Listing updated.'")
   assert.ok(check > 0 && said > check, 'the check comes before the message')

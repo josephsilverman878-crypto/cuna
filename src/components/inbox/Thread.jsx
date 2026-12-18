@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  AlertCircle, Ban, Check, ChevronLeft, ChevronRight, Contact, Flag, Home, Mail, MoreVertical, Send,
+  AlertCircle, Ban, Check, ChevronLeft, ChevronRight, Contact, Flag, Home, Info, Mail, MoreVertical, Send,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useBack } from '../shell'
@@ -14,6 +14,7 @@ import { PHONE_ON, contactShares } from '../../lib/phone'
 import { prettyPhone } from '../../lib/phoneShare'
 import { factsLine } from '../../lib/listingChips'
 import { statusLabel } from '../../lib/listingStatus'
+import { messageWarning } from '../../lib/scamWords'
 import CardPhoto from '../listing/CardPhoto'
 import ShareContact from './ShareContact'
 import ReportConversation from './ReportConversation'
@@ -24,6 +25,12 @@ import '../../messaging.css'
 // composer, and the menu (Share my contact info, Block, Report). The page
 // passes `tip`, the id of the welcome tip that points at the menu; the menu
 // carries it only while it holds "Share my contact info".
+//
+// A renter reading a poster's message that asks for money before a viewing,
+// a wire / Zelle / gift card payment, or to move off Cuna sees one quiet
+// line under it (messageWarning() in src/lib/scamWords.js). It is worked out
+// here, in the renter's own browser, from text they can already read:
+// nothing is sent, stored or logged, and the message is never blocked.
 
 const MAX_LENGTH = 4000
 const NEAR_LIMIT = 200   // start counting down this many characters before the end
@@ -166,6 +173,18 @@ export default function Thread({ conv, userId, onChanged, tip }) {
     onChanged()
   }
 
+  // Notes under the poster's messages, for the renter only.
+  const cautions = useMemo(() => {
+    const out = {}
+    if (!conv.other_is_poster || !messages) return out
+    for (const m of messages) {
+      if (m.sender_id === userId || shares[m.id]) continue
+      const w = messageWarning(m.body)
+      if (w) out[m.id] = w
+    }
+    return out
+  }, [messages, shares, userId, conv.other_is_poster])
+
   const otherLabel = nameOf(conv)
   const price = priceLabel(conv)
   const facts = [price, factsLine(conv), conv.neighborhood].filter(Boolean).join(' · ')
@@ -275,6 +294,16 @@ export default function Thread({ conv, userId, onChanged, tip }) {
                       </div>
                     </div>
                   </div>
+                  {cautions[m.id] && (
+                    <p className="ms-caution">
+                      <Info size={14} aria-hidden="true" />
+                      <span>
+                        <span className="sr-only">A note from Cuna about this message: </span>
+                        {cautions[m.id].text}{' '}
+                        <Button variant="text" size="sm" className="ms-caution-report" onClick={() => setReporting(true)}>Report</Button>
+                      </span>
+                    </p>
+                  )}
                 </div>
               )
             })}
