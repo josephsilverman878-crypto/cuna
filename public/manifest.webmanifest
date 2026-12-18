@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Cuna",
   "short_name": "Cuna",
-  "description": "Cuna is your AI home-finder for New York City rentals, with every fee shown up front.",
+  "description": "Cuna: New York City rentals and homes for sale, with every fee shown up front.",
   "lang": "en-US",
   "dir": "ltr",
   "start_url": "/?source=pwa",

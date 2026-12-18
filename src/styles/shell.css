@@ -95,9 +95,6 @@
 .sn-item[aria-current="page"] { background: var(--color-tint-strong); color: var(--color-primary-text); font-weight: 600; }
 .sn-item svg { flex-shrink: 0; }
 .sn-item-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* Ask Cuna, a renter's first item: a plain link like the rest, a little
-   heavier. No box around it. */
-.sn-item-primary { color: var(--color-text); font-weight: 600; }
 /* Cuna's round "c" mark as a nav icon (NavIcon.jsx), sized like the icons beside it. */
 .nav-mark {
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;

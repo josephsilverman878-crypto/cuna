@@ -81,12 +81,24 @@ function SignedInGoesOn() {
   return <Navigate to={safeNextPath(params.get('next'))} replace />
 }
 
-// /feed is always the listing feed now. An old link to the chat inside the
-// feed (/feed?view=chat) goes to Ask Cuna's own page.
+// /feed is Browse, and anyone can open it: a visitor looks around without an
+// account, a renter gets the full page, a signed-in poster or admin can look
+// but not save. An old link to the chat inside the feed (/feed?view=chat)
+// goes to Ask Cuna's own page.
+//
+// Feed is mounted only once sign-in is known, and again (the key) when the
+// person changes. It clears a search from the address and takes a remembered
+// tap once, so a visitor's copy must never mount for a moment before the
+// session loads and use up what the signed-in copy needs.
 function FeedRoute() {
+  const { user, loading } = useAuth()
+  const location = useLocation()
   const [params] = useSearchParams()
   if (CHAT_ENABLED && params.get('view') === 'chat') return <Navigate to="/ask" replace />
-  return <Feed />
+  if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
+  // A saved search belongs to an account: sign in, then come back to it.
+  if (!user && params.get('saved')) return <Navigate to={'/login?next=' + encodeURIComponent(location.pathname + location.search)} replace />
+  return <Feed key={user?.id || 'visitor'} />
 }
 
 function AppRoutes() {
@@ -109,8 +121,9 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={
         user
+          // A renter's home is Browse, with the chat on or off.
           ? (profile?.role === 'renter'
-              ? <Navigate to={CHAT_ENABLED ? '/ask' : '/feed'} replace />
+              ? <Navigate to="/feed" replace />
               : <Navigate to="/dashboard" replace />)
           : <Landing />
       } />
@@ -139,9 +152,8 @@ function AppRoutes() {
       <Route path="/new-to-ny/classic" element={<NewToNY />} />
       <Route path="/new-to-ny/results" element={<NewToNYResults />} />
 
-      <Route path="/feed" element={
-        <ProtectedRoute role="renter"><FeedRoute /></ProtectedRoute>
-      } />
+      {/* Open to everyone: browsing needs no account (see FeedRoute). */}
+      <Route path="/feed" element={<FeedRoute />} />
       <Route path="/swipe" element={<Navigate to="/feed" replace />} />
       <Route path="/history" element={
         <ProtectedRoute role="renter"><SwipeHistory /></ProtectedRoute>

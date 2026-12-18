@@ -213,6 +213,36 @@ test('routes: a mistyped link gets its own page; Inbox is always routed; a rente
   const notFound = read('src/pages/NotFound.jsx')
   assert.match(notFound, /title="We could not find that page" text="The link may be mistyped, or the page may have moved\."/)
   assert.match(notFound, /Go home/); assert.match(notFound, /Go to the front page/)
+  // The homes are the first way on from a dead link, for everyone; Ask Cuna follows.
+  assert.match(notFound, /<Link to=\{ROUTES\.browse\} className="btn-primary">Browse homes<\/Link>/)
+  assert.match(notFound, /\{CHAT_ENABLED && <Link to=\{ROUTES\.ask\} className="btn-secondary">Ask Cuna<\/Link>\}/)
+  // Browse needs no account: /feed has no guard, and the pages that need one still do.
+  assert.ok(main.includes('<Route path="/feed" element={<FeedRoute />} />'))
+  assert.match(main, /if \(!user\) return <Navigate to=\{'\/login\?next=' \+ encodeURIComponent\(location\.pathname \+ location\.search\)\} replace \/>/)
+  assert.match(main, /<ProtectedRoute role="renter"><SwipeHistory \/><\/ProtectedRoute>/)
+})
+
+test('a signed-out tap in Browse is remembered the same way, and a save comes back to the same search', () => {
+  const feed = read('src/pages/Feed.jsx')
+  assert.match(feed, /rememberTap\(browserStorage\(\), \{ path: here, action: 'save', id: String\(listing\.id\) \}\)/)
+  assert.match(feed, /rememberTap\(browserStorage\(\), \{ path: '\/listing\/' \+ listing\.id, action: 'tour', id: String\(listing\.id\) \}\)/)
+  assert.match(feed, /takeTap\(browserStorage\(\), '\/feed', \{ actions: \['save'\] \}\)/)
+  assert.doesNotMatch(feed, /navigate\('\/login/)
+  // The search rides in the address; the tap is kept for the page without it.
+  const s = fakeStorage()
+  const here = '/feed?type=rent&hood=tribeca&price_max=6000&beds_min=2'
+  assert.equal(rememberTap(s, { path: here, action: 'save', id: 'abc-123' }, NOW), true)
+  assert.equal(signUpDoor(here), '/register?next=' + encodeURIComponent(here))
+  assert.equal(takeTap(s, '/listing/abc-123', { actions: ['tour', 'question', 'save'], id: 'abc-123' }, NOW), null, 'the listing page leaves it alone')
+  assert.equal(takeReturn(s, NOW), here, 'the way back keeps the search')
+  assert.deepEqual(takeTap(s, '/feed', { actions: ['save'] }, NOW), { action: 'save', id: 'abc-123' })
+  assert.equal(takeTap(s, '/feed', { actions: ['save'] }, NOW), null, 'once')
+  // A visitor who chose nothing comes back to plain /feed (browsePath), and the tap is still found there.
+  const plain = fakeStorage()
+  assert.equal(rememberTap(plain, { path: '/feed', action: 'save', id: 'abc-123' }, NOW), true)
+  assert.equal(signUpDoor('/feed'), '/register?next=%2Ffeed')
+  assert.equal(takeReturn(plain, NOW), '/feed')
+  assert.deepEqual(takeTap(plain, '/feed', { actions: ['save'] }, NOW), { action: 'save', id: 'abc-123' })
 })
 
 test('sign-out forgets the tap and the page: a tap never acts for the next person on this browser', () => {

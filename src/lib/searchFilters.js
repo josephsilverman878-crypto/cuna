@@ -174,3 +174,82 @@ export function clearFiltersPatch(filters) {
   const f = normalizeFilters(filters)
   return { filters: { ...EMPTY_FILTERS, listing_type: f.listing_type }, neighborhoodIds: [], area: null }
 }
+
+// ---------- A search in the address ----------
+// The front page's search bar (and older links from the neighborhood pages
+// and the chat) open Browse on a search written in the address:
+//   /feed?type=<rent|sale>&hood=<neighborhood slug>&price_max=<whole number>&beds_min=<0..4>
+// `type` is always written; each of the others only when it is set. The
+// same address is where a visitor comes back to after creating an account.
+// These four names are the whole contract. Nothing else is read from it.
+export const SEARCH_PARAMS = ['type', 'hood', 'price_max', 'beds_min']
+const BEDS_IN_ADDRESS = ['0', '1', '2', '3', '4']
+
+// True when any of the four is in the address, with or without a value.
+export function hasSearchParams(params) {
+  return Boolean(params) && SEARCH_PARAMS.some(k => params.has(k))
+}
+
+// Reads the address. `params` is anything with .get() and .has()
+// (URLSearchParams); `neighborhoods` is the list from listNeighborhoods().
+// Returns null when the address asks for no search (so Browse opens as it
+// always has), otherwise { filters, neighborhoodIds } with every other
+// filter off. A value that is not understood is left out, never guessed.
+export function searchFromParams(params, neighborhoods = []) {
+  if (!params) return null
+  const raw = (k) => { const v = params.get(k); return typeof v === 'string' ? v : '' }
+
+  const typeRaw = raw('type')
+  const type = typeRaw === 'sale' || typeRaw === 'rent' ? typeRaw : null
+
+  // A slug from the front page, or an id from an older link.
+  const hoodRaw = raw('hood')
+  const hood = hoodRaw ? (neighborhoods || []).find(n => n && (n.slug === hoodRaw || n.id === hoodRaw)) || null : null
+
+  const priceRaw = raw('price_max')
+  const price = /^\d{1,9}$/.test(priceRaw) && Number(priceRaw) > 0 ? String(Number(priceRaw)) : ''
+
+  const bedsRaw = raw('beds_min')
+  const beds = BEDS_IN_ADDRESS.includes(bedsRaw) ? bedsRaw : ''
+
+  if (!type && !hood && !price && !beds) return null
+  return {
+    filters: normalizeFilters({ ...EMPTY_FILTERS, listing_type: type || 'rent', price_max: price, beds_min: beds }),
+    neighborhoodIds: hood ? [hood.id] : [],
+  }
+}
+
+// Writes the address for a search: '' when there is no search to write,
+// otherwise '?type=..' followed by hood, price_max and beds_min, in that
+// order, each only when set. One neighborhood is written by its slug;
+// several are left out (the address carries one). Filters the address has
+// no name for (baths, size, pets, amenities, a drawn area) are left out.
+export function searchToParams(criteria, neighborhoods = []) {
+  if (!criteria) return ''
+  const f = normalizeFilters(criteria.filters)
+  const parts = ['type=' + (f.listing_type === 'sale' ? 'sale' : 'rent')]
+
+  const ids = criteria.neighborhoodIds || []
+  if (ids.length === 1) {
+    const hood = (neighborhoods || []).find(n => n && n.id === ids[0])
+    const name = hood ? (hood.slug || hood.id) : ''
+    if (name) parts.push('hood=' + encodeURIComponent(name))
+  }
+
+  const price = num(f.price_max)
+  if (price !== null && Math.round(price) > 0 && /^\d{1,9}$/.test(String(Math.round(price)))) parts.push('price_max=' + Math.round(price))
+
+  if (BEDS_IN_ADDRESS.includes(f.beds_min)) parts.push('beds_min=' + f.beds_min)
+
+  return '?' + parts.join('&')
+}
+
+// Where Browse is for this search: '/feed' plus the address above. A search
+// with nothing chosen (Rent, and none of the other three) is plain '/feed',
+// not '/feed?type=rent'. It matters for the way back from sign-in: a search
+// in the address replaces a renter's own remembered search, so someone who
+// set nothing as a visitor must come back to what they had, not to nothing.
+export function browsePath(criteria, neighborhoods = []) {
+  const q = searchToParams(criteria, neighborhoods)
+  return q === '' || q === '?type=rent' ? '/feed' : '/feed' + q
+}

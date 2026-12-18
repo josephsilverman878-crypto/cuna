@@ -1,14 +1,17 @@
 /* ------------------------------------------------------------------
    Landing page (/) and /for-brokers: the lp- classes, built on the tokens
    in tokens.css and the shared buttons in components.css. Imported by
-   src/index.css after chat.css (the hero holds the real chat composer, and
-   this file adjusts it a little).
+   src/index.css after chat.css (the Ask Cuna section holds the real chat
+   composer, and this file adjusts it a little).
 
-   The look: one idea per screen, large quiet serif type, a lot of space.
-   A section is a serif heading on the left and plain text or a plain list
-   on the page background. Sections are separated by space, never by a
-   border, a band or a box. The only cards here are homes (ListingCard).
-   No uppercase, no letter-spacing, no small label above a headline.
+   The look: homes first, large quiet serif headings, a lot of space.
+   The front page opens on a light band: the headline and one white search
+   card. A section is a serif heading on the left and plain text or a plain
+   list on the page background, separated from the next by space, never by
+   a border. Two things stand apart on purpose: the search card, and the
+   one dark band where Ask Cuna sits. The only other cards are homes
+   (ListingCard). No uppercase, no letter-spacing, no small label above a
+   headline.
    ------------------------------------------------------------------ */
 .lp {
   --lp-gutter: var(--space-5);
@@ -28,27 +31,59 @@
 /* The row for agents and owners: body type, so it does not compete with the renter's sections. */
 .lp-h2-quiet { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); margin-bottom: var(--space-2); }
 .lp-lead-flush { margin-top: 0; }
-.lp-more { margin-top: var(--space-5); }
-.lp-more a { display: inline-flex; align-items: center; min-height: var(--control-h); font-weight: 600; color: var(--color-primary-text); text-decoration: underline; text-underline-offset: var(--underline-offset); }
+/* A plain text link beside or under a button. */
+.lp-link { display: inline-flex; align-items: center; min-height: var(--control-h); font-weight: 600; color: var(--color-primary-text); text-decoration: underline; text-underline-offset: var(--underline-offset); }
 
-/* ---------- Hero: a plain dark field, or the owner's photo under a scrim ---------- */
-.lp-hero {
-  position: relative; display: flex; align-items: center; min-height: min(78dvh, 720px);
-  background: var(--color-inverse); color: var(--color-on-inverse);
-}
-.lp-hero-in { position: relative; width: 100%; max-width: var(--page-max); margin: 0 auto; padding: var(--space-9) var(--lp-gutter); }
-.lp-hero .lp-sub { color: var(--color-on-inverse-muted); }
+/* ---------- Hero: a light band with type and the search card ----------
+   No minimum height, so the homes under it start on the first screen.
+   With the owner's photo (.lp-hero-photo) the picture sits behind, under a
+   scrim, and the type turns white; the search card stays white either way. */
+.lp-hero { position: relative; background: var(--color-bg); }
+.lp-hero-in { position: relative; width: 100%; max-width: var(--page-max); margin: 0 auto; padding: var(--space-7) var(--lp-gutter) 0; }
+.lp-hero .lp-h1 { margin-bottom: var(--space-4); }
+.lp-hero .lp-sub { color: var(--color-text-soft); margin-bottom: var(--space-6); }
+.lp-note { margin-top: var(--space-3); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+/* The homes follow the search closely. */
+.lp-hero + .lp-section { padding-top: var(--space-8); }
+
+.lp-hero-photo { display: flex; align-items: center; min-height: min(56dvh, 520px); color: var(--color-on-inverse); }
 .lp-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .lp-hero-photo::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--color-scrim); }
-.lp-hero-photo .lp-hero-in { z-index: 2; }
-/* No photo: the words sit in a centred column (still left-aligned inside it),
-   so the field has no empty half that reads as a missing picture. With a
-   photo they stay on the left, over the scrim. */
-.lp-hero:not(.lp-hero-photo) .lp-hero-in { max-width: var(--page-narrow); }
-.lp-hero-photo .lp-sub, .lp-hero-photo .lp-print { color: var(--color-on-inverse); }
+.lp-hero-photo .lp-hero-in { z-index: 2; padding-bottom: var(--space-7); }
+.lp-hero-photo .lp-sub, .lp-hero-photo .lp-note { color: var(--color-on-inverse); }
 
-.lp-ask { max-width: var(--ask-max); }
-.lp-composer { margin: 0; }
+/* ---------- The search card ----------
+   A phone: two columns. Rent / Buy, the neighborhood and Search take a
+   whole row each; max price and bedrooms share one. From 900px: one row. */
+.lp-search {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: end;
+  padding: var(--space-5); background: var(--color-surface); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); text-align: left;
+}
+.lp-search-type, .lp-search-hood, .lp-search-go { grid-column: 1 / -1; }
+.lp-search .seg { min-height: var(--control-h-lg); }
+.lp-search .seg-item { padding-left: var(--space-5); padding-right: var(--space-5); font-size: var(--text-base); }
+.lp-search .field { min-width: 0; }
+.lp-search .field-label { font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
+/* 16px text in the pickers, so an iPhone does not zoom in on a tap. */
+.lp-search .field-input { width: 100%; min-height: var(--control-h-lg); font-size: var(--text-md); }
+.lp-search-go { width: 100%; min-height: var(--control-h-lg); font-size: var(--text-md); }
+@media (min-width: 900px) {
+  .lp-hero-in { padding-top: var(--space-9); text-align: center; }
+  .lp-hero .lp-h1, .lp-hero .lp-sub { margin-left: auto; margin-right: auto; }
+  .lp-search { grid-template-columns: auto minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; padding: var(--space-5) var(--space-6); }
+  .lp-search-type, .lp-search-hood, .lp-search-go { grid-column: auto; }
+  .lp-search-go { width: auto; padding-left: var(--space-7); padding-right: var(--space-7); }
+  /* Ask Cuna: the words on the left, the box on the right. */
+  .lp-ask-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-9); align-items: start; }
+  .lp-ask-words .lp-lead { margin-bottom: 0; }
+}
+
+/* ---------- Ask Cuna: the one dark band, lower on the page ---------- */
+.lp-ask { margin-top: var(--lp-gap); background: var(--color-inverse); color: var(--color-on-inverse); }
+.lp-ask-in { max-width: var(--page-max); margin: 0 auto; width: 100%; padding: var(--space-9) var(--lp-gutter); }
+.lp-ask .lp-lead { color: var(--color-on-inverse-muted); }
+.lp-composer { margin: 0; max-width: var(--ask-max); }
 .lp-composer .ck-input { padding: var(--space-2) var(--space-2) var(--space-2) var(--space-6); border-radius: var(--radius-2xl); border-color: var(--color-surface); box-shadow: var(--shadow-lg); }
 .lp-composer .ck-input:focus-within { border-color: var(--color-primary); box-shadow: var(--focus-ring), var(--shadow-lg); }
 .lp-composer .ck-input textarea { min-height: var(--control-h-lg); padding: var(--space-3) 0; font-size: var(--text-lg); color: var(--color-text); }
@@ -56,7 +91,7 @@
 .lp-print { margin: var(--space-3) var(--space-2) 0; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--color-on-inverse-muted); }
 .lp-print-more { background: transparent; border: 0; padding: var(--space-3) var(--space-1); margin: calc(var(--space-3) * -1) 0; font: inherit; font-weight: 600; color: var(--color-on-inverse); text-decoration: underline; text-underline-offset: var(--underline-offset); cursor: pointer; }
 
-.lp-examples { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); }
+.lp-examples { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); max-width: var(--page-narrow); }
 .lp-example {
   min-height: var(--control-h); padding: var(--space-2) var(--space-4); border-radius: var(--radius-full);
   background: transparent; border: 1px solid var(--color-on-inverse-muted); color: var(--color-on-inverse);
@@ -67,10 +102,11 @@
 .lp-example:disabled { opacity: 0.55; cursor: not-allowed; }
 .lp-continue { margin-top: var(--space-4); }
 .lp-continue a { display: inline-flex; align-items: center; min-height: var(--control-h); font-weight: 600; color: var(--color-on-inverse); text-decoration: underline; text-underline-offset: var(--underline-offset); }
-.lp-hero :is(a, button):focus-visible { outline-color: var(--color-on-inverse); }
-.lp-cta-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
-.lp-hero .btn-secondary { color: var(--color-on-inverse); border-color: var(--color-on-inverse-muted); }
-.lp-hero .btn-secondary:hover { background: var(--color-on-inverse); color: var(--color-inverse); }
+.lp-ask :is(a, button):focus-visible { outline-color: var(--color-on-inverse); }
+
+/* A row of buttons, or a button and a link. */
+.lp-cta-row { display: flex; align-items: center; gap: var(--space-3) var(--space-5); flex-wrap: wrap; }
+.lp-after-homes { margin-top: var(--space-6); }
 
 /* /for-brokers opens on the page background, not the dark field. */
 .lp-top { max-width: var(--page-max); margin: 0 auto; width: 100%; padding: var(--space-9) var(--lp-gutter) 0; }
@@ -91,9 +127,13 @@
   .lp-band-photo img { aspect-ratio: 21 / 9; }
 }
 
-/* A plain list of lines. */
+/* A plain list of lines. On a desktop they sit two by two, so the section
+   uses the width of the page; each line keeps a readable length. */
 .lp-lines { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-4); max-width: var(--measure); }
-.lp-lines li { font-size: var(--text-lg); line-height: var(--leading-normal); }
+.lp-lines li { font-size: var(--text-lg); line-height: var(--leading-normal); max-width: var(--measure); }
+@media (min-width: 860px) {
+  .lp-lines { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-9); max-width: none; }
+}
 
 /* Plain columns of a heading and a sentence (/for-brokers). */
 .lp-cols { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-7); }
@@ -134,10 +174,8 @@
 .lp-footer nav a:hover { color: var(--color-text); text-decoration: underline; text-underline-offset: var(--underline-offset); }
 
 @media (max-width: 859px) {
-  /* A shorter field on a phone, so the first home under it shows on the first screen. */
-  .lp-hero { min-height: min(64dvh, 720px); }
   .lp-cols { grid-template-columns: 1fr; gap: var(--space-6); }
-  .lp-hero-in { padding-top: var(--space-8); padding-bottom: var(--space-8); }
+  .lp-ask-in { padding-top: var(--space-8); padding-bottom: var(--space-8); }
   .lp-top { padding-top: var(--space-8); }
 }
 @media (max-width: 560px) {
@@ -148,6 +186,13 @@
   .lp-example { border-radius: var(--radius-md); }
   .lp-sub { font-size: var(--text-md); }
   .lp-lines li { font-size: var(--text-md); }
+  /* A phone: the hero and the card are a little tighter, so the first home
+     under them starts on the first screen. */
+  .lp-hero-in { padding-top: var(--space-5); }
+  .lp-hero .lp-sub { margin-bottom: var(--space-5); }
+  .lp-search { padding: var(--space-4); gap: var(--space-3); }
+  .lp-search .seg { min-height: var(--control-h); }
+  .lp-hero + .lp-section { padding-top: var(--space-7); }
 }
 @media (prefers-reduced-motion: reduce) {
   .lp-example { transition: none; }

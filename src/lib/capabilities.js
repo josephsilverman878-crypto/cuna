@@ -7,11 +7,13 @@
 // Rules for this copy:
 // - Every item is something the code really does. Where it was checked is
 //   noted beside the item. Do not add a capability without reading the code.
-// - Plain, short, friendly. Cuna is "your AI home-finder", the chat's entry
-//   point is "Ask Cuna".
+// - Plain, short, friendly. Cuna is "your home-finder": a place to find a
+//   home first. AI is a helper, not the headline. The chat's entry point is
+//   "Ask Cuna".
 // - Nothing about who lives anywhere or who a home suits (fair housing).
 //
 import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from './chatNotes.js'
+import { isPublicPath } from './nav.js'
 
 // One item:
 //   id      a stable key
@@ -22,7 +24,9 @@ import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from './chatNotes.js'
 //           in "\n" fills the message box instead of sending (the person
 //           has to add to it), the same rule ChatView.pick() follows.
 //   link    { to, label, open } a screen to open. `open: true` means anyone
-//           can open it. A renter's screen without it is also shown to a
+//           can open it (Browse is one: /feed needs no account, and is
+//           read-only for a poster). A renter's screen without it is also
+//           shown to a
 //           signed-out visitor (the screen asks them to sign in and then
 //           brings them back), but never to a poster, who would be sent
 //           away. A poster's screen is shown to a poster only.
@@ -39,13 +43,15 @@ import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from './chatNotes.js'
 export const PAGE = {
   path: '/what-cuna-does',
   title: 'What can Cuna do? | Cuna',
-  description: 'Cuna is your AI home-finder for New York City. See what it can do: find homes, compare neighborhoods, save searches, request tours, and post listings for free.',
+  description: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings for free.',
   heading: 'What can Cuna do?',
   // The chat is on.
-  intro: 'Cuna is your AI home-finder for New York City. Tell it what you want and it does the looking. Here is everything it can help with.',
+  intro: 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words. Here is everything it can help with.',
   // The chat is off: nothing here promises a conversation.
-  introClassic: 'Cuna is your AI home-finder for New York City. Here is everything it can help with.',
+  introClassic: 'Cuna is your home-finder for New York City. Here is everything it can help with.',
   // Every AI switch is off (the kill switch): the page does not say "AI".
+  // (The lines above no longer say it either; these stay so the kill switch
+  // keeps its own words, whatever the others become.)
   descriptionPlain: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings for free.',
   introPlain: 'Cuna is your home-finder for New York City. Here is everything it can help with.',
   tryLabel: 'Try it',
@@ -85,74 +91,22 @@ export const GROUPS = [
     title: 'For renters and buyers',
     text: 'From the first idea to the tour.',
     items: [
-      {
-        // api/_chat-tools.js: search_cuna_listings.
-        id: 'find', flag: 'CHAT_ENABLED',
-        title: 'Find a home by describing it',
-        text: 'Say what you want in your own words and Cuna searches the homes listed on Cuna.',
-        prompt: '2 bed with a doorman in Tribeca',
-      },
-      {
-        // api/_chat-tools.js: web_search and show_web_listings. The server
-        // decides (AI_WEB_SEARCH_ENABLED): see `webSearch` in NEEDS.
-        id: 'web', flag: 'CHAT_ENABLED', needs: 'webSearch',
-        title: 'Look beyond Cuna',
-        text: 'When Cuna has no match, it can look on the web and show what it finds as link cards.',
-        prompt: '1 bed with outdoor space in the West Village, and look on the web too',
-      },
-      {
-        // api/_chat-tools.js: found_elsewhere (offered only when outside
-        // messaging is on), then the "Find the agent" card and the same
-        // confirmation card as "Message agent" (AgentContact.jsx). The
-        // sentence is the owner's, word for word (src/lib/chatNotes.js).
-        id: 'elsewhere', flag: 'CHAT_ENABLED', needs: 'outsideMessaging',
-        title: 'Bring a home from another site',
-        text: FOUND_ELSEWHERE_LINE,
-        prompt: FOUND_ELSEWHERE_STARTER,
-      },
-      {
-        // api/_chat-tools.js: neighborhood_facts with criteria.
-        id: 'compare', flag: 'CHAT_ENABLED',
-        title: 'Compare neighborhoods',
-        text: 'Give Cuna a budget, a size and where you need to get to, and it suggests neighborhoods that fit, with the source of every figure.',
-        prompt: 'Which neighborhoods fit a $7,000 budget and a Midtown commute?',
-      },
-      {
-        // src/pages/Neighborhoods.jsx and Neighborhood.jsx (public).
-        id: 'hoods',
-        title: 'Read up on a neighborhood',
-        text: 'Subway lines, public schools, hospitals and recorded sales for New York City neighborhoods, from public records.',
-        prompt: 'What do two-bedrooms rent for in Tribeca?',
-        link: { to: '/neighborhoods', label: 'See neighborhoods', open: true },
-      },
-      {
-        // /new-to-ny: the chat when it is on, the quiz otherwise (src/main.jsx).
-        id: 'new',
-        title: 'New to New York?',
-        text: 'Share your budget and where you need to get to, and get a short list of neighborhoods to start with.',
-        prompt: "I'm new to New York, where should I look?",
-        link: { to: '/new-to-ny', label: 'Start here', open: true },
-      },
-      {
-        // The floating Ask Cuna panel on /listing/:id (listingContext in api/_chat-tools.js).
-        id: 'listing', flag: 'CHAT_ENABLED',
-        title: 'Ask about a listing',
-        text: 'Open a home on Cuna and ask about the price, the fees, pets or the subway. Cuna answers from what the listing says.',
-        link: { to: '/feed', label: 'Find a home to ask about' },
-      },
+      // The plain things first (browse, save, tour, read up), then what Ask
+      // Cuna adds. With the chat on, the first cards under the heading are
+      // still about homes, not about the AI.
       {
         // src/pages/Feed.jsx and src/components/FilterSheet.jsx: filters, Rent or Buy.
         id: 'browse',
         title: 'Browse and filter',
         text: 'Filter by price, bedrooms, pets and amenities, and switch between Rent and Buy.',
-        link: { to: '/feed', label: 'Browse homes' },
+        link: { to: '/feed', label: 'Browse homes', open: true },
       },
       {
         // src/components/FeedMap.jsx: pins and the draw-your-own-area mode.
         id: 'map', needs: 'maps',
         title: 'Search on the map',
         text: 'See homes on a map, or draw your own area and search inside it.',
-        link: { to: '/feed?map=1', label: 'Open the map' },
+        link: { to: '/feed?map=1', label: 'Open the map', open: true },
       },
       {
         // src/lib/swipes.js and src/pages/SwipeHistory.jsx.
@@ -177,7 +131,7 @@ export const GROUPS = [
         title: 'Request a tour or ask a question',
         text: 'Pick the times that work for you. Cuna sends your request to the agent of a Cuna listing. Any reply comes from the agent.',
         prompt: 'Show me 2 beds in Tribeca and help me request a tour',
-        link: { to: '/feed', label: 'Find a home to tour' },
+        link: { to: '/feed', label: 'Find a home to tour', open: true },
       },
       {
         // src/lib/messaging.js, src/pages/Inbox.jsx.
@@ -187,11 +141,66 @@ export const GROUPS = [
         link: { to: '/inbox', label: 'Open Inbox' },
       },
       {
+        // src/pages/Neighborhoods.jsx and Neighborhood.jsx (public).
+        id: 'hoods',
+        title: 'Read up on a neighborhood',
+        text: 'Subway lines, public schools, hospitals and recorded sales for New York City neighborhoods, from public records.',
+        prompt: 'What do two-bedrooms rent for in Tribeca?',
+        link: { to: '/neighborhoods', label: 'See neighborhoods', open: true },
+      },
+      {
         // src/pages/Market.jsx (public).
         id: 'market',
         title: 'Check the market',
         text: 'Median sale prices and sale counts by neighborhood, from New York City public records.',
         link: { to: '/market', label: 'See the market', open: true },
+      },
+      {
+        // /new-to-ny: the chat when it is on, the quiz otherwise (src/main.jsx).
+        id: 'new',
+        title: 'New to New York?',
+        text: 'Share your budget and where you need to get to, and get a short list of neighborhoods to start with.',
+        prompt: "I'm new to New York, where should I look?",
+        link: { to: '/new-to-ny', label: 'Start here', open: true },
+      },
+      {
+        // api/_chat-tools.js: search_cuna_listings.
+        id: 'find', flag: 'CHAT_ENABLED',
+        title: 'Find a home by describing it',
+        text: 'Say what you want in your own words and Cuna searches the homes listed on Cuna.',
+        prompt: '2 bed with a doorman in Tribeca',
+      },
+      {
+        // The floating Ask Cuna panel on /listing/:id (listingContext in api/_chat-tools.js).
+        id: 'listing', flag: 'CHAT_ENABLED',
+        title: 'Ask about a listing',
+        text: 'Open a home on Cuna and ask about the price, the fees, pets or the subway. Cuna answers from what the listing says.',
+        link: { to: '/feed', label: 'Find a home to ask about', open: true },
+      },
+      {
+        // api/_chat-tools.js: neighborhood_facts with criteria.
+        id: 'compare', flag: 'CHAT_ENABLED',
+        title: 'Compare neighborhoods',
+        text: 'Give Cuna a budget, a size and where you need to get to, and it suggests neighborhoods that fit, with the source of every figure.',
+        prompt: 'Which neighborhoods fit a $7,000 budget and a Midtown commute?',
+      },
+      {
+        // api/_chat-tools.js: web_search and show_web_listings. The server
+        // decides (AI_WEB_SEARCH_ENABLED): see `webSearch` in NEEDS.
+        id: 'web', flag: 'CHAT_ENABLED', needs: 'webSearch',
+        title: 'Look beyond Cuna',
+        text: 'When Cuna has no match, it can look on the web and show what it finds as link cards.',
+        prompt: '1 bed with outdoor space in the West Village, and look on the web too',
+      },
+      {
+        // api/_chat-tools.js: found_elsewhere (offered only when outside
+        // messaging is on), then the "Find the agent" card and the same
+        // confirmation card as "Message agent" (AgentContact.jsx). The
+        // sentence is the owner's, word for word (src/lib/chatNotes.js).
+        id: 'elsewhere', flag: 'CHAT_ENABLED', needs: 'outsideMessaging',
+        title: 'Bring a home from another site',
+        text: FOUND_ELSEWHERE_LINE,
+        prompt: FOUND_ELSEWHERE_STARTER,
       },
     ],
   },
@@ -294,7 +303,8 @@ export const POSTER_CTA = {
   learn: { to: '/for-brokers', label: 'How posting works' },
 }
 
-// The closing call to action, by who is looking.
+// The closing call to action, by who is looking. Browse comes first for a
+// visitor and a renter; Ask Cuna is the renter's second button.
 //   visitor / renter with the chat on, with it off, a poster, and a
 //   signed-in person who has not finished their profile (one button: the
 //   sign-up pages would only send them back).
@@ -306,21 +316,21 @@ export const CLOSING = {
   },
   visitor: {
     title: 'Ready when you are',
-    text: 'Tell Cuna what you are looking for. It is free for renters and buyers.',
-    primary: { to: '/ask', label: 'Ask Cuna' },
+    text: 'Cuna is free for renters and buyers. No account needed to look around.',
+    primary: { to: '/feed', label: 'Browse homes' },
     secondary: { to: '/register', label: 'Create a free account' },
   },
   visitorClassic: {
     title: 'Ready when you are',
-    text: 'Cuna is free for renters and buyers.',
-    primary: { to: '/register', label: 'Create a free account' },
-    secondary: { to: '/new-to-ny', label: 'Find your neighborhood' },
+    text: 'Cuna is free for renters and buyers. No account needed to look around.',
+    primary: { to: '/feed', label: 'Browse homes' },
+    secondary: { to: '/register', label: 'Create a free account' },
   },
   renter: {
     title: 'Ready when you are',
-    text: 'Tell Cuna what you are looking for and see what it finds.',
-    primary: { to: '/ask', label: 'Ask Cuna' },
-    secondary: { to: '/feed', label: 'Browse homes' },
+    text: 'See what is on Cuna today.',
+    primary: { to: '/feed', label: 'Browse homes' },
+    secondary: { to: '/ask', label: 'Ask Cuna' },
   },
   renterClassic: {
     title: 'Ready when you are',
@@ -378,14 +388,18 @@ export function showsPrompt(item, group, { role, chatOn } = {}) {
   return Boolean(item.prompt) && Boolean(chatOn) && isAudience(group, role)
 }
 
-// A link to a screen. Public pages: everyone. A poster's screen: a poster.
+// A link to a screen. Open pages: everyone, with one exception. Someone
+// signed in who still has to finish their profile gets an open link only
+// when its page is in PUBLIC_PATHS (src/lib/nav.js): any other page, Browse
+// included, would show them "finish your profile" instead.
+// A poster's screen: a poster.
 // A renter's screen: a renter, and a signed-out visitor too, because the
 // screen sends a visitor to sign in and then back (ProtectedRoute in
 // src/main.jsx). Not a poster, who would be sent away, and not someone who
 // still has to finish their profile.
 export function showsLink(item, group, { role } = {}) {
   if (!item.link) return false
-  if (item.link.open) return true
+  if (item.link.open) return role !== 'unfinished' || isPublicPath(item.link.to.split('?')[0])
   return group.audience === 'poster' ? role === 'poster' : role === 'renter' || role === 'visitor'
 }
 

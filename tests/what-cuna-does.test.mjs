@@ -12,7 +12,7 @@ import {
   PROMPT_GROUPS, FILL_FROM_NOTES, PROMPTS_LABEL, MORE_LINK, groupsFor, shownGroups, defaultGroup, tabForKey, promptLabel as chipLabel, cardLabel,
 } from '../src/lib/examplePrompts.js'
 import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from '../src/lib/chatNotes.js'
-import { ROUTES, DEST, WHAT_CUNA_DOES_READY, isPublicPath } from '../src/lib/nav.js'
+import { ROUTES, DEST, WHAT_CUNA_DOES_READY, isPublicPath, needsCompleteProfile } from '../src/lib/nav.js'
 import { scanDescription } from '../src/lib/fairHousing.js'
 
 // The "What can Cuna do?" page and the example prompts of the empty chat:
@@ -77,20 +77,28 @@ test('wording: Cuna is never a broker or an agent, never "the assistant", and th
   for (const c of closings) for (const b of [c.primary, c.secondary].filter(Boolean)) if (b.to === '/ask') assert.equal(b.label, 'Ask Cuna')
 })
 
-test('"your AI home-finder" is how the page describes Cuna, and it does not say AI when AI is switched off', () => {
+test('"your home-finder" is how the page describes Cuna: never "AI home-finder", and it does not say AI when AI is switched off', () => {
   for (const chatOn of [true, false]) {
     const c = pageCopy({ aiOn: true, chatOn })
-    for (const w of [c.description, c.intro]) assert.match(w, /your AI home-finder/i, w)
+    for (const w of [c.title, c.description, c.intro]) {
+      assert.doesNotMatch(w, /AI home-finder/i, w)
+      // Homes first: the top of the page does not say AI at all, with every switch on.
+      assert.doesNotMatch(w, /\bAI\b/, w)
+    }
+    for (const w of [c.description, c.intro]) assert.match(w, /^Cuna is your home-finder for New York City\./, w)
   }
-  // Only the chat's intro asks the person to tell Cuna something.
-  assert.match(pageCopy({ aiOn: true, chatOn: true }).intro, /Tell it what you want/)
-  assert.doesNotMatch(pageCopy({ aiOn: true, chatOn: false }).intro, /tell (it|cuna)/i)
+  assert.equal(pageCopy({ aiOn: true, chatOn: true }).description, 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings for free.')
+  assert.equal(pageCopy({ aiOn: true, chatOn: true }).intro, 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words. Here is everything it can help with.')
+  assert.equal(pageCopy({ aiOn: true, chatOn: false }).intro, 'Cuna is your home-finder for New York City. Here is everything it can help with.')
+  // Only the chat's intro offers to ask Cuna something.
+  assert.match(pageCopy({ aiOn: true, chatOn: true }).intro, /ask Cuna in plain words/)
+  assert.doesNotMatch(pageCopy({ aiOn: true, chatOn: false }).intro, /(ask|tell) (it|cuna)/i)
   // The kill switch: no "AI" in the title, the description or the intro.
   for (const chatOn of [true, false]) {
     const c = pageCopy({ aiOn: false, chatOn })
     for (const w of [c.title, c.description, c.intro]) {
       assert.doesNotMatch(w, /\bAI\b/, w)
-      assert.doesNotMatch(w, /tell (it|cuna)/i, w)
+      assert.doesNotMatch(w, /(ask|tell) (it|cuna)/i, w)
     }
     assert.match(c.intro, /your home-finder/)
   }
@@ -273,15 +281,57 @@ test('example prompts show only with the chat on, to the people the chat can do 
   const post = posters.items.find(i => i.id === 'post')
   assert.equal(showsLink(hoods, renters, { role: 'visitor' }), true)
   assert.equal(showsLink(hoods, renters, { role: 'poster' }), true)
-  // A renter's screen: a visitor is sent to sign in and brought back, so the link shows.
+  // Browse needs no account: the link shows to a visitor, a renter and a
+  // poster (for whom Browse is read-only).
   assert.equal(showsLink(browse, renters, { role: 'visitor' }), true)
-  assert.match(MAIN, /if \(!user\) return <Navigate to=\{'\/login\?next=' \+ encodeURIComponent\(location\.pathname \+ location\.search\)\} replace \/>/)
   assert.equal(showsLink(browse, renters, { role: 'renter' }), true)
-  assert.equal(showsLink(browse, renters, { role: 'poster' }), false)
+  assert.equal(showsLink(browse, renters, { role: 'poster' }), true)
+  // Signed in with no profile yet: /feed would show "finish your profile",
+  // so the link stays hidden. A page in PUBLIC_PATHS still shows.
   assert.equal(showsLink(browse, renters, { role: 'unfinished' }), false)
+  assert.equal(showsLink(hoods, renters, { role: 'unfinished' }), true)
+  // A renter's own screen (Saved): a visitor is sent to sign in and brought back, so the link shows.
+  const save = renters.items.find(i => i.id === 'save')
+  assert.equal(save.link.open, undefined)
+  assert.equal(showsLink(save, renters, { role: 'visitor' }), true)
+  assert.match(MAIN, /if \(!user\) return <Navigate to=\{'\/login\?next=' \+ encodeURIComponent\(location\.pathname \+ location\.search\)\} replace \/>/)
+  assert.equal(showsLink(save, renters, { role: 'renter' }), true)
+  assert.equal(showsLink(save, renters, { role: 'poster' }), false)
+  assert.equal(showsLink(save, renters, { role: 'unfinished' }), false)
   assert.equal(showsLink(post, posters, { role: 'poster' }), true)
   assert.equal(showsLink(post, posters, { role: 'renter' }), false)
   assert.equal(showsLink(post, posters, { role: 'visitor' }), false)
+})
+
+test('the four links to Browse are open to anyone: /feed needs no account', () => {
+  const feed = items.filter(i => i.link && pathOf(i.link.to) === '/feed')
+  assert.deepEqual(feed.map(i => i.id), ['browse', 'map', 'tour', 'listing'])
+  assert.deepEqual(feed.map(i => i.link.to), ['/feed', '/feed?map=1', '/feed', '/feed'])
+  for (const i of feed) assert.equal(i.link.open, true, i.id)
+  // Nothing a renter has to be signed in for is marked open.
+  for (const i of items.filter(x => x.link && ['/history', '/inbox', '/alerts', '/profile'].includes(pathOf(x.link.to)))) {
+    assert.equal(i.link.open, undefined, i.id)
+  }
+  // A signed-in person with no profile yet is not sent to a page that would
+  // only ask them to finish it.
+  assert.equal(needsCompleteProfile({ user: { id: 'u' }, profile: null, pathname: '/feed' }), true)
+  const renters = GROUPS.find(g => g.audience === 'renter')
+  for (const i of feed) assert.equal(showsLink(i, renters, { role: 'unfinished' }), false, i.id)
+})
+
+test('the renter cards lead with the plain things: browsing, saving and touring come before anything Ask Cuna adds', () => {
+  const renters = GROUPS.find(g => g.audience === 'renter')
+  const ids = renters.items.map(i => i.id)
+  assert.deepEqual(ids, ['browse', 'map', 'save', 'alerts', 'tour', 'message', 'hoods', 'market', 'new', 'find', 'listing', 'compare', 'web', 'elsewhere'])
+  // No card that needs the chat comes before one that does not.
+  const firstChat = renters.items.findIndex(i => i.flag === 'CHAT_ENABLED')
+  assert.ok(firstChat > 0)
+  for (const i of renters.items.slice(0, firstChat)) assert.notEqual(i.flag, 'CHAT_ENABLED', i.id)
+  for (const i of renters.items.slice(firstChat)) assert.equal(i.flag, 'CHAT_ENABLED', i.id)
+  // With everything on, the first card a visitor reads under the heading is Browse, not the AI.
+  const shown = capabilityGroups('visitor', ALL_ON, ALL_NEEDS).find(g => g.audience === 'renter').items
+  assert.equal(shown[0].id, 'browse')
+  assert.doesNotMatch(shown[0].title + ' ' + shown[0].text, /\bAI\b|Ask Cuna/)
 })
 
 test('every card has something to press for the person it is written for', () => {
@@ -326,7 +376,18 @@ test('the closing call to action never points at the chat while it is off', () =
     for (const b of [c.primary, c.secondary].filter(Boolean)) assert.notEqual(b.to, '/ask', role)
     assert.doesNotMatch(c.text, /tell cuna/i, role)
   }
-  assert.equal(closingFor('visitor', true).primary.label, 'Ask Cuna')
+  // Homes first: a visitor's and a renter's main button is Browse, chat on or off.
+  for (const role of ['visitor', 'renter']) for (const chatOn of [true, false]) {
+    assert.deepEqual(closingFor(role, chatOn).primary, { to: '/feed', label: 'Browse homes' }, `${role} chat=${chatOn}`)
+    assert.doesNotMatch(closingFor(role, chatOn).text, /tell cuna/i, role)
+  }
+  for (const chatOn of [true, false]) {
+    assert.equal(closingFor('visitor', chatOn).text, 'Cuna is free for renters and buyers. No account needed to look around.')
+    assert.deepEqual(closingFor('visitor', chatOn).secondary, { to: '/register', label: 'Create a free account' })
+  }
+  // Ask Cuna stays one press away for a renter, as the second button.
+  assert.deepEqual(closingFor('renter', true).secondary, { to: '/ask', label: 'Ask Cuna' })
+  assert.equal(closingFor('renter', true).text, 'See what is on Cuna today.')
   assert.equal(closingFor('poster', true).primary.to, '/post-listing')
 })
 
@@ -626,7 +687,8 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   const html = (await load()).page(false)
   assert.equal(count(html, /<h1/g), 1)
   assert.match(html, /<h1 class="wcd-h1">What can Cuna do\?<\/h1>/)
-  assert.match(html, /your AI home-finder/)
+  assert.match(html, /your home-finder/)
+  assert.doesNotMatch(html, /AI home-finder/)
   // Plain text: no label above the headline, no picture, no boxed card.
   assert.doesNotMatch(html, /eyebrow|<svg[^>]*sparkle|wcd-icon|card-outline/)
   assert.match(html, /href="\/login\?next=%2Fwhat-cuna-does"/)
@@ -644,7 +706,8 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   for (const to of ['/post-listing', '/leads', '/demand', '/dashboard?tab=listings']) assert.ok(!html.includes(`href="${to}"`), to)
   assert.match(html, /href="\/register\/pro"[^>]*>Create a free poster account/)
   assert.match(html, /href="\/for-brokers"/)
-  assert.match(html, /<a class="btn-primary" href="\/ask">Ask Cuna<\/a>/)
+  assert.match(html, /<a class="btn-primary" href="\/feed">Browse homes<\/a>/)
+  assert.match(html, /No account needed to look around\./)
   assert.equal(count(html, /<section class="wcd-section[^"]*" aria-labelledby="wcd-/g), 4)
   for (const l of LIMITS) assert.ok(html.includes(l.text.replace(/'/g, '&#x27;')), l.id)
   assert.doesNotMatch(html, /[—–]/)
@@ -657,16 +720,19 @@ test('rendered inside the shell for a renter: the page header holds the one h1, 
   assert.doesNotMatch(html, /href="\/register/)
   assert.doesNotMatch(html, /Sign in/)
   assert.match(html, /href="\/for-brokers"/)
-  assert.match(html, /<a class="btn-secondary" href="\/feed">Browse homes<\/a>/)
+  assert.match(html, /<a class="btn-primary" href="\/feed">Browse homes<\/a>/)
+  assert.match(html, /<a class="btn-secondary" href="\/ask">Ask Cuna<\/a>/)
 })
 
-test('rendered for a poster: their group comes first with its links and prompts, and nothing of a renter\'s to press', async () => {
+test('rendered for a poster: their group comes first with its links and prompts; of a renter\'s screens only Browse, which anyone can open', async () => {
   const html = (await load({ auth: POSTER })).page(true)
   assert.ok(html.indexOf('For agents and owners') < html.indexOf('For renters and buyers'))
   assert.equal(tries(html), GROUPS[1].items.filter(i => i.prompt).length)
   assert.match(html, /Fill a listing from my notes…/)
   for (const to of ['/post-listing', '/leads', '/demand', '/inbox', '/dashboard?tab=listings']) assert.ok(html.includes(`href="${to}"`), to)
-  for (const to of ['/feed', '/history', '/alerts', '/inbox?tab=updates', '/feed?map=1']) assert.ok(!html.includes(`href="${to}"`), to)
+  for (const to of ['/history', '/alerts', '/inbox?tab=updates']) assert.ok(!html.includes(`href="${to}"`), to)
+  // Browse is open to everyone (read-only for a poster), so its links show.
+  for (const to of ['/feed', '/feed?map=1']) assert.ok(html.includes(`href="${to}"`), to)
   assert.doesNotMatch(html, /Create a free poster account|How posting works/)
   assert.match(html, /<a class="btn-primary" href="\/post-listing">Post a listing<\/a>/)
 })
@@ -675,8 +741,9 @@ test('rendered with the chat off: no prompt button, no chat card, no link to /as
   const html = (await load({ flags: { chat: false } })).page(false)
   assert.equal(tries(html), 0)
   assert.doesNotMatch(html, /href="\/ask"/)
-  assert.doesNotMatch(html, /Tell it what you want|Find a home by describing it|Look beyond Cuna|Ask about a listing/)
-  assert.match(html, /your AI home-finder/)
+  assert.doesNotMatch(html, /Tell it what you want|ask Cuna in plain words|Find a home by describing it|Look beyond Cuna|Ask about a listing/)
+  assert.match(html, /your home-finder/)
+  assert.doesNotMatch(html, /AI home-finder/)
   // Every renter card left still opens something.
   const left = capabilityGroups('visitor', { AI_ENABLED: true, CHAT_ENABLED: false, MESSAGING_ON: true }, { maps: true, posterTools: true })[0].items
   for (const i of left) assert.ok(html.includes(`href="${i.link.to}"`), i.id)

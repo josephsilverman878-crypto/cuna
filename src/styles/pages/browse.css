@@ -127,6 +127,13 @@
   background: var(--charcoal); border-color: var(--charcoal); color: var(--white); box-shadow: var(--shadow-md);
 }
 .br-viewpill .br-viewpill-btn:hover { background: var(--charcoal-soft); border-color: var(--charcoal-soft); }
+/* Someone with no tab bar (a visitor; a poster looking around) also has the
+   floating Ask Cuna button in the bottom right corner, and on a narrow
+   phone the two would overlap in the middle. The switch takes the bottom
+   left corner instead, and the map's own mark is lifted clear of it, as its
+   credit line already is on the right. */
+.br-has-fab .br-viewpill { justify-content: flex-start; padding-left: var(--space-4); }
+.br-page:not(.br-wide).br-has-fab .br-map .mapboxgl-ctrl-bottom-left { bottom: calc(var(--control-h) + var(--space-6)); }
 
 /* The little drawings in the empty screens. */
 .br-art .br-art-fill { fill: currentColor; fill-opacity: 0.18; }

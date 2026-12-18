@@ -342,13 +342,17 @@ test('the tour never promises what is switched off', () => {
     // Web search is a server switch the browser cannot see: say nothing about it.
     assert.doesNotMatch(words(role, { chat: true, messaging: true }), /\bweb\b/i)
   }
-  assert.match(words('renter', { chat: true, messaging: true }), /your AI home-finder/)
+  // A renter's screen is about homes. Ask Cuna is one closing sentence, and only with the chat on.
+  assert.match(words('renter', { chat: true, messaging: true }), /Not sure where to start\? Ask Cuna\.$/)
+  assert.match(words('renter', { chat: false, messaging: true }), /request a tour when you want to see it\.$/)
   assert.match(words('poster', { chat: true, messaging: true }), /every fee/)
 })
 
 test('the last button goes somewhere real', () => {
-  assert.deepEqual(tourFinish('renter', { chat: true }), { label: 'Ask Cuna', path: ROUTES.ask })
-  assert.equal(tourFinish('renter', { chat: false }).path, ROUTES.browse)
+  // A renter's tour ends in Browse, with the chat on or off.
+  assert.deepEqual(tourFinish('renter', { chat: true }), { label: 'Browse homes', path: '/feed' })
+  assert.deepEqual(tourFinish('renter', { chat: false }), { label: 'Browse homes', path: '/feed' })
+  assert.equal(ROUTES.browse, '/feed')
   assert.deepEqual(tourFinish('poster', { verified: true }), { label: 'Post a listing', path: ROUTES.post })
   assert.equal(tourFinish('poster', { verified: false }).path, ROUTES.dashboard, 'an unverified poster cannot post yet')
   for (const role of ['renter', 'poster']) for (const chat of [true, false]) for (const verified of [true, false]) {
@@ -388,9 +392,18 @@ test('no banned wording: Cuna is never a broker or an agent, and never "Cuna\'s 
   for (const w of everyString.filter(x => /\bagent\b/i.test(x))) assert.match(w, /\b(an|the|its) agent\b/i, w)
 })
 
-test('"your AI home-finder" is how Cuna is described', () => {
-  assert.ok(everyString.some(w => w.includes('your AI home-finder')))
-  for (const w of everyString) assert.doesNotMatch(w, /AI (assistant|helper|agent|broker)/i, w)
+test('homes first: nothing says "AI home-finder", and a renter\'s first screen is "Welcome to Cuna"', () => {
+  for (const w of everyString) {
+    assert.doesNotMatch(w, /AI home-finder/i, w)
+    assert.doesNotMatch(w, /AI (assistant|helper|agent|broker)/i, w)
+  }
+  for (const chat of [true, false]) {
+    const first = tourScreens('renter', { chat, messaging: true })[0]
+    assert.equal(first.title, 'Welcome to Cuna', `chat=${chat}`)
+    assert.equal(first.art, 'home', `chat=${chat}`)
+    // No screen title opens with "AI".
+    for (const role of ['renter', 'poster']) for (const s of tourScreens(role, { chat, messaging: true })) assert.doesNotMatch(s.title, /\bAI\b/, s.title)
+  }
 })
 
 test('every string passes the fair-housing scan', () => {
@@ -473,14 +486,17 @@ test('no database, no network: onboarding touches localStorage only', () => {
 })
 
 // ------------------------------------------------- renter round, 2026-12-17
-test('the shortened tips and the upmarket example say exactly this', () => {
+test('the shortened tips and the renter\'s welcome screen say exactly this', () => {
   assert.equal(tipById('feed-rent-buy').text, 'Rent or Buy. Switch any time.')
   assert.equal(tipById('feed-hide').text, 'Hide takes a home out of Browse. It is in this menu.')
   assert.equal(tipById('inbox-share-contact').text, 'To talk by phone or email, share your contact info from this menu. You pick what is sent.')
   assert.equal(tipById('post-fill-notes').text, 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.')
   const first = tourScreens('renter', { chat: true, messaging: true })[0]
-  assert.equal(first.title, 'Meet Cuna, your AI home-finder')
-  assert.equal(first.text, 'Tell Cuna what you want in plain words, like "2 bed with a doorman in Tribeca". Cuna does the searching for you.')
+  assert.equal(first.title, 'Welcome to Cuna')
+  assert.equal(first.text, 'Browse homes to rent or to buy in New York City. Tap the heart to save one, and request a tour when you want to see it. Not sure where to start? Ask Cuna.')
+  const plain = tourScreens('renter', { chat: false, messaging: true })[0]
+  assert.equal(plain.title, 'Welcome to Cuna')
+  assert.equal(plain.text, 'Browse homes to rent or to buy in New York City. Tap the heart to save one, and request a tour when you want to see it.')
   // No question asked of the reader in a tip, and no exclamation mark anywhere.
   for (const t of TIPS) assert.doesNotMatch(t.text, /[?!]/, t.id)
   for (const s of allTourStrings()) assert.doesNotMatch(s, /!/, s)

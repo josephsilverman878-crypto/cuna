@@ -243,7 +243,7 @@ Draft wording for gap 2 (a sheet with two buttons):
 
 > **Before you ask Cuna**
 >
-> Cuna is your AI home-finder. To answer you, what you type here is sent to
+> Ask Cuna is an AI. To answer you, what you type here is sent to
 > Anthropic, the company whose AI model writes the answers. We do not send
 > your name, email, phone number or account with it, and it is not used for
 > advertising. Please leave out anything private that Cuna does not need.
@@ -361,9 +361,9 @@ law" (section 5 of the guidelines) and accuracy:
 - **Fees.** Every listing shows all fees. There is no tenant-paid broker fee
   option (FARE Act). Do not write "no fee" as a promise in the listing text;
   write that every fee is shown.
-- **What Cuna is.** Cuna is a marketplace and your AI home-finder. Never
-  describe Cuna itself as a broker or an agent, in the listing text or in
-  replies to Apple.
+- **What Cuna is.** Cuna is a marketplace for New York City homes. Ask
+  Cuna, its AI helper, is one part of it. Never describe Cuna itself as a
+  broker or an agent, in the listing text or in replies to Apple.
 - **Money.** Nothing is sold in the app, so there is no in-app purchase and
   rule 3.1 does not come into play.
 
@@ -523,13 +523,13 @@ How to take them:
 Which screens, in this order (the first three show in search results, so
 they matter most):
 
-1. **Ask Cuna** with a real question answered and listing cards showing.
-2. **The feed** with a good-looking listing and its heart.
-3. **A listing page** scrolled to show the rent and the full list of fees.
-4. **Request a tour**, with the "what will be shared" switches visible.
-5. **Messages**: a conversation with an agent (use the two demo accounts).
-6. **A neighborhood page**.
-7. **Saved homes**.
+1. **The feed** with a good-looking listing and its heart.
+2. **A listing page** scrolled to show the rent and the full list of fees.
+3. **Request a tour**, with the "what will be shared" switches visible.
+4. **Messages**: a conversation with an agent (use the two demo accounts).
+5. **A neighborhood page**.
+6. **Saved homes**.
+7. **Ask Cuna** with a real question answered and listing cards showing.
 8. **Post a listing** (agent side), the photo step.
 
 For iPad, the same first five are enough.
@@ -550,27 +550,21 @@ Limits are Apple's. Counts were checked.
 **Name** (30 max): `Cuna: NYC Homes` (15)
 Second choice if taken: `Cuna: NYC Home Finder` (21)
 
-**Subtitle** (30 max): `Your AI home-finder for NYC` (27)
+**Subtitle** (30 max): `NYC rentals, every fee shown` (28)
 
 **Promotional text** (170 max, can be changed any time without review):
 
-> Tell Cuna what you want in a New York home. See every fee before you ask,
+> Rentals and homes for sale in New York City. See every fee before you ask,
 > save the places you like, and request a tour in a few taps.
 
 **Description** (4,000 max):
 
-> Cuna is your AI home-finder for New York City. Tell Cuna what you are
-> looking for in plain words, and it helps you find homes and neighborhoods
-> that fit.
+> Cuna is a home search for New York City. Browse rentals and homes for
+> sale, see every fee up front, and reach the agent in a few taps.
 >
 > EVERY FEE, UP FRONT
 > Each home on Cuna shows the rent and every fee before you reach out. No
 > surprises at the end.
->
-> ASK CUNA
-> Ask about neighborhoods, commutes, prices and homes the way you would ask a
-> friend who knows the city. Cuna answers from its own listings and from
-> public data, and shows where each figure comes from.
 >
 > SCROLL, SAVE, COME BACK
 > Scroll through homes, tap the heart to save the ones you like, and hide the
@@ -580,6 +574,11 @@ Second choice if taken: `Cuna: NYC Home Finder` (21)
 > REQUEST A TOUR OR SEND A MESSAGE
 > Pick a few times that work and send a tour request, or message the person
 > who posted the home. You see exactly what will be shared before you send.
+>
+> ASK CUNA
+> Ask about neighborhoods, commutes, prices and homes the way you would ask a
+> friend who knows the city. Cuna answers from its own listings and from
+> public data, and shows where each figure comes from.
 >
 > YOU DECIDE WHAT YOU SHARE
 > Your phone number, move-in date, pets and credit range each have their own

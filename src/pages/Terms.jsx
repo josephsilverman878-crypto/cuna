@@ -178,7 +178,7 @@ export default function Terms() {
               website. When you use this:
             </P>
             <UL>
-              <li><strong>You are the sender.</strong> Cuna delivers the message you wrote and approved. Cuna is your AI home-finder. It does not represent you or the agent, it does not negotiate, and it does not arrange tours for homes on other websites.</li>
+              <li><strong>You are the sender.</strong> Cuna delivers the message you wrote and approved. Cuna is a home search service. It does not represent you or the agent, it does not negotiate, and it does not arrange tours for homes on other websites.</li>
               <li><strong>Use it only to ask about a home you are really interested in.</strong> No advertising, no bulk messages, no messages on behalf of someone else, and nothing unlawful, threatening or discriminatory.</li>
               <li><strong>There are limits.</strong> You can send one first message to an agent about a home, and at most 5 messages a day to agents who are not on Cuna. You can write again once the agent replies. Cuna may lower these limits, pause this feature, or switch it off at any time, for everyone or for one account.</li>
               <li><strong>Cuna has not checked the agent or the listing.</strong> The home is advertised on another website, not on Cuna. Cuna does not verify the agent, the listing, the price or whether the home is still available. The address Cuna shows you comes from a public web page and may be out of date. Check it before you send.</li>

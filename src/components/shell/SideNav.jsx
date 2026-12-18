@@ -37,7 +37,7 @@ export default function SideNav({ collapsed, onToggle }) {
     const n = item.count ? counts[item.count] : 0
     return (
       <Link
-        to={item.path} className={'sn-item' + (item.primary ? ' sn-item-primary' : '')} title={collapsed ? item.label : undefined}
+        to={item.path} className="sn-item" title={collapsed ? item.label : undefined}
         aria-current={isActive(item, pathname, search, { role }) ? 'page' : undefined}
       >
         <NavIcon name={item.icon} size={20} />

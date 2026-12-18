@@ -10,7 +10,9 @@ import { supabase } from './supabase'
 
 // The sort list, the filter options and the pure helpers (normalizeFilters,
 // countActiveFilters, filtersForServer, describeFilters, activeFilterChips,
-// sortOptions) live in ./searchFilters.js and are re-exported here.
+// sortOptions) and the search-in-the-address helpers (SEARCH_PARAMS,
+// hasSearchParams, searchFromParams, searchToParams, browsePath) live in
+// ./searchFilters.js and are re-exported here.
 export * from './searchFilters.js'
 import { SORTS, filtersForServer } from './searchFilters.js'
 

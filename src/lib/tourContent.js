@@ -18,15 +18,15 @@ export function stepLabel(n, total) {
   return `Step ${n} of ${total}`
 }
 
-// A renter gets ONE screen and one button. Saving, tours and alerts are not
-// taught here: the tabs name them and the one-time tips point at them.
+// A renter gets ONE screen and one button, and it is about homes: browse,
+// save, request a tour. Alerts are not taught here: the one-time tips point
+// at them. With the chat on, one last sentence says Ask Cuna is there to
+// help; with it off the screen does not mention it.
+const RENTER_TEXT = 'Browse homes to rent or to buy in New York City. Tap the heart to save one, and request a tour when you want to see it.'
+const RENTER_ASK = ' Not sure where to start? Ask Cuna.'
 function renterScreens({ chat }) {
   return [
-    chat
-      ? { art: 'ask', title: 'Meet Cuna, your AI home-finder',
-          text: 'Tell Cuna what you want in plain words, like "2 bed with a doorman in Tribeca". Cuna does the searching for you.' }
-      : { art: 'home', title: 'Welcome to Cuna',
-          text: 'Browse homes to rent or to buy in New York City. Tap the heart to save one, and request a tour when you want to see it.' },
+    { art: 'home', title: 'Welcome to Cuna', text: chat ? RENTER_TEXT + RENTER_ASK : RENTER_TEXT },
   ]
 }
 
@@ -54,13 +54,13 @@ export function tourScreens(role, { chat = false, messaging = false } = {}) {
 }
 
 // The last button: it starts the real thing.
-//   renter  Ask Cuna (or the feed while the chat is off)
+//   renter  Browse (/feed), with the chat on or off
 //   poster  Post a listing once verified; the dashboard until then
 export function tourFinish(role, { chat = false, verified = false } = {}) {
   if (role === 'poster') {
     return verified ? { label: 'Post a listing', path: '/post-listing' } : { label: 'Go to dashboard', path: '/dashboard' }
   }
-  return chat ? { label: 'Ask Cuna', path: '/ask' } : { label: 'Browse homes', path: '/feed' }
+  return { label: 'Browse homes', path: '/feed' }
 }
 
 // Every string of every variant, for the tests and for proofreading.

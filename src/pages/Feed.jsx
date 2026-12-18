@@ -14,7 +14,7 @@ import FeedMap from '../components/FeedMap'
 import ListingCard from '../components/listing/ListingCard'
 import ActiveFilterChips from '../components/ActiveFilterChips'
 import SortMenu from '../components/SortMenu'
-import { PageHeader, useShell, useMediaQuery } from '../components/shell'
+import { PageHeader, PublicHeader, useShell, useMediaQuery } from '../components/shell'
 import {
   Badge, Button, Celebration, EmptyState, Field, IconButton, ListingListSkeleton, Segmented, Sheet, prefersReducedMotion,
 } from '../components/ui'
@@ -24,7 +24,7 @@ import { getMySwipes, setLiked, setHidden } from '../lib/swipes'
 import {
   SORTS, DEFAULT_SORT, EMPTY_FILTERS, normalizeFilters, countActiveFilters,
   searchListings, searchListingPoints, countListings, loadSearchState, saveSearchState, filtersForServer,
-  activeFilterChips, clearFiltersPatch,
+  activeFilterChips, clearFiltersPatch, hasSearchParams, searchFromParams, browsePath,
 } from '../lib/search'
 import { listNeighborhoods, idsForNames } from '../lib/areas'
 import { createSavedSearch, getSavedSearch } from '../lib/savedSearches'
@@ -32,6 +32,7 @@ import { mapsEnabled } from '../lib/mapbox'
 import { LISTING_TYPES } from '../lib/listingTypes'
 import { markFirst } from '../lib/firsts'
 import { ROUTES } from '../lib/nav'
+import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
 import { SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, X } from 'lucide-react'
 import '../styles/pages/browse.css'
@@ -46,7 +47,12 @@ const SAVE_SEARCH_TIP = { 'data-tip': 'feed-save-search' }
 // From this width up the list and the map sit side by side.
 const WIDE_QUERY = '(min-width: 1024px)'
 
-// Keeping your place. When the renter opens a listing and comes back, the
+// What someone who is not a renter starts from: no swipe rows and no
+// remembered search, in the shapes getMySwipes() and loadSearchState() give.
+const NO_SWIPES = { data: [], error: null }
+const NO_SAVED_STATE = { state: null, prefs: null, error: null }
+
+// Keeping your place. When the person opens a listing and comes back, the
 // feed is put back exactly as it was (rows, page, scroll position, filters)
 // instead of starting again from the top. Module scope, so it lives as long
 // as the tab does and is gone on a reload.
@@ -60,9 +66,10 @@ let feedCache = null
 function readCache(userId, params) {
   const c = feedCache
   if (!c || c.userId !== userId || Date.now() - c.at > CACHE_MS) return null
-  // An address that asks for a particular search (a saved search, a
-  // neighborhood, a search handed over by the chat) always wins.
-  if (params.get('saved') || params.get('hood') || params.get('apply')) return null
+  // An address that asks for a particular search (a saved search, a search
+  // from the front page or a neighborhood, one handed over by the chat)
+  // always wins.
+  if (params.get('saved') || params.get('apply') || hasSearchParams(params)) return null
   return c
 }
 
@@ -105,14 +112,25 @@ function criteriaFromPrefs(prefs, neighborhoods) {
   return { filters, sort: DEFAULT_SORT, neighborhoodIds, area: null, view: 'list' }
 }
 
+// Browse. Three kinds of people open it:
+//   a visitor (signed out)  looks around freely. Nothing is written: Save,
+//                           Hide, Request a tour and Save search each ask for
+//                           a free account and bring the person back here.
+//   a renter                the full page.
+//   a poster or an admin    may look, with no heart, Hide, tour or Save search.
+// src/main.jsx mounts this once sign-in is known, with the person as its
+// key, so `uid`, `isRenter` and `visitor` never change during one life of it.
 export default function Feed() {
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
+  const uid = user?.id || null
+  const isRenter = Boolean(user) && profile?.role === 'renter'
+  const visitor = !user
   const navigate = useNavigate()
   const shell = useShell()
   const wide = useMediaQuery(WIDE_QUERY)
   const [searchParams, setSearchParams] = useSearchParams()
   // The feed as it was left, when there is one to go back to (see feedCache).
-  const [cached] = useState(() => readCache(user.id, searchParams))
+  const [cached] = useState(() => readCache(uid, searchParams))
   const [listings, setListings] = useState(() => cached?.listings || [])
   const [page, setPage] = useState(() => cached?.page || 0)
   const [hasMore, setHasMore] = useState(() => cached?.hasMore || false)
@@ -128,7 +146,8 @@ export default function Feed() {
   // listing. Listings hidden during the session go in sessionHidden and are
   // filtered client-side. Do NOT "fix" this by keeping it in sync with what
   // the renter hides. Coming back from a listing restores the SAME list from
-  // feedCache; it is not read again.
+  // feedCache; it is not read again. For a visitor, a poster or an admin it
+  // is an empty list, set once, and just as frozen.
   const [hiddenIds, setHiddenIds] = useState(() => cached?.hiddenIds || [])
   // Hidden during this session. Filtered out of every incoming page so a listing
   // hidden earlier cannot reappear further down the feed.
@@ -186,6 +205,8 @@ export default function Feed() {
   sessionHiddenRef.current = sessionHidden
   const listingsRef = useRef(listings)
   listingsRef.current = listings
+  const hoodsRef = useRef(neighborhoods)
+  hoodsRef.current = neighborhoods
   // Everything the cache needs, as of the last render.
   const snap = useRef(null)
   snap.current = { listings, page, hasMore, likedIds, hiddenIds, sessionHidden, criteria, neighborhoods, points, pointsCount, ready, loading, loadError }
@@ -198,7 +219,7 @@ export default function Feed() {
       // Left in the middle of a search: nothing whole to come back to.
       if (!s.ready || s.loading || s.loadError) { feedCache = null; return }
       feedCache = {
-        userId: user.id, at: Date.now(), scrollY: scrollYRef.current,
+        userId: uid, at: Date.now(), scrollY: scrollYRef.current,
         // Pins still on their way (or that failed) are not remembered as read,
         // so the map asks for them again on the way back.
         pointsKey: typeof s.pointsCount === 'number' ? pointsKey.current : null,
@@ -244,10 +265,12 @@ export default function Feed() {
   async function init() {
     setLoading(true)
 
+    // Only a renter has swipes and a remembered search. Nobody else asks
+    // the database for either.
     const [{ data: swipeRows }, hoods, saved] = await Promise.all([
-      getMySwipes(user.id, 'listing_id, liked, hidden'),
+      isRenter ? getMySwipes(uid, 'listing_id, liked, hidden') : NO_SWIPES,
       listNeighborhoods().catch(err => { console.error('Neighborhoods could not load:', err); return [] }),
-      loadSearchState(user.id),
+      isRenter ? loadSearchState(uid) : NO_SAVED_STATE,
     ])
     setNeighborhoods(hoods)
 
@@ -257,42 +280,66 @@ export default function Feed() {
     const hidden = (swipeRows || []).filter(s => s.hidden).map(s => s.listing_id)
     setHiddenIds(hidden)
 
+    // Back from creating an account: the home whose heart was tapped while
+    // signed out is saved now. Only a tap this browser remembered counts
+    // (src/lib/keepPlace.js), it is taken once, and it does not hold up the
+    // first page of homes.
+    if (isRenter) saveRememberedTap()
+
     // Last-used criteria, or a first seed from the Profile preferences.
     let next = saved.state ? criteriaFromState(saved.state) : (criteriaFromPrefs(saved.prefs, hoods) || criteriaFromState(null))
 
-    // ?saved=<id> from Profile applies that saved search.
-    const savedId = searchParams.get('saved')
+    // ?saved=<id> from Profile applies that saved search. A saved search is
+    // a renter's own (src/main.jsx sends a visitor to sign in first).
+    const savedId = isRenter ? searchParams.get('saved') : null
     if (savedId) {
-      const { data: ss } = await getSavedSearch(user.id, savedId)
+      const { data: ss } = await getSavedSearch(uid, savedId)
       if (ss) {
         next = criteriaFromState({ filters: ss.filters, sort: next.sort, neighborhood_ids: ss.neighborhood_ids, area: ss.area_geojson, view: ss.area_geojson || ss.neighborhood_ids?.length ? 'map' : next.view })
         toast.success(`Showing "${ss.name}"`)
       }
-      setSearchParams({}, { replace: true })
     }
 
-    // ?hood=<neighborhood id>&type=rent|sale from the neighborhood guide's
-    // "See listings" opens the feed on that one neighborhood. Only the
-    // neighborhood and rent/buy are applied; no other filter is assumed.
-    const hoodId = searchParams.get('hood')
-    if (hoodId) {
-      if (hoods.some(h => h.id === hoodId)) {
-        next = criteriaFromState({
-          filters: { ...EMPTY_FILTERS, listing_type: searchParams.get('type') === 'sale' ? 'sale' : 'rent' },
-          sort: next.sort, neighborhood_ids: [hoodId], area: null, view: next.view,
-        })
-      }
-      setSearchParams({}, { replace: true })
+    // A search written in the address: the front page's search bar
+    // (/feed?type=rent&hood=tribeca&price_max=6000&beds_min=2), a
+    // neighborhood page's or the chat's older link (?hood=<id>), and the way
+    // back for a visitor who went to create an account. Only what the
+    // address names is applied; every other filter is off.
+    const fromAddress = searchFromParams(searchParams, hoods)
+    if (fromAddress) {
+      next = criteriaFromState({
+        filters: fromAddress.filters, sort: next.sort, neighborhood_ids: fromAddress.neighborhoodIds, area: null, view: next.view,
+      })
     }
+    // The address named a neighborhood and the list of them did not load:
+    // say so, because the search is now wider than what was asked for.
+    if (searchParams.get('hood') && hoods.length === 0) toast('Neighborhoods did not load, so this search covers all of New York City.')
+
+    // Each of these is used once and then taken out of the address.
+    if (searchParams.get('saved') || hasSearchParams(searchParams)) setSearchParams({}, { replace: true })
 
     // The address says which view, as it does when the page is restored from
     // its cache: /feed?map=1 (the sidebar's "Map") opens on the map and /feed
     // (Browse) on the list, whichever one was used last time.
-    if (!savedId && !hoodId) next = { ...next, view: searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list' }
+    if (!savedId && !searchParams.get('hood')) next = { ...next, view: searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list' }
 
     setCriteria(next)
     setReady(true)
     await runSearch(next, hidden)
+  }
+
+  async function saveRememberedTap() {
+    const tap = takeTap(browserStorage(), '/feed', { actions: ['save'] })
+    if (!tap?.id) return
+    try {
+      // `hidden` is deliberately not passed: this touches `liked` alone.
+      const { error } = await setLiked(uid, tap.id, true)
+      if (error) { console.error('Save after sign-up failed:', error); return }
+      setLikedIds(prev => new Set(prev).add(tap.id))
+      toast.success('Saved. Find it any time under Saved.')
+    } catch (err) {
+      console.error('Save after sign-up failed:', err)
+    }
   }
 
   // After coming back to a restored feed: the hearts may have changed on the
@@ -300,7 +347,8 @@ export default function Feed() {
   // hidden meanwhile is treated like any other hide made this session: it
   // goes into sessionHidden and is filtered here in the browser.
   async function refreshSwipes() {
-    const { data, error } = await getMySwipes(user.id, 'listing_id, liked, hidden')
+    if (!isRenter) return
+    const { data, error } = await getMySwipes(uid, 'listing_id, liked, hidden')
     if (error || !data) return
     // A home un-hidden or removed in Saved meanwhile has to come back. The
     // frozen list cannot be edited in place (paging depends on it), so the
@@ -337,7 +385,10 @@ export default function Feed() {
     // hasMore is computed from the RAW row count, before contacts are attached,
     // so it still reflects what the server returned.
     const more = (data || []).length === PAGE
-    const withContacts = await attachPosterContacts(data || [])
+    // An agent's name, email and phone are read for a renter only: the tour
+    // form is the one thing here that uses them, and only a renter gets it.
+    // A visitor, a poster or an admin is never handed them.
+    const withContacts = isRenter ? await attachPosterContacts(data || []) : (data || []).map(l => ({ ...l, profiles: null }))
     // Next upcoming open house per card, for the "Open house Sat" chip.
     const nextOpenHouse = await getNextOpenHouses(withContacts.map(l => l.id))
     return { rows: withContacts.map(l => ({ ...l, next_open_house: nextOpenHouse[l.id] || null })), more, failed: false }
@@ -442,10 +493,16 @@ export default function Feed() {
     // "Net effective" means nothing for a sale: fall back to the default order.
     if (next.filters.listing_type === 'sale' && next.sort === 'net_asc') next.sort = DEFAULT_SORT
     setCriteria(next)
-    if (refetch) runSearch(next, hiddenIds)
+    // The frozen list, read through its ref: toggleArea below keeps the first
+    // render's copy of this function, and that render's `hiddenIds` is the
+    // empty list from before init() read the real one.
+    if (refetch) runSearch(next, hiddenRef.current)
+    // The last search is remembered on a renter's own profile. A visitor's
+    // lives in this page only; nothing is written for them.
+    if (!isRenter) return
     clearTimeout(persistTimer.current)
     persistTimer.current = setTimeout(() => {
-      saveSearchState(user.id, {
+      saveSearchState(uid, {
         filters: filtersForServer(next.filters), sort: next.sort,
         neighborhood_ids: next.neighborhoodIds, area: next.area, view: next.view,
       }).then(({ error }) => { if (error) console.error('Search state not saved:', error) })
@@ -546,7 +603,7 @@ export default function Feed() {
     const firstEver = !wasLiked && likedRef.current.size === 0
 
     // `hidden` is deliberately not passed: liking must not disturb a hide.
-    const { error } = await setLiked(user.id, listing.id, !wasLiked)
+    const { error } = await setLiked(uid, listing.id, !wasLiked)
     likePending.current.delete(listing.id)
 
     if (error) {
@@ -562,16 +619,16 @@ export default function Feed() {
       return next
     })
     // The first saved home, once ever for this person on this device.
-    if (firstEver && markFirst(user.id, 'first_save')) {
+    if (firstEver && markFirst(uid, 'first_save')) {
       setParty(true)
       toast.success('Saved. Find it any time under Saved.')
     }
-  }, [user.id])
+  }, [uid])
 
   const hideListing = useCallback(async (listing) => {
     // `liked` is deliberately not passed: hiding preserves an existing like,
     // so un-hiding later restores it to Saved intact.
-    const { error } = await setHidden(user.id, listing.id, true)
+    const { error } = await setHidden(uid, listing.id, true)
 
     if (error) {
       console.error('Hide failed:', error)
@@ -584,9 +641,42 @@ export default function Feed() {
     setPoints(prev => prev.filter(p => p.id !== listing.id))
     setPeekId(id => (id === listing.id ? null : id))
     toast.success('Hidden. You can bring it back under Saved.')
-  }, [user.id])
+  }, [uid])
 
   const openTour = useCallback((listing) => setTourListing(listing), [])
+
+  // A visitor: each of these needs an account. Nothing is written. The tap
+  // is remembered in this browser (src/lib/keepPlace.js), a short line says
+  // why, and the person goes to Create account and comes back to the same
+  // search. They read criteriaRef, so they are the same functions on every
+  // render, like the renter's handlers above.
+  // The way back is plain /feed when nothing was chosen (browsePath), so a
+  // renter who signs in from here gets their own remembered search back.
+  const feedAddress = () => browsePath(criteriaRef.current, hoodsRef.current)
+  const askToSave = useCallback((listing) => {
+    const here = feedAddress()
+    rememberTap(browserStorage(), { path: here, action: 'save', id: String(listing.id) })
+    toast('Create a free account to save this home.')
+    navigate(signUpDoor(here))
+  }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
+  const askToHide = useCallback(() => {
+    toast('Create a free account to hide homes you have seen.')
+    navigate(signUpDoor(feedAddress()))
+  }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The tour form is on the listing page, which opens it again once the
+  // person is back (ListingDetail.jsx). It is never opened here for a visitor.
+  const askToTour = useCallback((listing) => {
+    rememberTap(browserStorage(), { path: '/listing/' + listing.id, action: 'tour', id: String(listing.id) })
+    toast('Create a free account to request a tour.')
+    navigate(signUpDoor('/listing/' + listing.id))
+  }, [navigate])
+
+  // What a card is given. A poster or an admin gets none of the three, and
+  // the card then draws no heart and no menu.
+  const onCardSave = isRenter ? toggleLike : visitor ? askToSave : undefined
+  const onCardHide = isRenter ? hideListing : visitor ? askToHide : undefined
+  const onCardTour = isRenter ? openTour : visitor ? askToTour : undefined
+  const canSaveSearch = isRenter || visitor
 
   // Hovering a card lights up its pin, and the other way round. Both go
   // straight to the map and the DOM: no state, so the list does not redraw.
@@ -620,6 +710,12 @@ export default function Feed() {
   const closePeek = useCallback(() => { setPeekId(null); mapApi.current?.select(null) }, [])
 
   function openSave() {
+    if (visitor) {
+      toast('Create a free account to save this search and get alerts.')
+      navigate(signUpDoor(feedAddress()))
+      return
+    }
+    if (!isRenter) return
     setSaveName(summary.slice(0, 60))
     setSaveError('')
     setSaveOpen(true)
@@ -628,13 +724,13 @@ export default function Feed() {
   async function saveSearch() {
     // Enter in the name field comes straight here, not through the button,
     // so the button's own "busy" guard does not cover it.
-    if (savingRef.current) return
+    if (savingRef.current || !isRenter) return
     const name = saveName.trim()
     if (!name) { setSaveError('Give the search a name so you can find it later.'); return }
     savingRef.current = true
     setSaving(true)
     setSaveError('')
-    const { error } = await createSavedSearch(user.id, {
+    const { error } = await createSavedSearch(uid, {
       name, filters: criteria.filters, neighborhoodIds: criteria.neighborhoodIds, area: criteria.area,
     })
     savingRef.current = false
@@ -663,10 +759,19 @@ export default function Feed() {
   const chips = useMemo(() => activeFilterChips(criteria.filters, chosenHoods, criteria.area), [criteria.filters, chosenHoods, criteria.area])
   const activeCount = countActiveFilters(criteria.filters, criteria.neighborhoodIds, criteria.area)
   const sale = criteria.filters.listing_type === 'sale'
+  // The browser tab says which page this is (it is a public page now, and a
+  // shared link or a second tab should not carry the front page's name).
+  useEffect(() => {
+    document.title = sale ? 'Browse homes for sale in New York City | Cuna' : 'Browse rentals in New York City | Cuna'
+  }, [sale])
   const summary = [sale ? 'Homes for sale' : 'Rentals', ...chips.map(c => c.label)].join(', ')
   const selectedSet = useMemo(() => new Set(criteria.neighborhoodIds), [criteria.neighborhoodIds])
   const clearAll = () => applyCriteria(clearFiltersPatch(criteria.filters))
   const sideBySide = wide && mapsEnabled()
+  // An empty list with no filter on. "Cuna is new" is said only when that is
+  // the reason: Rent is chosen and no home is being held back by a hide.
+  const heldBack = hiddenIds.length > 0 || sessionHidden.size > 0
+  const cunaIsNew = !sale && !heldBack
 
   // The home behind the pressed pin: its full row when the list has it,
   // otherwise the little the pin knows (no photo, so the card hides its photo).
@@ -696,6 +801,8 @@ export default function Feed() {
   return (
     <div ref={pageRef} className={pageClass} data-view={mapShowing ? 'map' : 'list'}>
       <div ref={headRef}>
+        {/* A visitor has no app shell: the one public header, carrying the way back to this search. */}
+        {visitor && <PublicHeader next={browsePath(criteria, neighborhoods)} />}
         <PageHeader
           title="Browse" back={false} large sticky={false} className="br-head"
           right={(
@@ -717,7 +824,7 @@ export default function Feed() {
           value={criteria.sort} listingType={criteria.filters.listing_type} align="start" className="br-sort"
           onChange={(sort) => applyCriteria({ sort })}
         />
-        {ready && activeCount > 0 && (
+        {ready && activeCount > 0 && canSaveSearch && (
           wide
             ? <Button variant="text" size="sm" icon={BookmarkPlus} className="br-bar-end" onClick={openSave} {...SAVE_SEARCH_TIP}>Save search</Button>
             : <IconButton label="Save this search" icon={BookmarkPlus} className="br-bar-end" onClick={openSave} {...SAVE_SEARCH_TIP} />
@@ -734,10 +841,10 @@ export default function Feed() {
 
       <div className="br-split">
         <section className="br-list" aria-label={sale ? 'Homes for sale' : 'Homes for rent'}>
-          {ready && !CHAT_ENABLED && (
+          {ready && !CHAT_ENABLED && isRenter && (
             <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next)} />
           )}
-          {ready && !CHAT_ENABLED && (
+          {ready && !CHAT_ENABLED && isRenter && (
             <AssistantPanel
               user={user}
               onSavedListing={(id) => setLikedIds(prev => new Set(prev).add(id))}
@@ -760,35 +867,35 @@ export default function Feed() {
               <>
                 <EmptyState
                   title="No homes match these filters"
-                  text="Widen the price or add neighborhoods. Or save this search and Cuna will tell you when one is posted."
+                  text={canSaveSearch
+                    ? 'Widen the price or add neighborhoods. Or save this search and Cuna will tell you when one is posted.'
+                    : 'Widen the price or add neighborhoods.'}
                 >
                   <Button onClick={clearAll}>Clear filters</Button>
-                  <Button variant="secondary" onClick={openSave}>Save this search</Button>
+                  {canSaveSearch && <Button variant="secondary" onClick={openSave}>Save this search</Button>}
+                </EmptyState>
+                {exploreLink}
+              </>
+            ) : cunaIsNew ? (
+              // No filter is on, nothing is held back and there is still no
+              // rental: say so plainly. Never a stand-in card, never a number.
+              <>
+                <EmptyState title="No homes here yet" text="Cuna is new. The first homes are being posted now.">
+                  {canSaveSearch && <Button onClick={openSave}>Get an alert when homes are posted</Button>}
                 </EmptyState>
                 {exploreLink}
               </>
             ) : (
+              // Buy with nothing for sale, or every home hidden: "Cuna is
+              // new" would be a guess here, so the title only says what is so.
               <>
                 <EmptyState
                   title={sale ? 'No homes for sale to show right now' : 'No rentals to show right now'}
-                  text={CHAT_ENABLED
-                    ? 'Ask Cuna and it will look on other sites for you. Save a search to hear when one is posted here.'
-                    : 'Save a search to hear when one is posted here.'}
+                  text={heldBack ? 'Homes you have hidden are under Saved.' : undefined}
                 >
-                  {CHAT_ENABLED ? (
-                    <>
-                      <Button onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>
-                      <Button variant="secondary" onClick={openSave}>Save a search</Button>
-                    </>
-                  ) : (
-                    <>
-                      <Button onClick={openSave}>Save a search</Button>
-                      <Button variant="secondary" onClick={() => navigate(ROUTES.neighborhoods)}>Explore neighborhoods</Button>
-                    </>
-                  )}
+                  {canSaveSearch && <Button onClick={openSave}>Get an alert when homes are posted</Button>}
                 </EmptyState>
-                {/* With the chat off this screen already has an "Explore neighborhoods" button. */}
-                {CHAT_ENABLED && exploreLink}
+                {exploreLink}
               </>
             )
           ) : (
@@ -802,9 +909,9 @@ export default function Feed() {
                     eager={i === 0}
                     tipIds={i === 0 ? FIRST_CARD_TIPS : undefined}
                     headingLevel={2}
-                    onToggleSave={toggleLike}
-                    onHide={hideListing}
-                    onRequestTour={openTour}
+                    onToggleSave={onCardSave}
+                    onHide={onCardHide}
+                    onRequestTour={onCardTour}
                     onHover={sideBySide ? hoverCard : undefined}
                     extras={extras[listing.id]}
                   />
@@ -825,7 +932,9 @@ export default function Feed() {
               {!hasMore && !loadingMore && (
                 <p className="br-end">
                   {activeCount > 0
-                    ? 'That is every home that matches. Save this search and Cuna will tell you when a new one does.'
+                    ? (canSaveSearch
+                      ? 'That is every home that matches. Save this search and Cuna will tell you when a new one does.'
+                      : 'That is every home that matches.')
                     : CHAT_ENABLED
                       ? <>That is every home on Cuna for now. <Link to={ROUTES.ask} className="br-link">Ask Cuna</Link> to look on other sites.</>
                       : 'That is every home on Cuna for now.'}
@@ -864,8 +973,8 @@ export default function Feed() {
                     size="compact"
                     headingLevel={2}
                     saved={likedIds.has(peek.row.id)}
-                    onToggleSave={peek.full ? toggleLike : undefined}
-                    onRequestTour={peek.full ? openTour : undefined}
+                    onToggleSave={peek.full ? onCardSave : undefined}
+                    onRequestTour={peek.full ? onCardTour : undefined}
                     showActions={peek.full ? { hide: false } : { save: false, hide: false, message: false, tour: false }}
                     extras={extras[peek.row.id]}
                   />
@@ -915,7 +1024,7 @@ export default function Feed() {
         </form>
       </Sheet>
 
-      {tourListing && (
+      {tourListing && isRenter && (
         <RequestTour
           listing={tourListing}
           onClose={() => { tourFromAssistant.current = null; setTourListing(null) }}
