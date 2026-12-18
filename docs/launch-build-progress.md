@@ -452,7 +452,13 @@ under RLS and grants, not what the live app does through PostgREST.
 | `56-signup-no-phone.sql` | APPLIED 2026-12-13. Do not re-run | Approved non-additive change 1. `profiles.phone` may be empty, and the sign-up trigger `handle_new_user()` no longer declines a sign-up without a phone (one condition changed; the rest is the live function, copied). Backup `cuna-security/backups/2026-12-13/` (41 groups, 5 users). Role test 27 of 27, rolled back, no dialog. Verify after apply: phone nullable, guard has no phone, trigger attached, not callable by anon or signed-in users, 5 profiles, 0 empty phones, 1 admin. No existing row touched. Rollback script kept (`56-signup-no-phone-rollback.sql`, not run). |
 | `57-outside-messaging.sql` | WRITTEN, NOT APPLIED | Additive: 6 tables, 17 functions, 2 policies. Test script has 187 role checks. Supabase showed its "Potential issue detected" box on the test, so the click is Joseph's (sitting, step 4) |
 | `58-delete-account.sql` | WRITTEN, NOT APPLIED | Approved non-additive change 2: `delete_my_account()`. Seven columns may be empty, five links change from "delete with the user" to "keep and blank", five messaging functions replaced, one storage policy. 151 role checks. Same box, same step |
+| `60-verify-agents.sql` | APPLIED 2026-12-17. Do not re-run | Agent verification. |
+| `63-indexes.sql` | APPLIED 2026-12-18. Do not re-run | Six indexes. Test 41 checks, 0 FAIL; verify: all six usable, no duplicates. |
+| `64-admin-today.sql` | APPLIED 2026-12-18. Do not re-run | `admin_today()` for /admin Today. Test 42 checks, 0 FAIL; verify: definer, pinned, admins only, visitors refused. |
+| `65-job-runs.sql` | APPLIED 2026-12-18. Do not re-run | `job_runs` and `job_run_record()`, service role only. Test 41 checks, 0 FAIL; verify: RLS on, no policies, no client grants, 0 rows. |
 
+Backup taken 2026-12-18 before 63 to 65: `cuna-security/backups/2026-12-18/`
+(46 groups; 5 users, 5 profiles, 1 listing).
 Backup taken 2026-12-14 before either: `cuna-security/backups/2026-12-14/`
 (41 groups; 5 users, 5 profiles, 1 listing, 0 conversations).
 
