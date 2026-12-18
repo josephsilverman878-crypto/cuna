@@ -313,7 +313,7 @@ test('an invented dollar figure is redone once, then left out', async () => {
 test('web finds: only links from the search results become cards, cited pages are listed, searches are counted', async () => {
   const result = { type: 'web_search_tool_result', tool_use_id: 's1', content: [{ type: 'web_search_result', url: 'https://streeteasy.com/building/a/1', title: 'A' }, { type: 'web_search_result', url: 'https://www.renthop.com/listings/b', title: 'B' }] }
   // The model's line for the check: cited from the home's own page, never shown.
-  const evidence = { type: 'text', text: '1 A Street #1: $3,900 a month, 2 bed.', citations: [{ type: 'web_search_result_location', url: 'https://streeteasy.com/building/a/1', title: 'A', cited_text: '2 bed for $3,900' }] }
+  const evidence = { type: 'text', text: '1 A Street #1: $3,900 a month, 2 bed.', citations: [{ type: 'web_search_result_location', url: 'https://streeteasy.com/building/a/1', title: 'A', cited_text: '2 bed for $3,900 a month' }] }
   const client = fakeClient([
     streamOf([
       toolUse('search_cuna_listings', { price_max: 4000, subway_lines: ['L'] }),
@@ -324,7 +324,7 @@ test('web finds: only links from the search results become cards, cited pages ar
     ], { stop: 'tool_use', usage: { input_tokens: 4000, output_tokens: 200, server_tool_use: { web_search_requests: 2 } } }),
     streamOf([
       { type: 'text', text: 'Cuna has no listing that matches right now. ' },
-      { type: 'text', text: 'I found one on the web at $3,900 a month.', citations: [{ type: 'web_search_result_location', url: 'https://streeteasy.com/building/a/1', title: 'A', cited_text: '2 bed for $3,900' }] },
+      { type: 'text', text: 'I found one on the web at $3,900 a month.', citations: [{ type: 'web_search_result_location', url: 'https://streeteasy.com/building/a/1', title: 'A', cited_text: '2 bed for $3,900 a month' }] },
       { type: 'text', text: ' The price is on the other site.' },
     ]),
   ])
@@ -350,7 +350,7 @@ test('web finds: only links from the search results become cards, cited pages ar
 test('a used-up allowance makes no model call; a refusal and an error are friendly', async () => {
   const none = fakeClient([])
   const lim = await chat(ctxOf(none, { store: fakeStore({ ok: false }), actor: { kind: 'ip', key: 'ip:x' }, role: null }), say('hi'))
-  assert.equal(lim.events[0].t, 'limit'); assert.match(lim.events[0].message, /reset at midnight\. A free account gets a larger daily allowance\.$/); assert.equal(none.calls.length, 0)
+  assert.equal(lim.events[0].t, 'limit'); assert.match(lim.events[0].message, /reset at midnight\. An account gets a larger daily allowance\.$/); assert.equal(none.calls.length, 0)
   const refused = await chat(ctxOf(fakeClient([streamOf([], { stop: 'refusal' })])), say('hi'))
   assert.equal(refused.text, CHAT_FALLBACK)
   const store = fakeStore()

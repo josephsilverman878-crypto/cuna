@@ -72,7 +72,7 @@ function NextSteps({ onSignIn }) {
   if (signedIn && role === 'poster') return null
   return (
     <div className="ck-actions">
-      {!signedIn && <Button size="sm" onClick={onSignIn}>Create a free account</Button>}
+      {!signedIn && <Button size="sm" onClick={onSignIn}>Create an account</Button>}
       <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse homes</Link>
     </div>
   )
@@ -310,7 +310,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
           {!loadingChat && !signedIn && !busy && messages.length >= 2 && (
             <div className="ck-save-hint">
               <span>This chat is not saved yet.</span>
-              <Button variant="text" size="sm" onClick={signIn}>Create a free account to save it</Button>
+              <Button variant="text" size="sm" onClick={signIn}>Create an account to save it</Button>
             </div>
           )}
           {!loadingChat && signedIn && saving === 'off' && messages.length >= 2 && !busy && <div className="ck-save-hint"><span>Saved chats are not switched on yet, so this chat is not kept.</span></div>}

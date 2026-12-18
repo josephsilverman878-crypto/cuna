@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, Search, MessageCircle, HelpCircle, CalendarDays, Heart } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useChat } from '../context/ChatContext'
 import { CHAT_SMALL_PRINT, CHAT_FULL_PRINT, MAX_INPUT } from '../lib/chat'
@@ -8,10 +8,11 @@ import { supabase } from '../lib/supabase'
 import { listNeighborhoods } from '../lib/areas'
 import { fetchFeatured } from '../lib/featured'
 import { signUpDoor } from '../lib/keepPlace'
-import { LANDING, landingMeta, landingPhotos, heroCopy, countOn, pickGrid, searchHref, askCopy, bridgeLine } from '../lib/landingContent'
+import { LANDING, landingMeta, landingPhotos, heroCopy, landingSteps, pickGrid, searchHref, askCopy, bridgeLine } from '../lib/landingContent'
 import { OTHER_SITES_EMPTY_LABEL, OTHER_SITES_BUSY, otherSitesAsk } from '../lib/searchFilters'
 import { WEB_SEARCH_ENABLED } from '../lib/ai'
 import { OUTSIDE_ON } from '../lib/outside'
+import { MESSAGING_ON } from '../lib/messaging'
 import { ROUTES } from '../lib/nav'
 import { PublicHeader } from '../components/shell'
 import { Button, Sheet } from '../components/ui'
@@ -19,11 +20,14 @@ import HomesGrid from '../components/public/HomesGrid'
 import SearchBar from '../components/landing/SearchBar'
 import SiteFooter from '../components/landing/SiteFooter'
 
-// The front page: what a signed-out visitor sees at /. It is about homes.
-// Top to bottom: the headline and a plain search bar that opens Browse
-// (/feed), Cuna's own homes (FeaturedHomes), four plain lines, the
-// neighborhoods as a list, then Ask Cuna as a helper (only while the chat
-// is switched on), then one row for agents and owners.
+// The front page: what a signed-out visitor sees at /. It is about homes,
+// and it is written for someone on their first visit.
+// Top to bottom: the headline (no broker to hire) and a plain search bar
+// that opens Browse (/feed); "How Cuna helps", four big steps with an icon
+// and a link each (landingSteps(): find, message or ask, tour, keep track,
+// honest for MESSAGING_ON); Cuna's own homes (FeaturedHomes); the
+// neighborhoods as a list; then Ask Cuna as a helper (only while the chat
+// is switched on); then one row for agents and owners.
 // No made-up home anywhere: with no homes the featured section says so in
 // one line and draws no card.
 // The same words are written into static HTML at build time
@@ -38,6 +42,9 @@ import SiteFooter from '../components/landing/SiteFooter'
 // Photographs come from LANDING_PHOTOS in landingContent.js, which is empty
 // until the owner adds his own; with none, the page is finished as it is.
 const PHOTOS = landingPhotos()
+const STEPS = landingSteps({ messagingOn: MESSAGING_ON })
+// The picture for each step's icon key. Decoration: the title says it.
+const STEP_ICONS = { search: Search, message: MessageCircle, question: HelpCircle, calendar: CalendarDays, heart: Heart }
 
 export default function Landing() {
   const navigate = useNavigate()
@@ -118,16 +125,26 @@ export default function Landing() {
           </div>
         </section>
 
+        <section className="lp-section" aria-labelledby="lp-steps">
+          <h2 id="lp-steps" className="lp-h2">{LANDING.stepsTitle}</h2>
+          <ol className="lp-steps">
+            {STEPS.map(step => {
+              const Icon = STEP_ICONS[step.icon]
+              return (
+                <li key={step.key} className="lp-step">
+                  <span className="lp-step-icon" aria-hidden="true"><Icon size={28} strokeWidth={1.75} /></span>
+                  <h3 className="lp-step-title">{step.title}</h3>
+                  <p className="lp-step-text">{step.text}</p>
+                  <Link className="lp-link" to={step.to}>{step.cta}</Link>
+                </li>
+              )
+            })}
+          </ol>
+        </section>
+
         <FeaturedHomes onOtherSites={webOn ? askOtherSites : null} />
 
         {bands[0]}
-
-        <section className="lp-section" aria-labelledby="lp-count">
-          <h2 id="lp-count" className="lp-h2">{LANDING.countTitle}</h2>
-          <ul className="lp-lines">
-            {countOn(chatOn).map(line => <li key={line}>{line}</li>)}
-          </ul>
-        </section>
 
         <section className="lp-section" aria-labelledby="lp-hoods">
           <h2 id="lp-hoods" className="lp-h2">{LANDING.hoodsTitle}</h2>

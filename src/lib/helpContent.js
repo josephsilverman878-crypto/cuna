@@ -10,7 +10,6 @@ export const SECTIONS = [
     id: 'renters',
     title: 'Renting',
     items: [
-      ['Is Cuna free for renters?', 'Yes. Browsing, saving listings, saved searches, tour requests and questions are free. Cuna never charges an application fee.'],
       ['How do I find apartments?', 'Open Browse and set your filters: price, bedrooms, pets, amenities, neighborhoods or an area you draw on the map. Save the search to get an email when something new matches.'],
       ['What does a heart do?', 'A heart saves the listing to your Saved tab. It is private: the agent sees a count of saves, never who saved.'],
       ['How do I contact the agent?', 'Press "Request a tour" or "Ask a question" on a listing. Your name and email go to the agent with your message. Phone, move-in date, pets and credit range are shared only if you turned those on in your profile.'],

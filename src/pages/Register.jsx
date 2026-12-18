@@ -73,7 +73,7 @@ export default function Register() {
     <AuthLayout
       wide
       title="Create your account"
-      promise="Free for renters and buyers. Takes a minute."
+      promise="It takes a minute."
       footer={(
         <>
           <span>Already have an account? <Link to={loginHref} className="au-link">Sign in</Link></span>

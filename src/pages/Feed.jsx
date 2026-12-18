@@ -663,18 +663,18 @@ export default function Feed() {
   const askToSave = useCallback((listing) => {
     const here = feedAddress()
     rememberTap(browserStorage(), { path: here, action: 'save', id: String(listing.id) })
-    toast('Create a free account to save this home.')
+    toast('Create an account to save this home.')
     navigate(signUpDoor(here))
   }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   const askToHide = useCallback(() => {
-    toast("Create a free account to hide homes you've seen.")
+    toast("Create an account to hide homes you've seen.")
     navigate(signUpDoor(feedAddress()))
   }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   // The tour form is on the listing page, which opens it again once the
   // person is back (ListingDetail.jsx). It is never opened here for a visitor.
   const askToTour = useCallback((listing) => {
     rememberTap(browserStorage(), { path: '/listing/' + listing.id, action: 'tour', id: String(listing.id) })
-    toast('Create a free account to request a tour.')
+    toast('Create an account to request a tour.')
     navigate(signUpDoor('/listing/' + listing.id))
   }, [navigate])
 
@@ -718,7 +718,7 @@ export default function Feed() {
 
   function openSave() {
     if (visitor) {
-      toast('Create a free account to save this search and get alerts.')
+      toast('Create an account to save this search and get alerts.')
       navigate(signUpDoor(feedAddress()))
       return
     }

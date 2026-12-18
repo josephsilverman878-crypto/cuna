@@ -153,9 +153,15 @@ One look, built from a few shared files. Read them before adding a style.
   (didn't, can't, you're). One idea per line. The assistant is "Cuna", the
   entry point is "Ask Cuna". The line is "Find your home in New York City":
   Cuna is a place to find a home first, and AI is a helper, not the
-  headline. No page title, heading, install prompt or first screen opens
+  headline. The front page's headline is "Find your home. No broker to
+  hire." No page title, heading, install prompt or first screen opens
   with "AI". The honest labels stay ("Cuna is an AI and can be wrong", the
   AI label on an answer). Never call Cuna a broker or an agent.
+- No words about money for Cuna itself: not "free", "no cost", "Cuna
+  charges nothing" or any price of Cuna's. Dollar amounts and fees are for
+  listings only. The one exception is the plain "Sign up free" button
+  label. Privacy and Terms keep their required wording; /admin may show
+  dollars. tests/landing.test.mjs scans src/ and the prerender scripts.
 - Tests: `npm run test:design`.
 
 ## ListingCard is the only listing card
@@ -278,6 +284,33 @@ Column names — these are the real ones, don't invent variants:
 Four toggles gate five fields, so the mapping is not 1:1 — show_pets gates BOTH
 shared_has_pets and shared_pet_details. The inquiries row is a snapshot of what
 was shared at send time, deliberately not a live view of current settings.
+
+## Saved is the renter's one place (/history)
+The name stays "Saved" (tab bar stays four items). The page shows, top to
+bottom, savedSections() in src/lib/nav.js: tour requests and questions the
+renter sent (with the times asked for, and Add to calendar on each time
+still to come), Messages (only with messaging on: unread first, a few rows
+that open /inbox/<id>, plus "Open Inbox"), the saved homes and searches,
+then Recently viewed. The two summaries are
+src/components/saved/SearchActivity.jsx, read-only short rows, not listing
+cards (br-hub-, br-req- classes in browse.css). Each hides itself when empty or
+when its read fails; it never says "none" on a failed read.
+
+- Requests are read by myRequests() in src/lib/mySearch.js: the renter's own
+  inquiries rows through the existing RLS policy "Renters read own
+  inquiries" (no new SQL), safe columns only (REQUEST_COLUMNS: never the
+  shared_* snapshot, never the poster's lead status).
+- preferred_times holds the words the agent read ("Sat, Dec 20, 2:00 PM",
+  no year, no zone). parseRequestTime() reads them as New York times and
+  picks the year by the weekday; anything it cannot read is shown as words
+  with no calendar link. RequestTour saves them in the renter's own browser
+  zone, so Add to calendar shows only when the browser is on New York time
+  (inNewYorkZone()).
+- A request's home is read with HOME_COLUMNS only. If that read fails the
+  row says "Home details didn't load"; "A home that is no longer listed"
+  (with no link) only after a read that worked and did not return it.
+- Do not duplicate the Inbox here: the rows link into it.
+- Tests: tests/design-my-search.test.mjs (in `npm run test:design`).
 
 ## swipes table
 UNIQUE(renter_id, listing_id) — exactly one row per renter per listing.
@@ -716,6 +749,21 @@ server-side only. Don't add a third model endpoint.
   link card is kept only if its URL came back in that message's search
   results (webCards() in _chat-check.js). No page fetching, no photos or
   descriptions from other sites, no table of other sites' listings.
+- A web link card's price and fees are read by the server from the
+  passages cited from that card's own page (listedPrice() and listedFees()
+  in _chat-check.js), never from the model's words: one dollar figure worded
+  as the price ("$4,200/mo", "Rent: $4,200", "Asking $1.2M"), nothing for a
+  range or a page that names several prices, and the model naming another
+  figure takes the price away (a different number worded as a price with
+  no "$", like "4,800/mo", cancels it too). Fee lines (rentals only): "No
+  broker fee", "Broker fee: ...", "Amenity fee: ...", "Application fee:
+  ...", only with an amount stated AFTER the fee's name (a figure before it
+  is often the rent), a percentage only with what it is of ("15% of annual
+  rent"), and "no fee" only about the home (never "no fee apartments",
+  "no fee to apply", "similar no-fee rentals"). The card prints "$4,200/mo
+  as listed on [site]", the fee lines, and "See all fees on [site]." ("See
+  all costs" on a sale) (src/lib/webCards.js). Don't loosen the parsing to
+  show more prices or fees.
 - Streamed text leaves one sentence at a time through SentenceGate: the
   fair-housing scan, and every dollar figure of $100 or more must be in a
   tool result, a cited search passage, or the person's own words. One redo,
@@ -1092,7 +1140,15 @@ Linked from a poster's sidebar and the footers (nav.js), Help, Profile and
 under the chat's example prompts. When a feature is added or removed, update
 capabilities.js in the same change. Tests: `npm run test:capabilities`.
 The landing page is src/pages/Landing.jsx, src/components/landing/* and
-src/lib/landingContent.js (`npm run test:landing`). There is no example
+src/lib/landingContent.js (`npm run test:landing`). Top to bottom: the
+headline and the search bar, "How Cuna helps" (landingSteps(): four big
+steps with an icon and a link each: Find a home; Message the agent, or
+"Ask the agent a question" with MESSAGING_ON off; Request a tour; Keep track,
+which is Saved). The page is for signed-out visitors, so no step links to a
+page behind sign-in: the first three go to Browse, Keep track to the sign-up
+door back to Saved. Then "On Cuna now", the neighborhoods, Ask Cuna (chat on only),
+the agents row. The static page reads VITE_MESSAGING_ENABLED for the same
+second step. There is no example
 chat and no made-up home on it. `LANDING_PHOTOS` in landingContent.js is the
 one photo slot: the owner's own or licensed photos only, empty until he adds
 them, and the page looks finished without. "On Cuna now" (src/lib/featured.js)

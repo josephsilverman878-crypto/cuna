@@ -116,7 +116,7 @@ export const PROMPT_VERSION = '2026-11-30.1'
 // error, and never a dollar amount. Midnight is New York time.
 export const LIMIT_MESSAGES = {
   user: "You've used today's questions. They reset at midnight. Browse, saved homes and tour requests still work.",
-  ip: "You've used today's free questions. They reset at midnight. A free account gets a larger daily allowance.",
+  ip: "You've used today's questions. They reset at midnight. An account gets a larger daily allowance.",
   global: 'Ask Cuna is paused for today and will be back at midnight. Everything else on Cuna still works.',
 }
 

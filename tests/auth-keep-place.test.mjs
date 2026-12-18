@@ -173,7 +173,7 @@ test('back on the listing, the thing tapped reopens: a form opens, nothing is se
 
 test('the sign-up page: new copy, keeps next on every link, and forwards someone who has an account', () => {
   assert.match(register, /title="Create your account"/)
-  assert.match(register, /promise="Free for renters and buyers\. Takes a minute\."/)
+  assert.match(register, /promise="It takes a minute\."/)
   assert.match(register, /toast\.success\("You're in\."\)/)
   assert.match(register, /if \(door === 'login'\) return <Navigate to=\{loginHref\} replace \/>/)
   assert.match(register, /<Link to=\{loginHref\} className="au-link">Sign in<\/Link>/)

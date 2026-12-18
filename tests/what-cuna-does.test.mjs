@@ -87,7 +87,7 @@ test('"your home-finder" is how the page describes Cuna: never "AI home-finder",
     }
     for (const w of [c.description, c.intro]) assert.match(w, /^Cuna is your home-finder for New York City\./, w)
   }
-  assert.equal(pageCopy({ aiOn: true, chatOn: true }).description, 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings for free.')
+  assert.equal(pageCopy({ aiOn: true, chatOn: true }).description, 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings.')
   assert.equal(pageCopy({ aiOn: true, chatOn: true }).intro, 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words. Here is everything it can help with.')
   assert.equal(pageCopy({ aiOn: true, chatOn: false }).intro, 'Cuna is your home-finder for New York City. Here is everything it can help with.')
   // Only the chat's intro offers to ask Cuna something.
@@ -364,7 +364,7 @@ test('a signed-in person who has not finished their profile is not sent to the s
     assert.equal(c.secondary, undefined)
   }
   assert.match(PAGE_SRC, /user \? 'unfinished' : 'visitor'/)
-  // "Create a free poster account" is for a signed-out visitor only.
+  // "Create a poster account" is for a signed-out visitor only.
   assert.match(PAGE_SRC, /role === 'visitor' && <Link className="btn-secondary" to=\{POSTER_CTA\.create\.to\}/)
   assert.match(PAGE_SRC, /closing\.secondary && /)
   for (const role of ['visitor', 'renter', 'poster']) for (const chatOn of [true, false]) assert.ok(closingFor(role, chatOn).secondary, role)
@@ -382,8 +382,8 @@ test('the closing call to action never points at the chat while it is off', () =
     assert.doesNotMatch(closingFor(role, chatOn).text, /tell cuna/i, role)
   }
   for (const chatOn of [true, false]) {
-    assert.equal(closingFor('visitor', chatOn).text, 'Cuna is free for renters and buyers. No account needed to look around.')
-    assert.deepEqual(closingFor('visitor', chatOn).secondary, { to: '/register', label: 'Create a free account' })
+    assert.equal(closingFor('visitor', chatOn).text, 'No account needed to look around.')
+    assert.deepEqual(closingFor('visitor', chatOn).secondary, { to: '/register', label: 'Create an account' })
   }
   // Ask Cuna stays one press away for a renter, as the second button.
   assert.deepEqual(closingFor('renter', true).secondary, { to: '/ask', label: 'Ask Cuna' })
@@ -704,7 +704,7 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   assert.equal(tries(html), GROUPS[0].items.filter(i => i.prompt).length)
   for (const i of GROUPS[0].items.filter(x => x.link)) assert.ok(html.includes(`href="${i.link.to}"`), i.link.to)
   for (const to of ['/post-listing', '/leads', '/demand', '/dashboard?tab=listings']) assert.ok(!html.includes(`href="${to}"`), to)
-  assert.match(html, /href="\/register\/pro"[^>]*>Create a free poster account/)
+  assert.match(html, /href="\/register\/pro"[^>]*>Create a poster account/)
   assert.match(html, /href="\/for-brokers"/)
   assert.match(html, /<a class="btn-primary" href="\/feed">Browse homes<\/a>/)
   assert.match(html, /No account needed to look around\./)
@@ -733,7 +733,7 @@ test('rendered for a poster: their group comes first with its links and prompts;
   for (const to of ['/history', '/alerts', '/inbox?tab=updates']) assert.ok(!html.includes(`href="${to}"`), to)
   // Browse is open to everyone (read-only for a poster), so its links show.
   for (const to of ['/feed', '/feed?map=1']) assert.ok(html.includes(`href="${to}"`), to)
-  assert.doesNotMatch(html, /Create a free poster account|How posting works/)
+  assert.doesNotMatch(html, /Create a poster account|How posting works/)
   assert.match(html, /<a class="btn-primary" href="\/post-listing">Post a listing<\/a>/)
 })
 

@@ -49,6 +49,8 @@ export const DEST = {
   ask: { key: 'ask', label: 'Ask Cuna', path: ROUTES.ask, icon: 'ask' },
   newChat: { key: 'newChat', label: 'New chat', path: ROUTES.ask, icon: 'newChat', action: 'newChat' },
   browse: { key: 'browse', label: 'Browse', path: ROUTES.browse, icon: 'browse' },
+  // A renter's hub: saved homes, homes viewed, messages and tour requests
+  // (savedSections() below).
   saved: { key: 'saved', label: 'Saved', path: ROUTES.saved, icon: 'saved' },
   inbox: { key: 'inbox', label: 'Inbox', path: ROUTES.inbox, icon: 'inbox', count: 'inbox' },
   messages: { key: 'messages', label: 'Messages', path: ROUTES.messages, icon: 'messages', count: 'messages' },
@@ -66,7 +68,7 @@ export const DEST = {
   whatCunaDoes: { key: 'whatCunaDoes', label: 'What can Cuna do?', path: ROUTES.whatCunaDoes, icon: 'info' },
   neighborhoods: { key: 'neighborhoods', label: 'Neighborhoods', path: ROUTES.neighborhoods, icon: 'neighborhoods' },
   market: { key: 'market', label: 'Market', path: ROUTES.market, icon: 'market' },
-  // The page that explains posting on Cuna, with its own "Post free" button.
+  // The page that explains posting on Cuna, with its own "Post a listing" button.
   listProperty: { key: 'listProperty', label: 'List a property', path: ROUTES.forBrokers, icon: 'listings' },
 }
 
@@ -179,6 +181,32 @@ export function inboxOpensOn({ sections = [], asked = '', unreadMessages = 0, un
   if (sections.includes(asked)) return asked
   if (sections.length < 2) return sections[0] || null
   return unreadMessages <= 0 && unreadUpdates > 0 && sections.includes('updates') ? 'updates' : sections[0]
+}
+
+// Saved (/history) is a renter's one place to keep track of the search. The
+// name stays "Saved" (one short word on the tab, and every other page already
+// says it); the page holds, top to bottom:
+//   requests   the tour requests and questions they sent, with the times
+//              asked for (src/lib/mySearch.js)
+//   messages   their conversations, unread first, a few rows that open the
+//              Inbox; only with messaging on (the page never names a feature
+//              that is off)
+//   homes      the homes they saved (and, under the switch, saved searches)
+//   recent     homes viewed on this device
+// A section with nothing in it is left out, except homes, which explains
+// itself when empty.
+export function savedSections({ messaging = false } = {}) {
+  return [
+    { key: 'requests', label: 'Tour requests and questions' },
+    messaging && { key: 'messages', label: 'Messages', more: { label: 'Open Inbox', path: ROUTES.inbox } },
+    { key: 'homes', label: 'Saved homes' },
+    { key: 'recent', label: 'Recently viewed' },
+  ].filter(Boolean)
+}
+export function savedSubtitle({ messaging = false } = {}) {
+  return messaging
+    ? 'Your homes, messages and tour requests in one place'
+    : 'Your homes and tour requests in one place'
 }
 
 // Where "home" is for each kind of person. Also where the back arrow goes

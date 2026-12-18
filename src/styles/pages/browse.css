@@ -200,6 +200,61 @@
 .br-recent-row > * { scroll-snap-align: start; }
 .br-recent-note { font-size: var(--text-xs); color: var(--text-muted); }
 
+/* Saved as the renter's one place (src/components/saved/SearchActivity.jsx):
+   the tour requests they sent and their conversations, as short rows above
+   the saved homes. Phone first: one column, the whole row is the tap target. */
+.br-hub { display: flex; flex-direction: column; gap: var(--space-3); }
+.br-hub-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.br-hub-title {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: var(--leading-snug); color: var(--color-text);
+}
+.br-hub-list {
+  display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden;
+}
+.br-hub-list > li + li { border-top: 1px solid var(--color-border); }
+.br-hub-row {
+  display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h-lg);
+  padding: var(--space-3) var(--space-4); color: var(--color-text); text-decoration: none;
+  transition: background var(--duration-fast) var(--ease);
+}
+.br-hub-row:hover { background: var(--color-tint); }
+.br-hub-row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.br-hub-thumb {
+  width: var(--control-h-lg); height: var(--control-h-lg); flex-shrink: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm); background: var(--color-surface-sunken); color: var(--text-muted);
+}
+.br-hub-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.br-hub-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.br-hub-top, .br-hub-bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.br-hub-name {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: var(--text-md); font-weight: 500; line-height: var(--leading-snug);
+}
+.br-hub-sub, .br-hub-preview, .br-hub-time {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-muted);
+}
+.br-hub-time { flex-shrink: 0; }
+.br-hub .is-strong { font-weight: 600; color: var(--color-text); }
+.br-hub-more { display: flex; }
+.br-hub-note { font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted); }
+/* One request: the home, then what was asked and the times asked for. */
+.br-req { display: flex; flex-direction: column; padding-bottom: var(--space-3); }
+.br-req-asked {
+  margin: 0 var(--space-4); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--color-text-soft);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.br-req-times { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0 var(--space-4); list-style: none; }
+.br-req-time {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--color-surface-sunken);
+}
+.br-req-when { font-size: var(--text-sm); font-weight: 500; color: var(--color-text); }
+.br-req-time.is-past .br-req-when { font-weight: 400; color: var(--text-muted); }
+
 /* ---------- Filter sheet ---------- */
 .fs-section { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
 .fs-section:last-of-type { border-bottom: none; padding-bottom: 0; }

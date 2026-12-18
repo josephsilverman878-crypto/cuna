@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pageKind, hasStreetAddress, buildingPage, titleAddress, saysGone } from '../api/_chat-pages.js'
-import { webCards, homeCandidates, statedDay, daysOld, STALE_DAYS, knownNumbers, MAX_ITEMS, MAX_CARDS, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
+import { webCards, listedPrice, listedFees, homeCandidates, statedDay, daysOld, STALE_DAYS, knownNumbers, MAX_ITEMS, MAX_CARDS, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
 import { runTool, toolsFor, lastResortCard, alertCard, ALERT_NOTE, contextNote } from '../api/_chat-tools.js'
 import { runChat, CHAT_RULES } from '../api/_chat.js'
 import { STREETEASY_LABEL, PRICE_ON_SITE } from '../src/lib/chatNotes.js'
@@ -129,7 +129,7 @@ test('a list page may be a "Browse" link: site and a label built by the server, 
 })
 
 test('the details on a card come from the page it links to, or the card is dropped', () => {
-  const pages = () => found(HOME_PAGE, { url: BROKER, title: '233 Broadway #12A | Example Realty', cited: ['Three bedroom, two bath. $5,895 per month.'] }, { url: 'https://www.renthop.com/listings/broadway/9b/18223344', title: 'Broadway, Apt 9B | RentHop', cited: ['2 beds for $4,100'] })
+  const pages = () => found(HOME_PAGE, { url: BROKER, title: '233 Broadway #12A | Example Realty', cited: ['Three bedroom, two bath. $5,895 per month.'] }, { url: 'https://www.renthop.com/listings/broadway/9b/18223344', title: 'Broadway, Apt 9B | RentHop', cited: ['2 beds for $4,100/mo'] })
   const kept = webCards([ITEM], pages()).cards[0]
   assert.equal(kept.price, '$5,895/mo'); assert.equal(kept.beds, '3 bed, 2 bath'); assert.equal(kept.address, '233 Broadway #12A')
   assert.equal(kept.area, 'Financial District', 'the area stands in the page\'s own address')
@@ -479,7 +479,7 @@ test('review: an address stands only when its number and street are together on 
   assert.equal(addressStands('233 Broadway #12A', '$233 fee. Broadway views'), false)
   assert.equal(addressStands('Broadway', '233 Broadway'), false)
   const compass = 'https://www.compass.com/listing/loft-manhattan-ny/1234567890123456789/'
-  const thin = found({ url: compass, title: 'Loft | Compass', cited: ['$4,350 2 bed, 42 photos'] })
+  const thin = found({ url: compass, title: 'Loft | Compass', cited: ['$4,350/mo 2 bed, 42 photos'] })
   assert.equal(webCards([{ url: compass, price: '$4,350', beds: '2 bed', address: '350 W 42nd St' }], thin).cards.length, 0)
   assert.equal(webCards([{ url: compass, price: '$4,350', beds: '2 bed' }], thin).cards.length, 1)
   // a number on the page that is not a price
@@ -501,12 +501,17 @@ test('review: a Browse label takes only a borough or a neighborhood Cuna knows; 
   const building = 'https://streeteasy.com/building/19-dutch'
   assert.equal(buildingPage(building), true)
   assert.equal(buildingPage('https://streeteasy.com/building/19-dutch/12a'), false)
-  const many = found({ url: building, title: '19 Dutch | StreetEasy', cited: ['Studio $3,900. 1 bed $4,800. 3 bed $9,500.'] })
-  const mixedUp = webCards([{ url: building, price: '$3,900', beds: '3 bed' }], many).cards[0]
-  assert.equal(mixedUp.price, '$3,900'); assert.equal(mixedUp.beds, '', 'the size could be another home\'s, so it is left off')
-  const apart = found({ url: building, title: '19 Dutch | StreetEasy', cited: ['Studio $3,900.', '3 bed $9,500.'] })
-  assert.equal(webCards([{ url: building, price: '$9,500', beds: '3 bed' }], apart).cards[0].beds, '3 bed')
-  assert.equal(webCards([{ url: building, price: '$3,900', beds: '3 bed' }], apart).cards[0].beds, '')
+  // several homes' prices on one page: no price can be told apart, so the
+  // building page is no card at all
+  const many = found({ url: building, title: '19 Dutch | StreetEasy', cited: ['Studio $3,900/mo. 1 bed $4,800/mo. 3 bed $9,500/mo.'] })
+  assert.equal(webCards([{ url: building, price: '$3,900', beds: '3 bed' }], many).cards.length, 0)
+  const apart = found({ url: building, title: '19 Dutch | StreetEasy', cited: ['Studio $3,900/mo.', '3 bed $9,500/mo.'] })
+  assert.equal(webCards([{ url: building, price: '$9,500', beds: '3 bed' }], apart).cards.length, 0)
+  // one price on the page: its size shows only when the same passage gives both
+  const one = found({ url: building, title: '19 Dutch | StreetEasy', cited: ['3 bed for $9,500/mo.'] })
+  assert.equal(webCards([{ url: building, price: '$9,500', beds: '3 bed' }], one).cards[0].beds, '3 bed')
+  const split = found({ url: building, title: '19 Dutch | StreetEasy', cited: ['Rent $9,500/mo.', 'Studios and 3 bed homes.'] })
+  assert.equal(webCards([{ url: building, beds: '3 bed' }], split).cards[0].beds, '')
 })
 
 // ---------------------------------------------------------------- a home whose price the page does not give
@@ -586,7 +591,7 @@ test('a page that says the home is gone is dropped, with or without a price', ()
   }
   // one building's page lists several homes: only its title counts
   const building = 'https://streeteasy.com/building/19-dutch'
-  const b = found({ url: building, title: '19 Dutch Street | StreetEasy', cited: ['Studio $3,900. Unit 4B rented.'] })
+  const b = found({ url: building, title: '19 Dutch Street | StreetEasy', cited: ['Studio $3,900/mo. Unit 4B rented.'] })
   assert.equal(webCards([{ url: building, price: '$3,900' }], b).cards.length, 1)
 })
 
@@ -644,7 +649,7 @@ test('two homes without a price are two homes; the same home twice is one, and t
   // the same home, one copy with a confirmed price: that copy is the card
   const pricedPortal = { ...portalPage, cited: ['$6,200 per month.'] }
   const mixed = webCards([{ url: CORCORAN }, { url: portal, price: '$6,200', address: '88 Greenwich Street #1201' }], found(CORCORAN_PAGE, pricedPortal))
-  assert.deepEqual(mixed.cards.map(c => c.url), [portal]); assert.equal(mixed.cards[0].price, '$6,200')
+  assert.deepEqual(mixed.cards.map(c => c.url), [portal]); assert.equal(mixed.cards[0].price, '$6,200/mo')
 })
 
 test('the model is told: a price may be left out, never guessed; only homes that fit; never a home that is gone', () => {
@@ -690,10 +695,9 @@ test('review: a house number, a unit or a ZIP code in a title never confirms a p
     assert.equal(c.price, '', price); assert.equal(c.price_on_site, true)
     assert.doesNotMatch(JSON.stringify(c), /\$/)
   }
-  // a number the page words as a price, with no dollar sign, still counts
-  const worded = webCards([{ url, price: '$3,900/mo' }], found({ ...page, cited: ['2 bed, rent 3,900 per month'] })).cards[0]
-  assert.equal(worded.price, '$3,900/mo')
-  assert.equal(webCards([{ url, price: '$3,900/mo' }], found({ ...page, cited: ['Rent: 3,900. 2 bed.'] })).cards[0].price, '$3,900/mo')
+  // a price is a DOLLAR figure the passage states: a bare number is not read
+  assert.equal(webCards([{ url, price: '$3,900/mo' }], found({ ...page, cited: ['2 bed, rent 3,900 per month'] })).cards[0].price, '')
+  assert.equal(webCards([{ url, price: '$3,900/mo' }], found({ ...page, cited: ['Rent: $3,900. 2 bed.'] })).cards[0].price, '$3,900/mo')
 })
 
 test('review: a price cannot ride onto a card inside its address, size or area', () => {
@@ -904,4 +908,72 @@ test('"Get an alert": not when a Cuna home was shown, not without a criterion, n
     { role: 'user', content: 'and a 1 bed?' },
   ] }, e => events.push(e))
   assert.equal(events.some(e => e.t === 'card' && e.card.type === 'action'), false)
+})
+
+// ---------------------------------------------------------------- price and fees as the page lists them
+test('listedPrice: one price the passage states, shown in its own figure; nothing for a range or several homes', () => {
+  // a single price
+  assert.deepEqual(listedPrice(['3 bed, 2 bath. $4,200/mo. Available now.']), { text: '$4,200/mo', value: 4200 })
+  assert.deepEqual(listedPrice(['$4,200 per month, heat included']), { text: '$4,200/mo', value: 4200 })
+  assert.deepEqual(listedPrice(['Rent: $4,200. Two bedrooms.']), { text: '$4,200/mo', value: 4200 })
+  assert.deepEqual(listedPrice(['Asking $1,250,000. Maintenance $1,840/mo.'], 'sale'), { text: '$1,250,000', value: 1250000 })
+  assert.deepEqual(listedPrice(['Price $1.2M, 2 bed'], 'sale'), { text: '$1.2M', value: 1200000 })
+  // the same price twice is still one price
+  assert.equal(listedPrice(['$4,200/mo.', 'Rent $4,200 a month.']).value, 4200)
+  // a range: no price
+  for (const p of ['$3,500 - $4,200/mo', '$3,500 to $4,200 per month', 'From $3,500/mo', 'Starting at $3,500/mo', '$3,500+/mo', 'Rents up to $4,200/mo']) assert.equal(listedPrice([p]), null, p)
+  // two homes in one passage, or across passages: no price
+  for (const ps of [['1 bed $3,500/mo, 2 bed $4,800/mo'], ['Unit 3A $4,200/mo, unit 5C $4,800'], ['Unit 3A: $4,200/mo. Unit 5C: 4,800/mo'], ['Rent $4,200/mo.', 'Rent 4,800'], ['Studio $3,900/mo.', '3 bed $9,500/mo.']]) assert.equal(listedPrice(ps), null, ps.join(' | '))
+  // no word that makes it a price, a bare number, a fee or a deposit: no price
+  for (const p of ['$4,200. 3 beds.', 'rent 4,200 per month', 'Broker fee $4,200', 'Security deposit $4,200', 'Net effective rent $3,900/mo']) assert.equal(listedPrice([p]), null, p)
+  // a fee next to the price does not spoil it
+  assert.equal(listedPrice(['$4,200/mo. Broker fee $4,200. Application fee $20.']).text, '$4,200/mo')
+  // a monthly figure is not a sale price, and a sale price is not a rent
+  assert.equal(listedPrice(['$4,200/mo'], 'sale'), null)
+  assert.equal(listedPrice(['Price $1,250,000'], 'rent'), null)
+  assert.equal(listedPrice([], 'rent'), null); assert.equal(listedPrice(undefined), null)
+})
+
+test('listedFees: no-fee wording, a fee with its amount, and nothing guessed', () => {
+  // no-fee wording
+  assert.deepEqual(listedFees(['No fee! $4,200/mo']), ['No broker fee'])
+  assert.deepEqual(listedFees(['No broker fee, 2 bed']), ['No broker fee'])
+  assert.deepEqual(listedFees(['NO-FEE 1 bedroom']), ['No broker fee'])
+  // a fee with its amount
+  assert.deepEqual(listedFees(['$4,200/mo. Broker fee: $4,200.']), ['Broker fee: $4,200'])
+  // a percentage keeps what it is of; "of" something unclear is left out
+  assert.deepEqual(listedFees(['Broker fee of 15% of annual rent']), ['Broker fee: 15% of annual rent'])
+  assert.deepEqual(listedFees(["Broker fee: 12% of the first year's rent"]), ['Broker fee: 12% of annual rent'])
+  assert.deepEqual(listedFees(['Broker fee: 12% of something']), [])
+  assert.deepEqual(listedFees(['Amenity fee $100/mo. Application fee $20.']), ['Amenity fee: $100/mo', 'Application fee: $20'])
+  // only an amount AFTER the fee's name counts: a figure before it is as
+  // often the rent
+  assert.deepEqual(listedFees(['$20 application fee']), [])
+  for (const p of ['$4,200/mo broker fee applies', 'Rent $4,200 Broker fee applies', '$4,200/mo Broker fee paid by landlord', '2 bed · $4,200 Broker fee: owner pays']) assert.deepEqual(listedFees([p]), [], p)
+  assert.deepEqual(listedFees(['Application fee $20 Amenity fee included']), ['Application fee: $20'])
+  // "no fee" about something else is not "No broker fee"
+  for (const p of ['$4,200/mo. Search no fee apartments in Brooklyn', 'There is no fee to apply. Rent: $4,200', 'Similar no-fee rentals nearby']) assert.deepEqual(listedFees([p]), [], p)
+  assert.deepEqual(listedFees(['This apartment is no fee.']), ['No broker fee'])
+  // no application fee is not "no broker fee"
+  assert.deepEqual(listedFees(['No application fee']), [])
+  // a fee without an amount, a range, or two amounts: left out
+  assert.deepEqual(listedFees(['Broker fee applies']), [])
+  assert.deepEqual(listedFees(['Amenity fee $50 - $150']), [])
+  assert.deepEqual(listedFees(['Broker fee $4,200', 'Broker fee $3,000']), [])
+  // "no fee" and a broker fee together: neither line
+  assert.deepEqual(listedFees(['No fee. Broker fee $4,200']), [])
+})
+
+test('a web card shows the price and fees its passages state, never the model\'s figure', () => {
+  const page = { ...HOME_PAGE, cited: ['$5,895 per month. 3 beds, 2 baths. No broker fee. Amenity fee $150/mo.'] }
+  const c = webCards([{ ...ITEM, price: '' }], found(page)).cards[0]
+  assert.equal(c.price, '$5,895/mo', 'read from the passage even when the model gave none')
+  assert.deepEqual(c.fees, ['No broker fee', 'Amenity fee: $150/mo'])
+  // the model naming another figure takes the price away, never replaces it
+  const other = webCards([{ ...ITEM, price: '$5,500/mo' }], found(page)).cards[0]
+  assert.equal(other.price, ''); assert.equal(other.price_on_site, true)
+  // a sale card carries no fee lines
+  assert.equal('fees' in webCards([{ ...ITEM, kind: 'sale', price: '' }], found(page)).cards[0], false)
+  // the card without fees has no fees key
+  assert.equal('fees' in webCards([ITEM], found(HOME_PAGE)).cards[0], false)
 })

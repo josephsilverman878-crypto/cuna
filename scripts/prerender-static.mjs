@@ -30,7 +30,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { LANDING, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, countOn, brokersSub, pickGrid, hoodGroups, priceChoices, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
+import { LANDING, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, landingSteps, brokersSub, pickGrid, hoodGroups, priceChoices, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
 import { LISTING_TYPES } from '../src/lib/listingTypes.js'
 import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
 import { writePagesSitemap } from './prerender-sitemap.mjs'
@@ -131,7 +131,9 @@ function bandPhoto(p) {
 // with the chat on (bridgeLine) is left out here: the static hero stays the
 // same whatever the switches say, and nothing above the rules names the chat.
 // The same words in the same order as src/pages/Landing.jsx: the light
-// band with the headline and the search bar, the rules, the neighborhoods,
+// band with the headline and the search bar, "How Cuna helps" (the four
+// steps, as numbered text with their links; the app adds the icons), the
+// featured homes' first look, the neighborhoods,
 // Ask Cuna (a dark band with a link to /ask, only when chatOn says the chat
 // is switched on for this build), the row for agents and owners.
 // "On Cuna now": the heading, one plain line and the two links into Browse
@@ -140,8 +142,9 @@ function bandPhoto(p) {
 // and are drawn by the app only; so is the line that says Cuna is new.
 // `hoods` is the neighborhood grid; `allHoods` is every neighborhood, for
 // the search bar's picker. `photos` is landingPhotos(): nothing is drawn
-// for none.
-export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allHoods = hoods) {
+// for none. `messagingOn` is the build's VITE_MESSAGING_ENABLED, the same
+// switch the app reads (MESSAGING_ON), so the second step says the same.
+export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allHoods = hoods, messagingOn = false) {
   const hero = heroCopy(chatOn)
   const onPhoto = photos.hero ? 'color:#FFFFFF' : ''
   return `<div style="${WRAP}">${topBar()}
@@ -156,15 +159,15 @@ export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allH
         </div>
       </div>
       <div class="cuna-now" style="${COL.replace('padding:72px 20px 0', 'padding:48px 20px 0')}">
+        <h2 style="${H2}">${esc(LANDING.stepsTitle)}</h2>
+        <ol style="list-style:none;padding:0;margin:0;display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">${landingSteps({ messagingOn }).map(st => `<li style="max-width:560px"><h3 style="font-size:22px;font-weight:600;line-height:1.2;margin:0 0 8px">${esc(st.title)}</h3><p style="font-size:18px;line-height:1.5;color:#4A3F3A;margin:0 0 8px">${esc(st.text)}</p><a href="${esc(st.to)}" style="${A};font-size:18px;font-weight:600">${esc(st.cta)}</a></li>`).join('')}</ol>
+      </div>
+      <div style="${COL}">
         <h2 style="${H2}">${esc(LANDING.featuredTitle)}</h2>
         <p style="${P};margin:-12px 0 24px">${esc(LANDING.featuredLead)}</p>
         <p style="margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px"><a href="${searchHref({ type: 'rent' })}" style="${CTA_LINE}">${esc(LANDING.featuredAll)}</a> <a href="${searchHref({ type: 'sale' })}" style="${A};font-weight:600">${esc(LANDING.featuredSales)}</a></p>
       </div>
       ${photos.bands.slice(0, 1).map(bandPhoto).join('')}
-      <div style="${COL}">
-        <h2 style="${H2}">${esc(LANDING.countTitle)}</h2>
-        <ul style="${LIST};max-width:560px">${countOn(chatOn).map(line => `<li style="margin:0 0 16px">${esc(line)}</li>`).join('')}</ul>
-      </div>
       <div style="${COL}">
         <h2 style="${H2}">${esc(LANDING.hoodsTitle)}</h2>
         <p style="${P};margin:-12px 0 24px">${esc(LANDING.hoodsText)}</p>
@@ -242,6 +245,8 @@ async function main() {
   loadEnv()
   // The same rule as CHAT_ENABLED in src/lib/ai.js.
   const chatOn = String(process.env.VITE_AI_ENABLED || '') === 'true' && String(process.env.VITE_CHAT_ENABLED || '') === 'true'
+  // The same rule as MESSAGING_ON in src/lib/messaging.js.
+  const messagingOn = String(process.env.VITE_MESSAGING_ENABLED || '') === 'true'
   const template = shellFor(existsSync(shellPath) ? readFileSync(shellPath, 'utf8') : readFileSync(templatePath, 'utf8'), chatOn)
   writeFileSync(shellPath, template)
   // The committed /sitemap.xml names this file, so it is there on every
@@ -264,7 +269,7 @@ async function main() {
   } else console.warn('[prerender-static] no Supabase env: pages written without the neighborhoods or demand counts')
 
   try {
-    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(hoods, chatOn, landingPhotos(), allHoods), HIDE_FOR_SIGNED_IN))
+    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(hoods, chatOn, landingPhotos(), allHoods, messagingOn), HIDE_FOR_SIGNED_IN))
     mkdirSync(resolve(DIST, 'for-brokers'), { recursive: true })
     writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(brokersMeta(chatOn), '/for-brokers'), brokersBody(demandSections(demand), chatOn)))
     console.log(`[prerender-static] landing and /for-brokers written (grid ${hoods.length}, demand ${demand ? 'read' : 'not read'})`)
