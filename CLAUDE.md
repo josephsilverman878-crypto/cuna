@@ -25,10 +25,39 @@ then squash and merge. Pushes to main deploy to production.
 Always show the diff before committing, as a separate step from committing and
 pushing.
 
+## Operations page
+docs/OPERATIONS.md is the owner's one page for running Cuna: the morning
+check, every switch, what to do when something breaks, how a change ships
+and is undone, the database scripts and the paid services. When a flag, an
+/admin tab, a daily-job stage, a database script's state or a paid plan
+changes, update that page in the same change. It holds no secret, no key
+value and no address but hello@hellocuna.com, and it says "not checked"
+where a live value was not read.
+
 ## Architecture notes
 - Two roles: `renter` and `poster`. Role is permanent once set.
 - Two signup doors: /register (renter) and /register/pro (agent, collects NY DOS license)
-- Posters cannot publish until `verified = true` (enforced by a DB trigger, not just UI)
+- Posters cannot publish until `verified = true` (enforced by a DB trigger, not
+  just UI: listings_require_verified_poster refuses every insert from an
+  unverified poster, off-market rows included). Before that, Post a listing is
+  open as a DRAFT: draftGate() in src/lib/verifyCopy.js decides, the bar shows
+  "Save draft" and no Post button, and nothing is sent to Cuna. A refused
+  account finds the form shut, and the dashboard does not send it there. Do
+  not add a database draft without rewriting that trigger to guard the UPDATE
+  to Active.
+- A listing draft lives on the device only: text in localStorage
+  (src/lib/listingDraft.js), photos and floor plans in IndexedDB
+  (src/lib/listingDraftPhotos.js). Both are cleared when the row is inserted,
+  on Start over, at sign-out and when the account is deleted, and expire
+  after 30 days. Profile asks before Sign out when a draft exists. Words about
+  the draft are DRAFT_COPY and nextSteps() in verifyCopy.js; they never say a
+  draft is live or saved to Cuna, and they always say "30 days, or until you
+  sign out". The time promise is one sentence, ANSWER_TIME. Tests:
+  `npm run test:posting`, `test:verify`.
+- The owner is emailed when an account asks for a person to check it
+  (reviewRequest in api/_verify.js, to VERIFY_ADMIN_EMAIL through
+  recipientFor, hello@hellocuna.com when unset). The notice counts everyone
+  waiting; it carries no address. Sent once, no retry.
 - Admin approves posters at /admin (requires `is_admin` on profiles)
 - There is NO match loop. A like (the heart in the feed) = private save.
   Contact happens via "Request a tour" which emails the agent through
@@ -477,6 +506,41 @@ The owner's morning page. Counts and states only.
   ASSISTANT and is a different thing.
 - Tests: `npm run test:growth`.
 
+## Link previews, sitemap and robots
+- A person's browser at /listing/:id always gets the app shell. Only link
+  preview fetchers and search engines (BOT_NAMES in api/_share.js; the same
+  list is spelled out in the vercel.json rewrite, a test keeps them in step)
+  are sent to api/recorded-sales.js, which hands off to api/_share.js. It is
+  not a 13th route; don't make it one. A name in BOT_NAMES must be one only a
+  fetcher sends ("Pinterestbot", never "Pinterest" or "Snapchat": those apps'
+  own browsers are people).
+- Only Active and In contract listings get a preview or a sitemap line;
+  anything else is a real 404 that says nothing. The page is facts about the
+  home only (address, price via priceText(), beds, baths, size, area, first
+  photo). Never the poster, a brokerage, contact details or the description
+  text. Every value goes through esc().
+- A listing answer is never given to the CDN (no s-maxage): the same address
+  serves the app to people. It is kept in the function's memory for 5 minutes.
+  The sitemap answer has one spelling; anything extra in its query is refused
+  before a row is read.
+- public/robots.txt and public/sitemap.xml (an index) are committed; no build
+  script writes them. robots.txt closes /api/ except /api/market and
+  /api/recorded-sales, which public pages load their numbers from; if a public
+  page starts loading from another /api/ route, add an Allow line. The build
+  writes sitemap-pages.xml (scripts/prerender-sitemap.mjs);
+  /sitemap-listings.xml is live from the database.
+- Signed-in pages get X-Robots-Tag: noindex in vercel.json, not a robots
+  Disallow. When a signed-in route is added, add it to that rule. Never put
+  /app.html or /api in that rule: every public page without a file of its own
+  is rewritten to /app.html.
+- A Production build that writes no (or too few) neighborhood pages fails on
+  purpose (buildProblem(), "BUILD STOPPED"); the previous deploy keeps
+  serving. PRERENDER=0 still skips.
+- The default share picture is public/share-card.png, made by
+  `node scripts/share-image.mjs` (macOS sips). index.html names it; titles and
+  descriptions are per page and are not in index.html.
+- Tests: tests/growth-share.test.mjs (`npm run test:growth`).
+
 ## Hard rules
 - Never use a VITE_ prefix for secrets. Vite bakes those into the browser bundle.
   Server-side keys go in Vercel env vars and are read only inside /api/ functions.
@@ -527,6 +591,9 @@ read at build time, so changing one needs a redeploy.
 | Work-email proof | POSTER_WORK_EMAIL_ENABLED | VITE_POSTER_WORK_EMAIL_ENABLED |
 | Daily license re-check | LICENSE_RECHECK_ENABLED (LICENSE_RECHECK_DRY_RUN, on unless set to false) | none |
 | Installable app | none | VITE_PWA_ENABLED (on unless set to false) |
+| Agent verification | POSTER_VERIFY_ENABLED | VITE_POSTER_VERIFY_ENABLED |
+| Work-email shortcut for agents | POSTER_WORK_EMAIL_ENABLED | VITE_POSTER_WORK_EMAIL_ENABLED |
+| Daily license re-check | LICENSE_RECHECK_ENABLED (dry run unless LICENSE_RECHECK_DRY_RUN=false) | none |
 
 `WHAT_CUNA_DOES_READY` in src/lib/nav.js is a constant, not an env flag: it
 is true now that /what-cuna-does exists, and every link to that page reads it.
@@ -879,7 +946,8 @@ A phone number is optional and private. Email and password stay the login.
   the database reads the values), and a tour request when show_phone is on
   (tourPhone() in src/lib/phoneShare.js; otherwise left out and the form
   says why). With the flag off, tour requests work as before.
-- POSTER_PHONE_REQUIRED / VITE_POSTER_PHONE_REQUIRED (off by default): a
+- VITE_POSTER_PHONE_REQUIRED (off by default; there is no server twin, and it
+  only counts while VITE_PHONE_VERIFY_ENABLED is on): a
   verified phone before publishing a NEW listing. Checked in the browser
   (PostListing, BulkUpload), not by a database trigger. Existing listings
   are not touched.

@@ -74,14 +74,19 @@ export function checklistFor(stage, v, { emailConfirmed = true } = {}) {
   ]
 }
 
+// One wording of the promise, wherever it is made.
+export const ANSWER_TIME = 'We usually answer within 1 business day, and we email you either way.'
+
 export const STATUS_WORD = { done: 'Done', todo: 'To do', look: 'In progress' }
 
 export const COPY = {
   page: { title: 'Get verified', loading: 'Loading your verification', failedTitle: 'That did not load', failedText: 'We could not load your verification. Check your connection, then try again.', retry: 'Try again' },
   signup: {
     title: 'List on Cuna. It is free.',
-    promise: 'Cuna checks every agent with New York State before a listing goes live. Most agents are done the same day.',
+    promise: 'Cuna checks every agent with New York State before a listing goes live. A person at Cuna usually answers within 1 business day, and you can write your listing while you wait.',
+    // The first is true with the work-email shortcut on; the second without it.
     emailHint: 'Use your brokerage email if you have one. It is the fastest way to be confirmed.',
+    emailHintPlain: 'Use your brokerage email if you have one.',
     roleLabel: 'I am a',
     agent: 'Licensed agent or broker',
     owner: 'Owner or property manager',
@@ -144,7 +149,7 @@ export const COPY = {
     tooMany: 'Too many tries. Ask for a new code, or pick another way.',
   },
   review: {
-    text: 'A person at Cuna is looking at your account. We usually answer within 1 business day. We will email you.',
+    text: 'A person at Cuna is looking at your account. ' + ANSWER_TIME,
     ownerButton: 'Ask Cuna to check my account',
   },
   refused: { tail: 'If this is wrong, write to hello@hellocuna.com and a person will look again.' },
@@ -209,12 +214,100 @@ export function bannerFor(profile, v) {
     choose_proof: keep
       ? (by ? `Your license matched. Confirm it is you by ${by} to keep publishing.` : 'Your license matched. Confirm it is you to keep publishing.')
       : 'Your license matched. One more step: confirm it is you.',
-    in_review: 'A person at Cuna is looking at your account. We will email you.',
+    in_review: 'A person at Cuna is looking at your account. ' + ANSWER_TIME,
     refused: 'We could not verify this account. See why and what to do next.',
     owner: keep ? 'Cuna now checks every account. You can keep publishing while a person at Cuna checks yours.' : 'Ask Cuna to check your account so you can publish.',
   }[stage]
   const button = stage === 'in_review' ? 'See status' : stage === 'refused' ? 'See why' : COPY.banner.button
   return { stage, text, button }
+}
+
+// ---- writing a listing before the account can publish ----
+//
+// A poster who is not verified yet can fill in the whole listing as a draft.
+// The draft is kept on their own device and is not saved to Cuna, so nothing
+// can go live: the database refuses every listing from an account that is
+// not verified, and these words never say otherwise.
+export const DRAFT_COPY = {
+  title: 'Write your listing now. Post it when you are verified.',
+  kept: 'Everything you add here, photos too, is kept on this device as a draft. It stays here for 30 days, or until you sign out. Nobody else sees it, and nothing goes live until you are verified and press Post listing.',
+  keptNoPhotos: 'What you type is kept on this device as a draft for 30 days, or until you sign out. This browser cannot keep photos, so add them when you post. Nobody else sees it, and nothing goes live until you are verified and press Post listing.',
+  notKept: 'This browser is not keeping drafts, so what you type here is lost when you leave. Get verified first, then come back and post.',
+  subtitle: 'A draft until you are verified',
+  save: 'Save draft',
+  saved: 'Draft saved on this device.',
+  savedNoPhotos: 'Draft saved on this device. This browser could not keep the photos, so add them again when you post.',
+  notSaved: 'This browser is not keeping drafts. Stay on this page, or get verified first.',
+  barReady: 'You can post it as soon as you are verified.',
+  review: 'When you are verified, come back here on this device, tick the fair housing box and press Post listing.',
+  // The same notice on a later visit, when the draft came back: short.
+  back: 'This is the draft you had last time, photos too. It stays on this device for 30 days, or until you sign out.',
+  backNoPhotos: 'This is what you typed last time. This browser cannot keep photos, so add them when you post.',
+  // Profile, in front of Sign out, when a draft is on this device.
+  signOutTitle: 'Sign out and remove your draft?',
+  signOutText: 'Signing out removes your draft listing and its photos from this device. Stay signed in to keep it.',
+  signOutConfirm: 'Sign out',
+  signOutCancel: 'Stay signed in',
+  // /get-verified, while a person at Cuna is looking.
+  whileYouWait: 'Write your listing while you wait',
+  whileYouWaitSub: 'It is kept as a draft on this device. You can post it as soon as you are verified.',
+  // The dashboard.
+  dashTitle: (address) => (address ? `Draft: ${address}` : 'You have a draft listing'),
+  dashWaiting: 'Kept on this device. You can post it as soon as you are verified.',
+  dashReady: 'Kept on this device. Open it to add anything missing and post it.',
+  dashOpen: 'Open draft',
+  // A refused account: the form is shut, so no button to it and no "soon".
+  dashRefused: 'Still on this device. It can be posted if your account is verified later.',
+  emptyTitle: 'Write your first listing now',
+  emptyText: 'You do not have to wait. Fill in the whole listing as a draft and post it as soon as you are verified.',
+  emptyButton: 'Write a listing',
+  closedTitle: 'This account cannot publish',
+}
+
+const THEN_POST = 'Then come back here on this device and press Post listing. Your draft stays here for 30 days, or until you sign out.'
+
+// What happens next and how long it takes, as short numbered steps, for the
+// stage a poster is on. verifyOn false: the account is checked by a person
+// from the details given at sign-up, and no time is promised.
+export function nextSteps(profile, v, { verifyOn = true, workEmailOn = false } = {}) {
+  if (!verifyOn) {
+    return [
+      'A person at Cuna checks the details you gave us when you signed up.',
+      'Your profile shows Verified when that is done.',
+      THEN_POST,
+    ]
+  }
+  const stage = verifyStage(profile, v)
+  if (stage === 'verified' || stage === 'refused') return []
+  const first = {
+    need_license: 'Check your license with New York State. It takes about a minute.',
+    name_differs: 'The State lists your license under a different name. Ask a person at Cuna to look, or change the name on your Profile and check again.',
+    choose_proof: 'Your license matched. One step is left: confirm it is you.',
+    owner: 'Ask Cuna to check your account. It is one button.',
+    in_review: 'A person at Cuna is looking at your account now. There is nothing more for you to do.',
+  }[stage]
+  // With the work-email shortcut off, asking a person is the only way.
+  const second = stage === 'need_license'
+    ? (workEmailOn
+      ? 'Confirm it is you. When a person at Cuna checks, we usually answer within 1 business day, and we email you either way.'
+      : 'Ask a person at Cuna to confirm it is you. It is one button. ' + ANSWER_TIME)
+    : ANSWER_TIME
+  return [first, second, THEN_POST]
+}
+
+// The notice on top of Post a listing for an account that cannot publish.
+// closed: the form stays shut (a refused account has nothing to wait for).
+export function draftGate(profile, v, { verifyOn = true, workEmailOn = false } = {}) {
+  if (!profile || profile.verified) return null
+  const banner = verifyOn ? bannerFor(profile, v) : null
+  if (banner?.stage === 'refused') return { closed: true, title: DRAFT_COPY.closedTitle, text: banner.text, button: banner.button, steps: [] }
+  return {
+    closed: false,
+    title: DRAFT_COPY.title,
+    steps: nextSteps(profile, v, { verifyOn, workEmailOn }),
+    button: verifyOn ? (banner?.button || COPY.banner.button) : 'See my verification status',
+    to: verifyOn ? '/get-verified' : '/profile',
+  }
 }
 
 // The sheet behind the "Licensed agent" pill. row: one row of the badge

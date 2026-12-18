@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A committed file, so a deploy can never leave the site without it.
+     sitemap-pages.xml is written by the build (scripts/prerender-*.mjs):
+     the public pages and every neighborhood. sitemap-listings.xml is
+     answered live from the database (api/_share.js): every home that is
+     Active or In contract. -->
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap><loc>https://hellocuna.com/sitemap-pages.xml</loc></sitemap>
+  <sitemap><loc>https://hellocuna.com/sitemap-listings.xml</loc></sitemap>
+</sitemapindex>

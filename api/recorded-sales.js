@@ -3,6 +3,8 @@
 //   - ACRIS (NYC Open Data): Real Property Legals (8h5j-fqxa) -> Master
 //     (bnx9-e6tj), deed-type documents with an amount
 // GET /api/recorded-sales?bbl=3010110023
+// (The same file also answers link previews and the listings sitemap; see
+// the note in the handler and api/_share.js.)
 //
 // Nobody signs in to use this route, so it is kept narrow on purpose:
 //   - GET (or HEAD) with exactly ?bbl=<10 digits> and nothing else
@@ -39,6 +41,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { OPEN_DATA_TIMEOUT_MS, timedFetch } from './_outbound.js'
 import { exactQuery, readOnly } from './_query.js'
+import { shareRequest, handleShare } from './_share.js'
 
 const DOF = 'https://data.cityofnewyork.us/resource/usep-8jbt.json'
 const ACRIS_LEGALS = 'https://data.cityofnewyork.us/resource/8h5j-fqxa.json'
@@ -136,6 +139,12 @@ async function lotOnCuna(supabase, bbl) {
 // env }); Vercel calls the route with (req, res) only.
 export default async function handler(req, res, deps = {}) {
   if (!readOnly(req, res)) return
+  // Two more public read-only answers share this route file, because all 12
+  // of Vercel Hobby's routes are taken: the link preview for /listing/:id
+  // and /sitemap-listings.xml (vercel.json sends them here; api/_share.js
+  // answers them). Neither looks up a lot or calls the city.
+  const share = shareRequest(req)
+  if (share) return handleShare(req, res, share, deps.share)
   const asked = exactQuery(req, { bbl: BBL })
   if (!asked.ok && asked.problem === 'unknown') return res.status(400).json({ error: 'Only ?bbl=<10 digits> is accepted' })
   const bbl = asked.ok ? asked.values.bbl || '' : ''

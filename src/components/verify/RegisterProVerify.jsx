@@ -7,7 +7,7 @@ import CheckEmail from '../CheckEmail'
 import AuthLayout, { DoorLink, FormAlert, PasswordField, TermsCheck, focusFirstError, friendlyAuthError, readFormErrors } from '../AuthLayout'
 import { Button, Field, Segmented } from '../ui'
 import IsThisYouCard from './IsThisYouCard'
-import { previewLicense } from '../../lib/verify'
+import { WORK_EMAIL_ON, previewLicense } from '../../lib/verify'
 import { licenseKey } from '../../lib/verifyRules'
 import { COPY } from '../../lib/verifyCopy'
 
@@ -115,7 +115,7 @@ export default function RegisterProVerify() {
         />
         <Field
           label="Email" name="email" type="email" required autoComplete="email" placeholder="you@yourbrokerage.com"
-          data-missing="Enter your email address." hint={COPY.signup.emailHint}
+          data-missing="Enter your email address." hint={WORK_EMAIL_ON ? COPY.signup.emailHint : COPY.signup.emailHintPlain}
           value={form.email} onChange={e => update('email', e.target.value)} error={errors.email}
         />
         <PasswordField

@@ -285,17 +285,28 @@ export async function reviewRequest({ user }, deps) {
   const { store, mailer, env, now } = deps
   const out = await store.reviewRequest(user.id)
   if (out?.code !== 'ok') return refuse(out?.code)
-  // Tell the admin someone is waiting. The request stands either way.
+  // Tell the admin someone is waiting, the moment they ask. The request
+  // stands either way. The notice also counts everyone in the queue, so one
+  // that was lost earlier is made up for by the next.
   try {
-    const [row, profile] = await Promise.all([store.row(user.id), store.profile(user.id)])
-    await mailer({
+    const [row, profile, queue] = await Promise.all([
+      store.row(user.id), store.profile(user.id),
+      // The count is extra: without it the notice still goes.
+      typeof store.waiting === 'function' ? store.waiting().catch(() => null) : null,
+    ])
+    const sent = await mailer({
       to: verifySettings(env).adminEmail,
       ...renderReview({
         name: profile?.name, owner: row?.track === 'owner', holderName: row?.dos_holder_name,
         licenseType: row?.dos_license_type, businessName: row?.dos_business_name, nameMatch: row?.name_match,
+        waiting: queue?.count, oldest: queue?.oldest,
       }, env),
       idempotencyKey: `verify-review-${user.id}-${seconds(out.requested_at, now)}`,
     })
+    // Why only, and how many are waiting. Never who, and never an address.
+    // (A double call with the same key and a different count is refused by
+    // the provider as a repeat and lands here too: the first one went.)
+    if (!sent?.ok) console.error('Verify: review notice not sent:', sent?.skipped || 'failed', 'waiting:', queue?.count ?? 'unknown')
   } catch (err) {
     console.error('Verify: review notice failed:', err.message)
   }

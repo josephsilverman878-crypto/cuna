@@ -70,6 +70,20 @@ export function loadDraft(storage, userId, empty, now = Date.now()) {
   } catch { return null }
 }
 
+// Is there a draft for this person, and which home is it? For the dashboard,
+// which does not have the form's empty shape: { address, savedAt } or null.
+// It never removes anything; the form does that when it opens.
+export function draftSummary(storage, userId, now = Date.now()) {
+  if (!storage || !userId) return null
+  try {
+    const parsed = JSON.parse(storage.getItem(draftKey(userId)) || 'null')
+    const age = now - Number(parsed?.savedAt)
+    if (!parsed?.form || typeof parsed.form !== 'object' || !Number.isFinite(age) || age > DRAFT_MAX_AGE_DAYS * 86400000) return null
+    const address = typeof parsed.form.address === 'string' ? parsed.form.address.trim().slice(0, 120) : ''
+    return { address, savedAt: Number(parsed.savedAt) }
+  } catch { return null }
+}
+
 export function clearDraft(storage, userId) {
   if (!storage || !userId) return
   try { storage.removeItem(draftKey(userId)) } catch { /* nothing to clear */ }

@@ -29,8 +29,9 @@ import {
 import { amenityNames, cleanOtherFees, duplicatePattern, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
 import { addNotes, moveToFront, pickImages, resizePhotos } from '../lib/photoResize'
 import { browserStorage, clearDraft, isDirty, loadDraft, saveDraft } from '../lib/listingDraft'
-import { VERIFY_ON } from '../lib/verify'
-import { COPY as VERIFY_COPY } from '../lib/verifyCopy'
+import { browserPhotoStore, clearPhotoDraft, loadPhotoDraft, prunePhotoDrafts, savePhotoDraft } from '../lib/listingDraftPhotos'
+import { VERIFY_ON, WORK_EMAIL_ON, useMyVerification } from '../lib/verify'
+import { DRAFT_COPY, draftGate } from '../lib/verifyCopy'
 import '../styles/pages/post.css'
 
 // The one sentence a poster reads when the listing was saved but is not live.
@@ -71,8 +72,15 @@ const EMPTY_FORM = {
 export default function PostListing() {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
+  // An account that cannot publish yet writes a draft: the form is open, the
+  // Post button is not offered, and nothing is sent to Cuna. The database
+  // refuses a listing from an unverified account whatever this page does.
+  // (A verified poster asks for nothing here.)
+  const { v: verification, loaded: verifyLoaded } = useMyVerification(profile && !profile.verified ? profile : null)
+  const gate = draftGate(profile, verification, { verifyOn: VERIFY_ON, workEmailOn: WORK_EMAIL_ON })
   // What was typed last time, if the tab was closed before posting
-  // (src/lib/listingDraft.js: this person's own draft, on this device, never photos).
+  // (src/lib/listingDraft.js: this person's own draft, on this device; the
+  // photos are kept beside it, see photoStore below).
   const [draft0] = useState(() => loadDraft(browserStorage(), user?.id, EMPTY_FORM))
   const [form, setForm] = useState(draft0 || EMPTY_FORM)
   const [restored, setRestored] = useState(Boolean(draft0))
@@ -120,6 +128,46 @@ export default function PostListing() {
   // someone on a new device may have posted before.
   const [posted, setPosted] = useState(null)
   const [party, setParty] = useState(false)
+
+  // Photos and floor plans are kept on this device too
+  // (src/lib/listingDraftPhotos.js), so a draft comes back whole.
+  const [photoStore] = useState(() => browserPhotoStore())
+  // False until the kept pictures have been read: saving before that would
+  // write "no pictures" over them.
+  const [photosRead, setPhotosRead] = useState(false)
+  // The browser would not keep the pictures: the page stops promising it.
+  const [photosLost, setPhotosLost] = useState(!photoStore)
+  const photosKept = useRef(Boolean(photoStore))
+  // Pictures were added, removed or reordered on this visit.
+  const [photosTouched, setPhotosTouched] = useState(false)
+  // One save at a time, in order, so an older save never lands on a newer one.
+  const photoSaves = useRef(Promise.resolve())
+  const [savingDraft, setSavingDraft] = useState(false)
+  useEffect(() => {
+    let gone = false
+    ;(async () => {
+      await prunePhotoDrafts(photoStore)
+      const kept = await loadPhotoDraft(photoStore, user?.id)
+      if (gone) return
+      if (kept) {
+        const show = (files) => files.map(file => ({ file, preview: URL.createObjectURL(file) }))
+        setPhotos(prev => [...show(kept.photos), ...prev].slice(0, MAX_PHOTOS))
+        setFloorPlans(prev => [...show(kept.plans), ...prev].slice(0, MAX_FLOOR_PLANS))
+        setRestored(true)
+      }
+      setPhotosRead(true)
+    })()
+    return () => { gone = true }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!photoStore || !photosRead || draftDone.current) return
+    const files = { photos: photos.map(p => p.file), plans: floorPlans.map(p => p.file) }
+    const count = files.photos.length + files.plans.length
+    photoSaves.current = photoSaves.current
+      .then(() => (draftDone.current ? true : savePhotoDraft(photoStore, user?.id, files)))
+      .then(kept => { photosKept.current = kept || count === 0; setPhotosLost(!photosKept.current) })
+      .catch(() => { photosKept.current = false; setPhotosLost(true) })
+  }, [photos, floorPlans, photosRead]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The form used to be five tabs. Every part is on the page now; "open tab
   // n" (validateListing, the checkup) scrolls to that part instead.
@@ -193,12 +241,14 @@ export default function PostListing() {
     const picked = pickImages(files, MAX_PHOTOS - photos.length)
     const { items: newPhotos, unopened } = await shrink(picked.files, 'photo')
     setPhotos(prev => [...prev, ...newPhotos].slice(0, MAX_PHOTOS))
+    setPhotosTouched(true)
     addNotes({ ...picked, added: newPhotos.length, unopened, what: 'photos', max: MAX_PHOTOS }).forEach(n => toast.error(n))
   }
 
   // The first photo is the cover.
   function makeCover(i) {
     setPhotos(prev => moveToFront(prev, i))
+    setPhotosTouched(true)
   }
 
   // "Start over": the form, the photos and the kept draft all go.
@@ -208,10 +258,13 @@ export default function PostListing() {
     setPhotos([]); setFloorPlans([]); setForm(EMPTY_FORM); setFilled({}); setGeo(null)
     setFhAck(false); setTried(false); setSaveError(''); setRestored(false); setAskStartOver(false)
     baseline.current = EMPTY_FORM
+    setPhotosTouched(false)
     clearDraft(browserStorage(), user?.id)
+    clearPhotoDraft(photoStore, user?.id)
   }
 
   function removePhoto(i) {
+    setPhotosTouched(true)
     setPhotos(prev => {
       URL.revokeObjectURL(prev[i].preview)
       return prev.filter((_, idx) => idx !== i)
@@ -224,9 +277,11 @@ export default function PostListing() {
     const picked = pickImages(files, MAX_FLOOR_PLANS - floorPlans.length)
     const { items: added, unopened } = await shrink(picked.files, 'floor plan')
     setFloorPlans(prev => [...prev, ...added].slice(0, MAX_FLOOR_PLANS))
+    setPhotosTouched(true)
     addNotes({ ...picked, added: added.length, unopened, what: 'floor plans', max: MAX_FLOOR_PLANS }).forEach(n => toast.error(n))
   }
   function removeFloorPlan(i) {
+    setPhotosTouched(true)
     setFloorPlans(prev => { URL.revokeObjectURL(prev[i].preview); return prev.filter((_, idx) => idx !== i) })
   }
 
@@ -258,6 +313,9 @@ export default function PostListing() {
 
   // ── SUBMIT ────────────────────────────────────────────────────
   async function handleSubmit() {
+    // An account that cannot publish has no Post button; this is the same
+    // rule for any other way in.
+    if (gate) return
     setTried(true)
     setSaveError('')
     // Fair housing gate: re-scan at submit time so the check can't be bypassed
@@ -390,6 +448,7 @@ export default function PostListing() {
       // The listing exists now: posting this form again would make a second one.
       draftDone.current = true
       clearDraft(browserStorage(), user.id)
+      clearPhotoDraft(photoStore, user.id)
 
       const photoUrls = await uploadPhotos(listing.id)
       const planUrls = await uploadFloorPlans(listing.id)
@@ -479,43 +538,57 @@ export default function PostListing() {
     }
   }
 
-  // Publishing is blocked by the database until the poster is verified, so
-  // say so before they fill anything in. There are no drafts to save.
-  if (profile && !profile.verified) {
-    // With agent verification on, the way forward is one screen away.
-    if (VERIFY_ON) {
-      return (
-        <div className="pl-page">
-          <PageHeader title="Post a listing" fallback="/dashboard" />
-          <div className="pl-center">
-            <EmptyState icon={Clock} tone="warm" title={VERIFY_COPY.post.title} text={VERIFY_COPY.post.text}>
-              <Button onClick={() => navigate('/get-verified')}>{VERIFY_COPY.post.button}</Button>
-              <Button variant="secondary" onClick={() => navigate('/dashboard')}>Back to the dashboard</Button>
-            </EmptyState>
-          </div>
-        </div>
-      )
-    }
+  // "Save draft": everything is already kept as it is typed. This waits for
+  // the pictures to finish being kept, says what happened, and moves on.
+  async function saveDraftNow() {
+    setSavingDraft(true)
+    try { await photoSaves.current } catch { /* said below */ }
+    setSavingDraft(false)
+    const typedKept = saveDraft(browserStorage(), user?.id, form, EMPTY_FORM) || !isDirty(form, EMPTY_FORM)
+    if (!typedKept) { toast.error(DRAFT_COPY.notSaved); return }
+    if (!photosKept.current && photos.length + floorPlans.length > 0) toast(DRAFT_COPY.savedNoPhotos, { duration: 7000 })
+    else toast.success(DRAFT_COPY.saved)
+    navigate('/dashboard')
+  }
+
+  // Publishing is refused by the database until the poster is verified. The
+  // form is open all the same: what is written is a draft on this device, and
+  // the page says what happens next and how long it takes. Only a refused
+  // account, which has nothing to wait for, finds the form shut.
+  if (gate && VERIFY_ON && !verifyLoaded) {
+    return (
+      <div className="pl-page">
+        <PageHeader title="Post a listing" fallback="/dashboard" />
+        <div className="pl-center" role="status" aria-label="Loading"><span className="spinner" aria-hidden="true" /></div>
+      </div>
+    )
+  }
+  if (gate?.closed) {
     return (
       <div className="pl-page">
         <PageHeader title="Post a listing" fallback="/dashboard" />
         <div className="pl-center">
-          <EmptyState icon={Clock} tone="warm" title="You can post as soon as you are verified"
-            text="Cuna checks every poster before a listing goes live, and your details are being reviewed now. Until then the form is closed, so you do not fill it in for nothing.">
-            <Button onClick={() => navigate('/profile')}>See my verification status</Button>
+          <EmptyState icon={Clock} tone="warm" title={gate.title} text={gate.text}>
+            <Button onClick={() => navigate('/get-verified')}>{gate.button}</Button>
             <Button variant="secondary" onClick={() => navigate('/dashboard')}>Back to the dashboard</Button>
           </EmptyState>
-          <ol className="pl-steps">
-            <li>We check the details you gave us against public records.</li>
-            <li>Your profile shows Verified when that is done.</li>
-            <li>Come back here and post your listing.</li>
-          </ol>
         </div>
       </div>
     )
   }
 
-  const barText = submitting
+  const pictureCount = photos.length + floorPlans.length
+  // In a draft the last part (the fair housing tick and Post) waits for later.
+  const draftTodo = sections.find(s => !s.done && s.id !== 'review')
+  const draftBarText = draftLost
+    ? <><strong>Not kept.</strong> {DRAFT_COPY.notSaved}</>
+    : draftTodo
+      ? <><strong>Draft.</strong> Next: {draftTodo.label}.</>
+      : <><strong>Draft ready.</strong> {DRAFT_COPY.barReady}</>
+
+  const barText = gate
+    ? draftBarText
+    : submitting
     ? (uploadProgress || 'Posting your listing...')
     : savedId
       ? <><strong>{SAVED[savedWhy].strong}</strong> {SAVED[savedWhy].bar}</>
@@ -530,15 +603,23 @@ export default function PostListing() {
   return (
     <>
       <FormShell
-        title="Post a listing" subtitle="Nothing is posted until you press Post listing"
+        title="Post a listing" subtitle={gate ? DRAFT_COPY.subtitle : 'Nothing is posted until you press Post listing'}
         sections={sections}
-        dirty={!savedId && !posted && !submitting && (isDirty(form, baseline.current) || (draftLost && isDirty(form, EMPTY_FORM)) || photos.length > 0 || floorPlans.length > 0)}
+        dirty={!savedId && !posted && !submitting && (isDirty(form, baseline.current) || (draftLost && isDirty(form, EMPTY_FORM)) || photosTouched || (photosLost && pictureCount > 0))}
         leaveMessage={draftLost
           ? 'This browser is not keeping what you type, so if you leave now it is lost.'
-          : 'What you typed is kept on this device, so you can finish later. Photos are not kept, so you would add them again.'}
+          : photosLost
+            ? 'What you typed is kept on this device, so you can finish later. Photos are not kept, so you would add them again.'
+            : 'What you typed and the photos you added are kept on this device, so you can finish later.'}
         bar={{
           text: barText,
-          children: savedId ? (
+          children: gate ? (
+            <>
+              {draftTodo && <Button variant="text" onClick={() => jumpToSection(draftTodo.id)}>Go to {draftTodo.label}</Button>}
+              <Button onClick={saveDraftNow} loading={savingDraft}
+                disabled={Boolean(preparing) || (!isDirty(form, EMPTY_FORM) && pictureCount === 0)}>{DRAFT_COPY.save}</Button>
+            </>
+          ) : savedId ? (
             <Button onClick={() => navigate(`/edit-listing/${savedId}`)}>{SAVED[savedWhy].button}</Button>
           ) : (
             <>
@@ -548,16 +629,41 @@ export default function PostListing() {
           ),
         }}
       >
+        {/* The first visit explains everything, steps and all. Coming back to
+            a draft, the same person gets one short notice, not two long ones. */}
+        {gate && !restored && (
+          <Notice tone="brand" icon={Clock} title={gate.title}>
+            {draftLost ? DRAFT_COPY.notKept : photosLost ? DRAFT_COPY.keptNoPhotos : DRAFT_COPY.kept}
+            {gate.steps.length > 0 && (
+              <ol className="pl-steps" aria-label="What happens next">
+                {gate.steps.map(step => <li key={step}>{step}</li>)}
+              </ol>
+            )}
+            <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={() => navigate(gate.to)}>{gate.button}</Button></div>
+          </Notice>
+        )}
+        {gate && restored && (
+          <Notice tone="brand" icon={Clock} role="status" title={gate.title}>
+            {photosLost ? DRAFT_COPY.backNoPhotos : DRAFT_COPY.back}
+            <div className="pl-note-actions">
+              <Button variant="secondary" size="sm" onClick={() => navigate(gate.to)}>{gate.button}</Button>
+              <Button variant="text" size="sm" onClick={() => setAskStartOver(true)}>Start over</Button>
+            </div>
+          </Notice>
+        )}
+
         <p className="pl-lede">
           Fill in each part in any order. Everything is needed unless it says optional.
-          {' '}{draftLost
+          {!gate && <>{' '}{draftLost
             ? 'This browser is not keeping what you type, so finish in one go.'
-            : 'What you type is kept on this device until you post, so you can stop and come back.'}
+            : photosLost
+              ? 'What you type is kept on this device until you post, so you can stop and come back. This browser cannot keep photos.'
+              : 'What you type and the photos you add are kept on this device until you post, so you can stop and come back.'}</>}
         </p>
 
-        {restored && (
+        {restored && !gate && (
           <Notice role="status" title="Draft restored">
-            This is what you typed last time. Photos are not kept, so add them again.
+            {photosLost ? 'This is what you typed last time. Photos are not kept, so add them again.' : 'This is what you had last time. Any photos you added are here too.'}
             <div className="pl-note-actions"><Button variant="text" size="sm" onClick={() => setAskStartOver(true)}>Start over</Button></div>
           </Notice>
         )}
@@ -609,13 +715,15 @@ export default function PostListing() {
           <MediaCard form={form} update={update} videoOk={videoOk} tourOk={tourOk} />
         </Group>
 
-        <Group id="review" step={5} of={5} title="Review and post">
+        <Group id="review" step={5} of={5} title={gate ? 'Review' : 'Review and post'}>
           <ListingCheckup form={form} photoCount={photos.length} neighborhoodName={neighborhoodName}
             videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} />
           <ReviewCard title="Your listing at a glance"
             rows={reviewRows({ form, neighborhoodName, geo, photoCount: photos.length, planCount: floorPlans.length, netPreview })} />
-          <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="posting" />
-          {saveError && !submitting && !savedId && (
+          {gate
+            ? <Notice icon={Clock} title="A draft for now">{DRAFT_COPY.review}</Notice>
+            : <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="posting" />}
+          {!gate && saveError && !submitting && !savedId && (
             <Notice tone="danger" role="alert" title="Your listing was not posted">
               {saveError} What you typed is still here.
               <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={handleSubmit}>Try again</Button></div>
