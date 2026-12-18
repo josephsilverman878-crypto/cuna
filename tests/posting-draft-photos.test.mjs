@@ -135,6 +135,8 @@ test('Post listing keeps, restores and clears the pictures in step with the type
   // The page only promises what the browser is doing.
   assert.match(post, /photosLost \? 'This is what you typed last time\. Photos are not kept, so add them again\.' : 'This is what you had last time\. Any photos you added are here too\.'/)
   assert.match(post, /photosTouched \|\| \(photosLost && pictureCount > 0\)/, 'an untouched restored draft is already kept: no question on leaving')
-  // The pictures are uploaded by the one upload the page always had.
-  assert.equal((post.match(/\.upload\(/g) || []).length, 1)
+  // The pictures are uploaded by the one upload the page always had, which
+  // now lives in src/lib/photoUpload.js (it also stores the card-size copy).
+  assert.equal((post.match(/\.upload\(/g) || []).length, 0)
+  assert.equal((post.match(/uploadListingImages\(\{/g) || []).length, 1)
 })

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react'
 import { IconButton, Segmented, Sheet } from '../../ui'
 import PhotoCarousel from '../PhotoCarousel'
+import CardPhoto from '../CardPhoto'
 import { EmbedFrame, mediaKinds } from '../../ListingMedia'
 import { cardPhotos } from '../../../lib/listingChips'
 import '../../../styles/pages/listing.css'
@@ -121,7 +122,7 @@ function Stage({ items, alt, noun = 'photo', start = 0, contain = true }) {
               key={i + src} type="button" className="ld-thumb"
               aria-label={`${label} ${i + 1} of ${total}`} aria-current={i === index ? 'true' : undefined}
               onClick={() => go(i)}
-            ><img src={src} alt="" loading="lazy" decoding="async" draggable="false" /></button>
+            ><CardPhoto src={src} /></button>
           ))}
         </div>
       )}
@@ -166,7 +167,7 @@ export default function Gallery({ listing }) {
           <div className="ld-hero-side">
             {side.map(i => (
               <button key={photos[i]} type="button" className="ld-hero-more" aria-label={`Open photo ${i + 1} of ${photos.length}`} onClick={() => openAt('photos', i)}>
-                <img src={photos[i]} alt="" loading="lazy" decoding="async" draggable="false" />
+                <CardPhoto src={photos[i]} />
               </button>
             ))}
           </div>

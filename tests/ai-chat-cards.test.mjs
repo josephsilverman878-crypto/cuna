@@ -478,7 +478,8 @@ test('a visitor\'s confirmation card: "Create a free account" first, "Sign in" b
   assert.match(text(html), /This chat will still be here\./)
   assert.doesNotMatch(html, />Confirm</)
   // New people land on Create account; the plain link goes to Sign in. Both come back to this page.
-  assert.match(CARDS_SRC, /navigate\(\(door === 'login' \? '\/login' : '\/register'\) \+ '\?next=' \+ encodeURIComponent\(location\.pathname \+ location\.search\)\)/)
+  // (The hook is in its own small file, so the sidebar can use it without the cards.)
+  assert.match(read('src/components/chat/useSignIn.js'), /navigate\(\(door === 'login' \? '\/login' : '\/register'\) \+ '\?next=' \+ encodeURIComponent\(location\.pathname \+ location\.search\)\)/)
   assert.match(CARDS_SRC, /const join = useSignIn\(\)\n  const signIn = useSignIn\('login'\)/)
   // A card that still waits is marked, so the chat can scroll to it after sign-up.
   assert.match(html, /data-ck-pending=""/)

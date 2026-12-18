@@ -314,7 +314,8 @@ test('vercel.json: fetchers and search engines get the listing answer, people ge
   assert.deepEqual(listing.has, [{ type: 'header', key: 'user-agent', value: BOT_UA }])
   assert.equal(map.has, undefined)
   // The catch-all stays last, or it would win.
-  assert.equal(sources[sources.length - 1], '/(.*)')
+  // (Everything except /assets/: a missing hashed file answers 404, tests/pwa-chunks.test.mjs.)
+  assert.equal(sources[sources.length - 1], '/((?!assets/).*)')
   assert.equal(vercel.rewrites[vercel.rewrites.length - 1].destination, '/app.html')
   const bots = new RegExp('^' + BOT_UA + '$')
   for (const ua of [

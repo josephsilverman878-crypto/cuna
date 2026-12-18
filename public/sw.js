@@ -87,8 +87,9 @@ async function trimAssets(cache) {
   for (let i = 0; i < keys.length - ASSET_LIMIT; i++) await cache.delete(keys[i])
 }
 
-// Saves a hashed asset. The site answers a missing /assets/ file with the
-// app shell (HTML, status 200), so anything that is HTML is never kept.
+// Saves a hashed asset. A missing /assets/ file now answers 404 (vercel.json
+// keeps assets/ out of the app-shell rewrite); anything that is HTML is still
+// never kept, in case that ever changes.
 async function saveAsset(key, response) {
   if (!isSavable(response) || isHtml(response)) return
   const cache = await caches.open(ASSET_CACHE)

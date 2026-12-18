@@ -7,11 +7,35 @@ import '../styles/pages/browse.css'
 // unmount. Anything passed as children is rendered on top of the map
 // (buttons, legends), positioned by the caller.
 //
+// Mapbox itself is fetched only when the map's box comes near the screen
+// (whenNear below).
+//
 // With no token, or when WebGL is unavailable, it renders a plain sand box
 // with a short message instead, so a page never breaks because of the map.
 //
 // Size it with `className` (preferred) or `style`: the map fills that box.
 // The look is the mv- classes in src/styles/pages/browse.css.
+// How close to the screen the map's box must be before Mapbox is fetched.
+const NEAR = '600px'
+
+// Resolves once `el` is on screen or within NEAR of it. The map library is
+// the largest download on the site, so a map further down a page (the
+// listing page's Location block) or one that is not drawn yet (hidden behind
+// the list on a phone) does not fetch it until a person gets close. The box
+// keeps its size the whole time, so nothing moves when the map arrives.
+// A browser without IntersectionObserver loads at once, as before.
+function whenNear(el) {
+  if (typeof IntersectionObserver === 'undefined') return { ready: Promise.resolve(), stop() {} }
+  let io = null
+  const ready = new Promise((resolve) => {
+    io = new IntersectionObserver((entries) => {
+      if (entries.some(e => e.isIntersecting)) { io.disconnect(); resolve() }
+    }, { rootMargin: NEAR })
+    io.observe(el)
+  })
+  return { ready, stop: () => io.disconnect() }
+}
+
 export default function MapView({
   center = NYC_CENTER,
   zoom = 11,
@@ -38,7 +62,9 @@ export default function MapView({
     let cancelled = false
     let map = null
 
-    loadMapbox().then(mapboxgl => {
+    const near = whenNear(containerRef.current)
+
+    near.ready.then(loadMapbox).then(mapboxgl => {
       if (cancelled || !containerRef.current) return
       try {
         map = new mapboxgl.Map({
@@ -84,6 +110,7 @@ export default function MapView({
 
     return () => {
       cancelled = true
+      near.stop()
       if (map) {
         try { map.remove() } catch { /* already gone */ }
       }

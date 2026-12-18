@@ -122,7 +122,7 @@ function ListingCard({
     >
       <div className="ls-media">
         <PhotoCarousel
-          photos={cardPhotos(listing)} alt={address} eager={eager}
+          photos={cardPhotos(listing)} alt={address} eager={eager} small
           mode={photoMode || (compact ? 'static' : 'swipe')}
           onActivate={to ? openFromPhoto : undefined}
         />

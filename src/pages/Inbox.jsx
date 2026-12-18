@@ -21,6 +21,7 @@ import OutsideThread, { OutsideRowTag, mergeConversations } from '../components/
 import { prettyPhone, shareOptions, shareSelection } from '../lib/phoneShare'
 import { factsLine } from '../lib/listingChips'
 import { statusLabel } from '../lib/listingStatus'
+import CardPhoto from '../components/listing/CardPhoto'
 import '../messaging.css'
 
 const MAX_LENGTH = 4000
@@ -229,7 +230,7 @@ export default function Inbox() {
                   <li key={c.id}>
                     <Link to={'/inbox/' + c.id} className={'ms-row' + (c.id === id ? ' ms-row-on' : '')} aria-current={c.id === id ? 'page' : undefined}>
                       <span className="ms-thumb">
-                        {c.photo ? <img src={c.photo} alt="" loading="lazy" /> : <Home size={18} aria-hidden="true" />}
+                        <CardPhoto src={c.photo} fallback={<Home size={18} aria-hidden="true" />} />
                       </span>
                       <span className="ms-row-main">
                         <span className="ms-row-top">
@@ -435,7 +436,7 @@ function Thread({ conv, userId, onChanged }) {
         </div>
         <Link to={'/listing/' + conv.listing_id} className="ms-listing" aria-label={'See the listing: ' + conv.address}>
           <span className="ms-thumb ms-thumb-sm">
-            {conv.photo ? <img src={conv.photo} alt="" /> : <Home size={16} aria-hidden="true" />}
+            <CardPhoto src={conv.photo} fallback={<Home size={16} aria-hidden="true" />} />
           </span>
           <span className="ms-listing-text">
             <span className="ms-listing-addr">{conv.address}</span>

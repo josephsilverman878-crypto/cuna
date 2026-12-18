@@ -1,59 +1,42 @@
-import React from 'react'
+import React, { Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import './index.css'
 
+// The front page, Browse and the listing page are in the first download.
+// Every other page arrives when it is opened, one download per group
+// (src/routes/index.js). Don't import a page here directly unless a
+// first-time visitor needs it at once.
 import Landing from './pages/Landing'
-import ForBrokers from './pages/ForBrokers'
-import Login from './pages/Login'
-import ForgotPassword from './pages/ForgotPassword'
-import ResetPassword from './pages/ResetPassword'
-import Register from './pages/Register'
-import RegisterPro from './pages/RegisterPro'
 import Feed from './pages/Feed'
-import SwipeHistory from './pages/SwipeHistory'
-import PostListing from './pages/PostListing'
-import EditListing from './pages/EditListing'
-import Profile from './pages/Profile'
-import PosterDashboard from './pages/PosterDashboard'
-import CompleteProfile from './pages/CompleteProfile'
-import Terms from './pages/Terms'
-import Privacy from './pages/Privacy'
-import Admin from './pages/Admin'
 import ListingDetail from './pages/ListingDetail'
-import NewToNY from './pages/NewToNY'
-import NewToNYResults from './pages/NewToNYResults'
-import NeighborhoodGuide from './pages/NeighborhoodGuide'
 import { aiFeature, CHAT_ENABLED } from './lib/ai'
 import { ChatProvider } from './context/ChatContext'
-import AskCuna from './pages/AskCuna'
 import AskCunaLauncher from './components/chat/AskCunaLauncher'
-import AgentPage from './pages/AgentPage'
-import Leads from './pages/Leads'
-import Team from './pages/Team'
-import Demand from './pages/Demand'
-import BulkUpload from './pages/BulkUpload'
-import Help from './pages/Help'
-import Building from './pages/Building'
-import Market from './pages/Market'
-import Neighborhoods from './pages/Neighborhoods'
-import Neighborhood from './pages/Neighborhood'
-import AuthCallback from './pages/AuthCallback'
-import ConfirmEmail from './pages/ConfirmEmail'
-import Application from './pages/Application'
-import Inbox from './pages/Inbox'
-import Alerts from './pages/Alerts'
 import NotFound from './pages/NotFound'
+import {
+  Login, Register, RegisterPro, ForgotPassword, ResetPassword, AuthCallback, ConfirmEmail,
+  Profile, SwipeHistory, Application, Alerts, CompleteProfile,
+  PosterDashboard, PostListing, EditListing, Leads, Team, Demand, BulkUpload, GetVerified,
+  Terms, Privacy, Admin, Inbox, AskCuna,
+  ForBrokers, Help, WhatCunaDoes, Market, Neighborhoods, Neighborhood, Building, AgentPage,
+  NewToNY, NewToNYResults, NeighborhoodGuide,
+  preloadFor, preloadGroup,
+} from './routes'
+import { groupFor } from './lib/chunkLoad'
+import ChunkBoundary, { RouteFallback } from './components/ChunkBoundary'
 import { safeNextPath } from './lib/safeNext'
 import AppShell from './components/shell/AppShell'
 import OnboardingHost from './components/onboarding/OnboardingHost'
-import WhatCunaDoes from './pages/WhatCunaDoes'
 import { needsCompleteProfile } from './lib/nav'
 import InstallPrompt from './components/InstallPrompt'
-import GetVerified from './pages/GetVerified'
 import { VERIFY_ON } from './lib/verify'
+
+// Start the download for this address's page group now, next to the
+// sign-in check, so the two wait together and not one after the other.
+preloadFor(window.location.pathname)
 
 // True when this browser holds a Supabase sign-in (the auth token key).
 function hasStoredSession() {
@@ -114,10 +97,15 @@ function AppRoutes() {
   // page that is not public. The rule lives in src/lib/nav.js because the
   // app shell needs the same answer (no navigation while this shows).
   if (needsCompleteProfile({ user, profile, pathname: location.pathname })) {
-    return <CompleteProfile />
+    return <ChunkBoundary resetKey={location.pathname}><Suspense fallback={<RouteFallback />}><CompleteProfile /></Suspense></ChunkBoundary>
   }
 
+  // A page that is not in the first download shows the page skeleton while
+  // it arrives, and a short message with a button if it cannot be fetched
+  // (src/components/ChunkBoundary.jsx). The app shell stays where it is.
   return (
+    <ChunkBoundary resetKey={location.pathname}>
+    <Suspense fallback={<RouteFallback />}>
     <Routes>
       <Route path="/" element={
         user
@@ -208,10 +196,13 @@ function AppRoutes() {
       <Route path="/app.html" element={<Navigate to="/" replace />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
+    </ChunkBoundary>
   )
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+function drawApp() {
+  ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
@@ -229,3 +220,12 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>
 )
+}
+
+// A page that arrived pre-rendered (the guides: /for-brokers, the
+// neighborhood pages) keeps its text on screen until its code is here, so
+// the app takes over without a skeleton flashing in between.
+const rootEl = document.getElementById('root')
+const preGroup = rootEl && rootEl.children.length > 0 ? groupFor(window.location.pathname) : null
+if (preGroup) preloadGroup(preGroup).then(drawApp)
+else drawApp()
