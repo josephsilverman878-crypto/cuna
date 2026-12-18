@@ -28,11 +28,39 @@ export function isTypedUrl(url) {
   } catch { return false }
 }
 
+// How long ago a plain day ('2026-12-03') was, in words: "today",
+// "yesterday", "12 days ago", "3 weeks ago", "2 months ago", "over a year
+// ago". Anything that is not such a day, or a day still ahead, gives ''.
+const DAY_MS = 86400000
+export function agoWords(day, now = Date.now()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof day === 'string' ? day : '')
+  if (!m) return ''
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3])
+  const n = new Date(now)
+  const days = Math.floor((Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate()) - t) / DAY_MS)
+  if (!Number.isFinite(days) || days < 0) return ''
+  if (days === 0) return 'today'
+  if (days === 1) return 'yesterday'
+  if (days < 14) return `${days} days ago`
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`
+  if (days < 365) return `${Math.floor(days / 30)} months ago`
+  return 'over a year ago'
+}
+
 // The date line of a web link card: what its source states, ready to print,
 // or "Date not shown". A card saved before the server sent dates has none,
 // which is the same state: Cuna has no date to show for it.
-export function webDateLine(item) {
+// When the server read the listing date as a plain day (`listed_on`), the
+// line says how old the listing is on the day it is read ("Listed 12 days
+// ago"), so a card in a chat saved weeks ago looks its age. A page date read
+// the same way (`page_on`) gets its age after it.
+export function webDateLine(item, now = Date.now()) {
+  const available = typeof item?.available === 'string' ? item.available.trim() : ''
+  const listedAgo = agoWords(item?.listed_on, now)
+  if (listedAgo) return ['Listed ' + listedAgo, available].filter(Boolean).join(' · ')
   const line = typeof item?.date_line === 'string' ? item.date_line.trim() : ''
+  const pageAgo = agoWords(item?.page_on, now)
+  if (line && pageAgo && line.startsWith('Page dated ')) return `${line} (${pageAgo})`
   if (line) return line
   const stated = [item?.listed, item?.available].filter(x => typeof x === 'string' && x.trim()).map(x => x.trim())
   if (stated.length) return stated.join(' · ')
@@ -97,4 +125,25 @@ export function firstMessage(item, { intent = '', draft = '' } = {}) {
 export function isStockMessage(text, item) {
   const t = String(text || '').trim()
   return !t || t === ASK_AVAILABLE_MESSAGE || t === firstMessage(item)
+}
+
+// The one line at the top of a conversation with an agent of a home found
+// on another site (src/components/OutsideThread.jsx). It says who wrote
+// last, from the messages themselves, never from a flag:
+//   the newest message is the agent's   "Agent answered Dec 18"
+//   the newest message is the renter's  "Waiting for the agent"
+//   no messages read                     ''
+// The agent's own answer is the only sign Cuna can give that a home on
+// another site is still available, and it is only that: this line never
+// says "Verified" (that word belongs to listings_verified()).
+export function agentStatusLine(messages) {
+  let newest = null
+  for (const m of Array.isArray(messages) ? messages : []) {
+    const t = Date.parse(m?.created_at)
+    if (!Number.isFinite(t) || (m.sender !== 'agent' && m.sender !== 'renter')) continue
+    if (!newest || t >= newest.t) newest = { t, sender: m.sender }
+  }
+  if (!newest) return ''
+  if (newest.sender === 'renter') return 'Waiting for the agent'
+  return 'Agent answered ' + new Date(newest.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })
 }

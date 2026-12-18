@@ -116,7 +116,8 @@ One look, built from a few shared files. Read them before adding a style.
   the reset and base rules and imports tokens, components, shell, chat and
   landing; every other file is imported by its component. Don't add a
   second file for a group, and don't put page styles in index.css.
-- Copy: plain English, friendly, no em dashes. The assistant is "Cuna", the
+- Copy: plain English, friendly, no em dashes. Contractions are fine
+  (didn't, can't, you're). One idea per line. The assistant is "Cuna", the
   entry point is "Ask Cuna". The line is "Find your home in New York City":
   Cuna is a place to find a home first, and AI is a helper, not the
   headline. No page title, heading, install prompt or first screen opens
@@ -581,7 +582,7 @@ read at build time, so changing one needs a redeploy.
 |---|---|---|
 | AI features | AI_ENABLED (AI_FEATURES allowlist) | VITE_AI_ENABLED (VITE_AI_FEATURES) |
 | Ask Cuna chat | AI_CHAT_ENABLED | VITE_CHAT_ENABLED |
-| Web search in the chat | AI_WEB_SEARCH_ENABLED | VITE_AI_WEB_SEARCH_ENABLED (only shows the "Look beyond Cuna" card on /what-cuna-does) |
+| Web search in the chat | AI_WEB_SEARCH_ENABLED | VITE_AI_WEB_SEARCH_ENABLED (shows the "Look beyond Cuna" card on /what-cuna-does, the "Look on other sites" buttons in Browse and on the front page, and the line under the front page's search bar) |
 | Messaging | MESSAGING_ENABLED | VITE_MESSAGING_ENABLED |
 | Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |
 | Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox) | VITE_OUTSIDE_MESSAGING_ENABLED |
@@ -818,8 +819,8 @@ One conversation per renter per listing; only a renter can start one.
 - Tests: `npm run test:growth`.
 
 ## Messaging agents of homes found on the web (behind OUTSIDE_MESSAGING_ENABLED / VITE_OUTSIDE_MESSAGING_ENABLED)
-A renter finds a home on another site through Ask Cuna, taps "Message
-agent" on the web link card, and Cuna emails the agent named there. That
+A renter finds a home on another site through Ask Cuna, taps "Ask if it's still available" on the web link card (the
+confirmation card offers "Write your own message instead"), and Cuna emails the agent named there. That
 agent never signed up for Cuna, so every rule here is strict on purpose.
 Design and status: docs/messaging-web-listings.md.
 
@@ -1126,6 +1127,67 @@ tested; keep them out of the pages.
 - The borough is a fixed choice saved in `city`; the state is always NY.
   An "other fee" needs a name and an amount (formProblem()).
 - Tests: `npm run test:posting`, and tests/design-post-form.test.mjs.
+
+
+## Renter and agent round (2026-12-18)
+- Bridge to other sites: `otherSitesAsk()` and `OTHER_SITES_LABEL`
+  (src/lib/searchFilters.js) build the "Look on other sites too" sentence.
+  Browse shows that button in every empty state and at the end of the list;
+  the front page shows it under an empty "On Cuna now", and one quiet line
+  under the search bar. All only with the chat AND web search on
+  (WEB_SEARCH_ENABLED in src/lib/ai.js). A tap sends the sentence into Ask
+  Cuna and opens /ask; nothing sends by itself. The front page's wording
+  comes from `askCopy(OUTSIDE_ON)` and `bridgeLine(OUTSIDE_ON)` in
+  landingContent.js and never mentions reaching an agent while OUTSIDE_ON is
+  off. The pre-rendered page uses the neutral sentence and no bridge line.
+- Web cards: `webCards()` takes `now` (passed by showWebListings). A rental
+  whose own stated "Listed/Posted/Added" date is over 45 days old (a sale,
+  120) is dropped as 'gone'; one old only by an "Updated" or page date is
+  kept and shown last. The app prints the age ("Listed 12 days ago"). Dates
+  come only from the search result's own words; nothing is fetched.
+- A web link card has ONE button, "Ask if it's still available".
+  OutsideThread shows one status line from `agentStatusLine()`
+  (src/lib/webCards.js): "Agent answered [date]" or "Waiting for the agent",
+  never "Verified".
+- Buyers: the database role 'renter' means anyone looking, to rent or to
+  buy. Visible words never say "renter account". A sale listing shows an
+  Estimated monthly cost (src/lib/monthlyCost.js): plain arithmetic, editable
+  down payment, rate and term, the listing's charges and taxes when present,
+  labelled an estimate, no lender link, no advice, nothing stored.
+- Saved has Compare (2 or 3 saved homes, src/lib/compare.js, facts about the
+  home only) and Recently viewed (src/lib/recentlyViewed.js: listing ids
+  only, per person, max 12; signed out it lives in sessionStorage for that
+  tab and moves into the account only when sign-in happens in the same tab).
+- Add to calendar on open houses and on RequestTour's done screen
+  (src/components/AddToCalendar.jsx, src/lib/calendarFile.js: .ics made in
+  the browser plus a Google Calendar link, home facts only). It adds no
+  fetch and no insert.
+- Profile's neighborhoods use src/components/NeighborhoodPicker.jsx (same
+  renter_profiles.neighborhoods text[] of names). Application sections live
+  in src/lib/applicationProgress.js.
+- Agent pages (/agent/:id): rules in src/lib/agentPage.js. Contact goes only
+  through MessageButton and Request a tour about the agent's newest live
+  home; never an email address or phone number. With verification on, the
+  brokerage comes only from the State badge and only the last four licence
+  characters show; "Check the license yourself" links to New York State's
+  licence search. api/_share.js also answers /agent/:id for preview bots
+  (vercel.json rewrite) and the listings sitemap lists /agent/<id>; an agent
+  without a badge gets noindex.
+- Bulk CSV has an optional other_fees column ('Amenity fee:50|Pet fee:25'),
+  rentals only, saved like cleanOtherFees(); a fee named broker, commission
+  or finder is refused (FARE Act).
+- Dashboard lead counts split tour requests and questions
+  (src/lib/posterStats.js). ListingStats shows one recorded-sales line from
+  /api/market for a sale, only on an exact neighborhood and type match.
+- The first-time renter welcome ends on "Set beds, area and budget"
+  (/feed?filters=1 opens the filter sheet once). Celebration is one quiet
+  check mark, no confetti.
+- Verification plan for what comes next (owner proof, "I am authorized to
+  advertise this home", agent photo, brokerage office line, one record per
+  home): docs/verification-plan.md. Its SQL is the draft
+  cuna-security/66-trust-draft.sql (NOT applied). Until 66 is applied and
+  its code ships, nothing reads avatar_path, office_phone, listing_authority
+  or owner_proof_submissions.
 
 ## Debugging lesson
 Failures in this project are usually SILENT: a missing RLS policy returning zero

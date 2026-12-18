@@ -24,6 +24,7 @@ export const CSV_COLUMNS = [
   { key: 'security_deposit', required: true, help: 'rentals: dollars as a number (3400), 0 if none, never words' },
   { key: 'application_fee', required: true, help: 'rentals: dollars as a number (20), 0 if none, never words' },
   { key: 'move_in_fee', required: true, help: 'rentals: dollars as a number, 0 if none, never words' },
+  { key: 'other_fees', required: false, help: 'rentals: any other fee as name:amount, separated by |, e.g. Amenity fee:50|Pet fee:25. Leave empty if none' },
   { key: 'lease_term_months', required: false, help: 'rentals: 1-36, default 12' },
   { key: 'months_free', required: false, help: 'rentals: free months on the lease, default 0' },
   { key: 'amenities', required: false, help: 'separated by |, e.g. Doorman|Elevator|Laundry' },
@@ -46,7 +47,7 @@ export function templateCsv() {
   const example = [
     '342 9th Street #3', 'Brooklyn', '11215', 'rent', '', '3400', '1', '1', '650',
     'Sunny one-bedroom with a renovated kitchen, hardwood floors and a south-facing living room.',
-    'cats_only', '2026-12-01', '3400', '20', '0', '12', '1', 'Laundry|Dishwasher|Hardwood floors',
+    'cats_only', '2026-12-01', '3400', '20', '0', '', '12', '1', 'Laundry|Dishwasher|Hardwood floors',
     'https://example.com/photo1.jpg|https://example.com/photo2.jpg|https://example.com/photo3.jpg', '', '', '',
   ].map(csvCell).join(',')
   return `${header}\n${helpRow}\n${example}\n`
@@ -128,6 +129,36 @@ function moneyMessage(key, raw, problem) {
   return `${key}: "${shown}" is not a number we can read. Write the ${MONEY_LABELS[key]} in dollars, like 3400, or 0 if there is none.`
 }
 
+// The other_fees column: "Amenity fee:50|Pet fee:25". Each part is a name,
+// a colon, and a dollar amount read like any other fee (readMoney), so a fee
+// in words is refused, never saved as $0. The amount is after the LAST
+// colon, so a name may hold one. The saved shape is the single form's
+// (cleanOtherFees in src/components/post/formHelpers.js):
+// [{ description, amount }], whole dollars. Returns { fees, problems }.
+export const OTHER_FEE_NAME_MAX = 80
+// No renter-paid broker fee can be listed on Cuna (FARE Act), so a fee whose
+// name says broker, commission or finder is refused, not saved.
+const BROKER_FEE_WORDS = /\b(broker(age)?|commission|finder'?s?)\b/i
+export function readOtherFees(raw) {
+  const fees = [], problems = []
+  splitList(raw).forEach((part, i) => {
+    const at = part.lastIndexOf(':')
+    const name = (at === -1 ? part : part.slice(0, at)).trim()
+    const amountText = at === -1 ? '' : part.slice(at + 1).trim()
+    const shown = part.slice(0, 60)
+    if (!name) { problems.push(`other_fees: "${shown}" has an amount but no name. Write it as name:amount, like Amenity fee:50.`); return }
+    if (name.length > OTHER_FEE_NAME_MAX) { problems.push(`other_fees: fee ${i + 1} has a name longer than ${OTHER_FEE_NAME_MAX} characters. Shorten it.`); return }
+    if (BROKER_FEE_WORDS.test(name)) { problems.push(`other_fees: "${shown}" looks like a broker fee. Under the FARE Act a renter does not pay the listing agent's fee, so Cuna does not list one. Remove it.`); return }
+    if (!amountText) { problems.push(`other_fees: "${shown}" has no amount. Write it as name:amount, like ${name}:50, or remove it.`); return }
+    const read = readMoney(amountText)
+    if (read.problem === 'cents') { problems.push(`other_fees: "${shown}" has cents. Write whole dollars, like ${name}:50.`); return }
+    if (read.problem === 'negative') { problems.push(`other_fees: "${shown}" is below zero. Write the amount as 0 or more.`); return }
+    if (read.problem) { problems.push(`other_fees: "${shown}" does not end in an amount we can read. Write it as name:amount, like ${name}:50.`); return }
+    fees.push({ description: name, amount: parseInt(read.value, 10) })
+  })
+  return { fees, problems }
+}
+
 // A date column. Returns { value, problem }: `value` is YYYY-MM-DD or ''.
 // Accepts YYYY-MM-DD and the M/D/YYYY that a spreadsheet in the US writes
 // when it saves a CSV. The day must exist (no February 30) and the date
@@ -189,6 +220,18 @@ export function validateRow(rec, today = new Date()) {
   const price = readMoney(rec.price)
   if (price.problem) errors.push(moneyMessage('price', rec.price, price.problem))
   else form.price = price.value
+  // Other fees: rentals only, the same as the single form (a sale saves none).
+  // On a sale row a filled cell is refused rather than dropped without a word.
+  let otherFees = []
+  if (String(rec.other_fees ?? '').trim()) {
+    if (form.listing_type === 'sale') errors.push('other_fees: other fees are for rentals. Leave this empty on a sale and use common_charges, maintenance or monthly_taxes.')
+    else {
+      const read = readOtherFees(rec.other_fees)
+      errors.push(...read.problems)
+      otherFees = read.fees
+    }
+  }
+  form.other_fees = otherFees
   const date = readDate(rec.available_date, today)
   if (date.problem) errors.push(dateMessage('available_date', rec.available_date, date.problem))
   else form.available_date = date.value
@@ -246,7 +289,7 @@ export function rowToInsert({ form, photos, amenities }, posterId, geo, neighbor
     security_deposit: isSale ? null : num(form.security_deposit),
     application_fee: isSale ? null : num(form.application_fee),
     move_in_fee: isSale ? null : num(form.move_in_fee),
-    other_fees: [],
+    other_fees: isSale ? [] : (form.other_fees || []).map(f => ({ description: f.description, amount: f.amount })),
     lease_term_months: isSale ? 12 : Number(form.lease_term_months || 12),
     months_free: isSale ? 0 : Number(form.months_free || 0),
     common_charges: isSale ? num(form.common_charges) : null,

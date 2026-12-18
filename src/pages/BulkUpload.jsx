@@ -155,7 +155,7 @@ export default function BulkUpload() {
         <Card className="pd-step">
           <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">1</span> Download the template</h2>
           <p className="pd-text">
-            One row per listing. The second row explains each column. You can delete it or leave it: it is ignored. Photos are links to images you already host (at least 3). Every fee column must be filled in for a rental, as a number: 3400, or 0 when there is none. A fee written in words, like "one month", is not accepted. The FARE Act requires every cost to be disclosed.
+            One row per listing. The second row explains each column. You can delete it or leave it: it is ignored. Photos are links to images you already host (at least 3). Every fee column must be filled in for a rental, as a number: 3400, or 0 when there is none. A fee written in words, like "one month", is not accepted. Any other fee a renter pays (an amenity fee, a pet fee) goes in the other_fees column as name:amount, like Amenity fee:50, with | between fees. The FARE Act requires every cost to be disclosed.
           </p>
           <Button variant="secondary" icon={Download} onClick={downloadTemplate}>Download the template (CSV)</Button>
         </Card>
@@ -210,7 +210,14 @@ export default function BulkUpload() {
                               </ul>
                             </>
                           ) : (
-                            <span className="pd-cell-state is-ok"><Check size={14} aria-hidden="true" /> Ready</span>
+                            <>
+                              <span className="pd-cell-state is-ok"><Check size={14} aria-hidden="true" /> Ready</span>
+                              {r.form.other_fees?.length > 0 && (
+                                <div className="pd-cell-note">
+                                  Other fees: {r.form.other_fees.map(f => `${f.description} $${f.amount.toLocaleString()}`).join(', ')}
+                                </div>
+                              )}
+                            </>
                           )}
                         </td>
                       </tr>

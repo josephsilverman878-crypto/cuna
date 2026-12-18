@@ -124,6 +124,12 @@ function bandPhoto(p) {
   return `<figure style="margin:72px 0 0"><img src="${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy" style="display:block;width:100%;aspect-ratio:21/9;object-fit:cover" />${p.caption ? `<figcaption style="max-width:1120px;margin:0 auto;padding:12px 20px 0;font-size:13px;color:#6F625C">${esc(p.caption)}</figcaption>` : ''}</figure>`
 }
 
+// The build cannot know whether Cuna may message agents on other sites
+// (OUTSIDE_ON is read in the browser), so the Ask Cuna sentence here is
+// always the neutral LANDING.askText (askCopy(false)), which promises
+// nothing about agents. The quiet line the app draws under the search bar
+// with the chat on (bridgeLine) is left out here: the static hero stays the
+// same whatever the switches say, and nothing above the rules names the chat.
 // The same words in the same order as src/pages/Landing.jsx: the light
 // band with the headline and the search bar, the rules, the neighborhoods,
 // Ask Cuna (a dark band with a link to /ask, only when chatOn says the chat

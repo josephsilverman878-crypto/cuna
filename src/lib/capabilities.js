@@ -195,7 +195,7 @@ export const GROUPS = [
       {
         // api/_chat-tools.js: found_elsewhere (offered only when outside
         // messaging is on), then the "Find the agent" card and the same
-        // confirmation card as "Message agent" (AgentContact.jsx). The
+        // confirmation card as "Ask if it's still available" (AgentContact.jsx). The
         // sentence is the owner's, word for word (src/lib/chatNotes.js).
         id: 'elsewhere', flag: 'CHAT_ENABLED', needs: 'outsideMessaging',
         title: 'Bring a home from another site',
@@ -328,7 +328,7 @@ export const CLOSING = {
   },
   renter: {
     title: 'Ready when you are',
-    text: 'See what is on Cuna today.',
+    text: "See what's on Cuna today.",
     primary: { to: '/feed', label: 'Browse homes' },
     secondary: { to: '/ask', label: 'Ask Cuna' },
   },

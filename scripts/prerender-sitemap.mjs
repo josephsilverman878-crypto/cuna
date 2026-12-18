@@ -8,7 +8,9 @@
 //                          so a database hiccup at deploy cannot wipe it.
 //   /sitemap-pages.xml     written here at build: the public pages and one
 //                          line per neighborhood page that was written.
-//   /sitemap-listings.xml  answered live from the database (api/_share.js).
+//   /sitemap-listings.xml  answered live from the database (api/_share.js):
+//                          every live listing, and the agent page of each
+//                          person who posted one.
 //
 // Only pages anyone may read go in. Nothing signed-in, nothing under /api/.
 

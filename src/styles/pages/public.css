@@ -90,6 +90,12 @@
 }
 .pp-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .pp-bio { font-size: var(--text-base); line-height: 1.65; color: var(--color-text-soft); white-space: pre-line; max-width: 68ch; }
+/* Agent page: the contact buttons under the hero, and the license check. */
+.pp-agent-contact { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.pp-agent-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pp-agent-about { font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); overflow-wrap: anywhere; }
+.pp-license-text { font-size: var(--text-base); line-height: var(--leading-normal); color: var(--color-text-soft); max-width: 68ch; overflow-wrap: anywhere; }
+.pp-license-link { align-self: flex-start; }
 @media (min-width: 860px) {
   .pp-hero-name { font-size: var(--text-3xl); }
   .pp-avatar { width: 96px; height: 96px; font-size: var(--text-3xl); }

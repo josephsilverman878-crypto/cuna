@@ -51,6 +51,9 @@
 .lp-hero-photo::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--color-scrim); }
 .lp-hero-photo .lp-hero-in { z-index: 2; padding-bottom: var(--space-7); }
 .lp-hero-photo .lp-sub, .lp-hero-photo .lp-note { color: var(--color-on-inverse); }
+/* The quiet "Ask Cuna" link in the line under the search bar (chat on only): part of the sentence, not a button. */
+.lp-note .lp-link { display: inline; min-height: 0; }
+.lp-hero-photo .lp-note .lp-link { color: var(--color-on-inverse); }
 
 /* ---------- The search card ----------
    A phone: two columns. Rent / Buy, the neighborhood and Search take a

@@ -5,8 +5,9 @@ import { useAuth } from '../context/AuthContext'
 import SmartSearch from '../components/SmartSearch'
 import AssistantPanel from '../components/AssistantPanel'
 import { logAiAction } from '../lib/aiActions'
-import { CHAT_ENABLED } from '../lib/ai'
+import { CHAT_ENABLED, WEB_SEARCH_ENABLED } from '../lib/ai'
 import { takeSearch } from '../lib/chat'
+import { useChat } from '../context/ChatContext'
 import RequestTour from '../components/RequestTour'
 import FairHousingNotice from '../components/FairHousingNotice'
 import FilterSheet from '../components/FilterSheet'
@@ -25,6 +26,7 @@ import {
   SORTS, DEFAULT_SORT, EMPTY_FILTERS, normalizeFilters, countActiveFilters,
   searchListings, searchListingPoints, countListings, loadSearchState, saveSearchState, filtersForServer,
   activeFilterChips, clearFiltersPatch, hasSearchParams, searchFromParams, browsePath,
+  OTHER_SITES_LABEL, OTHER_SITES_EMPTY_LABEL, OTHER_SITES_BUSY, otherSitesAsk,
 } from '../lib/search'
 import { MAP_PIN_LIMIT, mapPinNote } from '../lib/search'
 import { listNeighborhoods, idsForNames } from '../lib/areas'
@@ -35,7 +37,7 @@ import { markFirst } from '../lib/firsts'
 import { ROUTES } from '../lib/nav'
 import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
-import { SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, X } from 'lucide-react'
+import { SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, CloudOff, X } from 'lucide-react'
 import '../styles/pages/browse.css'
 
 const PAGE = 10
@@ -75,17 +77,6 @@ function readCache(userId, params) {
 }
 
 const pointsKeyOf = (c) => JSON.stringify([c.filters, c.neighborhoodIds, c.area])
-
-// A small drawing for the "did not load" screen. It sits in the round badge
-// of ui/EmptyState, so it takes the same props an icon does.
-function CloudArt({ size = 28 }) {
-  return (
-    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path className="br-art-fill" d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.5a4.25 4.25 0 0 1 .5 8.5z" />
-      <path d="M12 9.5v3.5" /><path d="M12 15.6v.1" />
-    </svg>
-  )
-}
 
 // The search criteria as one object, so a change to any part resets paging
 // and (debounced) lands in renter_profiles.search_state.
@@ -127,6 +118,7 @@ export default function Feed() {
   const isRenter = Boolean(user) && profile?.role === 'renter'
   const visitor = !user
   const navigate = useNavigate()
+  const chat = useChat()
   const shell = useShell()
   const wide = useMediaQuery(WIDE_QUERY)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -314,7 +306,7 @@ export default function Feed() {
     }
     // The address named a neighborhood and the list of them did not load:
     // say so, because the search is now wider than what was asked for.
-    if (searchParams.get('hood') && hoods.length === 0) toast('Neighborhoods did not load, so this search covers all of New York City.')
+    if (searchParams.get('hood') && hoods.length === 0) toast("Neighborhoods didn't load, so this search covers all of New York City.")
 
     // Each of these is used once and then taken out of the address.
     if (searchParams.get('saved') || hasSearchParams(searchParams)) setSearchParams({}, { replace: true })
@@ -530,6 +522,18 @@ export default function Feed() {
     setSearchParams({}, { replace: true })
   }, [applyKey, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // /feed?filters=1 (the last button of a renter's welcome, RENTER_FILTERS_PATH
+  // in src/lib/tourContent.js) opens the filters once, so beds, area and
+  // budget come first. The param is then taken out of the address.
+  const wantsFilters = searchParams.get('filters') === '1'
+  useEffect(() => {
+    if (!wantsFilters || !ready) return
+    setFiltersOpen(true)
+    const rest = new URLSearchParams(searchParams)
+    rest.delete('filters')
+    setSearchParams(rest, { replace: true })
+  }, [wantsFilters, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleArea = useCallback((id) => {
     const ids = criteriaRef.current.neighborhoodIds
     const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
@@ -611,7 +615,7 @@ export default function Feed() {
 
     if (error) {
       console.error('Like failed:', error)
-      toast.error('That did not save. Please try again.')
+      toast.error("That didn't save. Try again.")
       return
     }
 
@@ -635,7 +639,7 @@ export default function Feed() {
 
     if (error) {
       console.error('Hide failed:', error)
-      toast.error('That did not work. Please try again.')
+      toast.error("That didn't work. Try again.")
       return
     }
 
@@ -663,7 +667,7 @@ export default function Feed() {
     navigate(signUpDoor(here))
   }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   const askToHide = useCallback(() => {
-    toast('Create a free account to hide homes you have seen.')
+    toast("Create a free account to hide homes you've seen.")
     navigate(signUpDoor(feedAddress()))
   }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   // The tour form is on the listing page, which opens it again once the
@@ -740,7 +744,7 @@ export default function Feed() {
     setSaving(false)
     if (error) {
       console.error('Save search failed:', error)
-      setSaveError(error.message || 'The search did not save. Please try again.')
+      setSaveError(error.message || "The search didn't save. Try again.")
       return
     }
     setSaveOpen(false)
@@ -801,6 +805,24 @@ export default function Feed() {
     <p className="br-explore"><Link to={ROUTES.neighborhoods} className="br-link">Explore neighborhoods</Link></p>
   )
 
+  // The bridge to homes on other sites, in every empty screen and at the end
+  // of the list, only while Ask Cuna AND its web search are on
+  // (WEB_SEARCH_ENABLED in src/lib/ai.js, the browser twin of the server's
+  // AI_WEB_SEARCH_ENABLED): without web search the button would promise
+  // something the chat cannot do. The renter taps it: it puts one plain
+  // sentence about this search into the chat (otherSitesAsk in
+  // src/lib/searchFilters.js) and opens it. Nothing is sent without the tap.
+  // A tap while Cuna is still answering says so instead of being dropped.
+  const bridgeOn = WEB_SEARCH_ENABLED && Boolean(chat?.enabled)
+  const askOtherSites = () => {
+    if (chat.busy) toast(OTHER_SITES_BUSY)
+    else chat.send(otherSitesAsk(criteria.filters, chosenHoods.map(n => n.name)))
+    navigate(ROUTES.ask)
+  }
+  const bridge = (variant = 'primary', size, label = OTHER_SITES_EMPTY_LABEL) => (bridgeOn
+    ? <Button variant={variant} size={size} onClick={askOtherSites}>{label}</Button>
+    : null)
+
   return (
     <div ref={pageRef} className={pageClass} data-view={mapShowing ? 'map' : 'list'}>
       <div ref={headRef}>
@@ -859,7 +881,7 @@ export default function Feed() {
             <ListingListSkeleton layout="grid" count={sideBySide ? 4 : 3} />
           ) : loadError ? (
             <>
-              <EmptyState icon={CloudArt} tone="alert" title="Homes did not load" text="Check your connection and try again. Your filters are still here.">
+              <EmptyState icon={CloudOff} tone="alert" title="Homes didn't load" text="Check your connection and try again. Your filters are still here.">
                 <Button variant="secondary" onClick={() => runSearch(criteriaRef.current, hiddenIds)}>Try again</Button>
               </EmptyState>
               {exploreLink}
@@ -871,11 +893,12 @@ export default function Feed() {
                 <EmptyState
                   title="No homes match these filters"
                   text={canSaveSearch
-                    ? 'Widen the price or add neighborhoods. Or save this search and Cuna will tell you when one is posted.'
+                    ? "Widen the price or add neighborhoods. Or save this search and we'll tell you when one's posted."
                     : 'Widen the price or add neighborhoods.'}
                 >
-                  <Button onClick={clearAll}>Clear filters</Button>
-                  {canSaveSearch && <Button variant="secondary" onClick={openSave}>Save this search</Button>}
+                  {bridge()}
+                  <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={clearAll}>Clear filters</Button>
+                  {canSaveSearch && <Button variant={bridgeOn ? 'text' : 'secondary'} onClick={openSave}>Save this search</Button>}
                 </EmptyState>
                 {exploreLink}
               </>
@@ -884,7 +907,8 @@ export default function Feed() {
               // rental: say so plainly. Never a stand-in card, never a number.
               <>
                 <EmptyState title="No homes here yet" text="Cuna is new. The first homes are being posted now.">
-                  {canSaveSearch && <Button onClick={openSave}>Get an alert when homes are posted</Button>}
+                  {bridge()}
+                  {canSaveSearch && <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={openSave}>Get an alert when homes are posted</Button>}
                 </EmptyState>
                 {exploreLink}
               </>
@@ -894,9 +918,10 @@ export default function Feed() {
               <>
                 <EmptyState
                   title={sale ? 'No homes for sale to show right now' : 'No rentals to show right now'}
-                  text={heldBack ? 'Homes you have hidden are under Saved.' : undefined}
+                  text={heldBack ? "Homes you've hidden are under Saved." : undefined}
                 >
-                  {canSaveSearch && <Button onClick={openSave}>Get an alert when homes are posted</Button>}
+                  {bridge()}
+                  {canSaveSearch && <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={openSave}>Get an alert when homes are posted</Button>}
                 </EmptyState>
                 {exploreLink}
               </>
@@ -927,21 +952,22 @@ export default function Feed() {
 
               {moreError && !loadingMore && (
                 <div className="br-more" role="alert">
-                  <p>More homes did not load.</p>
+                  <p>More homes didn't load.</p>
                   <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => loadMore({ retry: true })}>Try again</Button>
                 </div>
               )}
 
               {!hasMore && !loadingMore && (
-                <p className="br-end">
-                  {activeCount > 0
-                    ? (canSaveSearch
-                      ? 'That is every home that matches. Save this search and Cuna will tell you when a new one does.'
-                      : 'That is every home that matches.')
-                    : CHAT_ENABLED
-                      ? <>That is every home on Cuna for now. <Link to={ROUTES.ask} className="br-link">Ask Cuna</Link> to look on other sites.</>
+                <div className="br-end">
+                  <p>
+                    {activeCount > 0
+                      ? (canSaveSearch
+                        ? 'That is every home that matches. Save this search and Cuna will tell you when a new one does.'
+                        : 'That is every home that matches.')
                       : 'That is every home on Cuna for now.'}
-                </p>
+                  </p>
+                  {bridge('secondary', 'sm', OTHER_SITES_LABEL)}
+                </div>
               )}
 
               {/* Only once the list has ended, so it does not move down with each page. */}

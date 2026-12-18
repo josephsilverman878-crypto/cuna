@@ -22,9 +22,5 @@ export async function saveAgentFields(userId, { bio, owner_property_address, own
     .maybeSingle()
 }
 
-export const LICENSE_TYPE_LABELS = {
-  salesperson: 'Licensed real estate salesperson',
-  associate_broker: 'Licensed associate real estate broker',
-  broker: 'Licensed real estate broker',
-  owner: 'Owner',
-}
+// The labels live with the agent page's other pure rules (src/lib/agentPage.js).
+export { LICENSE_TYPE_LABELS } from './agentPage.js'

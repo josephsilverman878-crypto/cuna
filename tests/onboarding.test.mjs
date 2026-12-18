@@ -7,7 +7,7 @@ import {
   subscribe, onboardingVersion, _forgetUnsaved,
 } from '../src/lib/onboarding.js'
 import { TIPS, TIP_BUTTON, TIP_OFF_BUTTON, TIP_LABEL, TIPS_AGAIN, tipById, tipsFor, pickTip, tipMatchesRoute } from '../src/lib/tips.js'
-import { tourScreens, tourFinish, allTourStrings, stepLabel, TOUR_LABEL } from '../src/lib/tourContent.js'
+import { tourScreens, tourFinish, tourAlternate, allTourStrings, stepLabel, TOUR_LABEL, RENTER_FILTERS_PATH } from '../src/lib/tourContent.js'
 import { placeTip, nextView, OVERLAY_SELECTOR, TIP_EDGE } from '../src/lib/tipPlace.js'
 import { ROUTES, QUIET_PATHS } from '../src/lib/nav.js'
 import { scanDescription } from '../src/lib/fairHousing.js'
@@ -316,7 +316,7 @@ test('tips are picked by role and page, one at a time, in list order', () => {
 })
 
 // ------------------------------------------------------------------ the tour's words
-test('a renter\'s tour is one screen, a poster\'s 3 or 4, each with a picture that exists', () => {
+test('a renter\'s tour is one screen with no picture, a poster\'s 3 or 4, each with a picture that exists', () => {
   const art = read('src/components/onboarding/TourArt.jsx')
   const keys = art.match(/const ART = \{([^}]+)\}/)[1].split(',').map(s => s.split(':')[0].trim())
   for (const role of ['renter', 'poster']) for (const chat of [true, false]) for (const messaging of [true, false]) {
@@ -325,7 +325,9 @@ test('a renter\'s tour is one screen, a poster\'s 3 or 4, each with a picture th
     if (role === 'renter') assert.equal(screens.length, 1, `renter chat=${chat} messaging=${messaging}`)
     else assert.ok(screens.length >= 3 && screens.length <= 4, `${role} chat=${chat} messaging=${messaging}: ${screens.length}`)
     assert.equal(new Set(screens.map(s => s.title)).size, screens.length)
-    for (const s of screens) assert.ok(keys.includes(s.art), `no drawing called ${s.art}`)
+    // No clip-art for a renter: the welcome is words and one choice.
+    if (role === 'renter') for (const s of screens) assert.equal(s.art, null)
+    else for (const s of screens) assert.ok(keys.includes(s.art), `no drawing called ${s.art}`)
   }
   assert.deepEqual(tourScreens('admin'), [])
   const tour = read('src/components/onboarding/WelcomeTour.jsx')
@@ -344,19 +346,27 @@ test('the tour never promises what is switched off', () => {
   }
   // A renter's screen is about homes. Ask Cuna is one closing sentence, and only with the chat on.
   assert.match(words('renter', { chat: true, messaging: true }), /Not sure where to start\? Ask Cuna\.$/)
-  assert.match(words('renter', { chat: false, messaging: true }), /request a tour when you want to see it\.$/)
+  assert.match(words('renter', { chat: false, messaging: true }), /request a tour when you're ready\.$/)
   assert.match(words('poster', { chat: true, messaging: true }), /every fee/)
 })
 
 test('the last button goes somewhere real', () => {
-  // A renter's tour ends in Browse, with the chat on or off.
-  assert.deepEqual(tourFinish('renter', { chat: true }), { label: 'Browse homes', path: '/feed' })
-  assert.deepEqual(tourFinish('renter', { chat: false }), { label: 'Browse homes', path: '/feed' })
+  // A renter's tour ends in Browse with the filters open (beds, area,
+  // budget), with the chat on or off; "Just browse" goes straight to Browse.
+  assert.equal(RENTER_FILTERS_PATH, '/feed?filters=1')
+  assert.deepEqual(tourFinish('renter', { chat: true }), { label: 'Set beds, area and budget', path: '/feed?filters=1' })
+  assert.deepEqual(tourFinish('renter', { chat: false }), { label: 'Set beds, area and budget', path: '/feed?filters=1' })
+  assert.deepEqual(tourAlternate('renter'), { label: 'Just browse', path: '/feed' })
+  assert.equal(tourAlternate('poster'), null)
   assert.equal(ROUTES.browse, '/feed')
+  // Browse reads ?filters=1, opens its filters once and takes it out of the address.
+  const feed = read('src/pages/Feed.jsx')
+  assert.match(feed, /searchParams\.get\('filters'\) === '1'/)
+  assert.match(feed, /setFiltersOpen\(true\)\s+const rest = new URLSearchParams\(searchParams\)\s+rest\.delete\('filters'\)/)
   assert.deepEqual(tourFinish('poster', { verified: true }), { label: 'Post a listing', path: ROUTES.post })
   assert.equal(tourFinish('poster', { verified: false }).path, ROUTES.dashboard, 'an unverified poster cannot post yet')
   for (const role of ['renter', 'poster']) for (const chat of [true, false]) for (const verified of [true, false]) {
-    assert.ok(routePaths.has(tourFinish(role, { chat, verified }).path))
+    assert.ok(routePaths.has(tourFinish(role, { chat, verified }).path.split('?')[0]))
   }
 })
 
@@ -400,7 +410,7 @@ test('homes first: nothing says "AI home-finder", and a renter\'s first screen i
   for (const chat of [true, false]) {
     const first = tourScreens('renter', { chat, messaging: true })[0]
     assert.equal(first.title, 'Welcome to Cuna', `chat=${chat}`)
-    assert.equal(first.art, 'home', `chat=${chat}`)
+    assert.equal(first.art, null, `chat=${chat}`)
     // No screen title opens with "AI".
     for (const role of ['renter', 'poster']) for (const s of tourScreens(role, { chat, messaging: true })) assert.doesNotMatch(s.title, /\bAI\b/, s.title)
   }
@@ -488,15 +498,15 @@ test('no database, no network: onboarding touches localStorage only', () => {
 // ------------------------------------------------- renter round, 2026-12-17
 test('the shortened tips and the renter\'s welcome screen say exactly this', () => {
   assert.equal(tipById('feed-rent-buy').text, 'Rent or Buy. Switch any time.')
-  assert.equal(tipById('feed-hide').text, 'Hide takes a home out of Browse. It is in this menu.')
-  assert.equal(tipById('inbox-share-contact').text, 'To talk by phone or email, share your contact info from this menu. You pick what is sent.')
+  assert.equal(tipById('feed-hide').text, "Hide takes a home out of Browse. It's in this menu.")
+  assert.equal(tipById('inbox-share-contact').text, "To talk by phone or email, share your contact info from this menu. You pick what's sent.")
   assert.equal(tipById('post-fill-notes').text, 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.')
   const first = tourScreens('renter', { chat: true, messaging: true })[0]
   assert.equal(first.title, 'Welcome to Cuna')
-  assert.equal(first.text, 'Browse homes to rent or to buy in New York City. Tap the heart to save one, and request a tour when you want to see it. Not sure where to start? Ask Cuna.')
+  assert.equal(first.text, "Homes to rent or buy across New York City. Save the ones you like with the heart, and request a tour when you're ready. Not sure where to start? Ask Cuna.")
   const plain = tourScreens('renter', { chat: false, messaging: true })[0]
   assert.equal(plain.title, 'Welcome to Cuna')
-  assert.equal(plain.text, 'Browse homes to rent or to buy in New York City. Tap the heart to save one, and request a tour when you want to see it.')
+  assert.equal(plain.text, "Homes to rent or buy across New York City. Save the ones you like with the heart, and request a tour when you're ready.")
   // No question asked of the reader in a tip, and no exclamation mark anywhere.
   for (const t of TIPS) assert.doesNotMatch(t.text, /[?!]/, t.id)
   for (const s of allTourStrings()) assert.doesNotMatch(s, /!/, s)

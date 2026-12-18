@@ -1,11 +1,17 @@
 # Messaging agents of listings found on the web (stage 2)
 
-**Status: built on `feature/outside-messaging`, switched off.** It is behind
-`OUTSIDE_MESSAGING_ENABLED` (server) and `VITE_OUTSIDE_MESSAGING_ENABLED`
-(browser), and it needs `57-outside-messaging.sql` applied and replies by
-email set up before it can be switched on. Section 11 lists what is built and
-where it differs from the design below. Section 8 still wants a lawyer's read
-before the Production flag goes on.
+**Status: on main since 630607c and mounted, switched off.** Every part is
+in the app: the "Ask if it's still available" button on web link cards
+(`src/components/chat/AgentContact.jsx`, drawn by `WebCards` in
+`ChatCards.jsx`), outside conversations in `/inbox` (`Inbox.jsx`,
+`OutsideThread.jsx`), the "Outside agents" tab in /admin (`Admin.jsx`) and
+section 5B of Privacy and Terms (behind `OUTSIDE_ON`). Nothing shows because
+it is behind `OUTSIDE_MESSAGING_ENABLED` (server) and
+`VITE_OUTSIDE_MESSAGING_ENABLED` (browser), and it is waiting for
+`57-outside-messaging.sql` to be applied. Replies by email are already on in
+Production. Section 12 is the go-live list. Section 11 lists what is built
+and where it differs from the design below. Section 8 still wants a lawyer's
+read before the Production flag goes on.
 
 Stage 1 (built, behind `MESSAGING_ENABLED`) lets a renter message the poster
 of a listing that is on Cuna. Both people have a Cuna account.
@@ -317,9 +323,46 @@ marked dry runs and count toward no limit and no rate.
 **What stays unbuilt.** Phone numbers, text messages, contact forms on other
 sites, and any contact taken from a listing portal.
 
-**To mount in the app** (files another team is restyling, so not edited on
-this branch): the "Message agent" button on web link cards
-(`ChatCards.jsx`), the outside conversations in the inbox (`Inbox.jsx`),
-the "Web agents" tab in /admin (`Admin.jsx`), and the policy text in
-`docs/outside-messaging-policy.md` (`Privacy.jsx`, `Terms.jsx`). Until the
-first three are mounted, switching the flags on shows nothing.
+**One button on a web card.** A web link card shows one button, "Ask if
+it's still available" (the solid one; "View on [site]" stays outlined). The
+agent's own answer is the only sign Cuna can give that a home on another
+site is still available. The confirmation card opens with that question and
+offers "Write your own message instead", which empties the box. The thread
+(`OutsideThread.jsx`) has one status line taken from the messages
+themselves: "Agent answered Dec 18" when the newest message is the agent's,
+"Waiting for the agent" when it is the renter's (`agentStatusLine()` in
+`src/lib/webCards.js`). It never says "Verified".
+
+**How old a web card is.** `webCards()` reads only the dates the search
+result already states (the card's "Listed ..." words and the result's page
+date). A rental whose own listing date ("Listed", "Posted", "Added") is more
+than 45 days old, or a sale more than 120, is not shown (counted as `gone`).
+One that is that old only by an "Updated" date or the page's date is kept
+and shown after the rest. The card carries the day (`listed_on`,
+`page_on`) and the app prints its age on the day it is read ("Listed 12
+days ago"), so a card in an old saved chat looks its age. Nothing is
+fetched for this.
+
+## 12. Going live
+
+Joseph's steps are marked J.
+
+1. Take a fresh backup.
+2. In a NEW SQL tab, paste `57-outside-messaging-test.sql` (it ends in
+   rollback). J clicks Run. Expect every check to pass. This proves what
+   each role can do under RLS and grants, not what the live app does
+   through PostgREST. The role test was written on 2026-12-14; scripts 60,
+   61, 63, 64, 65 and 67 have been applied since, so it must be run again
+   against today's database.
+3. J applies `57-outside-messaging.sql`, then runs
+   `57-outside-messaging-verify.sql`.
+4. J: upgrade Resend to a paid plan, or start with a small daily cap.
+5. J: the lawyer's read of section 8, and the postal address in the footer.
+6. In Vercel Production set `OUTSIDE_MESSAGING_ENABLED=true`,
+   `VITE_OUTSIDE_MESSAGING_ENABLED=true`, `OUTSIDE_DRY_RUN_TO=<J's inbox>`
+   and `OUTSIDE_DAILY_CAP=15` for the first weeks, then redeploy (VITE_
+   flags are read at build time). Messaging, replies by email, the webhook
+   secret, the chat, web search and the service-role key are already set.
+7. Run the dry-run test, then remove `OUTSIDE_DRY_RUN_TO` and redeploy.
+8. Smoke checks: "Ask if it's still available" shows on a web card (yes/no);
+   /admin shows the Outside agents tab (yes/no); outside sends today (count).

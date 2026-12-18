@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { BellPlus, Check, HelpCircle, ExternalLink, Mail, Search, Send } from 'lucide-react'
+import { BellPlus, Check, HelpCircle, ExternalLink, Search, Send } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { WEB_WARNING } from '../../lib/chat'
@@ -11,21 +11,24 @@ import { MAX_FIRST_MESSAGE, OUTSIDE_ON, findAgentContact, sendOutsideFirst } fro
 import { Button, Field, Sheet } from '../ui'
 import '../../messaging.css'
 
-// "Message agent" and "Ask if it's still available" on a web link card in
-// Ask Cuna (a home found on another site), and "Find the agent" on the card
+// "Ask if it's still available" on a web link card in Ask Cuna (a home
+// found on another site), and "Find the agent" on the card
 // for a home the person typed in themselves (`typed`). Renders nothing
 // unless the feature is on, the card carries the server's token (`web.msg`)
 // and the person is not a poster.
 //
-// All three buttons are ONE flow with one way to send. What happens, in
-// order, and nothing more:
+// One button on a web card: asking whether the home is still available is
+// the most useful first question, and the agent's own answer is the only
+// sign Cuna can offer that it is. The confirmation card opens with that
+// question, and "Write your own message instead" empties the box for the
+// person's own words. Both buttons are ONE flow with one way to send. What
+// happens, in order, and nothing more:
 //   1. The person taps a button. Cuna looks for the agent's published
 //      email address (the server decides; see api/_chat-contact.js).
 //   2. Found: a confirmation card shows the agent's name and brokerage, the
 //      address, the page it came from (linked), the listing, and the exact
-//      message, which the person can edit. "Ask if it's still available"
-//      differs only in the message the box opens with. Nothing is sent
-//      until they tap Send.
+//      message, which the person can edit. Nothing is sent until they tap
+//      Send.
 //   3. Not found: it says so, keeps the "View on [site]" link, and offers an
 //      alert for a similar home on Cuna through the usual saved-search card.
 // The found contact lives in this component's state only. It is never
@@ -51,6 +54,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
   const [intent, setIntent] = useState('')
   // The button pressed last, read when a lookup that is already running comes back.
   const latestIntent = useRef('')
+  const field = useRef(null)
 
   if (!OUTSIDE_ON || !web?.msg || !web?.url) return null
   if (chat?.role === 'poster' || (user && profile && profile.role !== 'renter')) return null
@@ -61,7 +65,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
   const pageUrl = linked && !isTypedUrl(web.url) ? safeHref(web.url) : ''
   const typedAddress = typeof web.typed?.address === 'string' ? web.typed.address.trim() : ''
 
-  // `why` is '' ("Message agent", "Find the agent") or 'availability'.
+  // `why` is '' ("Find the agent") or 'availability'.
   async function start(why = '') {
     if (!user) {
       // The chat is kept in this tab and carried into the account on sign-in.
@@ -109,6 +113,12 @@ export default function AgentContact({ web, typed = false, linked = true }) {
     setPhase('sent')
   }
 
+  // The question the card opened with, swapped for the person's own words.
+  function writeOwn() {
+    setText(''); setIntent(''); latestIntent.current = ''; setError('')
+    requestAnimationFrame(() => field.current?.focus())
+  }
+
   function offerAlert() {
     chat?.addLocalCard?.({ type: 'action', action: 'save_search', search: result.alert })
     setOpen(false)
@@ -121,7 +131,9 @@ export default function AgentContact({ web, typed = false, linked = true }) {
       View on {site} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
     </a>
   ) : null
-  const idleTitle = typed ? 'Find the agent' : intent === 'availability' ? ASK_AVAILABLE_LABEL : 'Message agent'
+  // 'Message the agent' is the title once "Write your own message instead"
+  // has cleared the availability question (writeOwn).
+  const idleTitle = typed ? 'Find the agent' : intent === 'availability' ? ASK_AVAILABLE_LABEL : 'Message the agent'
   const title = phase === 'found' ? 'Message this agent?' : phase === 'sent' ? (dryRun ? 'Test send' : 'Message sent') : phase === 'finding' ? 'Looking for this agent' : idleTitle
 
   return (
@@ -132,10 +144,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
         typed ? (
           <Button size="sm" icon={Search} onClick={() => start('')}>Find the agent</Button>
         ) : (
-          <>
-            <Button variant="secondary" size="sm" icon={Mail} className="ck-web-act" onClick={() => start('')}>Message agent</Button>
-            <Button variant="secondary" size="sm" icon={HelpCircle} className="ck-web-act" onClick={() => start('availability')}>{ASK_AVAILABLE_LABEL}</Button>
-          </>
+          <Button size="sm" icon={HelpCircle} className="ck-web-act" onClick={() => start('availability')}>{ASK_AVAILABLE_LABEL}</Button>
         )
       )}
 
@@ -172,10 +181,13 @@ export default function AgentContact({ web, typed = false, linked = true }) {
               )}
             </div>
             <Field
-              as="textarea" id="oc-text" className="ms-oc-field" label="Your message, exactly as it will be sent"
+              ref={field} as="textarea" id="oc-text" className="ms-oc-field" label="Your message, exactly as it will be sent"
               rows={5} maxLength={MAX_FIRST_MESSAGE} value={text} disabled={sending}
               onChange={e => { setText(e.target.value); setError('') }} error={error || undefined}
             />
+            {!typed && text.trim() && isStockMessage(text, web) && (
+              <Button variant="text" size="sm" onClick={writeOwn} disabled={sending}>Write your own message instead</Button>
+            )}
             <div className="ms-note">
               <strong>What is shared:</strong> your name{profile?.name ? ' (' + profile.name + ')' : ''} and this message{pageUrl ? ', with a link to the listing' : typedAddress ? ', with the address you typed' : ''}. Not your email address or phone number.
               The email says a renter on Cuna asked about the listing. Replies come to Messages on Cuna.

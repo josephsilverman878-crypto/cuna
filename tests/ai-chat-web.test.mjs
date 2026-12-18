@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pageKind, hasStreetAddress, buildingPage, titleAddress, saysGone } from '../api/_chat-pages.js'
-import { webCards, homeCandidates, knownNumbers, MAX_ITEMS, MAX_CARDS, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
+import { webCards, homeCandidates, statedDay, daysOld, STALE_DAYS, knownNumbers, MAX_ITEMS, MAX_CARDS, urlKey, rememberResult, rememberCitation, browseLabel, addressStands, WEB_AVAILABILITY, DATE_NOT_SHOWN } from '../api/_chat-check.js'
 import { runTool, toolsFor, lastResortCard, alertCard, ALERT_NOTE, contextNote } from '../api/_chat-tools.js'
 import { runChat, CHAT_RULES } from '../api/_chat.js'
 import { STREETEASY_LABEL, PRICE_ON_SITE } from '../src/lib/chatNotes.js'
@@ -172,12 +172,77 @@ test('each card shows the date its source states, and says so when there is none
   assert.equal(now.date_line, 'Updated 2 days ago · Available now')
 })
 
+test('how old a stated date is: read from its own words only, a date without a year never made older', () => {
+  const now = Date.UTC(2026, 11, 18, 15)
+  const day = (y, m, d) => Date.UTC(y, m - 1, d)
+  assert.equal(statedDay('Listed December 3, 2026', now), day(2026, 12, 3))
+  assert.equal(statedDay('Posted Dec. 3rd, 2026', now), day(2026, 12, 3))
+  assert.equal(statedDay('3 December 2026', now), day(2026, 12, 3))
+  assert.equal(statedDay('2026-12-03', now), day(2026, 12, 3))
+  assert.equal(statedDay('2026-12-03T08:00:00Z', now), day(2026, 12, 3))
+  assert.equal(statedDay('12/03/2026', now), day(2026, 12, 3))
+  assert.equal(statedDay('Posted 12 days ago', now), day(2026, 12, 6))
+  assert.equal(statedDay('Updated 2 weeks ago', now), day(2026, 12, 4))
+  assert.equal(statedDay('a month ago', now), day(2026, 11, 18))
+  assert.equal(statedDay('3 hours ago', now), day(2026, 12, 18))
+  assert.equal(statedDay('today', now), day(2026, 12, 18))
+  assert.equal(statedDay('Yesterday', now), day(2026, 12, 17))
+  // No year: this year's, unless that is still ahead, then last year's.
+  assert.equal(statedDay('Listed Dec 3', now), day(2026, 12, 3))
+  assert.equal(statedDay('Listed Dec 30', now), day(2025, 12, 30))
+  // Not a date, a day that does not exist, a day far ahead, or no "now": nothing.
+  for (const bad of ['', 'now', 'Available immediately', 'February 30, 2026', '2027-03-01', '13/40/2026', 'soon']) assert.equal(statedDay(bad, now), null, bad)
+  assert.equal(statedDay('December 3, 2026'), null)
+  assert.equal(daysOld('Listed December 3, 2026', now), 15)
+  assert.equal(daysOld('words', now), null)
+  assert.deepEqual(STALE_DAYS, { rent: 45, sale: 120 })
+})
+
+test('an old listing: dropped only on its own stated listing date, otherwise shown last; nothing judged without "now"', () => {
+  const now = Date.UTC(2026, 11, 18, 15)
+  const OLD_PAGE = { url: BROKER, title: '233 Broadway #12A | Example Realty', cited: ['3 bed, 2 bath. $5,895 per month. Listed September 1, 2026.'] }
+  const OLD_ITEM = { ...ITEM, url: BROKER, listed: 'Listed September 1, 2026', available: '' }
+  // A rental listed 108 days ago: dropped as stale, counted apart from the
+  // pages that say the home is gone (the page never said so).
+  const r = webCards([OLD_ITEM], found(OLD_PAGE), { now })
+  assert.equal(r.cards.length, 0); assert.equal(r.reasons.stale, 1); assert.equal(r.reasons.gone, 0)
+  // The same date on a sale is inside 120 days: kept.
+  const sale = webCards([{ ...OLD_ITEM, kind: 'sale' }], found(OLD_PAGE), { now }).cards[0]
+  assert.equal(sale.listed_on, '2026-09-01'); assert.equal(sale.old, undefined)
+  // Without "now" (an older caller), nothing is judged by date.
+  assert.equal(webCards([OLD_ITEM], found(OLD_PAGE)).cards.length, 1)
+  // A fresh listing carries its day; the app prints its age from it.
+  const fresh = webCards([ITEM], found(HOME_PAGE), { now }).cards[0]
+  assert.equal(fresh.listed_on, '2026-12-03'); assert.equal(fresh.old, undefined)
+  assert.equal(fresh.date_line, 'Listed December 3, 2026 · Available January 1, 2027')
+  // Only the page's date is old: the card is kept, marked old, and goes last.
+  const pages = found({ ...HOME_PAGE, age: 'August 1, 2026', cited: ['$5,895 per month. 3 beds, 2 baths.'] }, { url: BROKER, title: '15 Park Row #3C | Example Realty', cited: ['3 bed, 2 bath. $6,200 per month.'] })
+  const both = webCards([{ ...ITEM, listed: '', available: '' }, { ...ITEM, url: BROKER, address: '15 Park Row #3C', price: '$6,200/mo', listed: '', available: '' }], pages, { now })
+  assert.deepEqual(both.cards.map(c => c.url), [BROKER, HOME])
+  assert.equal(both.cards[1].old, true); assert.equal(both.cards[1].page_on, '2026-08-01')
+  assert.equal(both.dropped, 0)
+  // "Updated" long ago is not a listing date: shown last, never dropped.
+  const upd = found({ ...HOME_PAGE, cited: ['$5,895 per month. 3 beds, 2 baths. Updated September 1, 2026.'] })
+  const kept = webCards([{ ...ITEM, listed: 'Updated September 1, 2026', available: '' }], upd, { now }).cards[0]
+  assert.equal(kept.old, true); assert.equal(kept.listed_on, undefined)
+  // The tool passes today's date.
+  assert.match(readFileSync(new URL('../api/_chat-tools.js', import.meta.url), 'utf8'), /webCards\(input\.listings, ctx\.webResults, \{[^}]*now: Date\.now\(\) \}\)/)
+})
+
 test('the same home on a portal and on its brokerage\'s own site: the brokerage\'s page is the card', () => {
   const pages = found(HOME_PAGE, { url: BROKER, title: '233 Broadway #12A | Example Realty', cited: ['3 bed, 2 bath. $5,895 per month.'] })
   const r = webCards([ITEM, { ...ITEM, url: BROKER, listed: '', available: '' }], pages)
   assert.deepEqual(r.cards.map(c => c.url), [BROKER])
   assert.equal(r.cards[0].portal, false)
   assert.equal(webCards([ITEM], pages).cards[0].portal, true)
+})
+
+test('show_web_listings: a card dropped for an old listing date is not described to the model as gone', async () => {
+  const OLD_PAGE = { url: BROKER, title: '233 Broadway #12A | Example Realty', cited: ['3 bed, 2 bath. $5,895 per month. Listed September 1, 2026.'] }
+  const ctx = { env: {}, role: 'renter', webSearch: true, webResults: found(OLD_PAGE), personText: 'three bed downtown Manhattan' }
+  const r = await runTool(ctx, 'show_web_listings', { listings: [{ ...ITEM, url: BROKER, listed: 'Listed September 1, 2026', available: '' }] })
+  assert.match(r.text, /1 had a listing date too old/)
+  assert.doesNotMatch(r.text, /says the home is rented/)
 })
 
 test('show_web_listings: the group carries the availability line; a list page comes back as its own card', async () => {

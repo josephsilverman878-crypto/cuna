@@ -54,7 +54,7 @@ export default function SimilarHomes({ listing, canBrowse = false }) {
 
       {state.status === 'error' && (
         <div className="ld-retry" role="alert">
-          <p className="ld-muted">We could not load similar homes.</p>
+          <p className="ld-muted">Couldn't load similar homes.</p>
           <Button variant="text" size="sm" onClick={() => setAttempt(a => a + 1)}>Try again</Button>
         </div>
       )}

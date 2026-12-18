@@ -1,19 +1,22 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { attachPosterContacts, hasPosterContact } from '../lib/posterContacts'
 import { useAuth } from '../context/AuthContext'
 import RequestTour from '../components/RequestTour'
 import ListingCard from '../components/listing/ListingCard'
 import { PageHeader } from '../components/shell'
-import { Button, Card, ConfirmDialog, EmptyState, ListingListSkeleton, Segmented } from '../components/ui'
+import { Button, Card, ConfirmDialog, EmptyState, ListingListSkeleton, Segmented, Sheet } from '../components/ui'
 import { useListingExtras } from '../lib/listingExtras'
 import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
 import { listingsByIds } from '../lib/bigReads'
 import { CHAT_ENABLED } from '../lib/ai'
 import { ROUTES } from '../lib/nav'
+import { recentIds, clearRecent } from '../lib/recentlyViewed'
+import { COMPARE_MAX, COMPARE_MIN, compareRows, toggleCompare } from '../lib/compare'
+import { PUBLIC_STATUSES } from '../lib/listingStatus'
 import toast from 'react-hot-toast'
-import { ChevronLeft, Eye, EyeOff, Trash2 } from 'lucide-react'
+import { ChevronLeft, CloudOff, Columns3, Eye, EyeOff, Trash2 } from 'lucide-react'
 import SavedSearchesCard from '../components/SavedSearchesCard'
 import '../styles/pages/browse.css'
 
@@ -25,6 +28,14 @@ import '../styles/pages/browse.css'
 // a home can be in both. Every read and write of swipes goes through
 // src/lib/swipes.js.
 //
+// Under Homes there are two more things, both read-only:
+//   Compare       pick 2 or 3 saved homes and see their facts side by side
+//                 (src/lib/compare.js). Built from the rows already loaded.
+//   Recently      the last homes opened on this device (src/lib/recentlyViewed.js,
+//   viewed        ids in localStorage only), read with the same listingsByIds()
+//                 as the saved homes. A home no longer live does not come
+//                 back; a home that is saved is already in the list above.
+//
 // The swipes rows are small and ALL of them are read (in pages, by
 // getMySwipes), so the counts are right however long the list is. The homes
 // themselves are read a screen at a time: SAVED_PAGE cards, then "Show
@@ -33,16 +44,6 @@ import '../styles/pages/browse.css'
 // longer available".
 const SAVED_PAGE = 24
 
-// A small drawing for the "did not load" screen (it sits in ui/EmptyState's
-// badge). A screen that only says "nothing here yet" is plain words and buttons.
-function CloudArt({ size = 28 }) {
-  return (
-    <svg className="br-art" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path className="br-art-fill" d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 9.5a4.25 4.25 0 0 1 .5 8.5z" />
-      <path d="M12 9.5v3.5" /><path d="M12 15.6v.1" />
-    </svg>
-  )
-}
 
 export default function SwipeHistory() {
   const { user } = useAuth()
@@ -63,8 +64,31 @@ export default function SwipeHistory() {
   const [tourListing, setTourListing] = useState(null)
   const [removing, setRemoving] = useState(null)   // the swipe waiting for "Remove?"
   const [busy, setBusy] = useState(false)
+  // Compare: whether the picking is on, the ids picked (in tap order), and
+  // whether the table is open.
+  const [comparing, setComparing] = useState(false)
+  const [picked, setPicked] = useState([])
+  const [showCompare, setShowCompare] = useState(false)
+  // Recently viewed: the live homes, newest first. null until read.
+  const [recent, setRecent] = useState(null)
 
   useEffect(() => { fetchSwipes() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recently viewed, once per visit to this page. A failed read just leaves
+  // the row out: it is a convenience, not the person's data.
+  useEffect(() => {
+    const ids = recentIds(user.id)
+    if (ids.length === 0) { setRecent([]); return }
+    let cancelled = false
+    ;(async () => {
+      const { data, error } = await listingsByIds(supabase, ids)
+      if (cancelled) return
+      if (error) { console.error('Recently viewed did not load:', error); setRecent([]); return }
+      const byId = new Map((data || []).filter(l => PUBLIC_STATUSES.includes(l.status)).map(l => [String(l.id), l]))
+      setRecent(ids.map(id => byId.get(id)).filter(Boolean))
+    })()
+    return () => { cancelled = true }
+  }, [user.id])
 
   async function fetchSwipes() {
     setLoading(true)
@@ -90,7 +114,7 @@ export default function SwipeHistory() {
       setSwipes(prev => prev.map(s => s.id === swipe.id ? { ...s, hidden: value } : s))
       toast.success(value ? 'Hidden from Browse. It is under "Homes you hid" on this page.' : 'Back in Browse.')
     } else {
-      toast.error('That did not work. Please try again.')
+      toast.error("That didn't work. Try again.")
     }
   }, [user.id])
 
@@ -106,18 +130,31 @@ export default function SwipeHistory() {
       setRemoving(null)
       toast.success('Removed. You can find it again in Browse.')
     } else {
-      toast.error('That did not work. Please try again.')
+      toast.error("That didn't work. Try again.")
     }
   }
 
   const openTour = useCallback((listing) => setTourListing(listing), [])
+  // Stable (no dependencies), so ticking one box does not re-render every
+  // saved card: the current picks are read from a ref, not the closure.
+  const pickedRef = useRef(picked)
+  pickedRef.current = picked
+  const pickForCompare = useCallback((listing) => {
+    const now = pickedRef.current
+    if (!now.includes(listing.id) && now.length >= COMPARE_MAX) {
+      toast(`You can compare up to ${COMPARE_MAX} homes at once.`)
+      return
+    }
+    setPicked(prev => toggleCompare(prev, listing.id))
+  }, [])
+  function stopComparing() { setComparing(false); setPicked([]); setShowCompare(false) }
 
   const matching = useMemo(() => swipes.filter(s => tab === 'saved' ? s.liked : s.hidden), [swipes, tab])
   const passedCount = swipes.filter(s => s.hidden).length
   const visible = useMemo(() => matching.slice(0, limit), [matching, limit])
 
   // Each view starts again at one screen.
-  useEffect(() => { setLimit(SAVED_PAGE) }, [tab])
+  useEffect(() => { setLimit(SAVED_PAGE); setComparing(false); setPicked([]); setShowCompare(false) }, [tab])
 
   // The homes for the cards on screen that have not been asked for yet. A
   // failed read is shown as a failure, never as "no longer available".
@@ -166,6 +203,17 @@ export default function SwipeHistory() {
   // saved list can be long, and they cost one small call per home.
   const extras = useListingExtras(shownListings, { subway: false })
 
+  // Compare works on homes that are on screen and still readable.
+  const comparable = tab === 'saved' ? shownListings : []
+  const pickedHomes = useMemo(() => picked.map(id => shownListings.find(l => l.id === id)).filter(Boolean), [picked, shownListings])
+  const tableRows = useMemo(() => (showCompare ? compareRows(pickedHomes, extras) : []), [showCompare, pickedHomes, extras])
+
+  // Recently viewed, without the homes already saved (they are in the list above).
+  const savedIds = useMemo(() => new Set(swipes.filter(s => s.liked).map(s => String(s.listing_id))), [swipes])
+  const recentShown = useMemo(() => (recent || []).filter(l => !savedIds.has(String(l.id))), [recent, savedIds])
+  const recentExtras = useListingExtras(recentShown, { subway: false })
+  function clearRecentRow() { clearRecent(user.id); setRecent([]) }
+
   const removeText = removing?.liked && removing?.hidden
     ? 'This home is saved and hidden. Removing it clears both, and it shows in Browse again.'
     : removing?.hidden
@@ -180,7 +228,7 @@ export default function SwipeHistory() {
         {loading ? (
           <ListingListSkeleton layout="grid" size="compact" count={3} />
         ) : failed ? (
-          <EmptyState icon={CloudArt} tone="alert" title="Your saved homes did not load" text="Check your connection and try again.">
+          <EmptyState icon={CloudOff} tone="alert" title="Your saved homes didn't load" text="Check your connection and try again.">
             <Button variant="secondary" onClick={fetchSwipes}>Try again</Button>
           </EmptyState>
         ) : (
@@ -211,6 +259,22 @@ export default function SwipeHistory() {
                 </EmptyState>
               )
             ) : (
+              <>
+              {tab === 'saved' && comparable.length >= COMPARE_MIN && (
+                <div className="br-compare-bar" role={comparing ? 'region' : undefined} aria-label={comparing ? 'Compare homes' : undefined}>
+                  {comparing ? (
+                    <>
+                      <span className="br-compare-count" role="status">
+                        {picked.length === 0 ? `Pick ${COMPARE_MIN} or ${COMPARE_MAX} homes` : `${picked.length} of ${COMPARE_MAX} picked`}
+                      </span>
+                      <Button size="sm" disabled={pickedHomes.length < COMPARE_MIN} onClick={() => setShowCompare(true)}>Compare</Button>
+                      <Button variant="text" size="sm" onClick={stopComparing}>Cancel</Button>
+                    </>
+                  ) : (
+                    <Button variant="secondary" size="sm" icon={Columns3} onClick={() => setComparing(true)}>Compare homes</Button>
+                  )}
+                </div>
+              )}
               <div className="ls-grid">
                 {filtered.map(swipe => {
                   const listing = swipe.listing
@@ -246,10 +310,14 @@ export default function SwipeHistory() {
                       onRequestTour={openTour}
                       onSetHidden={handleSetHidden}
                       onRemove={setRemoving}
+                      comparing={comparing && tab === 'saved'}
+                      picked={picked.includes(listing.id)}
+                      onPick={pickForCompare}
                     />
                   )
                 })}
               </div>
+              </>
             )}
 
             {view !== 'searches' && waiting > 0 && !homesFailed && (
@@ -257,7 +325,7 @@ export default function SwipeHistory() {
             )}
 
             {view !== 'searches' && matching.length > 0 && homesFailed && (
-              <EmptyState icon={CloudArt} tone="alert" title="Some homes did not load" text="This is a loading problem. Your list is safe.">
+              <EmptyState icon={CloudOff} tone="alert" title="Some homes didn't load" text="Your list is safe. Try again.">
                 <Button variant="secondary" onClick={() => setHomesTry(n => n + 1)}>Try again</Button>
               </EmptyState>
             )}
@@ -276,6 +344,24 @@ export default function SwipeHistory() {
                 </button>
               </div>
             )}
+
+            {view === 'homes' && recentShown.length > 0 && (
+              <section className="br-recent" aria-labelledby="br-recent-h">
+                <div className="br-recent-head">
+                  <h2 id="br-recent-h" className="br-recent-title">Recently viewed</h2>
+                  <Button variant="text" size="sm" onClick={clearRecentRow}>Clear</Button>
+                </div>
+                <div className="br-recent-row">
+                  {recentShown.map(l => (
+                    <ListingCard
+                      key={l.id} listing={l} size="compact" headingLevel={3}
+                      extras={recentExtras[l.id]} showActions={NO_CONTACT}
+                    />
+                  ))}
+                </div>
+                <p className="br-recent-note">Kept on this device only.</p>
+              </section>
+            )}
           </>
         )}
       </div>
@@ -289,6 +375,40 @@ export default function SwipeHistory() {
         onConfirm={handleRemoveSwipe}
         onCancel={() => setRemoving(null)}
       />
+
+      <Sheet
+        open={showCompare && pickedHomes.length >= COMPARE_MIN} onClose={() => setShowCompare(false)}
+        title="Compare homes" size="lg"
+        footer={(
+          <div className="br-compare-foot">
+            <Button variant="secondary" onClick={() => setShowCompare(false)}>Back to Saved</Button>
+          </div>
+        )}
+      >
+        <div className="br-compare-scroll">
+          <table className="br-compare">
+            <thead>
+              <tr>
+                <td />
+                {pickedHomes.map(l => (
+                  <th key={l.id} scope="col">
+                    <Link to={'/listing/' + l.id} onClick={() => setShowCompare(false)}>{l.address || 'Home on Cuna'}</Link>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {tableRows.map(row => (
+                <tr key={row.key}>
+                  <th scope="row">{row.label}</th>
+                  {row.values.map((v, i) => <td key={pickedHomes[i]?.id || i}>{v}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="br-compare-note">As entered by each home's poster. Total due at signing is first month's rent, the security deposit and the listed fees.</p>
+      </Sheet>
 
       {tourListing && (
         <RequestTour listing={tourListing} onClose={() => setTourListing(null)} />
@@ -305,7 +425,7 @@ export default function SwipeHistory() {
 const NO_CONTACT = { save: false, hide: false, message: false, tour: false }
 const CONTACT = { save: false, hide: false }
 
-function SavedCard({ swipe, tab, canContact, extras, onRequestTour, onSetHidden, onRemove }) {
+function SavedCard({ swipe, tab, canContact, extras, onRequestTour, onSetHidden, onRemove, comparing, picked, onPick }) {
   // A saved home can also be hidden, so the Saved view offers whichever applies.
   const hideNow = tab === 'saved' && !swipe.hidden
   const menuItems = useMemo(() => [
@@ -317,6 +437,15 @@ function SavedCard({ swipe, tab, canContact, extras, onRequestTour, onSetHidden,
     },
     { key: 'remove', label: 'Remove', icon: Trash2, danger: true, onSelect: () => onRemove(swipe) },
   ], [swipe, hideNow, onSetHidden, onRemove])
+  // While comparing, a box under the card's words picks it. The card itself
+  // only shows it; the page keeps what is picked.
+  const listing = swipe.listing
+  const footer = useMemo(() => (comparing ? (
+    <label className={'br-compare-pick' + (picked ? ' is-on' : '')}>
+      <input type="checkbox" checked={picked} onChange={() => onPick(listing)} />
+      <span>Compare</span>
+    </label>
+  ) : undefined), [comparing, picked, onPick, listing])
   return (
     <ListingCard
       listing={swipe.listing}
@@ -327,6 +456,7 @@ function SavedCard({ swipe, tab, canContact, extras, onRequestTour, onSetHidden,
       showActions={canContact ? CONTACT : NO_CONTACT}
       onRequestTour={canContact ? onRequestTour : undefined}
       menuItems={menuItems}
+      footer={footer}
     />
   )
 }

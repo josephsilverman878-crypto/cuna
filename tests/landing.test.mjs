@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { LANDING, LANDING_PHOTOS, MAX_BAND_PHOTOS, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, countOn, brokersSub, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL, PRICE_CHOICES, priceChoices, priceChoiceLabel, BOROUGH_ORDER, hoodGroups, searchHref } from '../src/lib/landingContent.js'
+import { LANDING, LANDING_PHOTOS, MAX_BAND_PHOTOS, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, countOn, brokersSub, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL, PRICE_CHOICES, priceChoices, priceChoiceLabel, BOROUGH_ORDER, hoodGroups, searchHref, askCopy, bridgeLine } from '../src/lib/landingContent.js'
 import { pickFeatured, fetchFeatured, FEATURED_MAX, FEATURED_READ, FEATURED_COLUMNS } from '../src/lib/featured.js'
 import { WHAT_CUNA_DOES_READY, ROUTES } from '../src/lib/nav.js'
 import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
@@ -19,6 +19,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p) => readFileSync(resolve(ROOT, p), 'utf8')
 
 const text = (html) => html.replace(/<style>[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+// The hero, less its one chat-only line: the quiet line under the search bar
+// that says Cuna can also look on other sites. It is the only thing in the
+// hero that depends on the chat, and the test below checks it exactly.
+const BRIDGE_LINE = '{webOn && <p className="lp-note">{bridgeLine(OUTSIDE_ON)} <Link className="lp-link" to={ROUTES.ask}>{LANDING.askCta}</Link></p>}'
+const withoutBridge = (hero) => {
+  assert.equal(hero.split(BRIDGE_LINE).length, 2, 'the hero has exactly one bridge line, word for word')
+  return hero.replace(BRIDGE_LINE, '')
+}
 const inOrder = (haystack, needles) => {
   let from = 0
   for (const n of needles) {
@@ -115,7 +123,11 @@ test('the message: homes first. The tab, the description and the headline say "f
   for (const s of COPY) assert.ok(!/home-finder/i.test(s), `the old line in: ${s}`)
   // Ask Cuna is a helper lower down: its own heading and the sentence that used to be the hero's.
   assert.equal(LANDING.askTitle, 'Not sure where to start? Ask Cuna.')
-  assert.equal(LANDING.askText, 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.')
+  // Two versions: "reach the agent" only while messaging agents on other
+  // sites is on (askCopy(OUTSIDE_ON)). The neutral one is the default and the
+  // one the static page writes.
+  assert.equal(LANDING.askText, 'Cuna searches New York rentals and homes for sale, here and on other sites, and links you to each one. No account needed.')
+  assert.equal(LANDING.askTextReach, 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.')
   // No small label above a headline, on either page, in the data or the pages.
   for (const copy of [LANDING, BROKERS, heroCopy(true), heroCopy(false)]) assert.ok(!Object.keys(copy).some(k => /eyebrow/i.test(k)))
   for (const file of ['src/pages/Landing.jsx', 'src/pages/ForBrokers.jsx', 'scripts/prerender-static.mjs', 'src/styles/landing.css']) {
@@ -147,7 +159,7 @@ test('"What you can count on" is four plain lines', () => {
   assert.deepEqual(countOn(true), countOn(false))
   assert.deepEqual(countOn(), countOn(false))
   assert.equal(countOn(true)[0], 'Homes and neighborhood facts in one place.')
-  for (const l of countOn(true)) assert.ok(!/\bresult\b|Ask Cuna|\bAI\b|other sites|the web\b/i.test(l), `a chat-only line under "The rules here": ${l}`)
+  for (const l of countOn(true)) assert.ok(!/\bresult\b|Ask Cuna|\bAI\b|other sites|the web\b/i.test(l), `a chat-only line under "How Cuna works": ${l}`)
   assert.match(countOn(true).join(' '), /No tenant-paid broker fee on any Cuna listing/)
 })
 
@@ -226,8 +238,8 @@ test('the footer has Help, Terms and Privacy, and "What can Cuna do?" once that 
   // The footer reads the switch. The link no longer sits in the hero: one idea per screen.
   assert.ok(read('src/lib/landingContent.js').includes('WHAT_CUNA_DOES_READY'))
   assert.ok(!read('src/pages/Landing.jsx').includes('whatCunaDoes'))
-  // One line above the links says a person answers, with the real address.
-  assert.equal(`${FOOTER_QUESTIONS} ${CONTACT_EMAIL}.`, 'Questions? A person reads hello@hellocuna.com.')
+  // One line above the links gives the real address.
+  assert.equal(`${FOOTER_QUESTIONS} ${CONTACT_EMAIL}.`, 'Questions? Email hello@hellocuna.com.')
   const footer = read('src/components/landing/SiteFooter.jsx')
   assert.ok(footer.includes('{FOOTER_QUESTIONS}') && footer.includes("'mailto:' + CONTACT_EMAIL"))
 })
@@ -297,7 +309,7 @@ test('the photo slot: nothing is drawn for no photos, and a bad entry is left ou
   assert.ok(jsx.includes('const PHOTOS = landingPhotos()'))
   assert.ok(jsx.includes('{PHOTOS.hero && <img') && jsx.includes('PHOTOS.bands.map('))
   // One wide photo under the featured homes, the others under the neighborhoods.
-  inOrder(jsx.slice(jsx.indexOf('<main>')), ['<FeaturedHomes />', '{bands[0]}', 'LANDING.hoodsAll', '{bands.slice(1)}', 'lp-ask'])
+  inOrder(jsx.slice(jsx.indexOf('<main>')), ['<FeaturedHomes ', '{bands[0]}', 'LANDING.hoodsAll', '{bands.slice(1)}', 'lp-ask'])
   inOrder(some, ['<h1', '<figure', LANDING.hoodsTitle, '<figure', '<figure', LANDING.brokersHeadline])
   assert.ok(!/https?:\/\//.test(jsx), 'a link to another site in Landing.jsx')
   assert.equal((jsx.match(/<img\b/g) || []).length, 2)
@@ -366,7 +378,7 @@ test('featured homes: the read says homes, none at all, or cannot tell, and neve
 
 test('the featured section: a heading always, then homes, one honest line, or one plain line and the way into Browse', () => {
   const jsx = read('src/pages/Landing.jsx')
-  const start = jsx.indexOf('function FeaturedHomes()'), emptyAt = jsx.indexOf('function FeaturedEmpty()')
+  const start = jsx.indexOf('function FeaturedHomes('), emptyAt = jsx.indexOf('function FeaturedEmpty(')
   assert.ok(start > 0 && emptyAt > start)
   const fn = jsx.slice(start, emptyAt), empty = jsx.slice(emptyAt)
   // Three answers from fetchFeatured, plus "still reading".
@@ -380,10 +392,10 @@ test('the featured section: a heading always, then homes, one honest line, or on
   // it: the same thing the pre-rendered page shows, so nothing moves when
   // the app takes over. That line is never the one that says Cuna is new.
   assert.equal(LANDING.featuredTitle, 'On Cuna now')
-  assert.equal(LANDING.featuredLead, 'See what is on Cuna today.')
-  inOrder(fn, ['{LANDING.featuredTitle}', '{some && <HomesGrid listings={rows}', '{none && <FeaturedEmpty />}', '{!some && !none && <p className="lp-lead">{LANDING.featuredLead}</p>}', '{!none && (', 'LANDING.featuredAll', 'LANDING.featuredSales'])
+  assert.equal(LANDING.featuredLead, "See what's on Cuna today.")
+  inOrder(fn, ['{LANDING.featuredTitle}', '{some && <HomesGrid listings={rows}', '{none && <FeaturedEmpty onOtherSites={onOtherSites} />}', '{!some && !none && <p className="lp-lead">{LANDING.featuredLead}</p>}', '{!none && (', 'LANDING.featuredAll', 'LANDING.featuredSales'])
   assert.ok(!fn.includes('LANDING.featuredEmpty'), 'only FeaturedEmpty says Cuna is new, and only for "none"')
-  assert.equal((jsx.match(/<FeaturedEmpty \/>/g) || []).length, 1)
+  assert.equal((jsx.match(/<FeaturedEmpty\b/g) || []).length, 1)
   assert.equal((jsx.match(/LANDING\.featuredEmpty/g) || []).length, 1)
   assert.ok(!/Skeleton|Bone|EmptyState|placeholder|coming soon/i.test(fn))
   // Homes: the shared card, through HomesGrid. No second card is written here.
@@ -445,15 +457,15 @@ test('the static landing page: one h1 and the same words in the same order as th
     LANDING.hoodsTitle, LANDING.hoodsText, 'Astoria', LANDING.hoodsAll,
     LANDING.askTitle, LANDING.askText, LANDING.askCta, LANDING.askPrint, ...LANDING.examples,
     LANDING.brokersHeadline, LANDING.brokersText, LANDING.brokersCta,
-    'Questions? A person reads hello@hellocuna.com',
+    'Questions? Email hello@hellocuna.com',
   ]
   inOrder(text(html), order)
   // The React page reads the same data in the same order.
   const jsx = read('src/pages/Landing.jsx')
   inOrder(jsx.slice(jsx.indexOf('<main>')), [
-    '{hero.headline}', '{hero.sub}', '<SearchBar hoods={allHoods} />', '{LANDING.searchNote}', '<FeaturedHomes />',
+    '{hero.headline}', '{hero.sub}', '<SearchBar hoods={allHoods} />', '{LANDING.searchNote}', '<FeaturedHomes ',
     'LANDING.countTitle', 'countOn(chatOn).map(', 'LANDING.hoodsTitle', 'LANDING.hoodsText', 'hoods.map(', 'LANDING.hoodsAll',
-    '{chatOn && (', '{LANDING.askTitle}', '{LANDING.askText}', 'LANDING.examples.map(',
+    '{chatOn && (', '{LANDING.askTitle}', '{askCopy(OUTSIDE_ON, webOn)}', 'LANDING.examples.map(',
     'LANDING.brokersHeadline', 'LANDING.brokersText', 'LANDING.brokersCta', '<SiteFooter />',
   ])
   // Headings go h1, then h2, then h3: never a jump of two.
@@ -551,12 +563,12 @@ test('the landing composer still sends through the shared chat and opens /ask, f
   assert.ok(jsx.includes('showInline(); return hideInline'))
   // The box, its examples and the small print live in the Ask Cuna section,
   // which is drawn only with the chat on, and never in the hero.
-  const hero = jsx.slice(jsx.indexOf("<section className={'lp-hero'"), jsx.indexOf('<FeaturedHomes />'))
+  const hero = withoutBridge(jsx.slice(jsx.indexOf("<section className={'lp-hero'"), jsx.indexOf('<FeaturedHomes ')))
   assert.ok(!/ck-composer|lp-example|CHAT_SMALL_PRINT|chatOn|Ask|textarea/.test(hero), 'the chat is in the hero')
   const at = jsx.indexOf('{chatOn && (')
   const band = jsx.slice(at, jsx.indexOf('<section className="lp-section" aria-labelledby="lp-agents">'))
   assert.ok(at > jsx.indexOf('LANDING.hoodsAll'), 'the Ask Cuna section comes after the neighborhoods')
-  inOrder(band, ['<section className="lp-ask" aria-labelledby="lp-ask-title">', '<h2 id="lp-ask-title" className="lp-h2">{LANDING.askTitle}</h2>', '{LANDING.askText}', '<form className="ck-composer lp-composer"', 'placeholder={LANDING.placeholder}', '{CHAT_SMALL_PRINT}', 'role="group" aria-label={LANDING.examplesLabel}', 'LANDING.examples.map('])
+  inOrder(band, ['<section className="lp-ask" aria-labelledby="lp-ask-title">', '<h2 id="lp-ask-title" className="lp-h2">{LANDING.askTitle}</h2>', '{askCopy(OUTSIDE_ON, webOn)}', '<form className="ck-composer lp-composer"', 'placeholder={LANDING.placeholder}', '{CHAT_SMALL_PRINT}', 'role="group" aria-label={LANDING.examplesLabel}', 'LANDING.examples.map('])
   assert.equal((jsx.match(/ck-composer/g) || []).length, 1)
 })
 
@@ -677,7 +689,7 @@ test('the search bar\'s choices: boroughs in a fixed order, prices low to high a
 test('one solid button on the first screen: Search. The header button is outlined and says "Sign up free"', () => {
   const jsx = read('src/pages/Landing.jsx')
   // The hero holds the headline, the sentence, the search bar and one note. No other button or link.
-  const hero = jsx.slice(jsx.indexOf("<section className={'lp-hero'"), jsx.indexOf('<FeaturedHomes />'))
+  const hero = withoutBridge(jsx.slice(jsx.indexOf("<section className={'lp-hero'"), jsx.indexOf('<FeaturedHomes ')))
   inOrder(hero, ['<h1 id="lp-title" className="lp-h1">{hero.headline}</h1>', '<p className="lp-sub">{hero.sub}</p>', '<SearchBar hoods={allHoods} />', '<p className="lp-note">{LANDING.searchNote}</p>'])
   assert.ok(!/btn-|<Link\b|<Button\b|<button\b/.test(hero), 'a second button or a link in the hero')
   // In the search bar the one button is the shared Button at its default, which is the solid one.
@@ -871,4 +883,43 @@ test('type on the dark band can be read: white and the muted grey on charcoal', 
   assert.ok(contrast(token('--color-text'), sand) >= 7)
   assert.ok(contrast(token('--color-text-soft'), sand) >= 4.5)
   assert.ok(contrast(token('--text-muted'), sand) >= 4.5)
+})
+
+test('the bridge to other sites: honest for the switches that are on, and only while the chat and its web search are on', () => {
+  // With messaging agents on other sites off, nothing on the page promises
+  // to reach an agent.
+  for (const s of [askCopy(false), askCopy(), bridgeLine(false), bridgeLine()]) {
+    assert.ok(!/reach|agent|broker/i.test(s), `a promise the page cannot keep: ${s}`)
+    assert.ok(/other sites/.test(s))
+  }
+  assert.equal(askCopy(true), LANDING.askTextReach)
+  assert.match(bridgeLine(true), /try to reach the agent/)
+  for (const s of [askCopy(true), bridgeLine(true), bridgeLine(false)]) {
+    assert.ok(!/[—–]/.test(s) && !/verified/i.test(s), s)
+    const scan = scanDescription(s)
+    assert.equal(scan.blocked.length + scan.flagged.length, 0, s)
+  }
+  // Web search off: the Ask Cuna sentence leaves other sites out, whatever OUTSIDE_ON says.
+  for (const o of [true, false]) {
+    assert.equal(askCopy(o, false), LANDING.askTextHere)
+    assert.ok(!/other sites|reach|agent|broker|[—–]/i.test(askCopy(o, false)))
+  }
+  assert.equal(askCopy(false, true), LANDING.askText)
+  // The page chooses by OUTSIDE_ON and draws the line only with the chat
+  // and its web search on (WEB_SEARCH_ENABLED, the browser twin).
+  const jsx = read('src/pages/Landing.jsx')
+  assert.ok(jsx.includes("import { OUTSIDE_ON } from '../lib/outside'"))
+  assert.ok(jsx.includes("import { WEB_SEARCH_ENABLED } from '../lib/ai'"))
+  assert.ok(jsx.includes('const webOn = chatOn && WEB_SEARCH_ENABLED'))
+  assert.ok(jsx.includes(BRIDGE_LINE))
+  assert.ok(!jsx.includes('{LANDING.askText}'), 'the Ask Cuna sentence goes through askCopy()')
+  // The static page cannot read OUTSIDE_ON: it writes the neutral sentence and no bridge line.
+  const html = landingBody([{ slug: 'astoria', name: 'Astoria', borough: 'Queens' }], true)
+  assert.ok(html.includes(LANDING.askText) && !html.includes(LANDING.askTextReach))
+  assert.ok(!html.includes(LANDING.bridgeText) && !html.includes(LANDING.bridgeTextReach))
+  // An empty "On Cuna now" offers the bridge only with web search on, as a tap.
+  assert.ok(jsx.includes('<FeaturedHomes onOtherSites={webOn ? askOtherSites : null} />'))
+  assert.ok(jsx.includes('{onOtherSites && <Button variant="secondary" onClick={onOtherSites}>{OTHER_SITES_EMPTY_LABEL}</Button>}'))
+  // A tap while Cuna is still answering says so; it is never silently dropped.
+  assert.ok(/if \(chat\.busy\) toast\(OTHER_SITES_BUSY\)\n\s+else chat\.send\(otherSitesAsk\(\{\}\)\)\n\s+navigate\(ROUTES\.ask\)/.test(jsx))
 })

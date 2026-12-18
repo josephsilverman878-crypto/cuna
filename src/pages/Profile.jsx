@@ -16,7 +16,10 @@ import { Link, useNavigate } from 'react-router-dom'
 import { scanDescription } from '../lib/fairHousing'
 import { saveAgentFields } from '../lib/agents'
 import { geocodeAddress } from '../lib/geocode'
-import { APPLICATIONS_ENABLED } from '../lib/applications'
+import { APPLICATIONS_ENABLED, getMyApplication } from '../lib/applications'
+import { applicationProgress, applicationProgressText } from '../lib/applicationProgress'
+import { cleanNames } from '../lib/neighborhoodPicks'
+import NeighborhoodPicker from '../components/NeighborhoodPicker'
 import { readOptionalPhone, PHONE_MAX_LENGTH } from '../lib/optionalPhone'
 import { ROUTES } from '../lib/nav'
 import { PageHeader, useShell } from '../components/shell'
@@ -28,7 +31,7 @@ import { DRAFT_COPY, bannerFor } from '../lib/verifyCopy'
 import { browserStorage, draftSummary } from '../lib/listingDraft'
 import '../styles/pages/account.css'
 
-const SAVE_FAILED = 'That did not save. Please try again.'
+const SAVE_FAILED = "That didn't save. Try again."
 
 // "License and verification" with agent verification on: what New York
 // State has for this license, read only, and the banner that leads to
@@ -50,7 +53,7 @@ function VerifiedLicenseCard({ profile }) {
           {v.business_name && <div className="ac-dl-row"><dt>Brokerage</dt><dd>{v.business_name}</dd></div>}
         </dl>
       )}
-      {v?.license_tail && <p className="ac-sub">This is what New York State lists for your license. It cannot be edited here.</p>}
+      {v?.license_tail && <p className="ac-sub">This is what New York State lists for your license. It can't be edited here.</p>}
       {done && !v?.license_tail && <p className="ac-sub">A person at Cuna checked your account. You can post listings.</p>}
       {/* One request for the card and its banner. */}
       <VerifyBanner banner={loaded || !profile?.verified ? bannerFor(profile, v) : null} />
@@ -113,7 +116,7 @@ function PhoneField({ user, profile, fetchProfile }) {
       toast.success(read.value ? 'Phone saved' : 'Phone removed')
     } catch (err) {
       console.error('Phone save error:', err)
-      setError('We could not save your phone. Please try again.')
+      setError("Couldn't save your phone. Try again.")
     } finally {
       setBusy(false)
     }
@@ -128,7 +131,7 @@ function PhoneField({ user, profile, fetchProfile }) {
         error={error}
         hint={profile?.role === 'renter'
           ? 'An agent sees it only if you turn on "Share my phone number".'
-          : 'Cuna does not show it on your listings or your agent page. Clear the box and save to remove it.'}
+          : "Cuna doesn't show it on your listings or your agent page. Clear the box and save to remove it."}
       />
       <SaveRow label="Save phone" busy={busy} dirty={changed} saved={done && !changed} disabled={!changed} onSave={save} />
     </div>
@@ -160,13 +163,26 @@ export default function Profile() {
   const [licenseUi, setLicenseUi] = useState({ dirty: false, saved: false, error: '' })
   const [agentUi, setAgentUi] = useState({ dirty: false, saved: false, error: '' })
   const [licenseErrors, setLicenseErrors] = useState({})
+  // The renter's application, read only to say how far along it is.
+  // undefined while loading, null when there is none, false when it failed.
+  const [application, setApplication] = useState(undefined)
+  useEffect(() => {
+    if (!APPLICATIONS_ENABLED || profile?.role !== 'renter' || !user?.id) return
+    let cancelled = false
+    getMyApplication(user.id).then(({ data, error }) => {
+      if (cancelled) return
+      if (error) { console.error('Application load failed:', error); setApplication(false); return }
+      setApplication(data || null)
+    })
+    return () => { cancelled = true }
+  }, [profile?.role, user?.id])
   const [addressError, setAddressError] = useState('')
   const [posterForm, setPosterForm] = useState({
     license_name: '', license_number: '', license_type: '', brokerage_name: '',
   })
   const [form, setForm] = useState({
     move_in_date: '', budget_min: '', budget_max: '',
-    bedrooms: '', sqft_min: '', neighborhoods: '',
+    bedrooms: '', sqft_min: '', neighborhoods: [],
     credit_score_range: '', has_pets: false, pet_details: '',
     show_phone: false, show_move_in: true, show_pets: true, show_credit: false,
   })
@@ -229,7 +245,7 @@ export default function Profile() {
         budget_max: data.budget_max?.toString() || '',
         bedrooms: data.bedrooms?.toString() || '',
         sqft_min: data.sqft_min?.toString() || '',
-        neighborhoods: data.neighborhoods?.join(', ') || '',
+        neighborhoods: Array.isArray(data.neighborhoods) ? data.neighborhoods : [],
         credit_score_range: data.credit_score_range || '',
         has_pets: data.has_pets || false,
         pet_details: data.pet_details || '',
@@ -310,7 +326,7 @@ export default function Profile() {
           const g = await geocodeAddress({ address: agentForm.owner_property_address, city: '', state: 'NY', zip_code: '' })
           bbl = g.bbl || ''
         } catch (err) {
-          setAddressError(err.message || 'We could not find that address in New York City. Check the street and borough.')
+          setAddressError(err.message || "Couldn't find that address in New York City. Check the street and borough.")
           setSavingAgent(false)
           return
         }
@@ -336,9 +352,9 @@ export default function Profile() {
   async function saveProfile() {
     setSaving(true)
     try {
-      const neighborhoods = form.neighborhoods
-        ? form.neighborhoods.split(',').map(n => n.trim()).filter(Boolean)
-        : []
+      // The same text[] of names as always (the picker writes names from
+      // Cuna's list; Browse matches them with idsForNames()).
+      const neighborhoods = cleanNames(form.neighborhoods)
 
       const { error } = await supabase.from('renter_profiles').upsert({
         id: user.id,
@@ -393,7 +409,7 @@ export default function Profile() {
   )
   const renterError = (
     <div className="ac-fields" role="alert">
-      <p className="ac-sub">We could not load this part of your profile. Nothing was changed.</p>
+      <p className="ac-sub">Couldn't load this part of your profile. Nothing was changed.</p>
       <div className="ac-foot"><Button variant="secondary" onClick={fetchRenterProfile}>Try again</Button></div>
     </div>
   )
@@ -413,7 +429,8 @@ export default function Profile() {
                 {[
                   { label: 'Name', value: profile?.name },
                   { label: 'Email', value: profile?.email },
-                  { label: 'Role', value: isRenter ? 'Renter' : 'Landlord or agent' },
+                  // The database role is 'renter' for anyone looking, to rent or to buy.
+                  { label: 'Account', value: isRenter ? 'Looking for a home' : 'Landlord or agent' },
                 ].map(({ label, value }) => (
                   <div key={label} className="ac-dl-row">
                     <dt>{label}</dt>
@@ -432,15 +449,15 @@ export default function Profile() {
                 <Card className="ac-card">
                   <div>
                     <h2 className="ac-h">Search preferences</h2>
-                    <p className="ac-sub">A starting point for your filters the first time you open Browse. Agents and landlords never see these.</p>
+                    <p className="ac-sub">Where Browse starts for rentals. Buying? Pick Buy in Browse. Agents and landlords never see these.</p>
                   </div>
                   {renterLoad === 'loading' ? renterSkeleton : renterLoad === 'error' ? renterError : (
                     <>
                       <div className="ac-fields">
                         <div className="ac-row2">
-                          <Field label="Lowest budget ($)" type="number" min="0" inputMode="numeric" placeholder="2000" value={form.budget_min}
+                          <Field label="Lowest monthly rent ($)" type="number" min="0" inputMode="numeric" placeholder="2,000" value={form.budget_min}
                             onChange={e => update('budget_min', e.target.value)} />
-                          <Field label="Highest budget ($)" type="number" min="0" inputMode="numeric" placeholder="4000" value={form.budget_max}
+                          <Field label="Highest monthly rent ($)" type="number" min="0" inputMode="numeric" placeholder="4,000" value={form.budget_max}
                             onChange={e => update('budget_max', e.target.value)} />
                         </div>
                         <div className="ac-row2">
@@ -449,8 +466,10 @@ export default function Profile() {
                           <Field label="Smallest size (sq ft)" type="number" min="0" inputMode="numeric" placeholder="600" value={form.sqft_min}
                             onChange={e => update('sqft_min', e.target.value)} />
                         </div>
-                        <Field label="Neighborhoods" hint="Separate them with commas." placeholder="Park Slope, Carroll Gardens, Cobble Hill" value={form.neighborhoods}
-                          onChange={e => update('neighborhoods', e.target.value)} />
+                        <div>
+                          <div className="ac-group-label" aria-hidden="true">Neighborhoods</div>
+                          <NeighborhoodPicker value={form.neighborhoods} onChange={v => update('neighborhoods', v)} />
+                        </div>
                       </div>
                       {renterSave}
                     </>
@@ -579,8 +598,8 @@ export default function Profile() {
                       )}
                     </div>
                     <p className="ac-sub">
-                      Once you are verified, renters reach this page from every one of your listings: your name, brokerage, license and listings, plus the bio below.
-                      Describe your service and experience, never the tenants you are looking for.
+                      Once you're verified, renters reach this page from each of your listings: your name, brokerage, license and listings, plus the bio below.
+                      Describe your service and experience, never the tenants you're looking for.
                     </p>
                   </div>
                   <div className="ac-fields">
@@ -616,9 +635,7 @@ export default function Profile() {
                 <div>
                   <h2 className="ac-h">Updates on saved homes</h2>
                   <p className="ac-sub">
-                    When a home you saved changes (its status, price, fees, available date, open houses or details),
-                    it shows up in your Inbox under Updates, and you get an email summary at most twice a day. To stop updates for a home, unsave it.
-                    New homes that match a saved search show up there too. To stop those, delete the saved search in Saved.
+                    Changes to homes you saved, and new matches for your saved searches, show up in Updates. We email a summary at most twice a day.
                   </p>
                 </div>
                 <div className="ac-links-row">
@@ -634,6 +651,20 @@ export default function Profile() {
                   <h2 className="ac-h">Rental application</h2>
                   <p className="ac-sub">Fill it in once. Share it with an agent only when you choose, from a tour request. No application fee.</p>
                 </div>
+                {application !== undefined && application !== false && (
+                  <div className="ap-progress">
+                    <div className="ap-progress-line">
+                      <strong id="ac-app-progress">{applicationProgressText(application)}</strong>
+                    </div>
+                    <div
+                      className="ap-bar" role="progressbar" aria-labelledby="ac-app-progress"
+                      aria-valuemin={0} aria-valuemax={applicationProgress(application).total} aria-valuenow={applicationProgress(application).done}
+                    >
+                      {/* The bar's width is the progress itself. */}
+                      <div className="ap-bar-fill" style={{ width: applicationProgress(application).percent + '%' }} />
+                    </div>
+                  </div>
+                )}
                 <div className="ac-foot">
                   <Button variant="secondary" iconRight={ChevronRight} onClick={() => navigate('/application')}>Open my application</Button>
                 </div>

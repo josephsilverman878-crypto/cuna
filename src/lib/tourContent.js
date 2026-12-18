@@ -1,6 +1,7 @@
 // The words of the welcome tour, as plain data, so they can be proofread
-// and tested in one place (npm run test:onboarding). The pictures are keys
-// that src/components/onboarding/TourArt.jsx turns into drawings.
+// and tested in one place (npm run test:onboarding). A poster's pictures are
+// keys that src/components/onboarding/TourArt.jsx turns into drawings; a
+// renter's screen has no picture (art: null), just the words.
 //
 // Nothing here may promise what is switched off. The flags are passed in:
 //   chat       Ask Cuna is on (CHAT_ENABLED in src/lib/ai.js)
@@ -18,15 +19,17 @@ export function stepLabel(n, total) {
   return `Step ${n} of ${total}`
 }
 
-// A renter gets ONE screen and one button, and it is about homes: browse,
-// save, request a tour. Alerts are not taught here: the one-time tips point
-// at them. With the chat on, one last sentence says Ask Cuna is there to
-// help; with it off the screen does not mention it.
-const RENTER_TEXT = 'Browse homes to rent or to buy in New York City. Tap the heart to save one, and request a tour when you want to see it.'
+// A renter gets ONE screen, and it is about homes: browse, save, request a
+// tour. Its main button opens Browse's filters so the first thing a renter
+// does is say what they want (beds, area, budget); "Just browse" skips that.
+// Alerts are not taught here: the one-time tips point at them. With the chat
+// on, one last sentence says Ask Cuna is there to help; with it off the
+// screen does not mention it.
+const RENTER_TEXT = "Homes to rent or buy across New York City. Save the ones you like with the heart, and request a tour when you're ready."
 const RENTER_ASK = ' Not sure where to start? Ask Cuna.'
 function renterScreens({ chat }) {
   return [
-    { art: 'home', title: 'Welcome to Cuna', text: chat ? RENTER_TEXT + RENTER_ASK : RENTER_TEXT },
+    { art: null, title: 'Welcome to Cuna', text: chat ? RENTER_TEXT + RENTER_ASK : RENTER_TEXT },
   ]
 }
 
@@ -54,13 +57,22 @@ export function tourScreens(role, { chat = false, messaging = false } = {}) {
 }
 
 // The last button: it starts the real thing.
-//   renter  Browse (/feed), with the chat on or off
+//   renter  Browse with its filters open (/feed?filters=1), to set beds,
+//           area and budget first; the chat on or off
 //   poster  Post a listing once verified; the dashboard until then
+export const RENTER_FILTERS_PATH = '/feed?filters=1'
 export function tourFinish(role, { chat = false, verified = false } = {}) {
   if (role === 'poster') {
     return verified ? { label: 'Post a listing', path: '/post-listing' } : { label: 'Go to dashboard', path: '/dashboard' }
   }
-  return { label: 'Browse homes', path: '/feed' }
+  return { label: 'Set beds, area and budget', path: RENTER_FILTERS_PATH }
+}
+
+// A second, quieter way out of the last screen, or null. A renter can skip
+// the filters and go straight to Browse.
+export function tourAlternate(role) {
+  if (role === 'renter') return { label: 'Just browse', path: '/feed' }
+  return null
 }
 
 // Every string of every variant, for the tests and for proofreading.
@@ -70,6 +82,7 @@ export function allTourStrings() {
     for (const chat of [true, false]) for (const messaging of [true, false]) {
       for (const s of tourScreens(role, { chat, messaging })) out.push(s.title, s.text)
       for (const verified of [true, false]) out.push(tourFinish(role, { chat, verified }).label)
+      if (tourAlternate(role)) out.push(tourAlternate(role).label)
     }
   }
   return [...new Set(out)]

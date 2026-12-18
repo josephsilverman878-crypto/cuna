@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import {
   ADVISORY_LINES, WEB_AVAILABILITY, DATE_NOT_SHOWN, ASK_AVAILABLE_LABEL, ASK_AVAILABLE_MESSAGE, STREETEASY_LABEL,
 } from '../src/lib/chatNotes.js'
-import { TYPED_PREFIX, firstMessage, isStockMessage, isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webPriceLine } from '../src/lib/webCards.js'
+import { TYPED_PREFIX, agentStatusLine, agoWords, firstMessage, isStockMessage, isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webPriceLine } from '../src/lib/webCards.js'
 import { PRICE_ON_SITE } from '../src/lib/chatNotes.js'
 import { streetEasyUrl } from '../src/lib/streetEasyLink.js'
 import { scanDescription } from '../src/lib/fairHousing.js'
@@ -220,9 +220,9 @@ test('a web card with no confirmed price: "See the price on [site]" where the pr
   // The link button is the same one.
   assert.deepEqual(hrefs(html), [HOME.url, NO_PRICE.url])
   assert.equal(count(html, /<a class="btn-secondary btn-sm ck-web-link" href="[^"]+" target="_blank" rel="noopener noreferrer nofollow">/g), 2)
-  // "Ask if it's still available" and "Message agent" are there as on any signed card.
+  // "Ask if it's still available" is there as on any signed card.
   const on = await render({ type: 'web', items: [NO_PRICE] })
-  assert.deepEqual([...on.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Message agent', "Ask if it's still available"])
+  assert.deepEqual([...on.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ["Ask if it's still available"])
   // Quieter than a price, from tokens, and it wraps on a narrow phone.
   const rule = /\.ck-web-onsite \{([^}]*)\}/.exec(CSS)[1]
   assert.match(rule, /font-size: var\(--text-sm\)/); assert.match(rule, /color: var\(--text-muted\)/); assert.match(rule, /overflow-wrap: anywhere/); assert.match(rule, /max-width: 100%/)
@@ -255,13 +255,16 @@ test('under the web cards: Cuna cannot confirm they are still available', async 
   assert.match(old, /Date not shown/)
 })
 
-test('"Ask if it\'s still available" and "Message agent" show together, only with outside messaging on and a signed card', async () => {
+test('"Ask if it\'s still available" is the one button on a web card, only with outside messaging on and a signed card', async () => {
   assert.equal(ASK_AVAILABLE_LABEL, "Ask if it's still available")
   const buttons = (html) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim())
   // On, and the first card carries the server's token; the second does not.
-  assert.deepEqual(buttons(await render(WEB)), ['Message agent', "Ask if it's still available"])
-  // Signed out: the buttons are there (a tap sends the person to sign in).
-  assert.deepEqual(buttons(await render(WEB, { auth: { user: null, profile: null } })), ['Message agent', "Ask if it's still available"])
+  assert.deepEqual(buttons(await render(WEB)), ["Ask if it's still available"])
+  // It is the solid one on the card (the shared Button at its default); "View on [site]" stays outlined.
+  assert.match(CONTACT_SRC, /<Button size="sm" icon=\{HelpCircle\} className="ck-web-act" onClick=\{\(\) => start\('availability'\)\}>\{ASK_AVAILABLE_LABEL\}<\/Button>/)
+  assert.doesNotMatch(CONTACT_SRC, />Message agent<\/Button>/)
+  // Signed out: the button is there (a tap sends the person to sign in).
+  assert.deepEqual(buttons(await render(WEB, { auth: { user: null, profile: null } })), ["Ask if it's still available"])
   // Off: nothing, and the footer is empty so it takes no room.
   const off = await render(WEB, { outside: false })
   assert.deepEqual(buttons(off), [])
@@ -301,6 +304,12 @@ test('one flow, one way to send: the availability button is the same lookup with
   assert.equal(isStockMessage(ASK_AVAILABLE_MESSAGE, HOME), true)
   assert.equal(isStockMessage(firstMessage(HOME), HOME), true)
   assert.equal(isStockMessage('Hello, is the kitchen new?', HOME), false)
+  // "Write your own message instead": offered on the confirmation card only
+  // while the box holds the opening question; it empties the box and puts
+  // the cursor there. Nothing is sent.
+  assert.match(CONTACT_SRC, /\{!typed && text\.trim\(\) && isStockMessage\(text, web\) && \(\s*<Button variant="text" size="sm" onClick=\{writeOwn\} disabled=\{sending\}>Write your own message instead<\/Button>/)
+  assert.match(CONTACT_SRC, /function writeOwn\(\) \{\n\s+setText\(''\); setIntent\(''\); latestIntent\.current = ''; setError\(''\)\n\s+requestAnimationFrame\(\(\) => field\.current\?\.focus\(\)\)/)
+  assert.match(CONTACT_SRC, /ref=\{field\} as="textarea" id="oc-text"/)
 })
 
 test('the date line: what the source states, the page date, or "Date not shown"', () => {
@@ -314,6 +323,21 @@ test('the date line: what the source states, the page date, or "Date not shown"'
   assert.equal(webDateLine({ available: 'Available now' }), 'Available now')
   assert.equal(webDateLine({ page_date: 'December 3, 2026' }), 'Page dated December 3, 2026')
   for (const none of [{}, null, undefined, { date_line: '  ' }, { date_line: 7 }]) assert.equal(webDateLine(none), 'Date not shown')
+  // A listing date the server read as a day: its age on the day the card is
+  // read, so a card in a chat saved weeks ago looks its age.
+  const now = Date.UTC(2026, 11, 18, 15)
+  assert.equal(webDateLine({ ...HOME, listed_on: '2026-12-03' }, now), 'Listed 2 weeks ago · Available January 1, 2027')
+  assert.equal(webDateLine({ listed_on: '2026-12-18' }, now), 'Listed today')
+  assert.equal(webDateLine({ listed_on: '2026-12-17' }, now), 'Listed yesterday')
+  assert.equal(webDateLine({ listed_on: '2026-12-15' }, now), 'Listed 3 days ago')
+  assert.equal(webDateLine({ listed_on: '2026-12-03' }, Date.UTC(2027, 1, 20)), 'Listed 2 months ago')
+  assert.equal(webDateLine({ page_on: '2026-12-01', date_line: 'Page dated December 1, 2026' }, now), 'Page dated December 1, 2026 (2 weeks ago)')
+  // A page day never relabels a listing or "Updated" line, and a day that is not a day changes nothing.
+  assert.equal(webDateLine({ page_on: '2026-12-01', date_line: 'Updated November 30, 2026' }, now), 'Updated November 30, 2026')
+  for (const bad of ['', 'soon', '2026-13-40x', '2027-01-01', 7, null]) {
+    assert.equal(webDateLine({ listed_on: bad, date_line: 'Listed December 3, 2026' }, now), 'Listed December 3, 2026')
+  }
+  assert.equal(agoWords('2025-12-01', now), 'over a year ago')
   assert.equal(webDateShown(HOME), true)
   assert.equal(webDateShown(UNDATED), false)
   // Beds, then the street address when the page states one, else the area.
@@ -516,4 +540,23 @@ test('copy and style rules: plain words, no em dash, tokens only, no inline styl
     const found = scanDescription(w)
     assert.equal(found.blocked.length + found.flagged.length, 0, w)
   }
+})
+
+test('the conversation with an agent on another site says who wrote last, from the messages, never "Verified"', () => {
+  assert.equal(agentStatusLine([]), '')
+  assert.equal(agentStatusLine(null), '')
+  const sent = { sender: 'renter', created_at: '2026-12-17T15:00:00Z' }
+  const answered = { sender: 'agent', created_at: '2026-12-18T16:00:00Z' }
+  assert.equal(agentStatusLine([sent]), 'Waiting for the agent')
+  assert.equal(agentStatusLine([sent, answered]), 'Agent answered Dec 18')
+  // The renter wrote again after the answer: waiting again, whatever the order read.
+  assert.equal(agentStatusLine([{ sender: 'renter', created_at: '2026-12-19T10:00:00Z' }, sent, answered]), 'Waiting for the agent')
+  // New York's day, not the server's: 11pm on the 18th in New York is the 19th in UTC.
+  assert.equal(agentStatusLine([{ sender: 'agent', created_at: '2026-12-19T04:00:00Z' }]), 'Agent answered Dec 18')
+  // Rows that are not a message from one of the two are not counted.
+  assert.equal(agentStatusLine([{ sender: 'system', created_at: '2026-12-20T00:00:00Z' }, { sender: 'agent', created_at: 'nope' }]), '')
+  for (const line of [agentStatusLine([sent]), agentStatusLine([answered])]) assert.doesNotMatch(line, /verif/i)
+  assert.match(THREAD_SRC, /const status = agentStatusLine\(messages\)/)
+  assert.match(THREAD_SRC, /\{status && <p className="ms-day">\{status\}<\/p>\}/)
+  assert.doesNotMatch(THREAD_SRC, /Verified/)
 })

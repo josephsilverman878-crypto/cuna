@@ -1,5 +1,6 @@
 import { isSale, money } from '../../../lib/listingTypes'
 import { hasConcession, netEffective } from '../../../lib/netEffective'
+import { totalDueAtSigning } from '../../../lib/moveInCost'
 import '../../../styles/pages/listing.css'
 
 // What a rental costs to move into: every fee the poster entered, added up
@@ -7,13 +8,9 @@ import '../../../styles/pages/listing.css'
 // shows SaleDetails instead). There is no broker fee line because there is
 // no such field: a renter never pays the broker's fee on Cuna.
 
-// First month's rent + security deposit + application fee + move-in fee +
-// every other fee. The same sum the listing page has always shown.
-export function totalDueAtSigning(l) {
-  if (!l) return 0
-  const other = (l.other_fees || []).reduce((sum, f) => sum + (parseInt(f.amount) || 0), 0)
-  return (l.price || 0) + (l.security_deposit || 0) + (l.application_fee || 0) + (l.move_in_fee || 0) + other
-}
+// The sum lives in src/lib/moveInCost.js (pure, tested), so Saved's compare
+// table adds up the same way. Re-exported for older imports.
+export { totalDueAtSigning }
 
 export default function FeesSection({ listing }) {
   if (!listing || isSale(listing)) return null

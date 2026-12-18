@@ -387,7 +387,7 @@ test('the closing call to action never points at the chat while it is off', () =
   }
   // Ask Cuna stays one press away for a renter, as the second button.
   assert.deepEqual(closingFor('renter', true).secondary, { to: '/ask', label: 'Ask Cuna' })
-  assert.equal(closingFor('renter', true).text, 'See what is on Cuna today.')
+  assert.equal(closingFor('renter', true).text, "See what's on Cuna today.")
   assert.equal(closingFor('poster', true).primary.to, '/post-listing')
 })
 

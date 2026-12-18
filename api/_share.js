@@ -1,4 +1,5 @@
-// Link previews for one listing, and the sitemap of listings.
+// Link previews for one listing and for one agent page, and the sitemap of
+// listings and agent pages.
 //
 // The site is a single-page app: every address without a file of its own is
 // answered with the same empty shell (vercel.json), so a link to
@@ -14,6 +15,8 @@
 //                           fetcher or a search engine (BOT_UA below). A
 //                           person's browser never comes here: it gets the
 //                           app shell exactly as before.
+//   /agent/:id              the same, for an agent's public page (agent
+//                           previews below).
 //   /sitemap-listings.xml   for everyone.
 //
 // The rules:
@@ -35,6 +38,23 @@
 //     read. The sitemap is the same for everyone and the CDN keeps it for
 //     an hour.
 //
+// Agent previews (/agent/:id) follow the same rules, with these on top:
+//   - Only a person agent_public() returns (a verified poster; anon may call
+//     it, 46-wave4-broker-tools.sql). Anyone else is the same 404.
+//   - Facts only: the name, the license type and the brokerage ONLY from
+//     poster_badge() (State data, 60-verify-agents.sql; never the type or
+//     name a poster typed), how many homes are live, the member-since month.
+//     Without a badge the role is a neutral "Lists homes on Cuna", the
+//     schema.org type is Person, and the page says noindex: a search engine
+//     never indexes an owner's name or an unchecked license claim.
+//     Never an email address, a phone number, a license number or the bio.
+//   - The picture is their photo, else their newest home's first photo,
+//     else the brand card.
+//   - The sitemap names /agent/<id> for each poster with an Active or In
+//     contract listing (only a verified poster can publish one). It cannot
+//     tell an owner from an agent; the noindex above is what keeps an
+//     owner's page (and any page without a State badge) out of search.
+//
 // Env: VITE_SUPABASE_URL / SUPABASE_URL, VITE_SUPABASE_ANON_KEY (or the
 // service key when the public one is missing), PUBLIC_BASE_URL (optional;
 // https://hellocuna.com when unset). No new variable.
@@ -42,6 +62,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { priceText, isSale } from '../src/lib/listingTypes.js'
 import { factsLine, locationLine, cardPhotos } from '../src/lib/listingChips.js'
+import { memberSince } from '../src/lib/agentPage.js'
+import { licenseTypeLabel } from '../src/lib/verifyRules.js'
 
 export const SHARE_STATUSES = ['active', 'in_contract']
 export const DEFAULT_SITE = 'https://hellocuna.com'
@@ -77,11 +99,12 @@ export function siteOf(env = process.env) {
   return /^https:\/\/[a-z0-9.-]+$/i.test(raw) ? raw : DEFAULT_SITE
 }
 
-// Is this request one of the two answers this file gives? Vercel may hand a
+// Is this request one of the answers this file gives? Vercel may hand a
 // rewritten request over with the address the visitor asked for
 // (/listing/<id>) or with the rewrite's own (?share=listing&id=<id>); both
 // are read. Returns null (not ours: the route goes on as before),
-// { kind: 'sitemap' }, { kind: 'listing', id } or { kind: 'bad' }.
+// { kind: 'sitemap' }, { kind: 'listing', id }, { kind: 'agent', id } or
+// { kind: 'bad' }.
 export function shareRequest(req) {
   const url = typeof req?.url === 'string' ? req.url : ''
   const path = url.split('?')[0].split('#')[0]
@@ -93,10 +116,11 @@ export function shareRequest(req) {
     // would be a new copy and every row read again. Refused before any read.
     return Object.keys(query).every(k => k === 'share') && typeof (query.share ?? '') === 'string' ? { kind: 'sitemap' } : { kind: 'bad' }
   }
-  const m = path.match(/^\/listing\/([^/]+)\/?$/)
-  if (!m && share !== 'listing') return share ? { kind: 'bad' } : null
-  const id = String(m ? m[1] : typeof query.id === 'string' ? query.id : '').toLowerCase()
-  return UUID.test(id) ? { kind: 'listing', id } : { kind: 'bad' }
+  const m = path.match(/^\/(listing|agent)\/([^/]+)\/?$/)
+  if (!m && share !== 'listing' && share !== 'agent') return share ? { kind: 'bad' } : null
+  const kind = m ? m[1] : share
+  const id = String(m ? m[2] : typeof query.id === 'string' ? query.id : '').toLowerCase()
+  return UUID.test(id) ? { kind, id } : { kind: 'bad' }
 }
 
 // The words and the picture for one listing row, or null when the row may
@@ -181,17 +205,129 @@ export function renderGoneHtml(site = DEFAULT_SITE) {
 `
 }
 
-// rows: [{ id, updated_at }]. Pure.
+// ---------------------------------------------------------------- agents
+const httpsUrl = (u) => {
+  const s = String(u || '').trim().replace(/^http:\/\//i, 'https://')
+  return /^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(s) && !/^https:\/\/localhost/i.test(s) ? s : ''
+}
+
+// The words and the picture for one agent_public() row, or null when there
+// is no such public page. `badge` is their poster_badge() row or null. Pure.
+export function agentPreview(agent, badge, site = DEFAULT_SITE) {
+  if (!agent || !agent.id || !UUID.test(String(agent.id).toLowerCase())) return null
+  const name = String(agent.name || '').trim() || 'Agent'
+  // A license type only from the State badge; a typed one is not a fact.
+  const licensed = Boolean(badge)
+  const label = licensed ? licenseTypeLabel(badge.license_type) : ''
+  // The State's business name only. A name the poster typed is not a fact.
+  const firm = String(badge?.brokerage_name || '').trim()
+  const active = Array.isArray(agent.active_listings) ? agent.active_listings : []
+  const since = memberSince(agent.member_since)
+  const role = licensed ? `${label.charAt(0).toUpperCase()}${label.slice(1).toLowerCase()}${firm ? ' at ' + firm : ''}` : 'Lists homes on Cuna'
+  const homes = active.length ? `${active.length} ${active.length === 1 ? 'home' : 'homes'} listed on Cuna now.` : ''
+  const description = [role + '.', homes, since ? `On Cuna since ${since}.` : '', 'See their homes on Cuna.'].filter(Boolean).join(' ')
+  const avatar = httpsUrl(agent.avatar_url)
+  const homePhoto = active.map(l => httpsUrl(l?.photo)).find(Boolean) || ''
+  const image = avatar || homePhoto
+  return {
+    url: `${site}/agent/${String(agent.id).toLowerCase()}`,
+    title: `${name} | Cuna`,
+    name, role, description, firm,
+    licensed,
+    image: image || site + SHARE_IMAGE.path,
+    ownPhoto: Boolean(image),
+    portrait: Boolean(avatar),
+    imageAlt: avatar ? `Photo of ${name}` : homePhoto ? `A home listed by ${name}` : SHARE_IMAGE.alt,
+  }
+}
+
+// schema.org for a search engine: facts only. Every "<" is written as
+// \u003c so nothing in a value can close the script tag.
+export function agentJsonLd(p) {
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': p.licensed ? 'RealEstateAgent' : 'Person',
+    name: p.name,
+    url: p.url,
+    description: p.description,
+    ...(p.ownPhoto ? { image: p.image } : {}),
+    ...(p.firm ? { parentOrganization: { '@type': 'Organization', name: p.firm } } : {}),
+  }
+  return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
+}
+
+export function renderAgentHtml(p, site = DEFAULT_SITE) {
+  const size = p.ownPhoto ? '' : `
+<meta property="og:image:width" content="${SHARE_IMAGE.width}" />
+<meta property="og:image:height" content="${SHARE_IMAGE.height}" />`
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(p.title)}</title>
+<meta name="description" content="${esc(p.description)}" />
+<link rel="canonical" href="${esc(p.url)}" />${p.licensed ? '' : '\n<meta name="robots" content="noindex" />'}
+<meta property="og:type" content="profile" />
+<meta property="og:site_name" content="Cuna" />
+<meta property="og:title" content="${esc(p.title)}" />
+<meta property="og:description" content="${esc(p.description)}" />
+<meta property="og:url" content="${esc(p.url)}" />
+<meta property="og:image" content="${esc(p.image)}" />${size}
+<meta property="og:image:alt" content="${esc(p.imageAlt)}" />
+<meta name="twitter:card" content="${p.portrait ? 'summary' : 'summary_large_image'}" />
+<meta name="twitter:title" content="${esc(p.title)}" />
+<meta name="twitter:description" content="${esc(p.description)}" />
+<meta name="twitter:image" content="${esc(p.image)}" />
+<script type="application/ld+json">${agentJsonLd(p)}</script>
+</head>
+<body style="${PAGE_STYLE}">
+<p><a href="${esc(site)}/">Cuna</a></p>
+<h1>${esc(p.name)}</h1>
+<p>${esc(p.role)}</p>
+${p.ownPhoto ? `<p><img src="${esc(p.image)}" alt="${esc(p.imageAlt)}" style="max-width:100%" /></p>` : ''}
+<p>${esc(p.description)}</p>
+<p><a href="${esc(site)}/feed">Browse homes on Cuna</a></p>
+</body>
+</html>
+`
+}
+
+// An agent page that is not public, or never existed: the same for both.
+export function renderAgentGoneHtml(site = DEFAULT_SITE) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>This page is not available | Cuna</title>
+</head>
+<body style="${PAGE_STYLE}">
+<h1>This page is not available</h1>
+<p>The person may no longer be listing on Cuna, or the link may be wrong.</p>
+<p><a href="${esc(site)}/feed">Browse homes on Cuna</a></p>
+</body>
+</html>
+`
+}
+
+// rows: [{ id, updated_at, poster_id }]. One line per listing, then one
+// per poster of those listings (/agent/<id>). Pure.
 export function listingsSitemap(rows, site = DEFAULT_SITE) {
   const lines = []
   const seen = new Set()
+  const posters = new Set()
   for (const r of rows || []) {
     const id = String(r?.id || '').toLowerCase()
     if (!UUID.test(id) || seen.has(id)) continue
     seen.add(id)
     const day = typeof r.updated_at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r.updated_at) ? r.updated_at.slice(0, 10) : ''
     lines.push(`  <url><loc>${site}/listing/${id}</loc>${day ? `<lastmod>${day}</lastmod>` : ''}</url>`)
+    const poster = String(r.poster_id || '').toLowerCase()
+    if (UUID.test(poster)) posters.add(poster)
   }
+  for (const poster of posters) lines.push(`  <url><loc>${site}/agent/${poster}</loc></url>`)
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}${lines.length ? '\n' : ''}</urlset>\n`
 }
 
@@ -239,12 +375,40 @@ async function answerListing(req, res, id, { supabase, site, now, head }) {
   return send(res, status, HTML, body, 'public, max-age=300', head)
 }
 
+async function answerAgent(req, res, id, { supabase, site, now, head }) {
+  res.setHeader('Vary', 'User-Agent')
+  const key = 'agent:' + id
+  const hit = kept.get(key)
+  if (hit && now - hit.at < KEEP_MS) return send(res, hit.status, HTML, hit.body, 'public, max-age=300', head)
+  if (!supabase) return send(res, 503, HTML, renderAgentGoneHtml(site), 'no-store', head)
+  const { data, error } = await supabase.rpc('agent_public', { p_id: id })
+  if (error) {
+    console.error('Share preview: the agent page could not be read:', error.code || 'error')
+    res.setHeader('Retry-After', '120')
+    return send(res, 503, HTML, renderAgentGoneHtml(site), 'no-store', head)
+  }
+  // The State's badge row, when there is one. Without it the preview simply
+  // names no brokerage; it never stops the preview.
+  let badge = null
+  if (data) {
+    const got = await supabase.rpc('poster_badge', { p_ids: [id] })
+    if (got.error) console.error('Share preview: the badge could not be read:', got.error.code || 'error')
+    else badge = (Array.isArray(got.data) ? got.data : []).find(r => String(r?.profile_id || '').toLowerCase() === id) || null
+  }
+  const preview = agentPreview(data, badge, site)
+  const status = preview ? 200 : 404
+  const body = preview ? renderAgentHtml(preview, site) : renderAgentGoneHtml(site)
+  if (kept.size >= KEEP_MAX) kept.delete(kept.keys().next().value)
+  kept.set(key, { at: now, status, body })
+  return send(res, status, HTML, body, 'public, max-age=300', head)
+}
+
 async function answerSitemap(req, res, { supabase, site, head }) {
   const XML = 'application/xml; charset=utf-8'
   if (!supabase) return send(res, 503, XML, listingsSitemap([], site), 'no-store', head)
   const rows = []
   for (let from = 0; from < SITEMAP_MAX; from += SITEMAP_PAGE) {
-    const { data, error } = await supabase.from('listings').select('id, updated_at').in('status', SHARE_STATUSES)
+    const { data, error } = await supabase.from('listings').select('id, updated_at, poster_id').in('status', SHARE_STATUSES)
       .order('id', { ascending: true }).range(from, from + SITEMAP_PAGE - 1)
     if (error) {
       // An empty sitemap would tell a search engine every listing is gone.
@@ -268,5 +432,6 @@ export async function handleShare(req, res, ask, deps = {}) {
   const supabase = deps.supabase !== undefined ? deps.supabase : clientFor(env)
   const now = typeof deps.now === 'number' ? deps.now : Date.now()
   if (ask.kind === 'sitemap') return answerSitemap(req, res, { supabase, site, head })
+  if (ask.kind === 'agent') return answerAgent(req, res, ask.id, { supabase, site, now, head })
   return answerListing(req, res, ask.id, { supabase, site, now, head })
 }

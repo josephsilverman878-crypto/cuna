@@ -357,6 +357,69 @@ function statedDate(raw, passages, which) {
   }
   return ''
 }
+// ------------------------------------------------------------- how old a page is
+// The day a stated date names, read from the date's own words only: the
+// strings the search result and the card already carry ("Listed December 3,
+// 2026", "Posted 12 days ago", "2026-12-03", page_age). Nothing is fetched.
+// A date with no year is the latest such day that is not after today, which
+// can only make a home look NEWER than it is, never older. A day after
+// tomorrow, or words that are not a date, give null.
+//   -> a UTC midnight in ms, or null
+const DAY_MS = 86400000
+const AGO_UNITS = { hour: 0, day: 1, week: 7, month: 30, year: 365 }
+const AGO_NUMBERS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
+const utcDay = (ms) => { const d = new Date(ms); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) }
+function realDay(y, m, d) {
+  if (!(y >= 1990 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null
+  const t = Date.UTC(y, m - 1, d)
+  return new Date(t).getUTCDate() === d ? t : null
+}
+export function statedDay(text, now) {
+  const s = String(text || '').toLowerCase()
+  if (!s.trim() || !Number.isFinite(now)) return null
+  const today = utcDay(now)
+  const check = (t) => (t !== null && t <= today + DAY_MS ? t : null)
+  if (/\b(?:today|just now)\b/.test(s)) return today
+  if (/\byesterday\b/.test(s)) return today - DAY_MS
+  let m = /\b(\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s+(hour|day|week|month|year)s?\s+ago\b/.exec(s)
+  if (m) {
+    const n = /^\d+$/.test(m[1]) ? Number(m[1]) : AGO_NUMBERS[m[1]]
+    return utcDay(now - n * AGO_UNITS[m[2]] * DAY_MS)
+  }
+  m = /\b(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/.exec(s)
+  if (m) return check(realDay(+m[1], +m[2], +m[3]))
+  m = /\b(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/.exec(s)
+  if (m) return check(realDay(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[1], +m[2]))
+  const month = (word) => MONTHS.indexOf(word.slice(0, 3)) + 1
+  m = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4})\b)?/.exec(s)
+  let y, mo, d
+  if (m) { mo = month(m[1]); d = +m[2]; y = m[3] ? +m[3] : null } else {
+    m = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:,?\s+(\d{4})\b)?/.exec(s)
+    if (!m) return null
+    mo = month(m[2]); d = +m[1]; y = m[3] ? +m[3] : null
+  }
+  if (y) return check(realDay(y, mo, d))
+  // No year: this year's, or last year's when this year's is still ahead.
+  const year = new Date(today).getUTCFullYear()
+  const here = realDay(year, mo, d)
+  if (here !== null && here <= today + DAY_MS) return here
+  return realDay(year - 1, mo, d)
+}
+// Whole days from the stated date to now, or null when there is no date.
+export function daysOld(text, now) {
+  const t = statedDay(text, now)
+  return t === null ? null : Math.max(0, Math.floor((utcDay(now) - t) / DAY_MS))
+}
+// After how many days a home on another site is probably gone: a rental
+// moves fast, a sale less so. Past this, a card whose OWN listing date says
+// so is not shown, and a card whose page date says so is shown last.
+export const STALE_DAYS = { rent: 45, sale: 120 }
+// The words that make a stated date the day the home was listed. "Updated"
+// is not: an old listing can be updated today, and a page updated long ago
+// may still be live. Only these may take a card away.
+const LISTING_LABELS = new Set(['listed', 'posted', 'added'])
+const isoDay = (t) => new Date(t).toISOString().slice(0, 10)
+
 export function evidenceTokens(text) {
   const set = new Set()
   for (const t of tokensOf(text)) {
@@ -425,6 +488,11 @@ export function browseLabel({ beds, area, kind, source }) {
 // of it. When the same home is on a portal and on a brokerage's own site,
 // the brokerage's page is the one kept, unless only the portal's copy has a
 // confirmed price.
+// Dates (only when the caller passes `now`): a card whose own stated
+// listing date is older than STALE_DAYS (45 days for a rental, 120 for a
+// sale) is dropped as 'stale'; one that is that old only by an "Updated"
+// date or the page's date is kept but shown after the rest (`old: true`).
+// The dates are the result's own words; no page is fetched for them.
 // A list page may be shown through `browse` instead, as a plainly labelled
 // link with no price and no address.
 //   -> { cards: [{ url, source, price, beds, area, kind, ..., price_on_site? }],
@@ -432,11 +500,13 @@ export function browseLabel({ beds, area, kind, source }) {
 export const MAX_ITEMS = 24   // items read from one show_web_listings call
 export const MAX_CARDS = 10   // cards kept in one group
 const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'The Bronx', 'Bronx', 'Staten Island', 'New York City', 'NYC']
-export function webCards(items, results, { browse = [], personText = '', areas = [] } = {}) {
+export function webCards(items, results, { browse = [], personText = '', areas = [], now } = {}) {
+  // Dates are judged only when the caller says what day it is.
+  const dated = Number.isFinite(now)
   let cards = []
   const seen = new Set()
   let dropped = 0
-  const reasons = { link: 0, list: 0, unchecked: 0, wording: 0, gone: 0 }
+  const reasons = { link: 0, list: 0, unchecked: 0, wording: 0, gone: 0, stale: 0 }
   const drop = (why) => { dropped++; reasons[why]++ }
   for (const it of Array.isArray(items) ? items.slice(0, MAX_ITEMS) : []) {
     const key = urlKey(it?.url)
@@ -517,10 +587,26 @@ export function webCards(items, results, { browse = [], personText = '', areas =
     const availableRaw = statedDate(it?.available, said, 'available')
     const available = availableRaw ? 'Available ' + availableRaw.replace(/^available\s*/i, '') : ''
     const pageDate = basic(page.age, 40)
+    // How old the home is, from the dates the result itself states. A card
+    // whose own listing date ("Listed ...", "Posted ...", "Added ...") is
+    // past STALE_DAYS is not shown; a card that is old only by an "Updated"
+    // date or the page's date is kept and shown last (`old`).
+    const kind = it?.kind === 'sale' ? 'sale' : 'rent'
+    const listedDay = dated && listed ? statedDay(listed, now) : null
+    const listingDate = listedDay !== null && tokensOf(listed).some(t => LISTING_LABELS.has(t))
+    const pageDay = dated && pageDate ? statedDay(pageDate, now) : null
+    const ageOf = (t) => (t === null ? null : Math.max(0, Math.floor((utcDay(now) - t) / DAY_MS)))
+    if (listingDate && ageOf(listedDay) > STALE_DAYS[kind]) { drop('stale'); continue }
+    const age = listedDay !== null ? ageOf(listedDay) : ageOf(pageDay)
     seen.add(key)
     cards.push({
-      url, source: siteName(url), price, beds, area, kind: it?.kind === 'sale' ? 'sale' : 'rent',
+      url, source: siteName(url), price, beds, area, kind,
       address, listed, available, page_date: pageDate,
+      // The same dates as plain days, so the app can say how old they are
+      // on the day the card is read (a saved chat ages too).
+      ...(listingDate ? { listed_on: isoDay(listedDay) } : {}),
+      ...(pageDay !== null ? { page_on: isoDay(pageDay) } : {}),
+      ...(age !== null && age > STALE_DAYS[kind] ? { old: true } : {}),
       date_line: [listed, available].filter(Boolean).join(' · ') || (pageDate ? 'Page dated ' + pageDate : DATE_NOT_SHOWN),
       date_shown: !!(listed || available || pageDate),
       portal: isPortalHost(hostOf(url)),
@@ -558,14 +644,18 @@ export function webCards(items, results, { browse = [], personText = '', areas =
   // Of two, the one kept: a confirmed price first (so a portal's copy WITH
   // its price is kept over the brokerage's page without one), then the
   // brokerage's own page, then the one asked for first.
-  const rank = (c) => (c.price ? 0 : 2) + (c.portal ? 1 : 0)
+  // A card that is old by its stated dates (`old`) comes after one that is
+  // not, within each of those.
+  const rank = (c) => (c.price ? 0 : 4) + (c.old ? 2 : 0) + (c.portal ? 1 : 0)
   cards = cards.filter((c, i) => {
     const twin = cards.findIndex((o, j) => j !== i && same(c, o) && (rank(o) < rank(c) || (rank(o) === rank(c) && j < i)))
     if (twin >= 0) { dropped++; reasons.link++; return false }
     return true
   })
-  // Confirmed prices first, each group in the order asked.
-  cards = [...cards.filter(c => c.price), ...cards.filter(c => !c.price)].slice(0, MAX_CARDS)
+  // Confirmed prices first, each group in the order asked, with the cards
+  // that are old by their stated dates last in each group.
+  const order = (c) => (c.price ? 0 : 2) + (c.old ? 1 : 0)
+  cards = [0, 1, 2, 3].flatMap(n => cards.filter(c => order(c) === n)).slice(0, MAX_CARDS)
 
   const links = []
   const sites = new Set()

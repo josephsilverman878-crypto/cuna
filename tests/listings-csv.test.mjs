@@ -5,7 +5,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { templateCsv, parseCsv, validateRow, rowToInsert, readMoney, readDate, CSV_COLUMNS } from '../src/lib/csvListings.js'
+import { templateCsv, parseCsv, validateRow, rowToInsert, readMoney, readDate, readOtherFees, CSV_COLUMNS } from '../src/lib/csvListings.js'
+import { cleanOtherFees } from '../src/components/post/formHelpers.js'
 import { leadWords } from '../src/lib/leadWords.js'
 
 const TODAY = new Date(2026, 11, 17)
@@ -175,10 +176,15 @@ test('a buyer is called a buyer on a lead card', () => {
   const detail = read('src/pages/ListingDetail.jsx')
   // Cuna has no "buyer account" to send a poster to, so the page does not name one.
   assert.ok(!/buyer accounts/i.test(detail))
-  assert.match(detail, /listing_type === 'sale' \? 'This account is for posting listings, so it cannot request tours' : 'Only renter accounts can request tours'/)
-  assert.match(detail, /listing_type === 'sale' \? 'This account is for posting listings, so it cannot ask questions'/)
+  // A buyer is never told to get a "renter account": the words name the
+  // account that posts listings, for a rental and a sale alike.
+  assert.ok(!/renter accounts/i.test(detail))
+  assert.match(detail, /const POSTER_CANT = \(what\) => `This account is for posting listings, so it can't \$\{what\}`/)
+  assert.match(detail, /toast\.error\(POSTER_CANT\('request tours'\)\)/)
+  assert.match(detail, /toast\.error\(POSTER_CANT\('ask questions'\)\)/)
   const bar = read('src/components/listing/detail/StickyActionBar.jsx')
   assert.match(bar, /listing\.listing_type === 'sale' \? 'Buyers' : 'Renters'/)
+  assert.ok(!/for renter accounts/.test(bar))
   const post = read('src/pages/PostListing.jsx')
   assert.ok(!/>Nice work\. Renters can find/.test(post), 'a sale is found by buyers')
 })
@@ -208,4 +214,51 @@ test('the Row number is the line of the file, blank lines and multi-line cells i
   const head = 'address,city,price'
   const { records } = parseCsv(head + '\n1 A St,Queens,1\n\n2 B St,Queens,2\r\n"3 C St\nrear",Queens,3\n4 D St,Queens,4\n')
   assert.deepEqual(records.map(r => [r.address.split('\n')[0], r._line]), [['1 A St', 2], ['2 B St', 4], ['3 C St', 5], ['4 D St', 7]])
+})
+
+// ---------------------------------------------------------------- other fees (FARE Act)
+test('other fees: name:amount with |, saved in the same shape as the single form', () => {
+  const r = check({ other_fees: 'Amenity fee:50| Pet fee : $25 ' })
+  assert.deepEqual(r.errors, [])
+  const ins = rowToInsert(r, 'p', null, null)
+  assert.deepEqual(ins.other_fees, [{ description: 'Amenity fee', amount: 50 }, { description: 'Pet fee', amount: 25 }])
+  assert.deepEqual(ins.other_fees, cleanOtherFees([{ description: 'Amenity fee', amount: '50' }, { description: 'Pet fee', amount: '25' }]))
+  // An empty cell, or no column at all (an older file), is no other fees.
+  assert.deepEqual(rowToInsert(check({ other_fees: '' }), 'p', null, null).other_fees, [])
+  const old = row(); delete old.other_fees
+  assert.deepEqual(rowToInsert(validateRow(old, TODAY), 'p', null, null).other_fees, [])
+  // 0 is an answer; a colon inside the name is kept.
+  assert.deepEqual(readOtherFees('Key fob: replacement:0').fees, [{ description: 'Key fob: replacement', amount: 0 }])
+  assert.deepEqual(readOtherFees('Amenity fee:1,200').fees, [{ description: 'Amenity fee', amount: 1200 }])
+})
+
+test('other fees: a fee in words, without an amount or without a name is refused, never saved as $0', () => {
+  for (const bad of ['Amenity fee', 'Amenity fee:', 'Amenity fee:one month', ':50', 'Amenity fee:-5', 'Amenity fee:20.50']) {
+    const r = check({ other_fees: bad })
+    assert.ok(r.errors.some(e => e.startsWith('other_fees:')), bad)
+  }
+  // A good fee next to a bad one: the row is still refused.
+  assert.ok(check({ other_fees: 'Pet fee:25|Gym:TBD' }).errors.length > 0)
+  assert.ok(readOtherFees('x'.repeat(81) + ':5').problems.length === 1)
+})
+
+test('other fees: a broker fee paid by the renter is refused (FARE Act)', () => {
+  for (const bad of ['Broker fee:3000', 'Brokerage fee:100', 'Commission:2000', "Finder's fee:500", 'BROKER:1']) {
+    const msg = check({ other_fees: bad }).errors.join('\n')
+    assert.match(msg, /looks like a broker fee/, bad)
+  }
+})
+
+test('other fees: rentals only; a filled cell on a sale is refused, not dropped', () => {
+  const sale = { listing_type: 'sale', property_type: 'condo', price: '850000', security_deposit: '', application_fee: '', move_in_fee: '', lease_term_months: '', months_free: '', common_charges: '500', monthly_taxes: '400' }
+  assert.deepEqual(check(sale).errors, [])
+  assert.deepEqual(rowToInsert(check(sale), 'p', null, null).other_fees, [])
+  assert.match(check({ ...sale, other_fees: 'Amenity fee:50' }).errors.join('\n'), /other fees are for rentals/)
+})
+
+test('the template has an other_fees column, explained, and the page names it', () => {
+  const col = CSV_COLUMNS.find(c => c.key === 'other_fees')
+  assert.ok(col && !col.required)
+  assert.match(col.help, /name:amount/)
+  assert.ok(read('src/pages/BulkUpload.jsx').includes('other_fees column'))
 })

@@ -1,12 +1,30 @@
 import { useEffect, useState } from 'react'
 import { listingViewsDaily } from '../lib/stats'
+import { fetchDofMarket } from '../lib/market'
+import { boroughDigitOf, daysLive, saleMarketContext } from '../lib/posterStats'
 import '../styles/pages/listing.css'
+import '../styles/pages/poster.css'
 
 // Per-listing statistics for the dashboard: totals from listing_stats() and
 // a 30-day bar of daily views from listing_views_daily(). Counts only; the
 // database stores no user id with a view and returns none here.
-export default function ListingStats({ listingId, stats }) {
+// `listing` (optional): the dashboard's row. A home for sale also gets one
+// line of context from the city's recorded sales (/api/market, the same
+// numbers as /market), only when the area matches exactly. Nothing new is
+// stored or asked of the database.
+export default function ListingStats({ listingId, stats, listing }) {
   const [daily, setDaily] = useState(null)
+  const [market, setMarket] = useState(null)
+  const sale = listing?.listing_type === 'sale'
+  const boroughDigit = boroughDigitOf(listing?.city)
+
+  useEffect(() => {
+    if (!sale || !boroughDigit) return
+    let cancelled = false
+    // A missing number is fine: the line is left out, never guessed.
+    fetchDofMarket(boroughDigit).then(m => { if (!cancelled) setMarket(m) }).catch(err => console.error('Market numbers failed:', err.message))
+    return () => { cancelled = true }
+  }, [sale, boroughDigit])
 
   useEffect(() => {
     let cancelled = false
@@ -31,6 +49,9 @@ export default function ListingStats({ listingId, stats }) {
   const max = Math.max(1, ...days.map(d => d.views))
   const total30 = days.reduce((s, d) => s + d.views, 0)
 
+  const context = sale ? saleMarketContext(listing, market) : null
+  const live = listing && listing.status === 'active' ? daysLive(listing) : null
+
   const cell = (label, value) => (
     <div className="ld-stat">
       <dt>{label}</dt>
@@ -47,7 +68,14 @@ export default function ListingStats({ listingId, stats }) {
         {cell('Saves', stats?.saves)}
         {cell('Leads', stats?.inquiries)}
         {cell('New leads', stats?.inquiries_new)}
+        {live !== null && cell('Days live', live)}
       </dl>
+      {context && (
+        <div className="pd-market">
+          <p className="pd-market-line">{context.headline} {context.compare}</p>
+          <p className="pd-market-note">{context.note}</p>
+        </div>
+      )}
       {daily === null ? (
         <div role="status" aria-label="Loading daily views" className="skeleton ld-stats-sk" />
       ) : (

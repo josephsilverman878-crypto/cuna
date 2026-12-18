@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Sheet, Button } from '../ui'
-import { tourScreens, tourFinish, stepLabel, TOUR_LABEL, TOUR_BUTTONS } from '../../lib/tourContent'
+import { tourScreens, tourFinish, tourAlternate, stepLabel, TOUR_LABEL, TOUR_BUTTONS } from '../../lib/tourContent'
 import TourArt from './TourArt'
 import '../../styles/onboarding.css'
 
-// The welcome tour: one screen for a renter, three or four short ones for a
-// poster (the words are in src/lib/tourContent.js). It is a
+// The welcome tour: one screen for a renter (no picture; its button opens
+// Browse's filters, "Just browse" skips them), three or four short ones for
+// a poster (the words are in src/lib/tourContent.js). It is a
 // ui/Sheet, so it is a bottom sheet on a phone and a centered dialog on a
 // desktop, keeps the keyboard inside it and closes on Escape.
 //
@@ -18,6 +19,7 @@ import '../../styles/onboarding.css'
 export default function WelcomeTour({ open, role, chat = false, messaging = false, verified = false, onClose, onFinish }) {
   const screens = tourScreens(role, { chat, messaging })
   const finish = tourFinish(role, { chat, verified })
+  const alternate = tourAlternate(role)
   const [at, setAt] = useState(0)
   const main = useRef(null)
 
@@ -39,6 +41,7 @@ export default function WelcomeTour({ open, role, chat = false, messaging = fals
   const footer = (
     <>
       {!last && <Button variant="text" onClick={skip}>{TOUR_BUTTONS.skip}</Button>}
+      {last && alternate && <Button variant="text" onClick={() => onFinish?.(alternate.path)}>{alternate.label}</Button>}
       {index > 0 && <Button variant="secondary" onClick={back}>{TOUR_BUTTONS.back}</Button>}
       {last
         ? <Button ref={main} data-autofocus onClick={() => onFinish?.(finish.path)}>{finish.label}</Button>
@@ -49,7 +52,7 @@ export default function WelcomeTour({ open, role, chat = false, messaging = fals
   return (
     <Sheet open onClose={skip} title={TOUR_LABEL} hideTitle footer={footer} className="ob-tour-sheet">
       <div className="ob-tour">
-        <div className="ob-tour-art"><TourArt name={screen.art} /></div>
+        {screen.art && <div className="ob-tour-art"><TourArt name={screen.art} /></div>}
         <div className="ob-tour-words" aria-live="polite" aria-atomic="true">
           <div className="ob-tour-step" key={index}>
             {screens.length > 1 && <p className="sr-only">{stepLabel(index + 1, screens.length)}</p>}
