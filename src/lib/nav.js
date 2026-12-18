@@ -30,6 +30,7 @@ export const ROUTES = {
   admin: '/admin',
   help: '/help',
   whatCunaDoes: '/what-cuna-does',
+  forBrokers: '/for-brokers',
   neighborhoods: '/neighborhoods',
   market: '/market',
   terms: '/terms',
@@ -63,6 +64,10 @@ export const DEST = {
   admin: { key: 'admin', label: 'Admin', path: ROUTES.admin, icon: 'admin' },
   help: { key: 'help', label: 'Help', path: ROUTES.help, icon: 'help' },
   whatCunaDoes: { key: 'whatCunaDoes', label: 'What can Cuna do?', path: ROUTES.whatCunaDoes, icon: 'info' },
+  neighborhoods: { key: 'neighborhoods', label: 'Neighborhoods', path: ROUTES.neighborhoods, icon: 'neighborhoods' },
+  market: { key: 'market', label: 'Market', path: ROUTES.market, icon: 'market' },
+  // The page that explains posting on Cuna, with its own "Post free" button.
+  listProperty: { key: 'listProperty', label: 'List a property', path: ROUTES.forBrokers, icon: 'listings' },
 }
 
 const pick = (...keys) => keys.filter(Boolean).map(k => DEST[k])
@@ -88,6 +93,39 @@ export function sideItems({ role, messaging = false, chat = false, isAdmin = fal
       chat && 'ask', isAdmin && 'admin')
   }
   return pick('browse', 'saved', 'inbox', chat && 'ask', isAdmin && 'admin')
+}
+
+// The desktop top bar, for a renter and for a signed-out visitor (a poster
+// and an admin keep the sidebar; see shellMode). 64px, white, one hairline.
+//   left:  the logo, then the places to look as quiet text links
+//   right: a renter's Saved, Inbox (the one unread number), Ask Cuna and
+//          the round Profile button; a visitor's Ask Cuna, "List a
+//          property", Sign in and an outlined "Sign up free" (authLinks()).
+// Ask Cuna only with the chat on (/ask does not exist without it).
+export function topLinks() {
+  return pick('browse', 'neighborhoods', 'market')
+}
+export function topActions({ signedIn = false, chat = false } = {}) {
+  if (signedIn) return pick('saved', 'inbox', chat && 'ask', 'profile')
+  return pick(chat && 'ask', 'listProperty')
+}
+
+// Which link of the top bar is lit. isActive() lights Browse on its inner
+// pages (a listing, a neighborhood, the market); in the top bar the more
+// exact link wins, so /neighborhoods lights Neighborhoods, not both.
+export function topActiveKey(items = [], pathname = '', search = '') {
+  const hits = items.filter(i => isActive(i, pathname, search))
+  return (hits.find(i => i.key !== 'browse') || hits[0])?.key || null
+}
+
+// A visitor's Sign in and Sign up links in the top bar. Both come back to
+// the page they were on (?next=, the address with its search), except from
+// the front page. On the agents' page "Sign up free" opens the agent sign-up.
+export function authLinks(pathname = '', search = '') {
+  const here = pathname + (search || '')
+  const back = pathname && pathname !== '/' ? `?next=${encodeURIComponent(here)}` : ''
+  const register = pathname === ROUTES.forBrokers ? ROUTES.registerPro : ROUTES.register + back
+  return { login: ROUTES.login + back, register }
 }
 
 // The bottom of the sidebar. A renter: Profile, Help. Anyone else: "What
@@ -166,6 +204,8 @@ export function isActive(item, pathname = '', search = '', { role } = {}) {
     case 'browse': return inside('/feed', '/listing', '/building', '/agent', '/neighborhoods', '/market')
     case 'inbox': return inside('/inbox', '/alerts')
     case 'messages': return inside('/inbox')
+    case 'neighborhoods': return inside('/neighborhoods')
+    case 'market': return inside('/market')
     case 'dashboard': return pathname === '/dashboard' && q.get('tab') !== 'listings'
     case 'listings': return (pathname === '/dashboard' && q.get('tab') === 'listings') || pathname.startsWith('/edit-listing/')
     case 'profile': return pathname === '/profile' || pathname === '/application'
@@ -226,8 +266,8 @@ export function hidesTabBar(pathname = '') {
 //   - the quiet pages;
 //   - inside one conversation (/inbox/<id>): the Send button lives in that
 //     corner and own messages line up on that side;
-//   - /admin and the inbox on a desktop, where the sidebar beside them
-//     already has Ask Cuna (`side`).
+//   - /admin and the inbox on a desktop, where the sidebar or the top bar
+//     beside them already has Ask Cuna (`side`).
 // On a phone the inbox list and /admin keep the button unless the tab bar
 // has an Ask Cuna tab, so Ask Cuna stays one press away.
 export function fabHiddenOn(pathname = '', { side = false } = {}) {
@@ -235,18 +275,32 @@ export function fabHiddenOn(pathname = '', { side = false } = {}) {
   return side && (under(pathname, '/admin') || under(pathname, '/inbox'))
 }
 
+// Who gets the sidebar on a desktop: a poster and an admin (their lists are
+// long, and the poster tools live there). Everyone else signed in, and a
+// signed-out visitor, gets the top bar, as on the big listing sites.
+export function usesSidebar(profile) {
+  return profile?.role === 'poster' || Boolean(profile?.is_admin)
+}
+
 // What the shell shows. One pure decision so it can be tested.
-//   chrome: any shell navigation at all
-//   side:   the desktop sidebar        tabs: the phone tab bar
-//   fab:    the floating Ask Cuna button
+//   chrome: signed-in shell navigation (the tab bar, the sidebar or the top bar)
+//   side:   the desktop sidebar (a poster, an admin)
+//   top:    the desktop top bar (a renter; a signed-out visitor too, whose
+//           pages then draw no PublicHeader of their own)
+//   tabs:   the phone tab bar        fab: the floating Ask Cuna button
+// A visitor's top bar waits for the sign-in check (`loading`), and someone
+// signed in with no profile yet keeps the public header (it has their
+// "Finish your profile" link), so no Sign in link is shown to them.
 export function shellMode({ user, profile, loading = false, pathname = '', desktop = false, chat = false, messaging = false, inlineChat = false } = {}) {
   const quiet = isQuietPath(pathname) || needsCompleteProfile({ user, profile, pathname })
   const signedIn = Boolean(user && profile)
   const chrome = signedIn && !loading && !quiet
-  const side = chrome && desktop
+  const side = chrome && desktop && usesSidebar(profile)
+  const visitorTop = !user && !loading && !quiet && desktop
+  const top = (chrome && desktop && !side) || visitorTop
   const tabs = chrome && !desktop && !hidesTabBar(pathname)
   const tabList = chrome ? tabItems({ role: profile?.role, messaging, chat }) : []
   const askInTabs = tabs && tabList.some(t => t.key === 'ask')
-  const fab = chat && !quiet && !loading && !inlineChat && !fabHiddenOn(pathname, { side }) && !askInTabs
-  return { quiet, chrome, side, tabs, fab, askInTabs }
+  const fab = chat && !quiet && !loading && !inlineChat && !fabHiddenOn(pathname, { side: side || top }) && !askInTabs
+  return { quiet, chrome, side, top, tabs, fab, askInTabs }
 }

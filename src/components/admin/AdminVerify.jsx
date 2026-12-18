@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Check, CheckCircle2, ClipboardList } from 'lucide-react'
-import { Badge, Button, Card, ConfirmDialog, EmptyState, Field, Segmented } from './ui'
-import { PanelLoading, PanelError, Fact } from './AdminReports'
-import VerificationChecks from './VerificationChecks'
+import { Badge, Button, Card, ConfirmDialog, EmptyState, Field, Segmented } from '../ui'
+import { PanelLoading, PanelError, Fact } from './shared'
+import VerificationChecks from '../VerificationChecks'
 import {
   adminDecide, adminFirmDomainAdd, adminFirmDomainRemove, adminFirmDomains, adminVerifyQueue, firmLicenseCount,
-} from '../lib/verify'
-import { FRANCHISE_DOMAINS, licenseTypeLabel, normKey } from '../lib/verifyRules'
-import { FREE_MAIL } from '../lib/emailDomainCheck'
-import { ADMIN_COPY, ADMIN_DECIDE_ERRORS, licenseCountLine, longDate, refuseOptions } from '../lib/verifyCopy'
-import '../styles/pages/admin.css'
+} from '../../lib/verify'
+import { FRANCHISE_DOMAINS, licenseTypeLabel, normKey } from '../../lib/verifyRules'
+import { FREE_MAIL } from '../../lib/emailDomainCheck'
+import { ADMIN_COPY, ADMIN_DECIDE_ERRORS, licenseCountLine, longDate, refuseOptions } from '../../lib/verifyCopy'
+import '../../styles/pages/admin.css'
 
 const DOMAIN_SHAPE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/
 const cleanDomain = (s) => String(s || '').trim().toLowerCase().replace(/^.*@/, '').replace(/^https?:\/\//, '').replace(/\/.*$/, '')

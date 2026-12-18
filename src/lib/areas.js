@@ -14,7 +14,6 @@ const SHAPES_KEY = 'cuna:areas:v1'
 let shapesMemo = null
 let listMemo = null
 
-export const KIND_LABEL = { neighborhood: 'Neighborhood', park: 'Park', airport: 'Airport', cemetery: 'Cemetery', other: 'Area' }
 export const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island']
 
 function byBoroughThenName(a, b) {

@@ -23,8 +23,3 @@ export function concessionText(listing) {
   const freeText = Number.isInteger(free) ? `${free} month${free === 1 ? '' : 's'}` : `${free} months`
   return `${freeText} free on a ${term}-month lease`
 }
-
-export const PRICE_BASIS = [
-  { id: 'gross', label: 'Gross rent', short: 'Gross' },
-  { id: 'net', label: 'Net effective rent', short: 'Net' },
-]

@@ -202,7 +202,7 @@ test('/admin: the refuse reasons are the contract\'s keys, and every answer has 
 // ---------------------------------------------------------------- the words
 
 const COPY_FILES = [
-  'src/lib/verifyCopy.js', 'src/pages/GetVerified.jsx', 'src/components/AdminVerify.jsx',
+  'src/lib/verifyCopy.js', 'src/pages/GetVerified.jsx', 'src/components/admin/AdminVerify.jsx',
   ...SRC_FILES.filter(f => f.startsWith('src/components/verify/')),
 ]
 

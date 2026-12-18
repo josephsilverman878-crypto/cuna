@@ -9,6 +9,7 @@ import {
   DEST, ROUTES, LEGAL_LINKS, WHAT_CUNA_DOES_READY, tabItems, sideItems, footerItems, legalLinks, headerButton,
   inboxCount, inboxSections, inboxOpensOn, homePath, isActive, countLabel,
   isQuietPath, isPublicPath, needsCompleteProfile, pageBarHeight, hidesTabBar, fabHiddenOn, shellMode,
+  topLinks, topActions, topActiveKey, authLinks, usesSidebar,
 } from '../src/lib/nav.js'
 import { FIRST_KEYS, markFirst, hasFirst } from '../src/lib/firsts.js'
 
@@ -158,7 +159,7 @@ test('the Inbox: one unread number, added in the browser', () => {
   assert.equal(inboxCount({ messages: -3, alerts: 2 }), 2)
   assert.equal(DEST.inbox.count, 'inbox')
   // The bars add the three numbers that already exist; no new database function.
-  for (const f of ['TabBar.jsx', 'SideNav.jsx']) {
+  for (const f of ['TabBar.jsx', 'SideNav.jsx', 'TopBar.jsx']) {
     const src = readFileSync(new URL('../src/components/shell/' + f, import.meta.url), 'utf8')
     assert.match(src, /inbox: inboxCount\(\{ messages, outside, alerts \}\)/, f)
     assert.match(src, /useUnreadMessages\(user\?\.id\)/, f)
@@ -298,7 +299,7 @@ test('quiet pages have no navigation and no floating button, signed in or not', 
     for (const who of [renter, poster, {}]) {
       for (const desktop of [true, false]) {
         const m = shellMode({ ...who, ...on, pathname: p, desktop })
-        assert.deepEqual([m.chrome, m.side, m.tabs, m.fab], [false, false, false, false], p)
+        assert.deepEqual([m.chrome, m.side, m.top, m.tabs, m.fab], [false, false, false, false, false], p)
       }
     }
   }
@@ -317,27 +318,87 @@ test('"finish your profile" (signed in, no profile, not a public page) is quiet 
   assert.deepEqual([m.quiet, m.chrome, m.fab], [true, false, false])
   // On a public page a person with no profile yet is treated as a visitor: no bars.
   assert.equal(shellMode({ ...half, ...on, pathname: '/listing/1', desktop: true }).chrome, false)
+  // Nor the visitor's top bar: its Sign in link is not for someone signed in.
+  // They keep the page's public header with its "Finish your profile" link.
+  assert.equal(shellMode({ ...half, ...on, pathname: '/listing/1', desktop: true }).top, false)
 })
 
-test('signed in: tab bar on a phone, sidebar on a desktop, on public pages too', () => {
-  for (const who of [renter, poster]) {
+const admin = { user: { id: 'u4' }, profile: { role: 'renter', is_admin: true } }
+
+test('signed in: tab bar on a phone; on a desktop the top bar for a renter, the sidebar for a poster or an admin; public pages too', () => {
+  for (const who of [renter, poster, admin]) {
     for (const p of ['/feed', '/listing/1', '/neighborhoods', '/help', '/terms', '/ask', '/alerts']) {
       const phone = shellMode({ ...who, ...on, pathname: p, desktop: false })
-      assert.deepEqual([phone.chrome, phone.tabs, phone.side], [true, true, false], p)
+      assert.deepEqual([phone.chrome, phone.tabs, phone.side, phone.top], [true, true, false, false], p)
       const desk = shellMode({ ...who, ...on, pathname: p, desktop: true })
-      assert.deepEqual([desk.chrome, desk.tabs, desk.side], [true, false, true], p)
+      const sidebar = who !== renter
+      assert.deepEqual([desk.chrome, desk.tabs, desk.side, desk.top], [true, false, sidebar, !sidebar], p)
     }
   }
+  assert.equal(usesSidebar({ role: 'poster' }), true)
+  assert.equal(usesSidebar({ role: 'renter', is_admin: true }), true)
+  assert.equal(usesSidebar({ role: 'renter' }), false)
+  assert.equal(usesSidebar(null), false)
 })
 
-test('signed out: never a tab bar or a sidebar', () => {
-  for (const p of ['/', '/ask', '/listing/1', '/help']) {
+test('signed out: never a tab bar or a sidebar; the top bar on a desktop once the sign-in check is done', () => {
+  for (const p of ['/', '/ask', '/listing/1', '/help', '/feed', '/for-brokers']) {
     for (const desktop of [true, false]) {
       const m = shellMode({ user: null, profile: null, ...on, pathname: p, desktop })
-      assert.deepEqual([m.chrome, m.tabs, m.side], [false, false, false])
+      assert.deepEqual([m.chrome, m.tabs, m.side, m.top], [false, false, false, desktop], p)
     }
   }
+  // While the sign-in check runs nobody knows yet who this is: no bar at all.
+  assert.equal(shellMode({ user: null, profile: null, loading: true, ...on, pathname: '/', desktop: true }).top, false)
   assert.equal(shellMode({ ...renter, loading: true, ...on, pathname: '/feed', desktop: true }).chrome, false)
+  assert.equal(shellMode({ ...renter, loading: true, ...on, pathname: '/feed', desktop: true }).top, false)
+})
+
+test('the desktop top bar: the places to look on the left, a renter\'s own places or a visitor\'s account links on the right', () => {
+  assert.deepEqual(labels(topLinks()), ['Browse', 'Neighborhoods', 'Market'])
+  assert.deepEqual(paths(topLinks()), ['/feed', '/neighborhoods', '/market'])
+  assert.deepEqual(labels(topActions({ signedIn: true, chat: true })), ['Saved', 'Inbox', 'Ask Cuna', 'Profile'])
+  assert.deepEqual(labels(topActions({ signedIn: false, chat: true })), ['Ask Cuna', 'List a property'])
+  // With the chat off there is no Ask Cuna: /ask does not exist.
+  for (const signedIn of [true, false]) assert.equal(topActions({ signedIn, chat: false }).some(i => i.path === '/ask'), false)
+  // The Inbox carries the one unread number; Profile is still one press away for a renter.
+  assert.equal(topActions({ signedIn: true, chat: true }).find(i => i.key === 'inbox').count, 'inbox')
+  assert.equal(DEST.listProperty.path, ROUTES.forBrokers)
+  // The more exact link wins: a neighborhood lights Neighborhoods, not Browse as well.
+  assert.equal(topActiveKey(topLinks(), '/neighborhoods/astoria', ''), 'neighborhoods')
+  assert.equal(topActiveKey(topLinks(), '/market', ''), 'market')
+  assert.equal(topActiveKey(topLinks(), '/listing/1', ''), 'browse')
+  assert.equal(topActiveKey(topLinks(), '/feed', '?map=1'), 'browse')
+  assert.equal(topActiveKey(topLinks(), '/history', ''), null)
+  // A visitor comes back to the page they were on, with its search; not from the front page.
+  assert.deepEqual(authLinks('/feed', '?type=sale'), { login: '/login?next=%2Ffeed%3Ftype%3Dsale', register: '/register?next=%2Ffeed%3Ftype%3Dsale' })
+  assert.deepEqual(authLinks('/', ''), { login: '/login', register: '/register' })
+  // On the agents' page, "Sign up free" is the agent sign-up.
+  assert.equal(authLinks('/for-brokers', '').register, '/register/pro')
+})
+
+test('the top bar is the one logo header on a desktop, and its rules live in nav.js', () => {
+  const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
+  const bar = read('components/shell/TopBar.jsx')
+  for (const fn of ['topLinks()', 'topActions(', 'topActiveKey(', 'authLinks(']) assert.ok(bar.includes(fn), fn)
+  assert.equal((bar.match(/className="ck-logo"/g) || []).length, 1)
+  assert.match(bar, /<Link className="btn-secondary ck-top-cta" to=\{auth\.register\}>Sign up free<\/Link>/)
+  // While the top bar shows, PublicHeader draws nothing: never two logo headers.
+  const pubHead = read('components/shell/PublicHeader.jsx')
+  assert.match(pubHead, /const \{ top, desktop \} = useShell\(\)/)
+  assert.match(pubHead, /if \(top\) return null/)
+  // While the sign-in check runs on a desktop it holds the top bar's height, so nothing jumps.
+  assert.match(pubHead, /if \(desktop && loading\) return <div className="tb-wait" aria-hidden="true" \/>/)
+  const shell = read('components/shell/AppShell.jsx')
+  assert.match(shell, /\{mode\.top && <TopBar \/>\}/)
+  assert.match(shell, /\{mode\.side && <SideNav /)
+  // 64px, from the token, and it scrolls away (a page's own sticky header needs no offset).
+  assert.match(read('styles/tokens.css'), /--top-bar-h:\s*64px/)
+  const css = read('styles/shell.css')
+  const tb = css.match(/\n\.tb \{([^}]*)\}/)[1]
+  assert.match(tb, /height: var\(--top-bar-h\)/)
+  assert.doesNotMatch(tb, /position:/)
+  assert.match(css, /\.app-shell--top \{ --shell-top-h: var\(--top-bar-h\); \}/)
 })
 
 test('a phone hides the tab bar inside one conversation, not on the inbox list', () => {
@@ -345,7 +406,8 @@ test('a phone hides the tab bar inside one conversation, not on the inbox list',
   assert.equal(hidesTabBar('/inbox'), false)
   assert.equal(shellMode({ ...renter, ...on, pathname: '/inbox/abc', desktop: false }).tabs, false)
   assert.equal(shellMode({ ...renter, ...on, pathname: '/inbox', desktop: false }).tabs, true)
-  assert.equal(shellMode({ ...renter, ...on, pathname: '/inbox/abc', desktop: true }).side, true)
+  assert.equal(shellMode({ ...renter, ...on, pathname: '/inbox/abc', desktop: true }).top, true)
+  assert.equal(shellMode({ ...poster, ...on, pathname: '/inbox/abc', desktop: true }).side, true)
 })
 
 test('the floating Ask Cuna button', () => {
@@ -362,7 +424,8 @@ test('the floating Ask Cuna button', () => {
   // Never on a full chat screen or with the chat off.
   assert.equal(fab({ ...renter, pathname: '/ask', desktop: true, inlineChat: true }), false)
   assert.equal(fab({ ...renter, pathname: '/feed', desktop: true, chat: false }), false)
-  // /admin and the inbox on a desktop: the sidebar has Ask Cuna, so no button.
+  // /admin and the inbox on a desktop: the sidebar or the top bar has Ask Cuna, so no button.
+  assert.equal(fab({ ...renter, pathname: '/inbox', desktop: true }), false)
   assert.equal(fab({ ...poster, pathname: '/admin', desktop: true }), false)
   assert.equal(fab({ ...poster, pathname: '/inbox', desktop: true }), false)
   assert.equal(fab({ ...renter, pathname: '/inbox/abc', desktop: true }), false)
@@ -394,12 +457,13 @@ test('pages with their own bottom bar lift the floating button', () => {
 })
 
 test('Ask Cuna is one press away for everyone signed in, except inside one conversation on a phone', () => {
-  for (const who of [renter, poster]) {
+  for (const who of [renter, poster, admin]) {
     for (const desktop of [true, false]) {
       for (const p of ['/feed', '/dashboard', '/listing/1', '/inbox', '/history', '/admin', '/alerts', '/profile', '/help']) {
         const m = shellMode({ ...who, ...on, pathname: p, desktop })
         const inSide = m.side && sideItems({ role: who.profile.role, ...on }).some(i => i.path === '/ask')
-        assert.ok(m.fab || m.askInTabs || inSide, `${who.profile.role} ${desktop ? 'desktop' : 'phone'} ${p}`)
+        const inTop = m.top && topActions({ signedIn: true, ...on }).some(i => i.path === '/ask')
+        assert.ok(m.fab || m.askInTabs || inSide || inTop, `${who.profile.role} ${desktop ? 'desktop' : 'phone'} ${p}`)
       }
     }
   }
@@ -502,13 +566,17 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-test('small text colours pass 4.5:1 on sand and on white', () => {
-  const sand = token('--sand')
+test('small text colours pass 4.5:1 on the page and on white', () => {
+  // The 2026-12-18 restyle: a warm near-white page, white surfaces, a brick accent.
+  const sand = token('--paper')
   const white = token('--white')
-  assert.equal(sand.toUpperCase(), '#F5F0E8')
-  assert.equal(token('--terracotta').toUpperCase(), '#C4714A')
+  assert.equal(sand.toUpperCase(), '#FAF8F5')
+  assert.equal(white.toUpperCase(), '#FFFFFF')
+  assert.equal(token('--brick').toUpperCase(), '#B5532F')
+  assert.match(tokens, /--color-bg:\s*var\(--paper\)/)
+  assert.match(tokens, /--color-surface:\s*var\(--white\)/)
   for (const name of ['--text-muted', '--color-primary-text', '--color-danger', '--color-success', '--color-warning', '--charcoal', '--charcoal-soft']) {
-    assert.ok(contrast(token(name), sand) >= 4.5, `${name} on sand is ${contrast(token(name), sand).toFixed(2)}`)
+    assert.ok(contrast(token(name), sand) >= 4.5, `${name} on the page is ${contrast(token(name), sand).toFixed(2)}`)
     assert.ok(contrast(token(name), white) >= 4.5, `${name} on white is ${contrast(token(name), white).toFixed(2)}`)
   }
   // The reason --text-muted exists: the old grey fails for body text.
@@ -517,14 +585,18 @@ test('small text colours pass 4.5:1 on sand and on white', () => {
 
 test('white words on a solid button pass 4.5:1: the main button, its hover, and the red one', () => {
   const on = token('--color-on-primary')
-  for (const name of ['--color-primary-solid', '--terracotta-dark', '--color-danger', '--color-danger-hover']) {
+  for (const name of ['--brick-deep', '--brick-dark', '--color-danger', '--color-danger-hover']) {
     assert.ok(contrast(on, token(name)) >= 4.5, `white on ${name} is ${contrast(on, token(name)).toFixed(2)}`)
   }
-  // Why --color-primary-solid exists: white on the brand terracotta does not pass.
-  assert.ok(contrast(on, token('--terracotta')) < 4.5)
+  assert.match(tokens, /--color-primary-solid:\s*var\(--brick-deep\)/)
+  assert.match(tokens, /--color-primary-hover:\s*var\(--brick-dark\)/)
+  // The solid fill is the deeper brick, with room to spare (6:1 or more).
+  assert.ok(contrast(on, token('--brick-deep')) >= 6)
   const css = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8')
-  assert.match(css, /\.btn-primary \{ background: var\(--color-primary-solid\)/)
+  assert.match(css, /\.btn-primary \{ background: var\(--color-primary-solid\); color: var\(--color-on-primary\); \}/)
   assert.match(css, /\.btn-primary:hover \{ background: var\(--color-primary-hover\)/)
+  // No coloured glow under a button.
+  assert.ok(!/--shadow-primary/.test(tokens + css))
 })
 
 // rgba(r, g, b, a) laid over a solid colour.
@@ -543,14 +615,14 @@ test('text on a tinted background passes 4.5:1 (badges, selected chips, hovers)'
   for (const [text, bg] of pairs) {
     assert.ok(contrast(token(text), token(bg)) >= 4.5, `${text} on ${bg} is ${contrast(token(text), token(bg)).toFixed(2)}`)
   }
-  // The darker sand (a sunken card, a hovered text button).
-  const sunken = token('--sand-dark')
-  for (const name of ['--text-muted', '--color-primary-text', '--color-danger', '--color-success', '--color-warning']) {
-    assert.ok(contrast(token(name), sunken) >= 4.5, `${name} on sand-dark is ${contrast(token(name), sunken).toFixed(2)}`)
+  // The sunken surface (a sunken card, a hovered text button, something chosen).
+  const sunken = token('--stone')
+  for (const name of ['--text-muted', '--color-primary-text', '--color-danger', '--color-success', '--color-warning', '--charcoal']) {
+    assert.ok(contrast(token(name), sunken) >= 4.5, `${name} on stone is ${contrast(token(name), sunken).toFixed(2)}`)
   }
   // --color-tint is see-through (a hover wash): check it over each page colour.
   const wash = tokens.match(/--color-tint:\s*(rgba\([^)]+\))/)[1]
-  for (const bg of ['--sand', '--white', '--sand-dark']) {
+  for (const bg of ['--paper', '--white', '--stone']) {
     const c = contrast(token('--color-primary-text'), over(wash, token(bg)))
     assert.ok(c >= 4.5, `--color-primary-text on the tint over ${bg} is ${c.toFixed(2)}`)
   }
@@ -559,7 +631,7 @@ test('text on a tinted background passes 4.5:1 (badges, selected chips, hovers)'
 test('lines that carry meaning pass 3:1: the off switch, a field edge, the focus ring', () => {
   const focus = tokens.match(/--color-focus:\s*var\((--[a-z-]+)\)/)[1]
   for (const name of ['--color-control', focus]) {
-    for (const bg of ['--sand', '--white', '--sand-dark']) {
+    for (const bg of ['--paper', '--white', '--stone']) {
       assert.ok(contrast(token(name), token(bg)) >= 3, `${name} on ${bg} is ${contrast(token(name), token(bg)).toFixed(2)}`)
     }
   }
@@ -569,13 +641,15 @@ test('lines that carry meaning pass 3:1: the off switch, a field edge, the focus
 
 test('the token names the rest of the build relies on exist', () => {
   for (const name of ['--color-danger', '--color-success', '--color-warning', '--color-border', '--color-overlay', '--color-tint', '--color-tint-strong', '--color-on-primary', '--text-muted',
-    '--color-primary-solid', '--color-primary-text', '--color-control', '--color-focus', '--text-2xs', '--text-sm-plus',
-    '--text-xs', '--text-sm', '--text-base', '--text-lg', '--text-xl', '--text-2xl', '--text-3xl',
+    '--color-primary-solid', '--color-primary-text', '--color-control', '--color-focus', '--color-selected', '--color-surface-glass',
+    '--text-xs', '--text-sm', '--text-md', '--text-price', '--text-lg', '--text-xl', '--text-2xl', '--text-3xl',
     '--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7', '--space-8',
     '--radius-xs', '--radius-sm', '--radius-md', '--radius-lg', '--radius-xl', '--radius-full', '--radius',
     '--shadow-sm', '--shadow-md', '--shadow-lg', '--focus-ring', '--z-tabbar', '--z-sidenav', '--z-sheet', '--z-menu',
-    '--control-h', '--duration', '--bottom-bar-h', '--side-w', '--side-w-collapsed', '--font-display', '--font-body',
-    '--sand', '--terracotta', '--charcoal', '--warm-gray', '--white', '--like-green', '--pass-red']) {
+    '--z-raised', '--z-banner', '--z-banner-guide', '--z-popover', '--z-skip',
+    '--color-success-icon', '--color-danger-icon', '--color-icon-quiet', '--color-primary-light', '--color-text-disabled',
+    '--control-h', '--duration', '--bottom-bar-h', '--top-bar-h', '--side-w', '--side-w-collapsed', '--font-display', '--font-body',
+    '--paper', '--stone', '--line', '--brick', '--brick-deep', '--brick-dark', '--charcoal', '--warm-gray', '--white']) {
     assert.ok(new RegExp(`\\n\\s*${name}:`).test(tokens), `${name} is defined`)
   }
   assert.match(tokens, /--radius-xs:\s*8px/)
@@ -585,6 +659,89 @@ test('the token names the rest of the build relies on exist', () => {
   assert.match(tokens, /--radius-xl:\s*24px/)
   assert.match(tokens, /--radius:\s*var\(--radius-lg\)/)
   assert.match(tokens, /--control-h:\s*44px/)
+})
+
+test('the retired swipe colours are gone, and stylesheets use the semantic names', () => {
+  for (const gone of ['--like-green', '--pass-red', '--clay', '--terracotta-light']) {
+    assert.ok(!new RegExp(`${gone}\\b`).test(tokens), `${gone} is retired`)
+  }
+  const dir = new URL('../src/', import.meta.url)
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : e.name.endsWith('.css') ? [new URL(e.name, d)] : [])
+  for (const file of walk(dir)) {
+    if (file.pathname.endsWith('/styles/tokens.css')) continue
+    const css = readFileSync(file, 'utf8')
+    assert.doesNotMatch(css, /var\(--(paper|stone|line|brick|brick-deep|brick-dark|charcoal|charcoal-soft|warm-gray|warm-gray-light|white)\)/, `${file.pathname} uses a palette name, not a --color-* token`)
+    assert.doesNotMatch(css, /z-index:\s*\d{2,}/, `${file.pathname} writes a layer number instead of a --z-* token`)
+  }
+})
+
+test('every var(--name) in src names a custom property that exists (CSS and inline styles)', () => {
+  const dir = new URL('../src/', import.meta.url)
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : /\.(css|jsx|js)$/.test(e.name) ? [new URL(e.name, d)] : [])
+  const files = walk(dir).map(f => [f.pathname, readFileSync(f, 'utf8')])
+  const defined = new Set()
+  // Defined in a stylesheet (`--x:`), or set from code (`'--x'` as a style key or setProperty).
+  for (const [, text] of files) for (const m of text.matchAll(/(--[a-z0-9-]+)\s*:|['"](--[a-z0-9-]+)['"]/gi)) defined.add(m[1] || m[2])
+  const missing = []
+  for (const [path, text] of files) {
+    // A use with a fallback (var(--x, 0px)) is allowed to be unset.
+    for (const m of text.matchAll(/var\((--[a-z0-9-]+)\s*\)/gi)) if (!defined.has(m[1])) missing.push(`${path.split('/src/')[1]}: ${m[1]}`)
+  }
+  assert.deepEqual([...new Set(missing)], [], 'an undefined token drops the whole declaration')
+})
+
+// ---------- the 2026-12-18 restyle: one sans, real weights, a short type scale ----------
+
+test('the restyle holds: a short type scale, no faked bold, the serif in its three places only', () => {
+  const dir = new URL('../src/', import.meta.url)
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : /\.(css|jsx|js)$/.test(e.name) ? [new URL(e.name, d)] : [])
+  const files = walk(dir)
+  // The scale steps 12 / 14 / 16 / 18 / 22 / 28 / 36 / 48 / 64: the near-duplicates are gone.
+  for (const gone of ['--text-2xs', '--text-sm-plus', '--text-base']) {
+    assert.ok(!new RegExp(`${gone}:`).test(tokens), `${gone} is retired`)
+  }
+  const sizes = Object.fromEntries([...tokens.matchAll(/\n\s*(--text-[a-z0-9]+):\s*(\d+)px;/g)].map(m => [m[1], Number(m[2])]))
+  assert.deepEqual(Object.values(sizes).sort((a, b) => a - b), [12, 14, 16, 18, 20, 22, 28, 36, 48, 64])
+  const serif = []
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8')
+    assert.doesNotMatch(text, /--text-(2xs|sm-plus|base)\b/, `${file.pathname} uses a retired type size`)
+    // index.html loads 400, 500 and 600 only; 700 would be faked by the browser.
+    assert.doesNotMatch(text, /font-weight:\s*(700|800|bold)|fontWeight[:=]\s*['"{]?(700|800|bold)/, `${file.pathname} asks for a bold the font does not have`)
+    if (file.pathname.endsWith('.css') && !file.pathname.endsWith('/tokens.css')) {
+      for (const m of text.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]*)\{[^}]*font-family: var\(--font-display\)/g)) serif.push(m[1].trim())
+    }
+  }
+  // The logo marks, the front page headline and the listing page's title.
+  assert.deepEqual(serif.sort(), ['.au-logo', '.ck-logo', '.ck-mark', '.ld-page .page-header-title', '.lp-h1', '.nav-mark', '.pw-mark'].sort())
+  const base = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8')
+  assert.match(base, /h1, h2 \{ font-family: var\(--font-body\); font-weight: 600; \}/)
+  assert.match(base, /b, strong \{ font-weight: 600; \}/)
+  assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /DM\+Sans:wght@400;500;600&/)
+})
+
+test('the restyle holds: the brick is for the main action; chosen things and the current tab are neutral', () => {
+  const css = readFileSync(new URL('../src/styles/components.css', import.meta.url), 'utf8')
+  assert.match(css, /\.btn-secondary \{ background: transparent; color: var\(--color-text\); border-color: var\(--color-text\); \}/)
+  assert.match(css, /\.chip\[aria-pressed="true"\], \.chip\.is-selected \{ background: var\(--color-selected\); border-color: var\(--color-text\); color: var\(--color-text\);/)
+  const shell = readFileSync(new URL('../src/styles/shell.css', import.meta.url), 'utf8')
+  assert.match(shell, /\.sn-item\[aria-current="page"\] \{ background: var\(--color-selected\); color: var\(--color-text\);/)
+  assert.match(shell, /\.tabbar-item\[aria-current="page"\] \{ color: var\(--color-text\); font-weight: 600; \}/)
+  assert.match(shell, /\.tabbar-item\[aria-current="page"\] :is\([^)]*\.lucide-heart[^)]*\) \{ fill: currentColor; \}/)
+  // The tab bar is a hairline, no shadow; the sticky header is see-through with a blur.
+  const tabbar = shell.match(/\.tabbar \{([^}]*)\}/)[1]
+  assert.match(tabbar, /border-top: 1px solid var\(--color-border\)/)
+  assert.doesNotMatch(tabbar, /box-shadow/)
+  assert.match(shell, /\.page-header-sticky \{ background: var\(--color-surface-glass\); -webkit-backdrop-filter: var\(--blur-bar\); backdrop-filter: var\(--blur-bar\); \}/)
+  // Every selected state in every stylesheet: no brand tint behind it.
+  const dir = new URL('../src/', import.meta.url)
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : e.name.endsWith('.css') ? [new URL(e.name, d)] : [])
+  for (const file of walk(dir)) {
+    const text = readFileSync(file, 'utf8')
+    for (const m of text.matchAll(/([^{}\n]*(?:aria-pressed="true"|aria-current="(?:page|step)"|aria-selected="true")[^{}\n]*)\{([^}]*)\}/g)) {
+      assert.doesNotMatch(m[2], /--color-tint-strong|color: var\(--color-primary-text\)/, `${file.pathname}: ${m[1].trim()}`)
+    }
+  }
 })
 
 // ---------- the dev-only preview roles never ship ----------

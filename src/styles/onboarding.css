@@ -12,7 +12,7 @@
 .ob-tour-art svg { width: 100%; height: 100%; display: block; }
 .ob-tour-words { min-height: 132px; max-width: 380px; }
 .ob-tour-title { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); margin: 0 0 var(--space-2); }
-.ob-tour-text { font-size: var(--text-base); line-height: var(--leading-normal); color: var(--color-text-soft); margin: 0; }
+.ob-tour-text { font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text-soft); margin: 0; }
 .ob-tour-step { animation: ob-fade var(--duration) var(--ease); }
 .ob-dots { display: flex; gap: var(--space-2); justify-content: center; list-style: none; margin: 0; padding: 0; }
 .ob-dot { width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full); background: var(--color-border-strong); transition: background var(--duration) var(--ease), width var(--duration) var(--ease); }
@@ -20,16 +20,13 @@
 @keyframes ob-fade { from { opacity: 0; transform: translateY(var(--space-1)); } to { opacity: 1; transform: none; } }
 
 /* The drawings: flat shapes in the brand colours. */
-.ob-art-bg { fill: var(--color-bg); }
 .ob-art-card { fill: var(--color-surface); stroke: var(--color-border-strong); stroke-width: 1.5; }
 .ob-art-soft { fill: var(--color-surface-sunken); }
 .ob-art-tint { fill: var(--color-tint-strong); }
 .ob-art-main { fill: var(--color-primary); }
-.ob-art-light { fill: var(--terracotta-light); }
-.ob-art-green { fill: var(--like-green); }
-.ob-art-ink { fill: var(--color-text-soft); }
+.ob-art-light { fill: var(--color-primary-light); }
+.ob-art-green { fill: var(--color-success-icon); }
 .ob-art-white { fill: var(--color-on-primary); }
-.ob-art-line { fill: none; stroke: var(--color-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .ob-art-line-white { fill: none; stroke: var(--color-on-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .ob-art-line-soft { fill: none; stroke: var(--color-border-strong); stroke-width: 3; stroke-linecap: round; }
 
@@ -40,14 +37,14 @@
   padding: var(--space-3) var(--space-4) var(--space-2); font-family: var(--font-body);
   animation: ob-fade var(--duration) var(--ease);
 }
-.ob-tip-text { font-size: var(--text-sm-plus); line-height: var(--leading-normal); margin: 0; color: var(--color-surface); }
+.ob-tip-text { font-size: var(--text-sm); line-height: var(--leading-normal); margin: 0; color: var(--color-surface); }
 .ob-tip-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-1); }
 .ob-tip-btn {
   min-height: var(--control-h); min-width: var(--control-h); padding: 0 var(--space-2); border: none; background: transparent; cursor: pointer;
-  font-family: var(--font-body); font-size: var(--text-sm-plus); border-radius: var(--radius-xs);
+  font-family: var(--font-body); font-size: var(--text-sm); border-radius: var(--radius-xs);
 }
 .ob-tip-ok { font-weight: 600; color: var(--color-surface); text-decoration: underline; text-underline-offset: 3px; margin-right: calc(var(--space-2) * -1); }
-.ob-tip-off { font-weight: 500; color: var(--warm-gray-light); margin-left: calc(var(--space-2) * -1); }
+.ob-tip-off { font-weight: 500; color: var(--color-on-inverse-muted); margin-left: calc(var(--space-2) * -1); }
 .ob-tip-btn:hover { background: var(--color-text-soft); }
 .ob-tip .ob-tip-btn:focus-visible { outline: 2px solid var(--color-surface); outline-offset: 1px; box-shadow: none; }
 .ob-tip-arrow {

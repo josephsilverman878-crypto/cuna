@@ -8,8 +8,8 @@
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F5F0E8",
-  "theme_color": "#C4714A",
+  "background_color": "#FAF8F5",
+  "theme_color": "#FFFFFF",
   "categories": ["lifestyle"],
   "prefer_related_applications": false,
   "icons": [

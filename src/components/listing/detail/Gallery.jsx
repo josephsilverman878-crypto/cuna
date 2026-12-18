@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ImageOff } from 'lucide-react'
-import { IconButton, Segmented, Sheet } from '../../ui'
+import { IconButton, Segmented, Sheet, prefersReducedMotion } from '../../ui'
 import PhotoCarousel from '../PhotoCarousel'
 import CardPhoto from '../CardPhoto'
 import { EmbedFrame, mediaKinds } from '../../ListingMedia'
@@ -10,9 +10,11 @@ import '../../../styles/pages/listing.css'
 // The photos at the top of the listing page, and the full-screen viewer
 // they open.
 //
-// On the page: the same swipeable carousel the cards use (with two more
-// photos beside it on a wide screen), and one text link each for "All photos",
-// "Floor plan", "Video" and "3D tour", whichever this home has.
+// On the page: the same swipeable carousel the cards use. On a wide screen
+// it is the big photo of a mosaic, with four more beside it (two when the
+// home has three or four photos), and "Show all photos", "Floor plan",
+// "Video" and "3D tour" (whichever this home has) are small buttons over the
+// mosaic's bottom-right corner. On a phone they are a row of links under it.
 //
 // The viewer is an overlay on this page, not a route. It is a ui/Sheet made
 // full-screen, so it gets the Sheet's rules for free: the keyboard stays
@@ -21,10 +23,6 @@ import '../../../styles/pages/listing.css'
 // 3D tour), a swipeable stage, Left and Right arrow keys, and a strip of
 // thumbnails. The video and the 3D tour are the embed pieces from
 // ListingMedia.jsx; they load only when their tab is opened.
-
-function reducedMotion() {
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
-}
 
 // One swipeable row of pictures with arrows, a count and thumbnails.
 function Stage({ items, alt, noun = 'photo', start = 0, contain = true }) {
@@ -50,7 +48,7 @@ function Stage({ items, alt, noun = 'photo', start = 0, contain = true }) {
     current.current = next
     setIndex(next)
     const el = track.current
-    if (el) el.scrollTo({ left: next * el.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' })
+    if (el) el.scrollTo({ left: next * el.clientWidth, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [total])
 
   // A swipe moves the row itself; this only reads where it came to rest.
@@ -83,7 +81,7 @@ function Stage({ items, alt, noun = 'photo', start = 0, contain = true }) {
   // Keep the lit thumbnail in view.
   useEffect(() => {
     const el = strip.current?.children?.[index]
-    if (el?.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    if (el?.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   }, [index])
 
   const markFailed = (i) => setFailed(prev => { const n = new Set(prev); n.add(i); return n })
@@ -142,7 +140,7 @@ export default function Gallery({ listing }) {
   const heroIndex = useRef(0)
 
   const tabs = useMemo(() => [
-    photos.length > 0 && { value: 'photos', label: 'Photos', cta: photos.length === 1 ? 'See the photo' : `All ${photos.length} photos` },
+    photos.length > 0 && { value: 'photos', label: 'Photos', cta: photos.length === 1 ? 'See the photo' : `Show all ${photos.length} photos` },
     plans.length > 0 && { value: 'floor', label: plans.length > 1 ? 'Floor plans' : 'Floor plan', cta: plans.length > 1 ? `${plans.length} floor plans` : 'Floor plan' },
     video && { value: 'video', label: 'Video', cta: 'Video tour' },
     tour && { value: 'tour', label: '3D tour', cta: '3D tour' },
@@ -153,12 +151,13 @@ export default function Gallery({ listing }) {
   const onHeroIndex = useCallback((i) => { heroIndex.current = i }, [])
   const close = useCallback(() => setTab(null), [])
 
-  // Two more photos beside the big one on a wide screen (CSS hides them on a phone).
-  const side = photos.length >= 3 ? [1, 2] : []
+  // More photos beside the big one on a wide screen (CSS hides them on a
+  // phone): four make the mosaic, two make a column.
+  const side = photos.length >= 5 ? [1, 2, 3, 4] : photos.length >= 3 ? [1, 2] : []
 
   return (
     <section className="ld-gallery" aria-label="Photos, floor plan and tours">
-      <div className={'ld-hero' + (side.length ? ' has-side' : '')}>
+      <div className={'ld-hero' + (side.length === 4 ? ' has-mosaic' : side.length ? ' has-side' : '')}>
         <PhotoCarousel
           className="ld-hero-main" photos={photos} alt={alt} eager
           onActivate={photos.length > 0 ? openPhotos : undefined} onIndexChange={onHeroIndex}

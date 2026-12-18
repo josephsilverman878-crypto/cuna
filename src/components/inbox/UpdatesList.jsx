@@ -6,8 +6,8 @@ import { getMyNotifications, markAllRead, markRead, timeAgo } from '../../lib/no
 import { refreshAlertsCount, setAlertsCount, useAlertsCount } from '../../lib/alertsCount'
 import { ROUTES } from '../../lib/nav'
 import Button from '../ui/Button'
-import EmptyState from '../EmptyState'
-import { RowListSkeleton } from '../Skeleton'
+import { EmptyState, RowListSkeleton } from '../ui'
+import '../../styles/pages/browse.css'
 
 // Updates: the rows of `notifications`, newest first. A renter reads them in
 // the Inbox ("Updates"); a poster on the Alerts page ("Alerts"). Only

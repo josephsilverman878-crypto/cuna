@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/prerender-neighborhoods.mjs && node scripts/prerender-static.mjs",
+    "test": "node --test tests/*.test.mjs && npm run test:tz",
     "preview": "vite preview",
     "test:ai": "node --test tests/ai-*.test.mjs",
     "test:growth": "node --test tests/growth-*.test.mjs",
@@ -17,6 +18,7 @@
     "test:onboarding": "node --test tests/onboarding.test.mjs",
     "test:pwa": "node --test tests/pwa-*.test.mjs",
     "pwa:assets": "node scripts/pwa-assets.mjs",
+    "share:image": "node scripts/share-image.mjs",
     "test:outside": "node --test tests/outside-*.test.mjs",
     "test:account": "node --test tests/delete-account.test.mjs",
     "test:listings": "node --test tests/listings-*.test.mjs",
@@ -43,6 +45,7 @@
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "^4.2.1",
+    "esbuild": "^0.21.5",
     "vite": "^5.0.8"
   }
 }

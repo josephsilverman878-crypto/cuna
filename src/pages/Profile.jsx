@@ -11,7 +11,7 @@ import { InstallButton } from '../components/InstallPrompt'
 import { ACCOUNT_DELETE_ON } from '../lib/deleteAccount'
 import { PHONE_ON } from '../lib/phone'
 import toast from 'react-hot-toast'
-import { AlertCircle, Check, ChevronRight, ExternalLink, FileText, HelpCircle, LogOut, Mail, Shield } from 'lucide-react'
+import { Check, ChevronRight, ExternalLink, FileText, HelpCircle, LogOut, Mail, Shield } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { scanDescription } from '../lib/fairHousing'
 import { saveAgentFields } from '../lib/agents'
@@ -20,123 +20,18 @@ import { APPLICATIONS_ENABLED, getMyApplication } from '../lib/applications'
 import { applicationProgress, applicationProgressText } from '../lib/applicationProgress'
 import { cleanNames } from '../lib/neighborhoodPicks'
 import NeighborhoodPicker from '../components/NeighborhoodPicker'
-import { readOptionalPhone, PHONE_MAX_LENGTH } from '../lib/optionalPhone'
 import { ROUTES } from '../lib/nav'
 import { PageHeader, useShell } from '../components/shell'
 import { Badge, Bone, Button, Card, ConfirmDialog, Field, Segmented, Toggle } from '../components/ui'
-import VerifyBanner from '../components/verify/VerifyBanner'
-import { VERIFY_ON, useMyVerification } from '../lib/verify'
-import { licenseTypeLabel } from '../lib/verifyRules'
-import { DRAFT_COPY, bannerFor } from '../lib/verifyCopy'
+import VerifiedLicenseCard from '../components/account/VerifiedLicenseCard'
+import SaveRow from '../components/account/SaveRow'
+import PhoneField from '../components/account/PhoneField'
+import { VERIFY_ON } from '../lib/verify'
+import { DRAFT_COPY } from '../lib/verifyCopy'
 import { browserStorage, draftSummary } from '../lib/listingDraft'
 import '../styles/pages/account.css'
 
 const SAVE_FAILED = "That didn't save. Try again."
-
-// "License and verification" with agent verification on: what New York
-// State has for this license, read only, and the banner that leads to
-// /get-verified. There are no license fields to edit here; a different
-// number is entered on that screen and checked with the State again.
-function VerifiedLicenseCard({ profile }) {
-  const { v, loaded } = useMyVerification(profile)
-  const done = loaded && v?.level >= 2 && v?.state === 'open'
-  return (
-    <Card className="ac-card">
-      <div className="ac-card-head">
-        <h2 className="ac-h">License and verification</h2>
-        {done && <Badge tone="success" icon={Check}>Verified</Badge>}
-      </div>
-      {v?.license_tail && (
-        <dl className="ac-dl">
-          <div className="ac-dl-row"><dt>Name</dt><dd>{v.holder_name}</dd></div>
-          <div className="ac-dl-row"><dt>License</dt><dd>{licenseTypeLabel(v.license_type)}, ending {v.license_tail}</dd></div>
-          {v.business_name && <div className="ac-dl-row"><dt>Brokerage</dt><dd>{v.business_name}</dd></div>}
-        </dl>
-      )}
-      {v?.license_tail && <p className="ac-sub">This is what New York State lists for your license. It can't be edited here.</p>}
-      {done && !v?.license_tail && <p className="ac-sub">A person at Cuna checked your account. You can post listings.</p>}
-      {/* One request for the card and its banner. */}
-      <VerifyBanner banner={loaded || !profile?.verified ? bannerFor(profile, v) : null} />
-    </Card>
-  )
-}
-
-// The foot of a section: its own Save button, and beside it what happened
-// ("Not saved yet", "Saved", or what went wrong).
-function SaveRow({ label = 'Save', busy, dirty, saved, error, onSave, disabled }) {
-  return (
-    <div className="ac-foot">
-      <Button variant="secondary" loading={busy} disabled={disabled} onClick={onSave}>{busy ? 'Saving' : label}</Button>
-      {error
-        ? <span className="field-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></span>
-        : dirty
-          ? <span className="ac-status is-unsaved" role="status">Not saved yet</span>
-          : saved
-            ? <span className="ac-status is-saved" role="status"><Check size={14} aria-hidden="true" /> Saved</span>
-            : null}
-    </div>
-  )
-}
-
-// "Phone (optional)" on the Account card. Sign-up does not ask for a phone, so
-// this is the one place a person adds, changes or removes it. It writes only
-// profiles.phone, for the signed-in person's own row (the owner's UPDATE grant
-// covers that column). Empty saves NULL (allowed since 56-signup-no-phone.sql).
-//
-// Self-contained on purpose: phone verification replaces this with a verified
-// phone card. To remove it, delete this component, its one use below and
-// src/lib/optionalPhone.js.
-function PhoneField({ user, profile, fetchProfile }) {
-  const saved = profile?.phone || ''
-  const [value, setValue] = useState(saved)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
-  // Follow the saved value (first load, after a save) but never overwrite
-  // what the person is in the middle of typing.
-  const dirty = useRef(false)
-  useEffect(() => { if (!dirty.current) setValue(saved) }, [saved])
-
-  async function save() {
-    const read = readOptionalPhone(value)
-    if (!read.ok) { setError(read.message); return }
-    setBusy(true)
-    setError('')
-    try {
-      // .select() so a write that changed no row is an error, not a silent
-      // "Saved".
-      const { data, error: saveError } = await supabase.from('profiles')
-        .update({ phone: read.value }).eq('id', user.id).select('id')
-      if (saveError) throw saveError
-      if (!data || data.length === 0) throw new Error('Nothing was saved')
-      dirty.current = false
-      setValue(read.value || '')
-      await fetchProfile(user.id)
-      setDone(true)
-      toast.success(read.value ? 'Phone saved' : 'Phone removed')
-    } catch (err) {
-      console.error('Phone save error:', err)
-      setError("Couldn't save your phone. Try again.")
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const changed = value.trim() !== saved
-  return (
-    <div className="ac-fields">
-      <Field
-        label="Phone" optional id="profile-phone" type="tel" autoComplete="tel" maxLength={PHONE_MAX_LENGTH}
-        value={value} onChange={e => { dirty.current = true; setDone(false); setError(''); setValue(e.target.value) }}
-        error={error}
-        hint={profile?.role === 'renter'
-          ? 'An agent sees it only if you turn on "Share my phone number".'
-          : "Cuna doesn't show it on your listings or your agent page. Clear the box and save to remove it."}
-      />
-      <SaveRow label="Save phone" busy={busy} dirty={changed} saved={done && !changed} disabled={!changed} onSave={save} />
-    </div>
-  )
-}
 
 export default function Profile() {
   const { user, profile, signOut, fetchProfile } = useAuth()

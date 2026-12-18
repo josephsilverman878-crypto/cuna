@@ -80,9 +80,9 @@ export default function SmartSearch({ currentType, currentSort, onApply }) {
       <form onSubmit={submit} style={{ display: 'flex', gap: 'var(--space-2)' }}>
         <input value={text} onChange={e => setText(e.target.value)} maxLength={300} aria-label="Describe what you are looking for"
           placeholder="Try: 2 bed under $4,000 in Astoria, dishwasher"
-          style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 'var(--text-sm-plus)', fontFamily: 'var(--font-body)' }} />
+          style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-body)' }} />
         <button type="submit" disabled={!text.trim() || busy} aria-label="Search" className="btn btn-primary"
-          style={{ padding: '0 16px', borderRadius: 'var(--radius-full)', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-sm-plus)' }}>
+          style={{ padding: '0 16px', borderRadius: 'var(--radius-full)', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 'var(--text-sm)' }}>
           <Search size={15} aria-hidden="true" /> {busy ? '…' : 'Search'}
         </button>
       </form>
@@ -96,7 +96,7 @@ export default function SmartSearch({ currentType, currentSort, onApply }) {
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 {chips.map(c => (
                   <button key={c.key} type="button" onClick={() => setParsed(p => without(p, c.key))} aria-label={`Remove ${c.label}`}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)', padding: '6px 10px', borderRadius: 'var(--radius-full)', border: '1px solid var(--terracotta)', background: 'var(--color-tint)', color: 'var(--color-text)', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-1)', padding: '6px 10px', borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border-strong)', background: 'var(--color-tint)', color: 'var(--color-text)', fontSize: 'var(--text-sm)', cursor: 'pointer' }}>
                     {c.label} <X size={12} aria-hidden="true" />
                   </button>
                 ))}

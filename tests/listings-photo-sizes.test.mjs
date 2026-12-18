@@ -131,7 +131,8 @@ test('CardPhoto: lazy, async, and never a broken image', () => {
 })
 
 test('the inbox and the old assistant panel use CardPhoto, not a bare <img> of the large photo', () => {
-  const inbox = read('src/pages/Inbox.jsx')
+  // The list (the page) and the open conversation (inbox/Thread.jsx).
+  const inbox = read('src/pages/Inbox.jsx') + read('src/components/inbox/Thread.jsx')
   assert.equal((inbox.match(/<CardPhoto src=\{c(onv)?\.photo\}/g) || []).length, 2)
   assert.doesNotMatch(inbox, /<img src=\{c(onv)?\.photo\}/)
   const panel = read('src/components/AssistantPanel.jsx')

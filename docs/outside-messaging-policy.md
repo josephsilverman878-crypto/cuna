@@ -1,10 +1,12 @@
 # Policy text for messaging agents of homes found on the web
 
-These are the exact paragraphs to add to the Privacy Policy and the Terms
-when `OUTSIDE_MESSAGING_ENABLED` is switched on (launch round 4.8). They are
-kept here because `src/pages/Privacy.jsx` and `src/pages/Terms.jsx` are being
-restyled on another branch. Merge them in the same pull request that mounts
-the feature, and update the "Last updated" date on both pages.
+These are the exact paragraphs of section 5B of the Privacy Policy and the
+Terms for messaging agents of homes found on the web (launch round 4.8).
+**Status (2026-12-18):** they are already in `src/pages/Privacy.jsx` and
+`src/pages/Terms.jsx`, shown only while `OUTSIDE_ON` is true
+(`OUTSIDE_MESSAGING_ENABLED` and its browser twin). This file is the source
+text: keep it and the two pages in step, as CLAUDE.md requires. When the
+feature is switched on, update the "Last updated" date on both pages.
 
 A lawyer should read both sections before the Production flag goes on. The
 email this feature sends goes to people who never signed up for Cuna.

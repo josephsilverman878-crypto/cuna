@@ -14,9 +14,10 @@ import NotificationBell from '../NotificationBell'
 // whatever height its parent gives it.
 //
 // Where the chat list lives:
-//   desktop, signed in    in the app shell's sidebar (SideNav.jsx); this
-//                         screen draws no list of its own
-//   desktop, a visitor    a column on the left of this screen
+//   desktop, sidebar      in the app shell's sidebar (SideNav.jsx, a poster
+//                         or an admin); this screen draws no list of its own
+//   desktop, top bar      a column on the left of this screen (a renter, a
+//                         visitor)
 //   a phone               a sheet (ui/Sheet: focus stays inside it, Escape
 //                         closes it), opened from the bar above the chat
 export default function ChatShell({ starters, greeting, sub, footer }) {

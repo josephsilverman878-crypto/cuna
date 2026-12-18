@@ -60,6 +60,7 @@
 // https://hellocuna.com when unset). No new variable.
 
 import { createClient } from '@supabase/supabase-js'
+import { esc } from './_links.js' // the one HTML escaper
 import { priceText, isSale } from '../src/lib/listingTypes.js'
 import { factsLine, locationLine, cardPhotos } from '../src/lib/listingChips.js'
 import { memberSince } from '../src/lib/agentPage.js'
@@ -92,7 +93,6 @@ const KEEP_MAX = 500
 const SITEMAP_PAGE = 1000
 const SITEMAP_MAX = 20000
 
-export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 
 export function siteOf(env = process.env) {
   const raw = String(env.PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '')

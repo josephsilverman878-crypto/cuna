@@ -49,7 +49,7 @@
   transition: background-color var(--duration) var(--ease);
 }
 .ms-row:hover { background: var(--color-bg); }
-.ms-row-on, .ms-row-on:hover { background: var(--color-tint-strong); }
+.ms-row-on, .ms-row-on:hover { background: var(--color-selected); }
 .ms-row:focus-visible { outline-offset: -3px; }
 .ms-thumb {
   width: 48px; height: 48px; border-radius: var(--radius-sm); overflow: hidden; flex-shrink: 0;
@@ -61,8 +61,8 @@
 .ms-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ms-row-top, .ms-row-bottom { display: flex; justify-content: space-between; gap: var(--space-2); align-items: center; min-width: 0; }
 .ms-row-top { align-items: baseline; }
-.ms-name { font-size: var(--text-base); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ms-strong { font-weight: 700; color: var(--color-text); }
+.ms-name { font-size: var(--text-md); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-strong { font-weight: 600; color: var(--color-text); }
 .ms-time { font-size: var(--text-xs); color: var(--text-muted); flex-shrink: 0; }
 .ms-addr { font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ms-preview { flex: 1; min-width: 0; font-size: var(--text-sm); color: var(--color-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -88,7 +88,7 @@
 .ms-listing-plain:hover { background: none; }
 .ms-listing:focus-visible { outline-offset: -3px; }
 .ms-listing-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.ms-listing-addr { font-size: var(--text-sm-plus); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ms-listing-addr { font-size: var(--text-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ms-listing-facts { font-size: var(--text-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ms-listing .badge { flex-shrink: 0; }
 .ms-listing-go { flex-shrink: 0; color: var(--text-muted); }
@@ -112,16 +112,16 @@
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--space-1);
 }
 .ms-mine .ms-bubble {
-  background: var(--color-primary-solid); color: var(--color-on-primary);
+  background: var(--color-inverse); color: var(--color-on-inverse);
   border-radius: var(--radius-lg) var(--radius-lg) var(--space-1) var(--radius-lg);
 }
-.ms-body { font-size: var(--text-base); line-height: var(--leading-normal); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ms-body { font-size: var(--text-md); line-height: var(--leading-normal); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ms-meta {
   display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: var(--space-1);
-  font-size: var(--text-2xs); color: var(--text-muted);
+  font-size: var(--text-xs); color: var(--text-muted);
 }
 .ms-mine .ms-meta { color: inherit; }
-.ms-mine .ms-bubble a:focus-visible { outline-color: var(--color-on-primary); }
+.ms-mine .ms-bubble a:focus-visible { outline-color: var(--color-on-inverse); }
 
 /* A message on its way, or one the database refused. */
 .ms-pending .ms-bubble { opacity: 0.7; }
@@ -131,7 +131,7 @@
 .ms-failed-text { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); font-weight: 600; color: var(--color-danger); }
 
 /* Contact card (a contact share shown in the thread). */
-.ms-contact { font-size: var(--text-base); line-height: 1.6; overflow-wrap: anywhere; }
+.ms-contact { font-size: var(--text-md); line-height: 1.6; overflow-wrap: anywhere; }
 .ms-contact-row { display: flex; align-items: center; flex-wrap: wrap; column-gap: 6px; }
 .ms-contact-head { display: flex; align-items: center; gap: 6px; font-size: var(--text-xs); font-weight: 600; margin-bottom: var(--space-1); }
 /* The number and the address are there to be pressed: 44px tall each. */
@@ -184,33 +184,15 @@
 .ms-option {
   display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h); padding: 10px var(--space-4);
   border: 1px solid var(--color-control); border-radius: var(--radius-sm);
-  font-size: var(--text-sm-plus); color: var(--color-text); cursor: pointer; overflow-wrap: anywhere;
+  font-size: var(--text-sm); color: var(--color-text); cursor: pointer; overflow-wrap: anywhere;
   transition: background-color var(--duration) var(--ease), border-color var(--duration) var(--ease);
 }
-.ms-option-on { border-color: var(--color-primary); background: var(--color-tint-strong); }
+.ms-option-on { border-color: var(--color-text); background: var(--color-selected); }
 .ms-option-off { cursor: default; color: var(--text-muted); border-color: var(--color-border); }
-.ms-option input { width: 18px; height: 18px; padding: 0; flex-shrink: 0; accent-color: var(--color-primary-solid); }
+.ms-option input { width: 18px; height: 18px; padding: 0; flex-shrink: 0; accent-color: var(--color-inverse); }
 .ms-option-why { display: block; font-size: var(--text-xs); margin-top: 2px; line-height: var(--leading-normal); }
 .ms-option-why a { color: var(--color-primary-text); text-decoration: underline; }
 .ms-gap { margin-bottom: var(--space-4); }
-
-/* ---------- The first-message dialog (src/components/MessageButton.jsx) ---------- */
-.ms-modal {
-  position: fixed; inset: 0; z-index: var(--z-sheet); display: flex; align-items: center; justify-content: center;
-  padding: var(--space-6); background: var(--color-overlay);
-}
-.ms-modal-box {
-  width: 100%; max-width: 440px; max-height: 85dvh; overflow-y: auto; padding: var(--space-6);
-  background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); text-align: left;
-}
-.ms-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-1); }
-.ms-modal-head h2 { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: 1.3; margin: 0; }
-.ms-round {
-  width: var(--control-h-sm); height: var(--control-h-sm); flex-shrink: 0; border: none; border-radius: var(--radius-full);
-  display: flex; align-items: center; justify-content: center; cursor: pointer;
-  background: var(--color-surface-sunken); color: var(--color-text);
-}
-@media (pointer: coarse) { .ms-round { width: var(--control-h); height: var(--control-h); } }
 
 /* ---------- Side by side, when the page is wide enough ---------- */
 @media (min-width: 860px) {

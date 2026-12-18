@@ -477,7 +477,7 @@ test('the static landing page: one h1 and the same words in the same order as th
   // Ask Cuna is a section lower down, not the first thing: nothing above the rules names it.
   assert.ok(!/Ask Cuna|\bAI\b/.test(text(html).slice(0, text(html).indexOf(LANDING.countTitle))))
   // The one solid button above the rules is Search; the agents row's is outlined.
-  assert.equal((html.slice(0, html.indexOf(LANDING.countTitle)).match(/background:#B0603A/g) || []).length, 1)
+  assert.equal((html.slice(0, html.indexOf(LANDING.countTitle)).match(/background:#9F4527/g) || []).length, 1)
 
   const off = landingBody(hoods, false)
   assert.equal((off.match(/<h1\b/g) || []).length, 1)
@@ -779,14 +779,17 @@ test('the tokens exist, and the hero is a light band with type only', () => {
   assert.match(rule('.lp-hero .lp-sub'), /color: var\(--color-text-soft\)/)
   assert.match(rule('.lp-note'), /font-size: var\(--text-sm\)/)
   assert.match(rule('.lp-note'), /color: var\(--text-muted\)/)
-  // The display serif is for the large headings only.
+  // The display serif is the headline only, capped at 48px so the first
+  // homes show on a laptop; section headings are the sans at 600.
   assert.match(rule('.lp-h1'), /font-family: var\(--font-display\)/)
-  assert.match(rule('.lp-h1'), /clamp\(var\(--text-3xl\), 6vw, var\(--text-5xl\)\)/)
+  assert.match(rule('.lp-h1'), /clamp\(var\(--text-3xl\), 5vw, var\(--text-4xl\)\)/)
   assert.match(rule('.lp-h1'), /line-height: var\(--leading-display\)/)
-  assert.match(rule('.lp-h2'), /clamp\(var\(--text-2xl\), 3\.6vw, var\(--text-3xl\)\)/)
+  assert.match(rule('.lp-h2'), /font-family: var\(--font-body\)/)
+  assert.match(rule('.lp-h2'), /font-weight: 600/)
+  assert.match(rule('.lp-h2'), /clamp\(var\(--text-xl\), 3vw, var\(--text-2xl\)\)/)
   assert.match(rule('.lp-sub'), /font-size: var\(--text-lg\)/)
   for (const m of css.matchAll(/([^{}]*)\{([^}]*font-family: var\(--font-display\)[^}]*)\}/g)) {
-    assert.ok(/^\s*\.(lp-h1|lp-h2|lp-hood span)\s*$/.test(m[1]), `the display serif on ${m[1].trim()}`)
+    assert.ok(/^\s*\.lp-h1\s*$/.test(m[1]), `the display serif on ${m[1].trim()}`)
   }
   assert.match(rule('.lp-hood'), /min-height: var\(--control-h\)/)
   // With the owner's photo: a set height, the picture under the scrim, white type.
@@ -795,7 +798,7 @@ test('the tokens exist, and the hero is a light band with type only', () => {
   assert.match(rule('.lp-hero-photo::before'), /background: var\(--color-scrim\)/)
 })
 
-test('the search card: white, bordered, two columns on a phone and one row from 900px, 16px pickers', () => {
+test('the search: a white card in two columns on a phone; from 900px a small Rent / Buy switch over one rounded bar; 16px pickers', () => {
   const card = rule('.lp-search')
   assert.match(card, /background: var\(--color-surface\)/)
   assert.match(card, /color: var\(--color-text\)/, 'the card keeps dark type over a photo')
@@ -812,10 +815,20 @@ test('the search card: white, bordered, two columns on a phone and one row from 
   // Visible labels above the pickers: small, in the muted colour.
   assert.match(rule('.lp-search .field-label'), /font-size: var\(--text-sm\)/)
   assert.match(rule('.lp-search .field-label'), /color: var\(--text-muted\)/)
-  // From 900px: one row of five, the neighborhood the widest, lined up along the bottom.
   assert.match(card, /align-items: end/)
-  assert.match(wide(), /\.lp-search \{ grid-template-columns: auto minmax\(0, 2fr\) minmax\(0, 1fr\) minmax\(0, 1fr\) auto;/)
-  assert.match(wide(), /\.lp-search-type, \.lp-search-hood, \.lp-search-go \{ grid-column: auto; \}/)
+  // On a phone the bar's wrapper is not a box: its fields sit in the card's grid.
+  assert.match(rule('.lp-search-bar'), /display: contents/)
+  // From 900px: the form is no longer a card; Rent / Buy is a small switch above ONE rounded white bar
+  // (neighborhood the widest, hairlines between the parts, a round Search at its right end).
+  assert.match(wide(), /\.lp-search \{ display: flex; flex-direction: column; align-items: center;[^}]*background: none; border: 0; box-shadow: none; \}/)
+  assert.match(wide(), /\.lp-search \.seg\.seg-block \{ display: inline-flex; width: auto; min-height: var\(--control-h-sm\); \}/)
+  const pill = wide().match(/\.lp-search-bar \{([^}]*)\}/)[1]
+  assert.match(pill, /grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\) minmax\(0, 1fr\) auto/)
+  assert.match(pill, /background: var\(--color-surface\); border: 1px solid var\(--color-border\); border-radius: var\(--radius-full\); box-shadow: var\(--shadow-md\)/)
+  assert.match(wide(), /\.lp-search-bar \.field \+ \.field \{ border-left: 1px solid var\(--color-border\); \}/)
+  assert.match(wide(), /\.lp-search-bar \.field:focus-within \{ box-shadow: var\(--focus-ring\); \}/)
+  assert.match(wide(), /\.lp-search-bar \.field-input \{[^}]*font-size: var\(--text-md\)/)
+  assert.match(wide(), /\.lp-search-go \{[^}]*border-radius: var\(--radius-full\); \}/)
   // A phone: the hero and the card are a little tighter, so the homes under them start on the first screen.
   const phone = css.match(/@media \(max-width: 560px\) \{([\s\S]*?)\n\}/)[1]
   assert.match(phone, /\.lp-hero-in \{ padding-top: var\(--space-5\); \}/)
@@ -824,7 +837,8 @@ test('the search card: white, bordered, two columns on a phone and one row from 
   assert.ok(!/\.lp-search-go|\.field-input/.test(phone), 'Search and the pickers keep the large size and 16px text on a phone')
   // The classes the form uses are the ones styled here.
   const bar = read('src/components/landing/SearchBar.jsx')
-  for (const c of ['lp-search', 'lp-search-type', 'lp-search-hood', 'lp-search-go']) assert.ok(bar.includes(`"${c}"`), c)
+  for (const c of ['lp-search', 'lp-search-type', 'lp-search-bar', 'lp-search-hood', 'lp-search-go']) assert.ok(bar.includes(`"${c}"`), c)
+  inOrder(bar, ['<div className="lp-search-type">', '<div className="lp-search-bar">', 'className="lp-search-hood"', 'name="price_max"', 'name="beds_min"', 'className="lp-search-go"', '</div>'])
   // The muted label colour clears 4.5:1 on the white card.
   assert.ok(contrast(token('--text-muted'), token('--color-surface')) >= 4.5)
 })

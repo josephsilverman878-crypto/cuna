@@ -23,7 +23,7 @@ export function placeTip(anchor, tip, view, { top = 0, bottom = 0 } = {}) {
 
 // The selector for the dialogs, sheets and scrims the app has today. A tip
 // and the welcome tour wait while one of them is on the page.
-export const OVERLAY_SELECTOR = '[aria-modal="true"], [role="dialog"], .sheet-scrim, .ck-scrim, .ms-modal'
+export const OVERLAY_SELECTOR = '[aria-modal="true"], [role="dialog"], .sheet-scrim, .ck-scrim'
 
 // One page view = one stay on a path. The feed rewrites its own address in
 // place (the map switch, clearing a filter); that is still the same view.

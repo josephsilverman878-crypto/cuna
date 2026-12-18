@@ -1,92 +1,17 @@
-import { ADMIN_PAGE, moreAdminRows } from '../lib/bigReads'
-import { cutNote } from '../lib/readAll'
+import { ADMIN_PAGE, moreAdminRows } from '../../lib/bigReads'
+import { cutNote } from '../../lib/readAll'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, ExternalLink, CheckCircle2, ClipboardList, AlertTriangle, RefreshCw } from 'lucide-react'
+import { ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { adminListReports, adminResolveReport, reasonLabel } from '../lib/reports'
-import { Button, Card, Field, Segmented, EmptyState, ListingCardSkeleton } from './ui'
-import '../styles/pages/admin.css'
-
-// ---- Pieces every /admin panel shares (Flags, Messages, AI and Phone
-// ---- import them from here). Looks only: no reads, no writes.
-
-// What shows where a value is missing.
-export const MISSING = 'Not given'
-
-// While a list of review cards loads: cards in the same grid.
-export function PanelLoading({ count = 3 }) {
-  return (
-    <div role="status" aria-label="Loading" className="ad-grid">
-      {Array.from({ length: count }, (_, i) => <ListingCardSkeleton key={i} photo={false} />)}
-    </div>
-  )
-}
-
-// A panel that could not load: plain words and a way to try again.
-export function PanelError({ what = 'this', onRetry }) {
-  return (
-    <EmptyState icon={AlertTriangle} tone="alert" title="That did not load"
-      text={`Cuna could not load ${what}. Check your connection, then try again.`}>
-      {onRetry && <Button variant="secondary" icon={RefreshCw} onClick={onRetry}>Try again</Button>}
-    </EmptyState>
-  )
-}
-
-// Open / Resolved, the same switch on three panels.
-export function OpenResolved({ open, onChange, label }) {
-  return (
-    <Segmented label={label} value={open ? 'open' : 'resolved'} onChange={v => onChange(v === 'open')}
-      options={[{ value: 'open', label: 'Open' }, { value: 'resolved', label: 'Resolved' }]} />
-  )
-}
-
-// One line of a card's facts: <dl className="ad-facts"><Fact label="Reason">...</Fact></dl>
-export function Fact({ label, children }) {
-  const missing = children === null || children === undefined || children === ''
-  return (
-    <>
-      <dt>{label}</dt>
-      <dd className={missing ? 'is-missing' : undefined}>{missing ? MISSING : children}</dd>
-    </>
-  )
-}
-
-// "Resolved Jan 3, 10:02 AM: the note"
-export function resolvedText(at, note) {
-  return [at ? new Date(at).toLocaleString() : '', note].filter(Boolean).join(': ')
-}
-
-// The optional note and the Mark resolved button under an open item.
-export function ResolveForm({ value, onChange, onResolve, busy }) {
-  return (
-    <form className="ad-resolve" onSubmit={e => { e.preventDefault(); onResolve() }}>
-      <Field label="Resolution note" optional value={value || ''} maxLength={1000}
-        onChange={e => onChange(e.target.value)} />
-      <Button type="submit" variant="secondary" icon={Check} loading={busy} block>
-        {busy ? 'Resolving' : 'Mark resolved'}
-      </Button>
-    </form>
-  )
-}
+import { adminListReports, adminResolveReport, reasonLabel } from '../../lib/reports'
+import { Button, Card, EmptyState } from '../ui'
+import { MISSING, PanelLoading, PanelError, OpenResolved, Fact, resolvedText, ResolveForm, ShowMore } from './shared'
+import '../../styles/pages/admin.css'
 
 // /admin → Reports: every listing report, open or resolved, with a resolve
 // button. Reads and writes go through the admin_* functions, which check
 // is_admin in the database.
-
-// Under a list that shows one screen of a longer one: how many are shown and
-// a button that reads the next 200 as well. Without it the rows past the
-// first screen could not be opened at all. Renders nothing when the list is
-// whole. Posters, Reports and Flags share it.
-export function ShowMore({ shown, total, noun, busy, onMore }) {
-  if (total === null || total === undefined || total <= shown) return null
-  return (
-    <div className="ad-more">
-      <span>{cutNote({ shown, total, noun })}</span>
-      <Button variant="secondary" size="sm" loading={busy} onClick={onMore}>Show more</Button>
-    </div>
-  )
-}
 
 export default function AdminReports() {
   const navigate = useNavigate()

@@ -109,29 +109,29 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
       ) : (
         <section style={card} aria-label="Ask Cuna">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-2)' }}>
-            <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '20px', margin: 0 }}>Suggestions from Cuna</h2>
+            <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--text-lg)', fontWeight: 600, margin: 0 }}>Suggestions from Cuna</h2>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close suggestions" style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex' }}><X size={18} /></button>
           </div>
           <form onSubmit={ask} style={{ display: 'flex', gap: 'var(--space-2)' }}>
             <input value={text} onChange={e => setText(e.target.value)} maxLength={400} aria-label="What are you looking for?"
               placeholder="2 bed under $4,000 in Astoria, dishwasher"
-              style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', fontSize: 'var(--text-sm-plus)', fontFamily: 'var(--font-body)' }} />
-            <button type="submit" className="btn btn-primary" disabled={text.trim().length < 2 || busy} style={{ padding: '0 16px', fontSize: 'var(--text-sm-plus)' }}>{busy ? '…' : 'Suggest'}</button>
+              style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-body)' }} />
+            <button type="submit" className="btn btn-primary" disabled={text.trim().length < 2 || busy} style={{ padding: '0 16px', fontSize: 'var(--text-sm)' }}>{busy ? '…' : 'Suggest'}</button>
           </form>
 
           {res && (res.kind === 'message' || res.kind === 'none') && (
-            <p role="status" style={{ fontSize: 'var(--text-sm-plus)', lineHeight: 1.5, margin: '12px 0 0' }}>{res.message}</p>
+            <p role="status" style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '12px 0 0' }}>{res.message}</p>
           )}
           {res?.criteria?.note && <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '10px 0 0' }}>{res.criteria.note}</p>}
           {res?.kind === 'listings' && (
             <>
-              <p style={{ fontSize: 'var(--text-sm-plus)', lineHeight: 1.5, margin: '12px 0' }}>{res.intro}</p>
+              <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '12px 0' }}>{res.intro}</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
                 {res.items.map(({ listing: l, reasons }) => (
                   <article key={l.id} style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', overflow: 'hidden' }}>
                     {l.photos?.[0] && <CardPhoto src={l.photos[0]} style={{ width: '100%', height: '150px', objectFit: 'cover', display: 'block' }} />}
                     <div style={{ padding: 'var(--space-3)' }}>
-                      <div style={{ fontFamily: 'var(--font-display)', fontSize: '20px', fontWeight: 600 }}>{priceText(l)}</div>
+                      <div style={{ fontSize: 'var(--text-lg)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{priceText(l)}</div>
                       <div style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-soft)' }}>
                         {l.bedrooms === 0 ? 'Studio' : `${l.bedrooms} bed`} · {l.bathrooms} bath{l.sqft ? ` · ${l.sqft} sq ft` : ''}{l.neighborhood ? ` · ${l.neighborhood}` : ''}
                       </div>
@@ -142,7 +142,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
                         <button type="button" onClick={() => thumb(l.id, true)} aria-pressed={liked.includes(l.id)} aria-label="More like this"
                           style={{ ...small, borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', background: liked.includes(l.id) ? 'var(--color-primary-solid)' : 'var(--color-surface)', color: liked.includes(l.id) ? 'var(--color-on-primary)' : 'var(--color-text)', cursor: 'pointer', display: 'inline-flex' }}><ThumbsUp size={14} /></button>
                         <button type="button" onClick={() => thumb(l.id, false)} aria-pressed={disliked.includes(l.id)} aria-label="Less like this"
-                          style={{ ...small, borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', background: disliked.includes(l.id) ? 'var(--charcoal)' : 'var(--color-surface)', color: disliked.includes(l.id) ? 'var(--color-on-primary)' : 'var(--color-text)', cursor: 'pointer', display: 'inline-flex' }}><ThumbsDown size={14} /></button>
+                          style={{ ...small, borderRadius: 'var(--radius-full)', border: '1px solid var(--color-border)', background: disliked.includes(l.id) ? 'var(--color-text)' : 'var(--color-surface)', color: disliked.includes(l.id) ? 'var(--color-on-primary)' : 'var(--color-text)', cursor: 'pointer', display: 'inline-flex' }}><ThumbsDown size={14} /></button>
                         <Link to={`/listing/${l.id}`} className="btn btn-secondary" style={small}>View</Link>
                         {canAct && (
                           <>
@@ -153,7 +153,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
                       </div>
                       {confirm?.type === 'save_listing' && confirm.listing.id === l.id && (
                         <div role="alertdialog" aria-label="Confirm saving this listing" style={{ marginTop: '10px', background: 'var(--color-bg)', borderRadius: 'var(--radius-sm)', padding: 'var(--space-3)' }}>
-                          <div style={{ fontSize: 'var(--text-sm-plus)', fontWeight: 600, marginBottom: 'var(--space-1)' }}>Save this listing?</div>
+                          <div style={{ fontSize: 'var(--text-sm)', fontWeight: 600, marginBottom: 'var(--space-1)' }}>Save this listing?</div>
                           <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '0 0 10px' }}>
                             <strong>What will happen:</strong> {l.address} is added to your saved listings.<br />
                             <strong>What is shared:</strong> nothing. Saves are private; the agent is not told.
@@ -180,7 +180,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
             <div style={{ marginTop: 'var(--space-3)' }}>
               {confirm?.type === 'save_search' ? (
                 <div role="alertdialog" aria-label="Confirm saving this search" style={{ background: 'var(--color-bg)', borderRadius: 'var(--radius-sm)', padding: 'var(--space-3)' }}>
-                  <div style={{ fontSize: 'var(--text-sm-plus)', fontWeight: 600, marginBottom: 'var(--space-1)' }}>Save this search?</div>
+                  <div style={{ fontSize: 'var(--text-sm)', fontWeight: 600, marginBottom: 'var(--space-1)' }}>Save this search?</div>
                   <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '0 0 10px' }}>
                     <strong>What will happen:</strong> a saved search is added to your profile with these filters: {criteriaSummary || 'none'}. Cuna notifies you in the app when a matching listing is posted.<br />
                     <strong>What is shared:</strong> nothing. Agents do not see saved searches.
@@ -197,7 +197,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
               )}
             </div>
           )}
-          <p style={{ fontSize: 'var(--text-2xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '12px 0 0' }}>
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '12px 0 0' }}>
             Suggestions are active listings on Cuna that match what you typed. Thumbs are used for this visit only.{canAct ? ' Cuna never saves or sends anything until you confirm.' : ''}
           </p>
           <AiLabel style={{ marginTop: 'var(--space-2)' }} />

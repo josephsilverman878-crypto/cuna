@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ExternalLink, CheckCircle2, ClipboardList } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { adminConversationReports, adminResolveConversationReport, reportReasonLabel } from '../lib/messaging'
-import { Button, Card, Badge, EmptyState } from './ui'
-import { PanelLoading, PanelError, OpenResolved, Fact, ResolveForm, resolvedText, MISSING } from './AdminReports'
+import { adminConversationReports, adminResolveConversationReport, reportReasonLabel } from '../../lib/messaging'
+import { Button, Card, Badge, EmptyState } from '../ui'
+import { PanelLoading, PanelError, OpenResolved, Fact, ResolveForm, resolvedText } from './shared'
 
 // /admin → Messages: reports filed on a conversation. Shows who reported
 // whom, the listing, the reason, the reporter's own note and counts. It never

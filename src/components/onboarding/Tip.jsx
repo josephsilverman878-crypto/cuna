@@ -1,9 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useAuth } from '../../context/AuthContext'
-import {
-  ownerKey, readOnboarding, subscribe, onboardingVersion, markTipSeen, setTipsOff,
-} from '../../lib/onboarding'
 import { TIP_BUTTON, TIP_OFF_BUTTON, TIP_LABEL } from '../../lib/tips'
 import { placeTip, OVERLAY_SELECTOR, TIP_ARROW_INSET } from '../../lib/tipPlace'
 import '../../styles/onboarding.css'
@@ -81,23 +77,6 @@ export function anchorReady(id) {
   if (!el) return false
   const r = el.getBoundingClientRect()
   return r.width > 0 && r.height > 0
-}
-
-// The state of one tip for the signed-in person. For a page that wants to
-// draw its own hint instead of the popover:
-//   const tip = useTip('feed-heart')
-//   {tip.show && <p>... <button onClick={tip.dismiss}>Got it</button></p>}
-// `show` is true only for a signed-in person who has finished (or skipped)
-// the welcome tour, has tips on and has not dismissed this one.
-export function useTip(id) {
-  const { user } = useAuth()
-  useSyncExternalStore(subscribe, onboardingVersion, onboardingVersion)
-  const owner = ownerKey(user?.id)
-  const state = readOnboarding(owner)
-  const show = Boolean(user) && Boolean(id) && state.tour !== null && !state.tipsOff && !state.tips[id]
-  const dismiss = useCallback(() => { markTipSeen(owner, id) }, [owner, id])
-  const turnOff = useCallback(() => { setTipsOff(owner, true) }, [owner])
-  return { show, dismiss, turnOff }
 }
 
 export default function Tip({ id, text, paused = false, onDismiss, onTurnOff }) {

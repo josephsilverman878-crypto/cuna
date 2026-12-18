@@ -101,11 +101,5 @@ export async function neighborhoodForPoint(lng, lat) {
   return row || null
 }
 
-// The listing columns a successful geocode fills.
-export function geocodeColumns(g) {
-  if (!g) return { lat: null, lng: null, bbl: null, bin: null, geocode_label: null, geocoded_at: null }
-  return {
-    lat: g.lat, lng: g.lng, bbl: g.bbl, bin: g.bin,
-    geocode_label: g.label, geocoded_at: g.geocoded_at || new Date().toISOString(),
-  }
-}
+// The listing columns a geocode fills are geocodeColumns() in
+// src/components/post/listingColumns.js (pure, tested).

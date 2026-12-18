@@ -28,17 +28,6 @@ export async function fileReport(userId, listingId, reason, note) {
     .single()
 }
 
-export async function myReportForListing(userId, listingId) {
-  return supabase
-    .from('listing_reports')
-    .select('id, reason, status, created_at')
-    .eq('reporter_id', userId)
-    .eq('listing_id', listingId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-}
-
 // The newest `limit` rows (one screen of 200 unless "Show more" asked for
 // more) and the database's own total.
 // -> { data, error, count }

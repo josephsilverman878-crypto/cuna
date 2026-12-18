@@ -1,6 +1,3 @@
-import { useState } from 'react'
-import { Play, Box, LayoutTemplate } from 'lucide-react'
-import { Sheet } from './ui'
 import '../styles/pages/listing.css'
 
 // Floor plans (images), a video tour (YouTube/Vimeo) and a 3D tour
@@ -9,9 +6,8 @@ import '../styles/pages/listing.css'
 //
 // The listing page shows these as tabs in its full-screen gallery
 // (src/components/listing/detail/Gallery.jsx), which reuses embedUrl(),
-// mediaKinds() and EmbedFrame from this file. The default export is the
-// same media as a plain block for a page without a gallery: the embed there
-// loads only after a tap, so the page stays light.
+// mediaKinds() and EmbedFrame from this file. The post and edit forms use
+// embedUrl() to check a link before it is saved.
 
 export function embedUrl(kind, url) {
   if (!url) return null
@@ -61,47 +57,6 @@ export function EmbedFrame({ kind, url, label }) {
         allowFullScreen
         loading="lazy"
       />
-    </div>
-  )
-}
-
-function Embed({ kind, url, label, icon: Icon }) {
-  const [open, setOpen] = useState(false)
-  if (!embedUrl(kind, url)) return null
-  if (open) return <EmbedFrame kind={kind} url={url} label={label} />
-  return (
-    <button type="button" className="ld-embed-load" onClick={() => setOpen(true)}>
-      <span className="ld-embed-icon" aria-hidden="true"><Icon size={16} /></span>
-      <span>{label}<span className="ld-embed-hint">Tap to load the player on this page</span></span>
-    </button>
-  )
-}
-
-export default function ListingMedia({ floorPlans = [], videoUrl, tour3dUrl }) {
-  const { plans, video, tour } = mediaKinds({ floorPlans, videoUrl, tour3dUrl })
-  const [plan, setPlan] = useState(null)
-  if (!plans.length && !video && !tour) return null
-
-  return (
-    <div className="ld-block ld-media">
-      {plans.length > 0 && (
-        <div>
-          <h3 className="ld-h3"><LayoutTemplate size={15} aria-hidden="true" /> Floor plan{plans.length > 1 ? 's' : ''}</h3>
-          <div className={'ld-plans' + (plans.length > 1 ? ' is-two' : '')}>
-            {plans.map((url, i) => (
-              <button key={url} type="button" className="ld-plan" onClick={() => setPlan(url)} aria-label={`Open floor plan ${i + 1}`}>
-                <img src={url} alt={`Floor plan ${i + 1}`} loading="lazy" />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <Embed kind="video" url={videoUrl} label="Video tour" icon={Play} />
-      <Embed kind="tour" url={tour3dUrl} label="3D walkthrough" icon={Box} />
-
-      <Sheet open={Boolean(plan)} onClose={() => setPlan(null)} title="Floor plan" size="lg">
-        {plan && <img className="ld-plan-full" src={plan} alt="Floor plan" />}
-      </Sheet>
     </div>
   )
 }

@@ -3,47 +3,58 @@
    shadows, layers and motion are named. Imported first by src/index.css.
 
    Rules of thumb:
-   - Cormorant Garamond (--font-display) is for LARGE page headings only.
-     Small labels, prices, buttons and body text use DM Sans (--font-body).
-   - White text on --terracotta is about 3.6:1, which fails for button-size
-     text. A solid fill with white words on it uses --color-primary-solid
-     (4.6:1). --terracotta stays for the logo, icons, borders and dots.
-   - Small text on sand or white uses --text-muted (5.2:1 on sand), not
-     --warm-gray (3.0:1, decoration and large text only).
-   - Small terracotta-coloured text uses --color-primary-text (6.0:1 on sand).
+   - Photos sit on a warm near-white page (--color-bg) and white surfaces.
+     The warmth that is left lives in the sunken surfaces and the hairlines.
+   - ONE accent, the brick, for ONE job: the main action on a screen
+     (.btn-primary, the send button) and the brand mark. Selected chips,
+     the current tab and the current nav item are neutral: dark text on a
+     sunken fill. No coloured glow under anything.
+   - ONE sans (DM Sans, --font-body) for the whole interface, headings
+     included (600). The serif (--font-display, Cormorant Garamond) is for
+     three brand moments only: the logo, the front page headline (.lp-h1)
+     and the listing page's title.
+   - Weights are 400, 500 and 600 (the ones index.html loads). Never 700:
+     the browser would fake it.
+   - Type sizes step in clear jumps: 12 / 14 / 16 / 18 / 22 / 28 / 36 / 48 / 64.
+   - White words on a solid fill use --color-primary-solid (about 6.3:1).
+   - Small text on the page or on white uses --text-muted (5.5:1 on the
+     page), not --warm-gray (about 3.0:1, decoration and large text only).
+   - Small brick-coloured text uses --color-primary-text (7:1 on the page).
    - The tinted backgrounds (--color-*-bg, --color-tint-strong) are solid
-     colours, so the text on them reads the same on sand and on white.
+     colours, so the text on them reads the same on the page and on white.
    - Lines that carry meaning (a switch that is off, a field's edge, the
      focus ring) are at least 3:1: --color-control and --color-focus.
    tests/design-nav.test.mjs checks these contrast figures.
    ------------------------------------------------------------------ */
 :root {
-  /* Brand palette (the original names; every page uses these) */
-  --sand: #F5F0E8;
-  --sand-dark: #EDE6D6;
-  --terracotta: #C4714A;
-  --terracotta-dark: #A85A35;
-  --terracotta-light: #E8967A;
-  --clay: #8B6355;
+  /* Brand palette: the raw values the semantic colours below are built
+     from. Stylesheets use the --color-* names, not these. */
+  --paper: #FAF8F5;
+  --stone: #F3EFEA;
+  --line: #E7E1DA;
+  --brick: #B5532F;
+  --brick-deep: #9F4527;
+  --brick-dark: #86391F;
   --charcoal: #2C2420;
   --charcoal-soft: #4A3F3A;
   --warm-gray: #9B8E88;
   --warm-gray-light: #C5BBB7;
-  --white: #FDFBF8;
-  --like-green: #4CAF7D;
-  --pass-red: #E05555;
+  --white: #FFFFFF;
 
-  /* Semantic colours (use these in new work) */
-  --color-bg: var(--sand);
+  /* Semantic colours (use these) */
+  --color-bg: var(--paper);
   --color-surface: var(--white);
-  --color-surface-sunken: var(--sand-dark);
+  --color-surface-sunken: var(--stone);
+  /* A bar that photos scroll under (the sticky page header): white, see-through, blurred. */
+  --color-surface-glass: rgba(255, 255, 255, 0.92);
+  --blur-bar: saturate(180%) blur(16px);
   --color-text: var(--charcoal);
   --color-text-soft: var(--charcoal-soft);
   --text-muted: #6F625C;
-  --color-primary: var(--terracotta);
-  --color-primary-solid: #B0603A;
-  --color-primary-hover: var(--terracotta-dark);
-  --color-primary-text: #8F4726;
+  --color-primary: var(--brick);
+  --color-primary-solid: var(--brick-deep);
+  --color-primary-hover: var(--brick-dark);
+  --color-primary-text: #8A3B20;
   --color-on-primary: #FFFFFF;
   --color-danger: #B03426;
   --color-danger-hover: #962C20;
@@ -53,13 +64,23 @@
   --color-warning: #8A5A00;
   --color-warning-bg: #F7E9D5;
   --color-warning-icon: #D98A1F;
-  --color-border: var(--sand-dark);
+  /* Icon and drawing colours: decoration only, never small text. */
+  --color-success-icon: #4CAF7D;
+  --color-danger-icon: #E05555;
+  --color-icon-quiet: #8B6355;
+  --color-primary-light: #DC9378;
+  /* A control that cannot be used (about 3.0:1 on the page, 2.8:1 on stone: large or decorative only). */
+  --color-text-disabled: var(--warm-gray);
+  --color-border: var(--line);
   --color-border-strong: var(--warm-gray-light);
   --color-control: #8A7D77;
   --color-focus: var(--color-primary-text);
   --color-overlay: rgba(44, 36, 32, 0.45);
-  --color-tint: rgba(196, 113, 74, 0.08);
-  --color-tint-strong: #F5E8E0;
+  --color-tint: rgba(159, 69, 39, 0.06);
+  --color-tint-strong: #F6EAE4;
+  /* Something chosen (a chip that is on, the current tab or nav item):
+     neutral, so the brick stays for the main action. */
+  --color-selected: var(--stone);
   /* A dark field (the front page hero) and the type on it. The muted text
      on it is about 8:1. --color-scrim sits between a photo and white type. */
   --color-inverse: var(--charcoal);
@@ -70,11 +91,9 @@
   /* Type */
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
-  --text-2xs: 11px;
+  /* 12: fine print, labels, counts. 14: small body, controls. 16: body. */
   --text-xs: 12px;
-  --text-sm: 13px;
-  --text-sm-plus: 14px;
-  --text-base: 15px;
+  --text-sm: 14px;
   --text-md: 16px;
   --text-lg: 18px;
   --text-xl: 22px;
@@ -87,6 +106,8 @@
   /* One- and two-line labels (a card's lines, a fact, a row of a list): between tight and normal. */
   --leading-snug: 1.35;
   --leading-normal: 1.5;
+  /* A price on a listing card: one step above the facts, the card's anchor. */
+  --text-price: 20px;
 
   /* Spacing */
   --space-1: 4px;
@@ -114,20 +135,25 @@
   --shadow-sm: 0 2px 8px rgba(44,36,32,0.08);
   --shadow-md: 0 8px 24px rgba(44,36,32,0.12);
   --shadow-lg: 0 20px 60px rgba(44,36,32,0.18);
-  --shadow-primary: 0 2px 8px rgba(196,113,74,0.28);
   --shadow-up: 0 -4px 20px rgba(44,36,32,0.08);
-  --focus-ring: 0 0 0 3px rgba(196,113,74,0.35);
+  --focus-ring: 0 0 0 3px rgba(159,69,39,0.3);
   --focus-ring-danger: 0 0 0 3px rgba(176,52,38,0.3);
   --shadow-knob: 0 1px 3px rgba(44,36,32,0.3);
 
-  /* Layers. Older overlays in the pages sit between 200 and 600. */
+  /* Layers. Older overlays in the pages sit between 200 and 600.
+     Small numbers (1 to 3) inside one component only order its own parts. */
+  --z-raised: 20;      /* a tip over its neighbours inside one panel */
   --z-sticky: 50;
   --z-tabbar: 100;
   --z-sidenav: 110;
+  --z-banner: 140;     /* the install card */
   --z-fab: 150;
+  --z-banner-guide: 160; /* the iPhone install guide */
+  --z-popover: 190;    /* the bell panel (its scrim; the panel is one above) */
   --z-sheet: 700;
   --z-menu: 800;
   --z-celebrate: 900;
+  --z-skip: 1000;      /* the skip link, above everything */
 
   /* Controls and motion */
   --control-h: 44px;
@@ -139,8 +165,9 @@
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 
   /* App shell (src/components/shell). The shell turns these into
-     --shell-bottom-h and --shell-side-w on its wrapper. */
+     --shell-bottom-h, --shell-side-w and --shell-top-h on its wrapper. */
   --bottom-bar-h: 60px;
+  --top-bar-h: 64px;
   --side-w: 272px;
   --side-w-collapsed: 68px;
   /* Page width and the longest comfortable line of text. */

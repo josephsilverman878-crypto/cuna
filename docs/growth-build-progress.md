@@ -1,5 +1,10 @@
 # Growth round — build progress
 
+> **Closed: superseded by `docs/launch-build-progress.md`.** This file is
+> history. The "Where things stand" block below is stale (the pull requests
+> it lists as open were merged later the same night); do not act on it. For the current
+> state read `docs/launch-build-progress.md` and `docs/OPERATIONS.md`.
+
 Started 2026-12-07. This file is the record of the growth round (landing
 page, messaging, verification, policy): the prompt it follows (copied word
 for word), the checklist, the pull requests, the flags, and what needs

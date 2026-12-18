@@ -203,21 +203,3 @@ export function matchListingToNeighborhood(listing) {
 
   return null
 }
-
-// For scripts and tests: which aliases collide, and which ZIPs are ambiguous.
-export function auditAliases() {
-  const aliasOwners = {}
-  const zipOwners = {}
-  for (const [id, entry] of Object.entries(NEIGHBORHOOD_ALIASES)) {
-    for (const alias of entry.aliases) {
-      ;(aliasOwners[normalizeName(alias)] ||= []).push(id)
-    }
-    for (const zip of entry.zips) {
-      ;(zipOwners[zip] ||= []).push(id)
-    }
-  }
-  return {
-    duplicateAliases: Object.entries(aliasOwners).filter(([, ids]) => ids.length > 1),
-    ambiguousZips: Object.entries(zipOwners).filter(([, ids]) => ids.length > 1),
-  }
-}

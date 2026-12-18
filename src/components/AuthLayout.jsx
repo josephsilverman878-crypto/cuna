@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react'
-import { Field, IconButton } from './ui'
-import { IconBadge } from './EmptyState'
+import { Field, IconBadge, IconButton } from './ui'
 import '../styles/pages/account.css'
 
 // The one calm, centered card every sign-in screen sits in: the logo, a

@@ -330,5 +330,3 @@ export function askedPriceRange(answers, n) {
     text: `${money(range.min)}–${money(range.max)}/mo`,
   }
 }
-
-export const __testing = { rangeFit, price, money }

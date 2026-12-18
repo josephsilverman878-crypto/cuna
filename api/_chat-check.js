@@ -212,8 +212,8 @@ export class SentenceGate {
 }
 
 // ------------------------------------------------------------- web cards
-export const WEB_LABEL = 'Found on the web, not verified by Cuna.'
-export const WEB_WARNING = "Confirm a home is real and available, and never send money before you've seen it."
+// The card's labels (WEB_LABEL, WEB_WARNING) are browser copy, in
+// src/lib/chat.js.
 
 const SITE_NAMES = {
   'streeteasy.com': 'StreetEasy', 'zillow.com': 'Zillow', 'apartments.com': 'Apartments.com', 'renthop.com': 'RentHop',

@@ -8,7 +8,7 @@ import { templateCsv, parseCsv, validateRow, rowToInsert, CSV_COLUMNS } from '..
 import { geocodeAddress } from '../lib/geocode'
 import { POSTER_PHONE_REQUIRED, myPhone } from '../lib/phone'
 import { posterMayPublish } from '../lib/phoneShare'
-import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/flags'
+import { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from '../lib/listingFlags'
 import { DEST } from '../lib/nav'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'

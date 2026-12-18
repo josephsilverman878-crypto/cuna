@@ -1097,7 +1097,7 @@ test('Vercel Hobby: api/ still holds exactly 12 route files, and no secret has a
   const routes = readdirSync(dir).filter(f => f.endsWith('.js') && !f.startsWith('_'))
   assert.equal(routes.length, 12, routes.join(', '))
   for (const f of ['_outside.js', '_outside-store.js', '_chat-contact.js']) assert.ok(readdirSync(dir).includes(f))
-  const client = ['../src/lib/outside.js', '../src/components/chat/AgentContact.jsx', '../src/components/OutsideThread.jsx', '../src/components/AdminOutside.jsx']
+  const client = ['../src/lib/outside.js', '../src/components/chat/AgentContact.jsx', '../src/components/OutsideThread.jsx', '../src/components/admin/AdminOutside.jsx']
     .map(p => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8')).join('\n')
   assert.deepEqual([...new Set(client.match(/VITE_[A-Z_]+/g))], ['VITE_OUTSIDE_MESSAGING_ENABLED'])
   assert.ok(!/SECRET|SERVICE_ROLE|API_KEY/.test(client))

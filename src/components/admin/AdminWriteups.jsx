@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { RefreshCw } from 'lucide-react'
-import { supabase } from '../lib/supabase'
-import { aiRequest } from '../lib/ai'
-import { Button, Card, Badge, Field, Bone } from './ui'
+import { supabase } from '../../lib/supabase'
+import { aiRequest } from '../../lib/ai'
+import { Button, Card, Badge, Field, Bone } from '../ui'
 
 // /admin → AI → Neighborhood write-ups: write, rewrite, hide or show the
 // assistant's summary for each neighborhood (admin_neighborhood_writeups,

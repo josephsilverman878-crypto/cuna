@@ -54,27 +54,27 @@ export const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&l
 // React take over, so it is drawn to look like the page that follows (the
 // light band, the white search card, the same type, the same order). The
 // colours are the tokens'.
-const WRAP = "font-family:'DM Sans',system-ui,sans-serif;color:#2C2420;background:#F5F0E8;min-height:100vh"
-const H1 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(36px,6vw,64px);line-height:1.05;max-width:15em;margin:0 0 20px"
-const H2 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(28px,3.6vw,36px);line-height:1.2;margin:0 0 24px"
-const H3 = 'font-size:18px;margin:16px 0 4px'
+const WRAP = "font-family:'DM Sans',system-ui,sans-serif;color:#2C2420;background:#FAF8F5;min-height:100vh"
+const H1 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(36px,5vw,48px);line-height:1.05;max-width:15em;margin:0 0 20px"
+const H2 = "font-family:'DM Sans',system-ui,sans-serif;font-weight:600;font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 24px"
+const H3 = 'font-size:18px;font-weight:600;margin:16px 0 4px'
 const P = 'font-size:16px;line-height:1.5;color:#4A3F3A;max-width:560px'
-const A = 'color:#8F4726'
+const A = 'color:#8A3B20'
 const COL = 'max-width:1120px;margin:0 auto;padding:72px 20px 0'
 const LIST = 'list-style:none;padding:0;margin:0;font-size:18px;line-height:1.5'
-// The solid button: white on the darker terracotta (4.6:1), 12px corners, as in the app.
-const CTA = 'display:inline-block;background:#B0603A;color:#FFFFFF;padding:13px 26px;border-radius:12px;font-weight:600;text-decoration:none'
+// The solid button: white on the deep brick (6.3:1), 12px corners, as in the app.
+const CTA = 'display:inline-block;background:#9F4527;color:#FFFFFF;padding:13px 26px;border-radius:12px;font-weight:600;text-decoration:none'
 // The outlined button.
-const CTA_LINE = 'display:inline-block;padding:12px 24px;border:1px solid #C4714A;border-radius:12px;color:#8F4726;font-weight:600;text-decoration:none'
+const CTA_LINE = 'display:inline-block;padding:12px 24px;border:1.5px solid #2C2420;border-radius:12px;color:#2C2420;font-weight:600;text-decoration:none'
 // The search card's pickers: 52px tall, 16px text, as in the app.
-const LABEL = 'display:block;font-size:13px;font-weight:500;color:#6F625C;margin:0 0 6px'
+const LABEL = 'display:block;font-size:14px;font-weight:500;color:#6F625C;margin:0 0 6px'
 const SELECT = "width:100%;height:52px;padding:0 12px;font:inherit;font-size:16px;color:#2C2420;background:#FFFFFF;border:1px solid #8A7D77;border-radius:12px"
 // Three things inline styles cannot say, so they are one small style block:
 // Rent / Buy is two radio buttons drawn as one two-part switch (the checked
 // one is the white part); from 900px the hero is centred with more room
 // above it; and on a phone the hero and the card are a little tighter, so
 // the homes start on the first screen. All as in landing.css.
-const HERO_CSS = `<style>@media(min-width:900px){.cuna-hero{text-align:center;padding-top:72px!important}.cuna-hero h1,.cuna-hero>p{margin-left:auto!important;margin-right:auto!important}}@media(max-width:560px){.cuna-hero{padding-top:20px!important}.cuna-search{padding:16px!important;gap:12px!important}.cuna-seg{height:44px!important}.cuna-now{padding-top:32px!important}}.cuna-seg{display:flex;padding:3px;gap:2px;height:52px;box-sizing:border-box;border-radius:12px;background:#EDE6D6}.cuna-seg label{flex:1;display:flex;cursor:pointer}.cuna-seg input{position:absolute;opacity:0;width:1px;height:1px}.cuna-seg span{flex:1;display:flex;align-items:center;justify-content:center;padding:0 20px;border-radius:10px;font-size:15px;font-weight:600;color:#6F625C}.cuna-seg input:checked+span{background:#FFFFFF;color:#8F4726;box-shadow:0 2px 8px rgba(44,36,32,0.08)}.cuna-seg input:focus-visible+span{outline:2px solid #C4714A;outline-offset:2px}</style>`
+const HERO_CSS = `<style>@media(min-width:900px){.cuna-hero{text-align:center;padding-top:72px!important}.cuna-hero h1,.cuna-hero>p{margin-left:auto!important;margin-right:auto!important}}@media(max-width:560px){.cuna-hero{padding-top:20px!important}.cuna-search{padding:16px!important;gap:12px!important}.cuna-seg{height:44px!important}.cuna-now{padding-top:32px!important}}.cuna-seg{display:flex;padding:3px;gap:2px;height:52px;box-sizing:border-box;border-radius:12px;background:#F3EFEA}.cuna-seg label{flex:1;display:flex;cursor:pointer}.cuna-seg input{position:absolute;opacity:0;width:1px;height:1px}.cuna-seg span{flex:1;display:flex;align-items:center;justify-content:center;padding:0 20px;border-radius:10px;font-size:16px;font-weight:600;color:#6F625C}.cuna-seg input:checked+span{background:#FFFFFF;color:#2C2420;box-shadow:0 2px 8px rgba(44,36,32,0.08)}.cuna-seg input:focus-visible+span{outline:2px solid #8A3B20;outline-offset:2px}</style>`
 
 function head(page, path) {
   const url = SITE + path
@@ -89,11 +89,11 @@ function head(page, path) {
 }
 
 function topBar() {
-  return `<p style="margin:0;padding:14px 20px;background:#FDFBF8;border-bottom:1px solid #EDE6D6"><a href="/" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:600;color:#C4714A;text-decoration:none">cuna</a></p>`
+  return `<p style="margin:0;padding:14px 20px;background:#FFFFFF;border-bottom:1px solid #E7E1DA"><a href="/" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:600;color:#B5532F;text-decoration:none">cuna</a></p>`
 }
 
 function footer() {
-  return `<footer style="max-width:1120px;margin:0 auto;padding:72px 20px 28px;font-size:13px;color:#6F625C">
+  return `<footer style="max-width:1120px;margin:0 auto;padding:72px 20px 28px;font-size:14px;color:#6F625C">
       <p style="font-size:16px;color:#4A3F3A;margin:0 0 12px">${esc(FOOTER_QUESTIONS)} <a href="mailto:${CONTACT_EMAIL}" style="${A}">${CONTACT_EMAIL}</a>.</p>
       ${esc(FOOTER_COPYRIGHT)} · ${FOOTER_LINKS.map(([to, label]) => `<a href="${to}" style="color:#6F625C">${esc(label)}</a>`).join(' · ')} · <a href="mailto:${CONTACT_EMAIL}" style="color:#6F625C">${esc(FOOTER_CONTACT)}</a>
     </footer>`
@@ -111,17 +111,17 @@ function searchForm(hoods) {
   const hoodOptions = option('', LANDING.hoodAny) + hoodGroups(hoods).map(g => `<optgroup label="${esc(g.borough)}">${g.hoods.map(n => option(n.slug, n.name)).join('')}</optgroup>`).join('')
   const priceOptions = option('', LANDING.priceAny) + priceChoices('rent').map(n => option(n, priceChoiceLabel(n))).join('')
   const bedsOptions = BEDS_OPTIONS.map(o => option(o.value, o.label)).join('')
-  return `${HERO_CSS}<form action="/feed" method="get" role="search" aria-label="${esc(LANDING.searchLabel)}" class="cuna-search" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;padding:20px;background:#FFFFFF;border:1px solid #EDE6D6;border-radius:16px;box-shadow:0 8px 24px rgba(44,36,32,0.12);text-align:left">
+  return `${HERO_CSS}<form action="/feed" method="get" role="search" aria-label="${esc(LANDING.searchLabel)}" class="cuna-search" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;padding:20px;background:#FFFFFF;border:1px solid #E7E1DA;border-radius:16px;box-shadow:0 8px 24px rgba(44,36,32,0.12);text-align:left">
             <div role="radiogroup" aria-label="${esc(LANDING.typeLabel)}" class="cuna-seg" style="flex:1 1 180px">${LISTING_TYPES.map((t, i) => `<label><input type="radio" name="type" value="${esc(t.id)}"${i === 0 ? ' checked' : ''} /><span>${esc(t.label)}</span></label>`).join('')}</div>
             ${field('3 1 260px', 'hood', LANDING.hoodLabel, hoodOptions)}
             ${field('1 1 130px', 'price_max', LANDING.priceLabel, priceOptions)}
             ${field('1 1 130px', 'beds_min', LANDING.bedroomsLabel, bedsOptions)}
-            <button type="submit" style="flex:1 1 140px;height:52px;border:0;border-radius:12px;background:#B0603A;color:#FFFFFF;font:inherit;font-size:16px;font-weight:600;cursor:pointer">${esc(LANDING.searchCta)}</button>
+            <button type="submit" style="flex:1 1 140px;height:52px;border:0;border-radius:12px;background:#9F4527;color:#FFFFFF;font:inherit;font-size:16px;font-weight:600;cursor:pointer">${esc(LANDING.searchCta)}</button>
           </form>`
 }
 
 function bandPhoto(p) {
-  return `<figure style="margin:72px 0 0"><img src="${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy" style="display:block;width:100%;aspect-ratio:21/9;object-fit:cover" />${p.caption ? `<figcaption style="max-width:1120px;margin:0 auto;padding:12px 20px 0;font-size:13px;color:#6F625C">${esc(p.caption)}</figcaption>` : ''}</figure>`
+  return `<figure style="margin:72px 0 0"><img src="${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy" style="display:block;width:100%;aspect-ratio:21/9;object-fit:cover" />${p.caption ? `<figcaption style="max-width:1120px;margin:0 auto;padding:12px 20px 0;font-size:12px;color:#6F625C">${esc(p.caption)}</figcaption>` : ''}</figure>`
 }
 
 // The build cannot know whether Cuna may message agents on other sites
@@ -143,7 +143,7 @@ function bandPhoto(p) {
 // for none.
 export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allHoods = hoods) {
   const hero = heroCopy(chatOn)
-  const onPhoto = photos.hero ? 'color:#FDFBF8' : ''
+  const onPhoto = photos.hero ? 'color:#FFFFFF' : ''
   return `<div style="${WRAP}">${topBar()}
     <main>
       <div style="position:relative;${onPhoto}">
@@ -152,7 +152,7 @@ export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allH
           <h1 style="${H1.replace('margin:0 0 20px', 'margin:0 0 16px')}">${esc(hero.headline)}</h1>
           <p style="font-size:18px;line-height:1.5;max-width:560px;margin:0 0 24px;${photos.hero ? '' : 'color:#4A3F3A'}">${esc(hero.sub)}</p>
           ${searchForm(allHoods)}
-          <p style="font-size:13px;line-height:1.5;margin:12px 0 0;${photos.hero ? '' : 'color:#6F625C'}">${esc(LANDING.searchNote)}</p>
+          <p style="font-size:14px;line-height:1.5;margin:12px 0 0;${photos.hero ? '' : 'color:#6F625C'}">${esc(LANDING.searchNote)}</p>
         </div>
       </div>
       <div class="cuna-now" style="${COL.replace('padding:72px 20px 0', 'padding:48px 20px 0')}">
@@ -168,16 +168,16 @@ export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allH
       <div style="${COL}">
         <h2 style="${H2}">${esc(LANDING.hoodsTitle)}</h2>
         <p style="${P};margin:-12px 0 24px">${esc(LANDING.hoodsText)}</p>
-        <ul style="${LIST};columns:2 220px">${hoods.map(n => `<li style="padding:8px 0"><a href="/neighborhoods/${esc(n.slug)}" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;color:#2C2420;text-decoration:none">${esc(n.name)}</a> <small style="font-size:13px;color:#6F625C">${esc(n.borough)}</small></li>`).join('')}<li style="padding:8px 0"><a href="/neighborhoods" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:22px;${A};text-decoration:none">${esc(LANDING.hoodsAll)}</a></li></ul>
+        <ul style="${LIST};columns:2 220px">${hoods.map(n => `<li style="padding:8px 0"><a href="/neighborhoods/${esc(n.slug)}" style="font-size:18px;font-weight:500;color:#2C2420;text-decoration:none">${esc(n.name)}</a> <small style="font-size:14px;color:#6F625C">${esc(n.borough)}</small></li>`).join('')}<li style="padding:8px 0"><a href="/neighborhoods" style="font-size:18px;font-weight:500;${A};text-decoration:none">${esc(LANDING.hoodsAll)}</a></li></ul>
       </div>
       ${photos.bands.slice(1).map(bandPhoto).join('')}
-      ${chatOn ? `<div style="margin:72px 0 0;background:#2C2420;color:#FDFBF8">
+      ${chatOn ? `<div style="margin:72px 0 0;background:#2C2420;color:#FFFFFF">
         <div style="max-width:1120px;margin:0 auto;padding:72px 20px">
           <h2 style="${H2}">${esc(LANDING.askTitle)}</h2>
           <p style="font-size:16px;line-height:1.5;max-width:560px;margin:-12px 0 24px;color:#C5BBB7">${esc(LANDING.askText)}</p>
           <p style="margin:0"><a href="/ask" style="${CTA}">${esc(LANDING.askCta)}</a></p>
-          <p style="font-size:13px;line-height:1.5;margin:12px 0 0;color:#C5BBB7">${esc(LANDING.askPrint)}</p>
-          <ul aria-label="${esc(LANDING.examplesLabel)}" style="list-style:none;padding:0;margin:24px 0 0;font-size:15px;line-height:2">${LANDING.examples.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+          <p style="font-size:14px;line-height:1.5;margin:12px 0 0;color:#C5BBB7">${esc(LANDING.askPrint)}</p>
+          <ul aria-label="${esc(LANDING.examplesLabel)}" style="list-style:none;padding:0;margin:24px 0 0;font-size:16px;line-height:2">${LANDING.examples.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
         </div>
       </div>` : ''}
       <div style="${COL}">

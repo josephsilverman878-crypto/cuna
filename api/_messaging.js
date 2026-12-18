@@ -20,15 +20,14 @@
 //                              from SUPABASE_SERVICE_ROLE_KEY, which is
 //                              server-only, so no extra secret is needed.
 
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac } from 'node:crypto'
 import { oneLine } from '../src/lib/leadSubjects.js'
+import { COMPANY_FOOTER, esc, baseUrl, linkSecret, sign, safeEqual, isUuid } from './_links.js'
 
-export const COMPANY_FOOTER = 'Cuna LLC, 433 Broadway, New York, NY 10013'
+// The signing and escaping helpers live in api/_links.js (one copy of the
+// key derivation). Re-exported so callers of this file keep working.
+export { COMPANY_FOOTER, esc, baseUrl, linkSecret, sign, safeEqual, isUuid }
 export const DEFAULT_FROM = 'Cuna <hello@hellocuna.com>'
-
-export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
-))
 
 export function messagingOn(env = process.env) {
   return env.MESSAGING_ENABLED === 'true'
@@ -43,35 +42,6 @@ export function inboundDomain(env = process.env) {
   return /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) ? d : ''
 }
 
-export function baseUrl(env = process.env) {
-  const explicit = String(env.PUBLIC_BASE_URL || '').replace(/\/$/, '')
-  if (env.VERCEL_ENV && env.VERCEL_ENV !== 'production' && env.VERCEL_URL) return 'https://' + env.VERCEL_URL
-  return explicit || 'https://hellocuna.com'
-}
-
-// The key that signs links and reply addresses. Never leaves the server.
-export function linkSecret(env = process.env) {
-  if (env.LINK_SIGNING_SECRET && env.LINK_SIGNING_SECRET.length >= 24) return env.LINK_SIGNING_SECRET
-  if (env.SUPABASE_SERVICE_ROLE_KEY) {
-    return createHmac('sha256', env.SUPABASE_SERVICE_ROLE_KEY).update('cuna-link-signing-v1').digest('hex')
-  }
-  return ''
-}
-
-export function sign(parts, env = process.env, length = 32) {
-  const secret = linkSecret(env)
-  if (!secret) return ''
-  return createHmac('sha256', secret).update(parts.join('|')).digest('hex').slice(0, length)
-}
-
-export function safeEqual(a, b) {
-  const x = Buffer.from(String(a || ''))
-  const y = Buffer.from(String(b || ''))
-  return x.length === y.length && x.length > 0 && timingSafeEqual(x, y)
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-export const isUuid = (v) => UUID.test(String(v || ''))
 const dashed = (hex) => `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 
 // ---------------------------------------------------------------- reply address
