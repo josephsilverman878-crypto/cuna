@@ -368,6 +368,8 @@ test('copy rules: no em dashes, the address to write to, nothing technical', () 
   assert.doesNotMatch(card, /[—–]/)
   assert.match(card, /Messages you sent stay visible to the other person, shown as from Deleted user\./)
   assert.match(card, /This cannot be undone\./)
+  // A draft listing's photos kept in this browser go with the account, once it is really gone.
+  assert.ok(card.indexOf('if (!out.ok)') > 0 && card.indexOf('if (!out.ok)') < card.indexOf('await clearAllPhotoDrafts(browserPhotoStore())'))
   assert.match(card, /De-listed/, 'a poster is told a listing other people used stays, De-listed')
   assert.doesNotMatch(card, /\b(broker|agent) Cuna\b|Cuna is (a|your) (broker|agent)/i)
   assert.doesNotMatch(card, /Cuna's assistant/)
@@ -470,7 +472,7 @@ test('the feature ships off: one browser flag gates the card and the policy word
   assert.equal(profile.match(/<DeleteAccountCard \/>/g).length, 1)
   assert.match(profile, /\{ACCOUNT_DELETE_ON && <DeleteAccountCard \/>\}/)
   const card = profile.indexOf('<DeleteAccountCard />')
-  for (const before of ['<ShowTipsAgain />', '<InstallButton', 'onClick={signOut}']) {
+  for (const before of ['<ShowTipsAgain />', '<InstallButton', 'icon={LogOut} onClick={leave}>Sign out<']) {
     assert.ok(profile.indexOf(before) > 0 && profile.indexOf(before) < card, before + ' comes before the card')
   }
 

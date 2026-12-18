@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { MESSAGING_ON } from '../lib/messaging'
 import { Button, Card, Field, Sheet } from './ui'
+import { browserPhotoStore, clearAllPhotoDrafts } from '../lib/listingDraftPhotos'
 import { CONFIRM_WORD, DELETE_MESSAGES, cancelMessageEmails, confirmWordOk, deleteAccount } from '../lib/deleteAccount'
 
 // Profile → Delete my account. The card opens a dialog that says plainly what
@@ -72,6 +73,9 @@ export default function DeleteAccountCard() {
       local: window.localStorage, session: window.sessionStorage,
     })
     if (!out.ok) { setBusy(false); setProblem(out.message); return }
+    // The account is gone: the photos of a draft listing kept in this browser
+    // (IndexedDB, which the library's local clean-up does not reach) go too.
+    await clearAllPhotoDrafts(browserPhotoStore())
     toast.success(DELETE_MESSAGES.goodbye, { duration: 8000 })
     // Signed out in this browser: the landing page is what "/" shows now. If
     // the sign-out could not finish, a full reload drops the session from memory.

@@ -8,7 +8,7 @@ import { Bone, Button, Card, EmptyState, Field } from '../components/ui'
 import WorkEmailProof from '../components/verify/WorkEmailProof'
 import { WORK_EMAIL_ON, claimLicense, requestReview, useMyVerification } from '../lib/verify'
 import { licenseKey } from '../lib/verifyRules'
-import { COPY, STATUS_WORD, checklistFor, oldFlowLine, refusedLine, verifyStage, workEmailRefusal } from '../lib/verifyCopy'
+import { COPY, DRAFT_COPY, STATUS_WORD, checklistFor, oldFlowLine, refusedLine, verifyStage, workEmailRefusal } from '../lib/verifyCopy'
 import '../styles/pages/account.css'
 
 const ICON = { done: CheckCircle2, todo: Circle, look: Clock }
@@ -221,6 +221,13 @@ export default function GetVerified() {
             )}
 
             {stage === 'in_review' && <p className="ac-vtext" role="status">{COPY.review.text}</p>}
+            {/* No dead wait: the listing can be written now and posted after. */}
+            {stage === 'in_review' && !profile?.verified && (
+              <div className="ac-vchoice">
+                <Link className="btn-secondary btn-block" to="/post-listing">{DRAFT_COPY.whileYouWait}</Link>
+                <p className="ac-sub">{DRAFT_COPY.whileYouWaitSub}</p>
+              </div>
+            )}
 
             {stage === 'refused' && (
               <>

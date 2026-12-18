@@ -130,6 +130,10 @@ export function fakeStore({ now = () => Date.parse('2026-12-17T15:00:00Z') } = {
       ev(id, 'review', 'requested')
       return { code: 'ok', requested_at: r.review_requested_at }
     }),
+    waiting: call('waiting', () => {
+      const asked = [...s.rows.values()].filter(r => r.state === 'in_review').map(r => r.review_requested_at).sort()
+      return { count: asked.length, oldest: asked[0] || null }
+    }),
     adminDecide: call('adminDecide', (actor, id, decision, reason) => {
       if (!s.users.get(actor)?.is_admin) return { code: 'not_admin' }
       const u = s.users.get(id)

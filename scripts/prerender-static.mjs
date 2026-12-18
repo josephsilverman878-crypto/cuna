@@ -16,7 +16,9 @@
 //    before the app has loaded.
 // 3. Writes dist/for-brokers/index.html the same way, with the demand
 //    counts as they stood at build time (the live page refreshes them).
-// 4. Adds /for-brokers to dist/sitemap.xml.
+// 4. Makes sure dist/sitemap-pages.xml lists the public pages, /for-brokers
+//    among them (prerender-sitemap.mjs). /sitemap.xml itself is a committed
+//    index in public/ and is not written here.
 //
 // Step 1 must not fail quietly (the rewrite depends on app.html), so it
 // runs first and an error there fails the build. Everything after it is
@@ -31,6 +33,7 @@ import { createClient } from '@supabase/supabase-js'
 import { LANDING, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, countOn, brokersSub, pickGrid, hoodGroups, priceChoices, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
 import { LISTING_TYPES } from '../src/lib/listingTypes.js'
 import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
+import { writePagesSitemap } from './prerender-sitemap.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DIST = resolve(ROOT, 'dist')
@@ -235,6 +238,9 @@ async function main() {
   const chatOn = String(process.env.VITE_AI_ENABLED || '') === 'true' && String(process.env.VITE_CHAT_ENABLED || '') === 'true'
   const template = shellFor(existsSync(shellPath) ? readFileSync(shellPath, 'utf8') : readFileSync(templatePath, 'utf8'), chatOn)
   writeFileSync(shellPath, template)
+  // The committed /sitemap.xml names this file, so it is there on every
+  // build, with or without the pages below.
+  try { writePagesSitemap(DIST, SITE) } catch (err) { console.warn('[prerender-static] sitemap-pages.xml not written:', err.message) }
   if (process.env.PRERENDER === '0') { console.log('[prerender-static] shell copied; pages skipped (PRERENDER=0)'); return }
 
   let hoods = [], allHoods = [], demand = null
@@ -255,12 +261,6 @@ async function main() {
     writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(hoods, chatOn, landingPhotos(), allHoods), HIDE_FOR_SIGNED_IN))
     mkdirSync(resolve(DIST, 'for-brokers'), { recursive: true })
     writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(brokersMeta(chatOn), '/for-brokers'), brokersBody(demandSections(demand), chatOn)))
-    const sitemap = resolve(DIST, 'sitemap.xml')
-    if (existsSync(sitemap)) {
-      const xml = readFileSync(sitemap, 'utf8')
-      const loc = `${SITE}/for-brokers`
-      if (!xml.includes(`<loc>${loc}</loc>`)) writeFileSync(sitemap, xml.replace('</urlset>', `  <url><loc>${loc}</loc></url>\n</urlset>`))
-    }
     console.log(`[prerender-static] landing and /for-brokers written (grid ${hoods.length}, demand ${demand ? 'read' : 'not read'})`)
   } catch (err) {
     // Leave a working site behind: the untouched shell at /.

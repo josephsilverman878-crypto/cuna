@@ -24,10 +24,15 @@ the admin; fix anything that breaks the live site.
 | #78 | Every lead email rewritten (tour, question, message, first email to an agent on another site), plain-text parts, "buyer" and no "/mo" for a sale. The 4 date-bound tests in outside-found fixed. | Pages 200, routes answer as before. No real email sent. |
 | #79 | Broker round: wrong building number or borough refused, no listing live without photos, photos resized in the browser, "Make cover", draft kept, bulk upload refuses fees in words, buyer wording. | Pages 200, new strings in the live bundle. Not tried on a real phone. |
 | #80 | Renter round: four phone tabs (Ask Cuna, Browse, Saved, Inbox), Profile top right, alerts inside Inbox, short front page leading with higher-end rentals, no dead ends, sign-up keeps the chat and the thing tapped. Privacy and Terms wording follows (Inbox in place of the bell, what the browser keeps). | Front page and /ask looked at on a phone-size screen, signed out: correct, no console errors. Signed-in screens seen on the local mock only. |
-| #81 | Agent verification, design steps 1 and 2. Switched on 2026-12-17 (item 1 below). | /api/verify answers 404, the live bundle holds none of the new screens. |
+| #81 | Agent verification, design steps 1 and 2. Switched on 2026-12-17 (item 1 below). | On since #83: /api/verify answers 401 without a sign-in, /get-verified and the new /register/pro card are in the live bundle. No real agent has gone through it yet. |
+| #83 | Progress file; verification flags on in Production. | See #81. |
+| #84 | Look pass: one quiet listing card (heart and "..." on the photo, no button row), Browse, Saved, the listing page. | Pages 200. Seen on screen locally only for Saved with homes and a card with real photos. |
+| #85 | Server hardening (plan packages 8 and 9): the daily job in isolated stages, a time limit on every call to Resend and the city's data, no double sends, recorded sales only for lots with a home on Cuna, /api/market refuses unknown parameters. | Preview gate passed (200, 200, 400). Live: pages 200, /api/market 200 / 200 / 400, cron without its secret 401. The daily job's own run is not seen until 14:00 UTC. |
+| #86 | Front page (plan packages 1 and 3): "Find your home in New York City", a plain search bar, "On Cuna now", browsing without an account, a renter's home is Browse, "AI home-finder" gone from titles. | main 18a8e32. Front page and Browse seen signed out at 375 wide on hellocuna.com. The database check (read-only): the public role may read all 15 things a visitor needs. Cuna has no active home, so the live site says "Cuna is new" and no card has been seen live. |
 
 Design and plan documents: docs/verification-design.md, docs/verification-build-contract.md,
-docs/renter-round-direction.md, docs/site-audit-2026-12.md.
+docs/renter-round-direction.md, docs/site-audit-2026-12.md,
+docs/readiness-plan-2026-12.md (the 15 packages still being worked through).
 
 ### Yours, in this order
 
