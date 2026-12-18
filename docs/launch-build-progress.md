@@ -24,26 +24,33 @@ the admin; fix anything that breaks the live site.
 | #78 | Every lead email rewritten (tour, question, message, first email to an agent on another site), plain-text parts, "buyer" and no "/mo" for a sale. The 4 date-bound tests in outside-found fixed. | Pages 200, routes answer as before. No real email sent. |
 | #79 | Broker round: wrong building number or borough refused, no listing live without photos, photos resized in the browser, "Make cover", draft kept, bulk upload refuses fees in words, buyer wording. | Pages 200, new strings in the live bundle. Not tried on a real phone. |
 | #80 | Renter round: four phone tabs (Ask Cuna, Browse, Saved, Inbox), Profile top right, alerts inside Inbox, short front page leading with higher-end rentals, no dead ends, sign-up keeps the chat and the thing tapped. Privacy and Terms wording follows (Inbox in place of the bell, what the browser keeps). | Front page and /ask looked at on a phone-size screen, signed out: correct, no console errors. Signed-in screens seen on the local mock only. |
-| #81 | Agent verification, design steps 1 and 2, switched OFF. | /api/verify answers 404, the live bundle holds none of the new screens. |
+| #81 | Agent verification, design steps 1 and 2. Switched on 2026-12-17 (item 1 below). | /api/verify answers 404, the live bundle holds none of the new screens. |
 
 Design and plan documents: docs/verification-design.md, docs/verification-build-contract.md,
 docs/renter-round-direction.md, docs/site-audit-2026-12.md.
 
 ### Yours, in this order
 
-1. **Press "Run query" on the script 60 test.** It is pasted and waiting in the
-   last tab of the Supabase SQL editor (fingerprint checked against
-   `cuna-security/60-verify-agents-test.sql`). Supabase asked "Potential issue
-   detected", which is a confirmation I do not click. It ends in ROLLBACK and
-   changes nothing. Expect "214 lines, 0 FAIL. ROLLED BACK". It has never been
-   run, so a first-run error is likely to be a typo in the script, not a
-   problem in the database. The read-only preflight already passed (names
-   free, `is_admin(uid)` tests its argument, the guard is the pre-61 body).
-2. **Then verification goes on in steps** (the full list is in CLAUDE.md,
-   "Agent verification"): apply 60, set POSTER_VERIFY_ENABLED and its VITE_
-   twin, add brokerage email domains in /admin, then the work-email flags,
-   then the daily re-check, then 61. Until brokerage domains are on file,
-   every agent goes to the review queue in /admin.
+1. **Done 2026-12-17: script 60 is in the database and verification is on.**
+   Joseph pressed "Run query" twice (the test, then the script). The test
+   answered "214 lines, 0 FAIL. ROLLED BACK". Backup first:
+   `cuna-security/backups/2026-12-17/backup-all.json` (41 groups, 5 accounts).
+   The read-only check afterwards: 5 tables with row security and no policy,
+   21 functions, 0 verification rows, the same 2 verified posters and 1 admin
+   as before. POSTER_VERIFY_ENABLED and VITE_POSTER_VERIFY_ENABLED are set to
+   true in Production. Undo: set both to false and redeploy;
+   `cuna-security/60-verify-agents-rollback.sql` removes the tables (not run).
+   Limit of the test: it proves what each role can do under RLS and grants,
+   not what the live app does through PostgREST.
+2. **Add brokerage email domains in /admin** (the "Review queue" tab, signed in
+   as the admin): one line per firm, for example the firm's State name and
+   its email domain. Until a firm's domain is on file, each of its agents is
+   checked with the State automatically and then waits for your one click
+   in the review queue. After the first domains are in: the work-email flags
+   (POSTER_WORK_EMAIL_ENABLED and its VITE_ twin), then the daily re-check
+   (LICENSE_RECHECK_ENABLED, dry run first), then script 61. When the
+   work-email flags go on, the lines that say a person approves each account
+   change with them (landingContent.js, Help, Terms 4 and 4A).
 3. **Remove every account but the admin:** `cuna-security/59-remove-test-accounts.sql`,
    written, NOT run. Five accounts today; four go, including one that belongs to
    another person and the renter account used for live tests (after this,
