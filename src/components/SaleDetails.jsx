@@ -31,7 +31,7 @@ export default function SaleDetails({ listing }) {
             <div className="ld-row ld-row-total"><dt>Monthly charges and taxes</dt><dd>{money(carrying)}</dd></div>
           )}
         </dl>
-        <p className="ld-fine">Figures as entered by the poster.</p>
+        <p className="ld-fine">Figures as entered by the agent or owner.</p>
       </div>
       <MonthlyCost listing={listing} />
     </>

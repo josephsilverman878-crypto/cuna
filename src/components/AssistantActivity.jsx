@@ -45,7 +45,7 @@ export default function AssistantActivity() {
               <div className="ac-activity-what">{r.summary}</div>
               <div className="ac-activity-when">
                 {new Date(r.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' })}
-                {r.listing_id && <> · <Link to={`/listing/${r.listing_id}`}>View listing</Link></>}
+                {r.listing_id && <> · <Link to={`/listing/${r.listing_id}`}>View home</Link></>}
               </div>
             </li>
           ))}

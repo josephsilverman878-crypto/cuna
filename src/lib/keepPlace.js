@@ -24,7 +24,7 @@ export const KEEP_PLACE_KEY = 'cuna_keep_place'
 // sign-up for someone new. It holds no id and no address.
 export const HAS_ACCOUNT_KEY = 'cuna_has_account'
 export const KEEP_PLACE_HOURS = 1
-export const TAP_ACTIONS = ['tour', 'save', 'question', 'message']
+export const TAP_ACTIONS = ['tour', 'save', 'question', 'message', 'report']
 
 const MAX_AGE_MS = KEEP_PLACE_HOURS * 60 * 60 * 1000
 const MAX_PATH = 300
@@ -123,7 +123,7 @@ export function signUpDoor(path) {
 
 // Which page /register?next=... should really be for this browser:
 // 'login' when the person has had an account here and did not ask for a new
-// one (Login's "Create an account" link adds new=1), otherwise 'register'.
+// one (Login's "Sign up" link adds new=1), otherwise 'register'.
 export function doorFor({ hasNext = false, known = false, wantsNew = false } = {}) {
   return hasNext && known && !wantsNew ? 'login' : 'register'
 }

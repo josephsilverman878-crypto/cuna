@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { Plus, FolderPlus, Folder, FolderOpen, Pencil, Trash2, FolderInput, FolderOutput, LogIn, ChevronDown, ChevronRight } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
 import { dateGroup, DATE_GROUPS } from '../../lib/chat'
+import { friendlyDbError } from '../../lib/friendlyError'
 import { Button, ConfirmDialog, Field, Menu, Sheet } from '../ui'
 import { useSignIn } from './useSignIn'
 
@@ -42,7 +43,7 @@ function NameForm({ title, label, hint, initial, max, saveLabel, onSave, onClose
     setWorking(true)
     const failed = await onSave(name)
     setWorking(false)
-    if (failed) { setError(failed.message || TRY_AGAIN); return }
+    if (failed) { setError(friendlyDbError(failed, TRY_AGAIN)); return }
     onClose()
   }
   return (
@@ -68,14 +69,14 @@ function ChatRow({ c, active, onOpen }) {
 
   async function move(folder) {
     const { error } = await moveChat(c.id, folder ? folder.id : null)
-    if (error) { console.error('Chat move failed:', error); toast.error(error.message || TRY_AGAIN); return }
+    if (error) { console.error('Chat move failed:', error); toast.error(friendlyDbError(error, TRY_AGAIN)); return }
     toast.success(folder ? `Moved to ${folder.name}` : 'Moved out of the folder')
   }
   async function remove() {
     setWorking(true)
     const { error } = await removeChat(c.id)
     setWorking(false)
-    if (error) { console.error('Chat delete failed:', error); toast.error(error.message || TRY_AGAIN); return }
+    if (error) { console.error('Chat delete failed:', error); toast.error(friendlyDbError(error, TRY_AGAIN)); return }
     setMode(null)
     toast.success('Chat deleted')
   }
@@ -124,7 +125,7 @@ function FolderSection({ f, items, activeId, onOpen }) {
     setWorking(true)
     const { error } = await removeFolder(f.id)
     setWorking(false)
-    if (error) { console.error('Folder delete failed:', error); toast.error(error.message || TRY_AGAIN); return }
+    if (error) { console.error('Folder delete failed:', error); toast.error(friendlyDbError(error, TRY_AGAIN)); return }
     setMode(null)
     toast.success('Folder deleted. Its chats are kept.')
   }

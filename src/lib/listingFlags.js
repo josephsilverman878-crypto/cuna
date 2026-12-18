@@ -18,7 +18,7 @@ export const FLAG_KINDS = {
   reused_photos: 'Photo matches another listing',
   scam_wording: 'Wording to check in the description',
   contact_details: 'Link in the description',
-  duplicate_address: 'Same address and unit as another poster',
+  duplicate_address: 'Same address and unit as another account',
   posting_burst: 'Many new listings in one day',
 }
 
@@ -59,9 +59,6 @@ export function isMissingFunction(error) {
 
 // The unique index listings_one_live_per_address_idx refuses a second
 // Active / In-contract listing at the same address line (unit included).
-export function isDuplicateAddressError(error) {
-  return error?.code === '23505' && /listings_one_live_per_address_idx/.test(error.message || '')
-}
-
-export const DUPLICATE_ADDRESS_MESSAGE =
-  'A live listing already exists on Cuna for this address and unit. If it is yours, edit that listing instead of posting it again.'
+// The check and its message live in friendlyError.js (pure), with the rest
+// of the plain-English database errors.
+export { isDuplicateAddressError, DUPLICATE_ADDRESS_MESSAGE } from './friendlyError.js'

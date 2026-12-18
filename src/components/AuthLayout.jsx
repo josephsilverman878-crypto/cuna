@@ -8,7 +8,7 @@ import '../styles/pages/account.css'
 // title, a one-line promise, the form (children), and the alternate link
 // under the card (footer).
 //   <AuthLayout title="Welcome back" promise="Sign in to pick up where you left off."
-//     footer={<>New to Cuna? <Link className="au-link" to="/register">Create an account</Link></>}>
+//     footer={<>New to Cuna? <Link className="au-link" to="/register">Sign up</Link></>}>
 //     <form>...</form>
 //   </AuthLayout>
 // icon + tone put a round icon above the title and center the card (the

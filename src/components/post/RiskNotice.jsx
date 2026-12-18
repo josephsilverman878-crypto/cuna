@@ -35,7 +35,7 @@ export default function RiskNotice({ risk, reviewed = false, editing = false }) 
   return (
     <Notice tone="warning" role="status" title={reviewed ? 'Cuna will look at this' : 'Worth a second look'} className="pl-risk">
       {reviewed
-        ? 'You can post it as it is. Cuna checks it first, and a listing from a new poster waits for that check before it goes live.'
+        ? 'You can post it as it is. Cuna checks it first, and a listing from a new account waits for that check before it goes live.'
         : 'You can post it as it is, or change it first.'}
       <RiskList reasons={risk.medium} />
     </Notice>

@@ -16,6 +16,7 @@ import { aiFeature, CHAT_ENABLED } from './lib/ai'
 import { ChatProvider } from './context/ChatContext'
 import AskCunaLauncher from './components/chat/AskCunaLauncher'
 import NotFound from './pages/NotFound'
+import WrongAccount from './components/WrongAccount'
 import {
   Login, Register, RegisterPro, ForgotPassword, ResetPassword, AuthCallback, ConfirmEmail,
   Profile, SwipeHistory, Application, Alerts, CompleteProfile,
@@ -52,6 +53,8 @@ function ProtectedRoute({ children, role }) {
   if (loading) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
   // Signed out: go to sign-in and come back here afterwards (Login.jsx reads ?next=).
   if (!user) return <Navigate to={'/login?next=' + encodeURIComponent(location.pathname + location.search)} replace />
+  // The other kind of account: say so, with one button home (WrongAccount).
+  if (role && profile?.role && profile.role !== role) return <WrongAccount pageRole={role} />
   if (role && profile?.role !== role) return <Navigate to="/" replace />
   return children
 }
@@ -120,7 +123,8 @@ function AppRoutes() {
       <Route path="/for-brokers" element={<ForBrokers />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={user ? <SignedInGoesOn /> : <Register />} />
-      <Route path="/register/pro" element={user ? <Navigate to="/" /> : <RegisterPro />} />
+      {/* Signed in: a poster goes on, as on /register; a renter is told why this door is not theirs. */}
+      <Route path="/register/pro" element={user ? (profile?.role === 'renter' ? <WrongAccount pageRole="poster" /> : <SignedInGoesOn />) : <RegisterPro />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/auth/callback" element={<AuthCallback />} />

@@ -470,7 +470,7 @@ test('a message to an agent on Cuna: the home and the person in the subject, the
     '',
     'Is it still available?',
     '',
-    "Reply to this email to answer Rae. Your reply goes straight to Rae's own email address and will not show in Messages on Cuna.",
+    "Reply to this email to answer Rae. Your reply goes straight to Rae's own email address and will not show in the conversation on Cuna.",
     '',
     'Answer on Cuna: https://hellocuna.com/inbox/' + CONV,
     '',
@@ -532,7 +532,7 @@ test('a poster reply reaches the renter in the app and by email', async () => {
     '',
     'Cuna LLC, 433 Broadway, New York, NY 10013',
     'You get this email because someone wrote to you on Cuna. Unsubscribe from message emails: ' + unsubscribe,
-    'Messages still reach you on Cuna, under Messages.',
+    'Messages still reach you on Cuna, in your Inbox.',
   ].join('\n'))
   for (const part of [mail.html, mail.text]) {
     assert.ok(part.includes('Yes. Saturday at 11 works.'))

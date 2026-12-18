@@ -205,7 +205,7 @@ test('the empty chat and the limit notices: no label above the greeting, a free 
   assert.doesNotMatch(VIEW, /ck-eyebrow|Sparkles|Sign in for more|Sign in to save this chat/)
   assert.match(VIEW, /'Where would you like to live\?'/)
   assert.match(VIEW, /'Say it in your own words\. Cuna searches its listings and the web\.'/)
-  assert.match(VIEW, /<Button size="sm" onClick=\{onSignIn\}>Create an account<\/Button>/)
+  assert.match(VIEW, /<Button size="sm" onClick=\{onSignIn\}>Sign up<\/Button>/)
   assert.doesNotMatch(read('src/pages/AskCuna.jsx'), /Find the space where you belong/)
   const css = read('src/styles/chat.css')
   assert.doesNotMatch(css, /\.ck-eyebrow|text-transform: uppercase|letter-spacing/)

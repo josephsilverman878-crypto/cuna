@@ -8,8 +8,8 @@ import { myTeam, createBrokerageFor, addMember, removeMember, teamListings } fro
 import { priceText } from '../lib/listingTypes'
 import { statusesFor, statusLabel, needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import { DEST } from '../lib/nav'
-import { REVIEW_MESSAGE, serverRiskMessage } from '../lib/listingRisk'
-import { DUPLICATE_ADDRESS_MESSAGE, isDuplicateAddressError } from '../lib/listingFlags'
+import { REVIEW_MESSAGE } from '../lib/listingRisk'
+import { friendlyDbError, statusChangeError } from '../lib/friendlyError'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
 import { Button, IconButton, Badge, Card, Field, ConfirmDialog, EmptyState, RowListSkeleton } from '../components/ui'
@@ -67,7 +67,7 @@ export default function Team() {
     setBusy(true)
     const { error } = await createBrokerageFor(user.id, name)
     setBusy(false)
-    if (error) { setNameError(error.code === '42501' ? 'Only verified posters can create a brokerage.' : error.message); return }
+    if (error) { setNameError(error.code === '42501' ? 'Only verified agents can create a brokerage.' : friendlyDbError(error, 'The brokerage was not created. Please try again.')); console.error('Create brokerage failed:', error); return }
     toast.success('Brokerage created')
     setName('')
     load()
@@ -80,7 +80,7 @@ export default function Team() {
     setBusy(true)
     const { data, error } = await addMember(email)
     setBusy(false)
-    if (error) { setEmailError(error.message || 'Could not add that agent.'); return }
+    if (error) { console.error('Add agent failed:', error); setEmailError(friendlyDbError(error, 'Could not add that agent. Please try again.')); return }
     toast.success(`${data?.name || 'Agent'} added`)
     setEmail('')
     load()
@@ -92,7 +92,7 @@ export default function Team() {
     const { data, error } = await removeMember(member.user_id)
     setRemoveBusy(false)
     setRemoving(null)
-    if (error || !data?.length) { toast.error(error?.message || 'Could not remove'); return }
+    if (error || !data?.length) { if (error) console.error('Remove agent failed:', error); toast.error(friendlyDbError(error, 'That agent was not removed. Please try again.')); return }
     toast.success('Removed')
     load()
   }
@@ -105,7 +105,8 @@ export default function Team() {
     const { data, error } = await supabase.from('listings').update({ status: newStatus }).eq('id', listing.id).select('id, status').maybeSingle()
     setChanging(null)
     if (error || !data) {
-      toast.error(isDuplicateAddressError(error) ? DUPLICATE_ADDRESS_MESSAGE : (serverRiskMessage(error) || error?.message || 'The listing was not updated'))
+      if (error) console.error('Status change failed:', error)
+      toast.error(statusChangeError(error))
       return
     }
     setListings(prev => prev.map(l => l.id === listing.id ? { ...l, status: data.status } : l))
@@ -259,7 +260,7 @@ export default function Team() {
         open={Boolean(removing)}
         title={removing ? `Remove ${removing.name} from the team?` : ''}
         message="They keep their account and their listings. You will no longer see or update those listings."
-        confirmLabel="Remove"
+        confirmLabel="Remove agent"
         loading={removeBusy}
         onConfirm={remove}
         onCancel={() => setRemoving(null)}

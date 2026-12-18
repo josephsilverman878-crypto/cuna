@@ -72,7 +72,7 @@ function NextSteps({ onSignIn }) {
   if (signedIn && role === 'poster') return null
   return (
     <div className="ck-actions">
-      {!signedIn && <Button size="sm" onClick={onSignIn}>Create an account</Button>}
+      {!signedIn && <Button size="sm" onClick={onSignIn}>Sign up</Button>}
       <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse homes</Link>
     </div>
   )

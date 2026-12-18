@@ -227,12 +227,12 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
     ? 'Your reply is added to the conversation on Cuna. Attachments are not passed on.'
     : replyMode === 'app'
       ? ''
-      : `Your reply goes straight to ${first ? first + "'s" : 'the ' + role + "'s"} own email address and will not show in Messages on Cuna.`
+      : `Your reply goes straight to ${first ? first + "'s" : 'the ' + role + "'s"} own email address and will not show in the conversation on Cuna.`
   const safety = to === 'renter'
     ? 'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.'
     : ''
   const why = 'You get this email because someone wrote to you on Cuna.'
-  const still = 'Messages still reach you on Cuna, under Messages.'
+  const still = to === 'poster' ? 'Messages still reach you on Cuna, under Messages.' : 'Messages still reach you on Cuna, in your Inbox.'
 
   // Several messages in one email each carry their time (New York time).
   const htmlMessages = list.map(m => (many

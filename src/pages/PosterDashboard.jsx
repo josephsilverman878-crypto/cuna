@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { getSaveCounts } from '../lib/swipes'
@@ -9,7 +9,6 @@ import { fetchLeads } from '../lib/leads'
 import { posterListings } from '../lib/bigReads'
 import { cutNote } from '../lib/readAll'
 import ListingStats from '../components/ListingStats'
-import LeadInbox from '../components/LeadInbox'
 import PostingHelp from '../components/PostingHelp'
 import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { CHAT_ENABLED } from '../lib/ai'
@@ -21,6 +20,7 @@ import {
 import { statusesFor, statusLabel, isPublicStatus, formatShortDate, needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import { priceText, isSale, propertyTypeLabel } from '../lib/listingTypes'
 import { DEST } from '../lib/nav'
+import { statusChangeError } from '../lib/friendlyError'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
 import { Button, Badge, Card, Menu, Segmented, ConfirmDialog, EmptyState, Bone, RowListSkeleton } from '../components/ui'
@@ -33,7 +33,9 @@ import '../styles/pages/poster.css'
 // The tabs of /dashboard. The address bar holds the open one (?tab=listings),
 // so the "Listings" tab of the phone bar and the sidebar land on the list.
 // No tab in the address means the overview.
-const TABS = ['overview', 'listings', 'saves', 'leads']
+// Leads has one home, its own page (/leads, DEST.leads). An old
+// /dashboard?tab=leads link goes there.
+const TABS = ['overview', 'listings', 'saves']
 
 function statusTone(status) {
   if (status === 'active') return 'success'
@@ -146,12 +148,9 @@ export default function PosterDashboard() {
       .select('id, status, status_changed_at, listed_at')
       .maybeSingle()
     setChanging(null)
-    if (error) {
-      toast.error(`Could not change status: ${error.message}`)
-      return
-    }
-    if (!data) {
-      toast.error('Could not change status: the listing was not updated')
+    if (error || !data) {
+      if (error) console.error('Status change failed:', error)
+      toast.error(statusChangeError(error))
       return
     }
     setListings(prev => prev.map(l => l.id === listing.id ? { ...l, ...data } : l))
@@ -177,7 +176,7 @@ export default function PosterDashboard() {
       title={title}
       back={false}
       subtitle={firstName ? `Welcome, ${firstName}` : 'Welcome'}
-      right={<Button size="sm" icon={Plus} onClick={() => navigate(DEST.post.path)}>New listing</Button>}
+      right={<Button size="sm" icon={Plus} onClick={() => navigate(DEST.post.path)}>{DEST.post.label}</Button>}
     />
   )
 
@@ -246,7 +245,7 @@ export default function PosterDashboard() {
     { label: 'Views, 7 days', value: views7d, sub: `${totalViews} all time` },
     { label: 'Saves', value: totalSaves },
     {
-      label: 'Leads', value: inquiries.length,
+      label: DEST.leads.label, value: inquiries.length, to: DEST.leads.path, tip: unverified ? undefined : 'dashboard-leads',
       sub: leadsFailed ? 'Could not load' : leadsCut ? cutNote({ ...leadsCut, noun: 'leads' })
         : inquiries.length ? [leadKindLine(allKinds), newLeads ? `${newLeads} new` : ''].filter(Boolean).join(' · ') : null,
     },
@@ -280,6 +279,8 @@ export default function PosterDashboard() {
     ]
   }
 
+  if (wanted === 'leads') return <Navigate to={DEST.leads.path} replace />
+
   return (
     <div className="pd-page">
       {header}
@@ -293,7 +294,6 @@ export default function PosterDashboard() {
               { value: 'overview', label: 'Overview' },
               { value: 'listings', label: DEST.listings.label },
               { value: 'saves', label: `Saves (${totalSaves})` },
-              { value: 'leads', label: `Leads (${inquiries.length})`, tip: unverified ? undefined : 'dashboard-leads' },
             ]}
           />
         </div>
@@ -328,13 +328,11 @@ export default function PosterDashboard() {
                     </li>
                   )}
                   {leadsFailed && (
-                    <li className="pd-notice">
-                      <span className="pd-notice-icon"><AlertTriangle size={20} aria-hidden="true" /></span>
-                      <div className="pd-notice-text">
-                        <div className="pd-notice-title">Couldn't load your leads</div>
-                        <div className="pd-notice-sub">Your leads are safe. Try again.</div>
-                      </div>
-                      <Button variant="secondary" size="sm" icon={RefreshCw} onClick={fetchData}>Try again</Button>
+                    // The same failure looks the same as on the Leads page (LeadInbox).
+                    <li>
+                      <EmptyState compact icon={AlertTriangle} tone="alert" title="Couldn't load your leads" text="Your leads are safe. Try again.">
+                        <Button variant="secondary" size="sm" icon={RefreshCw} onClick={fetchData}>Try again</Button>
+                      </EmptyState>
                     </li>
                   )}
                   {newLeads > 0 && (
@@ -344,7 +342,7 @@ export default function PosterDashboard() {
                         <div className="pd-notice-title">{newLeads === 1 ? '1 new lead' : `${newLeads} new leads`}</div>
                         <div className="pd-notice-sub">A quick reply makes a tour much more likely.</div>
                       </div>
-                      <Button variant="secondary" size="sm" onClick={() => setTab('leads')}>See leads</Button>
+                      <Button variant="secondary" size="sm" onClick={() => navigate(DEST.leads.path)}>See leads</Button>
                     </li>
                   )}
                   {offMarket.map(listing => (
@@ -376,9 +374,20 @@ export default function PosterDashboard() {
             <ul className="pd-stats" aria-label="Your numbers">
               {statCards.map(stat => (
                 <Card as="li" key={stat.label} padding="sm" className="pd-stat">
-                  <span className="pd-stat-label">{stat.label}</span>
-                  <span className="pd-stat-value">{stat.value}</span>
-                  {stat.sub && <span className="pd-stat-sub">{stat.sub}</span>}
+                  {stat.to ? (
+                    // Leads opens its own page, the one place for leads.
+                    <Link to={stat.to} className="pd-stat pd-stat-link" data-tip={stat.tip}>
+                      <span className="pd-stat-label">{stat.label}</span>
+                      <span className="pd-stat-value">{stat.value}</span>
+                      {stat.sub && <span className="pd-stat-sub">{stat.sub}</span>}
+                    </Link>
+                  ) : (
+                    <>
+                      <span className="pd-stat-label">{stat.label}</span>
+                      <span className="pd-stat-value">{stat.value}</span>
+                      {stat.sub && <span className="pd-stat-sub">{stat.sub}</span>}
+                    </>
+                  )}
                 </Card>
               ))}
             </ul>
@@ -506,7 +515,6 @@ export default function PosterDashboard() {
           )
         )}
 
-        {tab === 'leads' && <LeadInbox compact />}
       </div>
 
       <ConfirmDialog

@@ -13,6 +13,7 @@ import { cutNote } from '../lib/readAll'
 import { documentUrl, documentLabel } from '../lib/applications'
 import { leadWords } from '../lib/leadWords'
 import { DEST } from '../lib/nav'
+import { friendlyDbError } from '../lib/friendlyError'
 import { Button, Badge, Card, Chip, Field, EmptyState, ListingListSkeleton } from './ui'
 import '../styles/pages/poster.css'
 
@@ -50,7 +51,7 @@ const KINDS = [
   { id: 'question', label: 'Questions' },
 ]
 
-export default function LeadInbox({ compact = false }) {
+export default function LeadInbox() {
   const navigate = useNavigate()
   const [leads, setLeads] = useState(null)
   const [cut, setCut] = useState('')   // 'Showing the newest 5,000 of 6,200 leads.' or ''
@@ -107,13 +108,13 @@ export default function LeadInbox({ compact = false }) {
     setBusy(lead.inquiry_id)
     const { data, error } = await setLeadStatus(lead.inquiry_id, next)
     setBusy(null)
-    if (error || !data) { toast.error(error?.message || 'Could not update the status'); return }
+    if (error || !data) { if (error) console.error('Lead status failed:', error); toast.error(friendlyDbError(error, 'The status did not change. Please try again.')); return }
     setLeads(prev => prev.map(l => l.inquiry_id === lead.inquiry_id ? { ...l, status: data.status, status_changed_at: data.status_changed_at } : l))
     toast.success(`Marked ${leadStatusLabel(next).toLowerCase()}`)
   }
 
   async function openDocument(path) {
-    try { window.open(await documentUrl(path), '_blank', 'noopener') } catch (err) { toast.error(err.message || 'Could not open the file') }
+    try { window.open(await documentUrl(path), '_blank', 'noopener') } catch (err) { console.error('Open file failed:', err); toast.error(friendlyDbError(err, 'The file did not open. Please try again.')) }
   }
 
   function clearFilters() {
@@ -135,7 +136,7 @@ export default function LeadInbox({ compact = false }) {
     return c
   }, [leads])
 
-  if (leads === null) return <ListingListSkeleton count={compact ? 2 : 3} photo={false} />
+  if (leads === null) return <ListingListSkeleton count={3} photo={false} />
 
   if (failed) {
     return (
@@ -144,8 +145,6 @@ export default function LeadInbox({ compact = false }) {
       </EmptyState>
     )
   }
-
-  const shown = visible.slice(0, compact ? 5 : undefined)
 
   return (
     <div className="pd-stack">
@@ -199,8 +198,8 @@ export default function LeadInbox({ compact = false }) {
           </EmptyState>
         )
       ) : (
-        <ul className={'pd-leads' + (compact ? '' : ' pd-leads-grid')}>
-          {shown.map(lead => {
+        <ul className="pd-leads pd-leads-grid">
+          {visible.map(lead => {
             const address = addresses[lead.listing_id]
             const mailto = mailtoFor(lead, address)
             const conversation = conversationFor(lead)
@@ -307,11 +306,6 @@ export default function LeadInbox({ compact = false }) {
             )
           })}
         </ul>
-      )}
-      {compact && visible.length > 5 && (
-        <div className="pd-center">
-          <Button variant="secondary" onClick={() => navigate(DEST.leads.path)}>Open the full inbox ({visible.length})</Button>
-        </div>
       )}
     </div>
   )

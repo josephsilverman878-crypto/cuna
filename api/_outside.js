@@ -643,7 +643,7 @@ export function renderOutsideReplyEmail({ agentName, messages, listing, threadUr
       <p style="margin:10px 0 0;color:#9B8E88;font-size:13px">${esc(safety)}</p>
       <div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:14px;color:#9B8E88;font-size:12px;line-height:1.6">
         <p style="margin:0">${esc(COMPANY_FOOTER)}</p>
-        <p style="margin:4px 0 0">You get this email because someone answered a message you sent through Cuna. <a href="${esc(unsubscribe)}" style="color:#9B8E88">Unsubscribe from message emails</a>. Messages still reach you on Cuna, under Messages.</p>
+        <p style="margin:4px 0 0">You get this email because someone answered a message you sent through Cuna. <a href="${esc(unsubscribe)}" style="color:#9B8E88">Unsubscribe from message emails</a>. Messages still reach you on Cuna, in your Inbox.</p>
       </div>
     </div>`
   const text = [
@@ -665,7 +665,7 @@ export const OUTSIDE_MESSAGES = {
   paused: 'Messages to agents on other sites are paused right now. Please try again later.',
   cap: "Cuna has reached today's limit for messages to agents on other sites. Please try again tomorrow.",
   renter_cap: "You have reached today's limit for messages to agents on other sites. Please try again tomorrow.",
-  already: 'You have already written to the agent about this home. The reply will show up in Messages.',
+  already: 'You have already written to the agent about this home. The reply will show up in your Inbox.',
   do_not_contact: 'This agent has asked not to be contacted through Cuna.',
   not_found: 'Cuna could not find a public email address for this agent.',
   card: 'This card is too old to use. Ask Cuna to search again.',
@@ -673,7 +673,7 @@ export const OUTSIDE_MESSAGES = {
   no_mail_server: 'That address does not look like it can receive email, so nothing was sent.',
   no_recipient: 'Email to agents is switched off on this test site, so nothing was sent.',
   send_failed: 'Your message could not be sent just now. Nothing was sent. Please try again.',
-  unconfirmed: 'Cuna could not confirm that your message went out. It is saved in Messages, and if the agent answers, the reply shows up there.',
+  unconfirmed: 'Cuna could not confirm that your message went out. It is saved in your Inbox, and if the agent answers, the reply shows up there.',
   empty: 'Write a message first.',
   too_long: 'That message is too long. Keep it under 1,500 characters.',
   error: 'That did not work just now. Please try again.',

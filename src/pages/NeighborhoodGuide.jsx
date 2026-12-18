@@ -11,6 +11,7 @@ import { ROUTE_COLORS, DARK_TEXT_ROUTES } from '../lib/subway'
 import AiLabel from '../components/AiLabel'
 import FairHousingNotice from '../components/FairHousingNotice'
 import { useShell } from '../components/shell/ShellContext'
+import { savedSearchError } from '../lib/friendlyError'
 
 // /new-to-ny when the assistant is on (AI phase 2). The person describes what
 // they want in their own words; /api/ai returns 3 to 5 neighborhoods from
@@ -154,7 +155,7 @@ export default function NeighborhoodGuide() {
     setSaving(false)
     if (error) {
       console.error('Save search failed:', error)
-      toast.error(/20/.test(error.message || '') ? 'You already have 20 saved searches. Remove one under Saved first.' : 'Could not save the search')
+      toast.error(savedSearchError(error))
       return
     }
     setSavedOnce(true)
@@ -317,7 +318,7 @@ export default function NeighborhoodGuide() {
                   <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
                     <button className="btn btn-primary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm)' }}
                       onClick={() => navigate(`/feed?hood=${encodeURIComponent(p.id)}&type=${result.mode === 'buy' ? 'sale' : 'rent'}`)}>
-                      See listings{p.listings_count > 0 ? ` (${p.listings_count})` : ''}
+                      See homes{p.listings_count > 0 ? ` (${p.listings_count})` : ''}
                     </button>
                     <Link to={`/neighborhoods/${p.slug}`} className="btn btn-secondary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm)' }}>
                       About {p.name}

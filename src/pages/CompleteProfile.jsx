@@ -1,20 +1,22 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
 import { AlertCircle, Building2, Search } from 'lucide-react'
 import AuthLayout, { FormAlert, TermsCheck, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
 import { Button, Field } from '../components/ui'
+import { afterCompleteProfile } from '../lib/nav'
 
 const ROLES = [
   { value: 'renter', label: 'Renter', sub: 'Looking for a home', icon: Search },
-  { value: 'poster', label: 'Landlord or agent', sub: 'Listing a property', icon: Building2 },
+  { value: 'poster', label: 'Agent or owner', sub: 'Listing a property', icon: Building2 },
 ]
 
 export default function CompleteProfile() {
   const { user, fetchProfile, signOut } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [loading, setLoading] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const [form, setForm] = useState({ role: '', name: '' })
@@ -104,7 +106,15 @@ export default function CompleteProfile() {
 
       await fetchProfile(user.id)
       toast.success('All set!')
-      navigate('/')
+      // This form is drawn in place of the page that was asked for
+      // (main.jsx), so stay there when that page is for the role just picked:
+      // it now opens. Otherwise "/" sends each kind of account to its own
+      // home (afterCompleteProfile in src/lib/nav.js).
+      if (afterCompleteProfile(location.pathname, form.role) === 'stay') {
+        navigate(location.pathname + location.search + location.hash, { replace: true })
+      } else {
+        navigate('/', { replace: true })
+      }
     } catch (err) {
       console.error('Profile completion failed:', err)
       // A database message is not plain words: only "no connection" is passed on.

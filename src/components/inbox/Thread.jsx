@@ -61,15 +61,21 @@ function priceLabel(conv) {
 export const nameOf = (c) => c.other_name || (c.outside || c.other_is_poster ? 'Agent' : 'Renter')
 
 // The shape of a thread while it loads: a few bubbles on each side.
-export function ThreadSkeleton() {
+// `bare`: only the bubbles, for a thread that already draws its own scroll
+// area (OutsideThread), so both kinds of conversation load the same way.
+export function ThreadSkeleton({ bare = false }) {
+  const bubbles = (
+    <>
+      <div className="skeleton ms-sk ms-sk-a" />
+      <div className="skeleton ms-sk ms-sk-b ms-sk-mine" />
+      <div className="skeleton ms-sk ms-sk-c" />
+      <div className="skeleton ms-sk ms-sk-a ms-sk-mine" />
+    </>
+  )
+  if (bare) return <div className="ms-scroll-inner" role="status" aria-label="Loading">{bubbles}</div>
   return (
     <div className="ms-scroll" role="status" aria-label="Loading">
-      <div className="ms-scroll-inner" aria-hidden="true">
-        <div className="skeleton ms-sk ms-sk-a" />
-        <div className="skeleton ms-sk ms-sk-b ms-sk-mine" />
-        <div className="skeleton ms-sk ms-sk-c" />
-        <div className="skeleton ms-sk ms-sk-a ms-sk-mine" />
-      </div>
+      <div className="ms-scroll-inner" aria-hidden="true">{bubbles}</div>
     </div>
   )
 }

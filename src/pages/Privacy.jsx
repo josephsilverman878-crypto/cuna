@@ -23,7 +23,7 @@ import { OUTSIDE_ON } from '../lib/outside'
 
 export default function Privacy() {
   return (
-          <LegalPage title="Privacy Policy" updated="December 14, 2026">
+          <LegalPage title="Privacy Policy" updated="December 18, 2026">
           <P>
             This Privacy Policy explains what information Cuna collects when you use the Cuna
             website and services (the "Service"), why we collect it, who sees it, how long we keep
@@ -32,7 +32,8 @@ export default function Privacy() {
           </P>
           <P>
             Your use of the Service is also governed by our{' '}
-            <Link to="/terms">Terms of Service</Link>.
+            <Link to="/terms">Terms of Service</Link>. In this policy, "Renters" are people looking
+            for a home to rent or buy, and "Posters" are the agents and owners who list homes on Cuna.
           </P>
 
           <H>Who we are</H>
@@ -77,7 +78,7 @@ export default function Privacy() {
             <li><strong>"New to NY" quiz answers</strong>: if you take the optional neighborhood quiz, your answers about what you want from a place to live. Section 9 covers where they are kept.</li>
             <li><strong>Listings</strong>: if you are a Poster: the address, neighborhood, rent or asking price, fees, lease terms and any free months, for a sale the common charges, maintenance, taxes and financing terms, bedrooms, bathrooms, size, description, amenities, availability date, photos, floor plans and links to a video or 3D tour of each listing you post; its status (Active, In contract, Rented, Sold, Off-market or De-listed) and a history of its status and price changes; and any open house times you schedule. When you type an address we look it up with the New York City GeoSearch service and store the map coordinates, the neighborhood the point falls in, and the building's tax lot and building numbers, so the listing can be placed on a map and matched with public building records. Listings, their status, their open houses and their photos are public. Do not put anything in a listing that you would not want anyone on the internet to see. Section 7 explains statuses, history and open houses.</li>
             <li><strong>Availability answers</strong>: if you are a Poster and the availability check is switched on: for each listing, when we last asked whether it is still available, when you last said yes, and when the listing was set to Off-market because nobody answered. Section 7.</li>
-            <li><strong>Lead status</strong>: if you are a Poster, the status you set on each tour request or question in your inbox (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
+            <li><strong>Lead status</strong>: if you are a Poster, the status you set on each tour request or question in Leads (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
             <li><strong>Notifications</strong>: the alerts we create for you about listings you saved: which listing, what changed, when, whether you have read it, and whether it has been emailed to you. See "Alerts about listings you save" below.</li>
             <li><strong>Emails you send us</strong>: anything you send to hello@hellocuna.com, including from the "Tell us what you're looking for" button on the quiz results page. That button opens your own email app with a draft addressed to us that includes the neighborhood and your budget, size, commute and pace answers. Nothing leaves your device until you press send in your email app, and you can edit the draft first.</li>
           </UL>
@@ -386,7 +387,7 @@ export default function Privacy() {
             appears right away in your Inbox under Updates (under the bell on an agent or owner
             account), with an unread count. Small edits to the
             details are grouped: however many times a Poster edits the description or photos in a
-            day, you get one line, "The poster updated the listing details (description, photos)".
+            day, you get one line, "The agent or owner updated the details (description, photos)".
             Tapping a notification opens the listing; "Mark all read" clears the count.
           </P>
           <P>
@@ -408,10 +409,10 @@ export default function Privacy() {
           </P>
           <P>
             <strong>Stopping the emails.</strong> The updates follow your saves: to stop hearing
-            about a listing, unsave it (the heart on the listing, or "Remove" in your Saved
-            listings), and both the emails and the in-app updates about it stop. The link at
-            the bottom of every summary email takes you to your Saved listings. If you are signed
-            out, to the sign-in page first and then straight to Saved listings. There is no separate
+            about a listing, unsave it (the heart on the listing, or "Remove" in
+            Saved), and both the emails and the in-app updates about it stop. The link at
+            the bottom of every summary email takes you to Saved. If you are signed
+            out, to the sign-in page first and then straight to Saved. There is no separate
             email switch for these updates. Tour-request, question and password-reset emails are
             not affected either way, because they are the direct result of something you asked us
             to do.

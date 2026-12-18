@@ -387,7 +387,7 @@ test('"Search this on StreetEasy": offered when fewer than two single homes were
 
 test('how Cuna checks its own listings is worded from the switch, and never overstated', async () => {
   const on = await chat([streamOf([{ type: 'text', text: 'ok' }])], 'how do you know it is available?', { env: { LISTING_FRESHNESS_ENABLED: 'true' } })
-  assert.match(on.client.calls[0].system[1].text, /every 14 days Cuna asks the person who posted an active listing whether it is still available\. If they do not answer within 4 days, the listing is taken off the market\. That is a check with the poster, not a guarantee\./)
+  assert.match(on.client.calls[0].system[1].text, /every 14 days Cuna asks the person who posted an active listing whether it is still available\. If they do not answer within 4 days, the listing is taken off the market\. That is a check with the agent or owner, not a guarantee\./)
   const off = await chat([streamOf([{ type: 'text', text: 'ok' }])], 'how do you know it is available?', { env: {} })
   assert.match(off.client.calls[0].system[1].text, /Cuna runs no availability check of its own right now, so do not claim one/)
   assert.doesNotMatch(off.client.calls[0].system[1].text, /14 days/)

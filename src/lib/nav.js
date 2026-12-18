@@ -15,6 +15,9 @@ export const ROUTES = {
   browse: '/feed',
   map: '/feed?map=1',
   saved: '/history',
+  // Saved's two other views, each with its own address (SwipeHistory.jsx).
+  savedSearches: '/history?view=searches',
+  savedHidden: '/history?view=hidden',
   messages: '/inbox',
   inbox: '/inbox',
   updates: '/inbox?tab=updates',
@@ -209,6 +212,25 @@ export function savedSubtitle({ messaging = false } = {}) {
     : 'Your homes and tour requests in one place'
 }
 
+// A signed-in person who opens a page made for the other kind of account
+// (a renter on /post-listing or /register/pro, a poster on /history) is
+// told why, with one button home, instead of being sent away in silence.
+// `pageRole` is the role the page is for.
+export function wrongAccount(pageRole) {
+  if (pageRole === 'poster') {
+    return {
+      title: 'This page is for agent or owner accounts',
+      text: 'You are signed in with a renter account. To post listings, sign out and create an agent or owner account.',
+      action: { label: `Go to ${DEST.browse.label}`, path: homePath('renter') },
+    }
+  }
+  return {
+    title: 'This page is for renter accounts',
+    text: 'You are signed in with an agent or owner account.',
+    action: { label: `Go to ${DEST.dashboard.label}`, path: homePath('poster') },
+  }
+}
+
 // Where "home" is for each kind of person. Also where the back arrow goes
 // when there is no page to go back to. A renter's home is Browse, with the
 // chat on or off (`chat` is kept for the callers that pass it).
@@ -267,6 +289,26 @@ export function isPublicPath(pathname = '') {
 // instead of the page (on every page that is not public).
 export function needsCompleteProfile({ user, profile, pathname = '' } = {}) {
   return Boolean(user) && !profile && !isPublicPath(pathname)
+}
+
+// Which kind of account a page is for (the role on its ProtectedRoute in
+// main.jsx, plus the agent sign-up door). null: any account. Keep in step
+// with main.jsx.
+const RENTER_PAGES = ['/history', '/application']
+const POSTER_PAGES = ['/dashboard', '/post-listing', '/leads', '/team', '/demand', '/bulk', '/get-verified', '/register/pro']
+export function pageRoleFor(pathname = '') {
+  const on = (list) => list.some(p => pathname === p || pathname.startsWith(p + '/'))
+  if (on(RENTER_PAGES)) return 'renter'
+  if (on(POSTER_PAGES) || pathname.startsWith('/edit-listing/')) return 'poster'
+  return null
+}
+// Where "All set!" on the finish-your-profile screen goes. It was drawn in
+// place of the page asked for, so it stays there when that page is for the
+// role just picked (or for anyone); otherwise "/" sends each kind of account
+// to its own home, never to the wrong-account page.
+export function afterCompleteProfile(pathname = '', role) {
+  const want = pageRoleFor(pathname)
+  return !want || want === role ? 'stay' : '/'
 }
 
 // Pages with their own action bar along the bottom. The shell lifts the

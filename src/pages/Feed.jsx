@@ -39,6 +39,7 @@ import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPla
 import toast from 'react-hot-toast'
 import { SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, CloudOff, X } from 'lucide-react'
 import '../styles/pages/browse.css'
+import { savedSearchError } from '../lib/friendlyError'
 
 const PAGE = 10
 
@@ -329,7 +330,7 @@ export default function Feed() {
       const { error } = await setLiked(uid, tap.id, true)
       if (error) { console.error('Save after sign-up failed:', error); return }
       setLikedIds(prev => new Set(prev).add(tap.id))
-      toast.success('Saved. Find it any time under Saved.')
+      toast.success('Saved. Find it under Saved.')
     } catch (err) {
       console.error('Save after sign-up failed:', err)
     }
@@ -504,7 +505,7 @@ export default function Feed() {
     }, 800)
   }
 
-  // A search offered in the chat ("Show these listings", "See listings")
+  // A search offered in the chat ("Show these homes", "See homes")
   // arrives as /feed?apply=<n> (older links add view=browse) with the criteria stashed for
   // this tab. Only what the card showed is applied.
   const applyKey = searchParams.get('apply')
@@ -628,7 +629,7 @@ export default function Feed() {
     // The first saved home, once ever for this person on this device.
     if (firstEver && markFirst(uid, 'first_save')) {
       setParty(true)
-      toast.success('Saved. Find it any time under Saved.')
+      toast.success('Saved. Find it under Saved.')
     }
   }, [uid])
 
@@ -744,7 +745,7 @@ export default function Feed() {
     setSaving(false)
     if (error) {
       console.error('Save search failed:', error)
-      setSaveError(error.message || "The search didn't save. Try again.")
+      setSaveError(savedSearchError(error))
       return
     }
     setSaveOpen(false)

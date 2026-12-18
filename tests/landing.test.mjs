@@ -161,7 +161,7 @@ test('"How Cuna helps": four big steps, each with an icon and a link to where it
     assert.equal(steps[0].to, searchHref({ type: 'rent' }))
     // Signed-out visitors: no step links to a page behind a sign-in wall.
     assert.equal(steps[3].to, '/register?next=' + encodeURIComponent(ROUTES.saved))
-    assert.equal(steps[3].cta, 'Create an account')
+    assert.equal(steps[3].cta, 'Sign up')
     for (const st of steps) assert.ok(!/^\/(inbox|history|saved|profile)\b/.test(st.to), `a step behind sign-in: ${st.to}`)
     // Plain words: nothing technical, no AI, no chat, nothing about money for Cuna itself.
     for (const st of steps) {
@@ -175,7 +175,7 @@ test('"How Cuna helps": four big steps, each with an icon and a link to where it
   }
   // Messaging on: "Message the agent", into the one inbox, and the Inbox keeps messages.
   assert.deepEqual([on[1].icon, on[1].title, on[1].to], ['message', 'Message the agent', searchHref({ type: 'rent' })])
-  assert.match(on[3].text, /your conversations with agents/)
+  assert.match(on[3].text, /Conversations with agents are in your Inbox/)
   // Saved is the one place to keep track; with messaging off it names requests and questions only.
   assert.match(off[3].text, /tour requests and questions you sent/)
   for (const st of [on[2], on[3], off[2], off[3]]) assert.match(st.text, /Saved/)

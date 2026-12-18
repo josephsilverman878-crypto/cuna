@@ -190,7 +190,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
             )}
             <div className="ms-note">
               <strong>What is shared:</strong> your name{profile?.name ? ' (' + profile.name + ')' : ''} and this message{pageUrl ? ', with a link to the listing' : typedAddress ? ', with the address you typed' : ''}. Not your email address or phone number.
-              The email says a renter on Cuna asked about the listing. Replies come to Messages on Cuna.
+              The email says a renter on Cuna asked about the listing. Replies come to your Inbox on Cuna.
             </div>
             <div className="ms-oc-actions">
               <Button icon={Send} onClick={send} loading={sending} disabled={!sending && !text.trim()}>{sending ? 'Sending…' : 'Send'}</Button>

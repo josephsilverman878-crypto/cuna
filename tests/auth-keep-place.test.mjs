@@ -25,11 +25,11 @@ const blocked = {
   getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') }, removeItem() { throw new Error('blocked') },
 }
 
-test('one key, four words, one hour', () => {
+test('one key, five words, one hour', () => {
   assert.equal(KEEP_PLACE_KEY, 'cuna_keep_place')
   assert.equal(HAS_ACCOUNT_KEY, 'cuna_has_account')
   assert.equal(KEEP_PLACE_HOURS, 1)
-  assert.deepEqual(TAP_ACTIONS, ['tour', 'save', 'question', 'message'])
+  assert.deepEqual(TAP_ACTIONS, ['tour', 'save', 'question', 'message', 'report'])
 })
 
 test('a tap is remembered for its page and taken once', () => {
@@ -125,7 +125,7 @@ test('which door: sign-up for someone new, sign-in for a browser that has had an
 
   assert.equal(doorFor({ hasNext: true, known: false }), 'register')
   assert.equal(doorFor({ hasNext: true, known: true }), 'login')
-  assert.equal(doorFor({ hasNext: true, known: true, wantsNew: true }), 'register', 'Login\'s "Create an account" is never bounced back')
+  assert.equal(doorFor({ hasNext: true, known: true, wantsNew: true }), 'register', 'Login\'s "Sign up" is never bounced back')
   assert.equal(doorFor({ hasNext: false, known: true }), 'register', 'a plain visit to the sign-up page stays there')
 
   assert.equal(signUpDoor('/listing/abc'), '/register?next=%2Flisting%2Fabc')
@@ -159,11 +159,17 @@ test('signed-out taps on a listing go to Create account and are remembered', () 
 })
 
 test('back on the listing, the thing tapped reopens: a form opens, nothing is sent', () => {
-  assert.match(listing, /takeTap\(browserStorage\(\), '\/listing\/' \+ id, \{ actions: \['tour', 'question', 'save'\], id: String\(id\) \}\)/)
-  assert.match(listing, /if \(tap\.action === 'tour'\) handleRequestTour\(\)/)
+  assert.match(listing, /const actions = profile\.role === 'renter' \? \['tour', 'question', 'save', 'report'\] : \['report'\]/)
+  assert.match(listing, /takeTap\(browserStorage\(\), '\/listing\/' \+ id, \{ actions, id: String\(id\) \}\)/)
+  // Report reopens its form too, and every signed-out tap says why first.
+  assert.match(listing, /if \(tap\.action === 'report'\) setShowReport\(true\)/)
+  assert.match(listing, /else if \(tap\.action === 'tour'\) handleRequestTour\(\)/)
+  assert.match(listing, /requireAccount\('report'\)/)
+  assert.match(listing, /if \(ACCOUNT_REASON\[action\]\) toast\(ACCOUNT_REASON\[action\]\)/)
   assert.match(listing, /else if \(tap\.action === 'question'\) handleAskQuestion\(\)/)
-  // Only for a signed-in renter whose listing has loaded.
-  assert.match(listing, /if \(!user \|\| profile\?\.role !== 'renter' \|\| !listing \|\|/)
+  // Only once signed in with a role and the listing has loaded. Report is
+  // open to any account, so it reopens for any role; the rest for a renter.
+  assert.match(listing, /if \(!user \|\| !profile\?\.role \|\| !listing \|\|/)
   // The listing page still makes no request of its own to /api/ and inserts no inquiry.
   assert.doesNotMatch(listing, /fetch\(|from\('inquiries'\)/)
   // No action is ever read from the address bar.

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Search, Home } from 'lucide-react'
+import { Check, Search, Home, X } from 'lucide-react'
 import { compareLicense } from '../lib/licenseCheck'
 import { compareOwner } from '../lib/ownerCheck'
 import { checkEmailDomain } from '../lib/emailDomainCheck'
@@ -28,7 +28,7 @@ const tone = (t) => (t ? ` is-${t}` : '')
 
 function Mark({ ok }) {
   if (ok === null || ok === undefined) return <span className="vc-mark" role="img" aria-label="Not checked">·</span>
-  return <span className={'vc-mark' + tone(ok ? 'good' : 'bad')} role="img" aria-label={ok ? 'Matches' : 'Does not match'}>{ok ? '✓' : '✗'}</span>
+  return <span className={'vc-mark' + tone(ok ? 'good' : 'bad')} role="img" aria-label={ok ? 'Matches' : 'Does not match'}>{ok ? <Check size={14} aria-hidden="true" /> : <X size={14} aria-hidden="true" />}</span>
 }
 
 function Verdict({ v, note }) {

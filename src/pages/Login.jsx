@@ -71,8 +71,8 @@ export default function Login() {
       promise="Pick up where you left off."
       footer={(
         <>
-          <span>New to Cuna? <Link to={registerHref} className="au-link">Create an account</Link></span>
-          <DoorLink to="/register/pro" icon={Building2} title="Listing a property?" text="Create an agent or landlord account" />
+          <span>New to Cuna? <Link to={registerHref} className="au-link">Sign up</Link></span>
+          <DoorLink to="/register/pro" icon={Building2} title="Listing a property?" text="Create an agent or owner account" />
         </>
       )}
     >

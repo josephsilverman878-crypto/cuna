@@ -112,8 +112,8 @@ export default function AgentPage() {
   const record = trackRecordLine(agent)
   const about = contactListing(agent)
   // A signed-in posting account cannot message or request a tour (the
-  // listing page refuses it), so it gets no contact block at all. With
-  // messaging off, Request a tour is the main button.
+  // listing page refuses it), so it gets no contact block at all. Request a
+  // tour is always the main button, as on the listing page.
   const postingAccount = Boolean(user && profile && profile.role !== 'renter')
   const canMessage = MESSAGING_ON && !postingAccount
 
@@ -141,10 +141,11 @@ export default function AgentPage() {
           {about && !postingAccount && (
             <div className="pp-agent-contact">
               <div className="pp-agent-actions">
-                {canMessage && <MessageButton listing={about} className="btn-primary" label={first ? `Message ${first}` : 'Message'} />}
-                <Link className={canMessage ? 'btn-secondary' : 'btn-primary'} to={'/listing/' + about.id}>
-                  <CalendarCheck size={15} aria-hidden="true" /> Request a tour
+                {/* The listing page's order: Request a tour is the solid one, Message is outlined. */}
+                <Link className="btn-primary" to={'/listing/' + about.id}>
+                  <CalendarCheck size={17} aria-hidden="true" /> Request a tour
                 </Link>
+                {canMessage && <MessageButton listing={about} className="btn-secondary" iconSize={17} label={first ? `Message ${first}` : 'Message'} />}
               </div>
               <p className="pp-agent-about">
                 About {about.address}.{active.length > 1 ? ' To ask about another home, open it below.' : ''}

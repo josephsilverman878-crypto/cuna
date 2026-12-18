@@ -9,7 +9,7 @@ import { z } from 'zod'
 import { runAi } from './_ai.js'
 import { sha256 } from './_ai-store.js'
 import { ungroundedNumber } from './_ai-check.js'
-import { CONTACT, SECTIONS } from '../src/lib/helpContent.js'
+import { CONTACT, helpSections } from '../src/lib/helpContent.js'
 import { FILL_SIGN_IN, posterSignedOut } from './_ai-fill.js'
 
 // What the Post listing and Edit listing forms do. Keep this in step with
@@ -39,7 +39,8 @@ export const POSTING_RULES = [
 
 function helpLines() {
   const out = []
-  for (const s of SECTIONS) for (const [q, a] of s.items) out.push(`Q: ${q}\nA: ${a}`)
+  const sections = helpSections({ messagingOn: process.env.MESSAGING_ENABLED === 'true' })
+  for (const s of sections) for (const [q, a] of s.items) out.push(`Q: ${q}\nA: ${a}`)
   return out
 }
 export const HELP_TEXT = 'HELP PAGE\n' + helpLines().join('\n\n') + '\n\nHOW POSTING WORKS\n' + POSTING_RULES.map(r => '- ' + r).join('\n')

@@ -239,11 +239,11 @@ export function landingSteps({ messagingOn = false } = {}) {
     {
       key: 'track', icon: 'heart', title: 'Keep track',
       text: messagingOn
-        ? 'Saved is your one place for it all: the homes you liked and viewed, your tour requests and your conversations with agents.'
+        ? 'Saved keeps the homes you liked and viewed and your tour requests. Conversations with agents are in your Inbox.'
         : 'Saved is your one place for it all: the homes you liked and viewed, and the tour requests and questions you sent.',
       // The front page is for signed-out visitors: Saved needs an account,
       // so the link is the sign-up door that comes back to Saved.
-      to: signUpDoor(ROUTES.saved), cta: 'Create an account',
+      to: signUpDoor(ROUTES.saved), cta: 'Sign up',
     },
   ]
 }
@@ -284,7 +284,7 @@ export const FOOTER_QUESTIONS = 'Questions? Email'
 export const BROKERS = {
   title: 'For agents and owners | Post your listings on Cuna',
   description: 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.',
-  headline: 'Post your listings. Leads land in your inbox.',
+  headline: 'Post your listings. Leads reach you by email.',
   sub: 'Cuna is a home search for New York City. Renters and buyers look for what they want. When your listing fits, they find it and you get the lead.',
   cta: 'Create an account to post',
   ctaPoster: 'Post a listing',
@@ -293,7 +293,7 @@ export const BROKERS = {
   points: [
     { title: 'Rentals and sales', text: 'Post one at a time or many at once from a spreadsheet.' },
     { title: 'Fees shown up front', text: 'Every listing shows all of its fees, and no listing may charge a tenant a broker fee.' },
-    { title: 'Leads in your inbox', text: 'Tour requests and questions reach you by email and sit in your Leads page with a status you set.' },
+    { title: 'Leads by email', text: 'Tour requests and questions reach you by email and sit in your Leads page with a status you set.' },
   ],
   stepsTitle: 'How posting works',
   steps: [

@@ -1,20 +1,28 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Mail, Search, SearchX } from 'lucide-react'
-import { CONTACT, SECTIONS } from '../lib/helpContent.js'
+import { CONTACT, helpSections } from '../lib/helpContent.js'
+import { MESSAGING_ON } from '../lib/messaging'
 import { Button, Card, Field, EmptyState } from '../components/ui'
 import PublicPage from '../components/public/PublicPage'
 import { Toc } from '../components/public/LegalPage'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { ROUTES } from '../lib/nav'
 
 // /help: plain-language answers for renters, buyers and posters, and the
 // one address to write to. Static: nothing here reads the database.
 // The questions are grouped, each opens on a press, and the box at the top
 // searches all of them. The words are src/lib/helpContent.js.
+const SECTIONS = helpSections({ messagingOn: MESSAGING_ON })
 const TOC = SECTIONS.map(s => ({ id: s.id, label: s.title }))
 
 export default function Help() {
   const [q, setQ] = useState('')
+  // A link to one topic (/help#posters, from the agents page) opens there.
+  // The page arrives after the browser looked for the anchor, so look again.
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView()
+  }, [hash])
   const needle = q.trim().toLowerCase()
 
   const sections = useMemo(() => {

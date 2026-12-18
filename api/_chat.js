@@ -143,10 +143,10 @@ function situation(ctx, listing) {
   }
   // Worded from the switch, so Cuna never claims a check that is not running.
   lines.push(freshnessOn(ctx.env || process.env)
-    ? `How Cuna checks its own listings: every ${ASK_EVERY_DAYS} days Cuna asks the person who posted an active listing whether it is still available. If they do not answer within ${ANSWER_WITHIN_DAYS} days, the listing is taken off the market. That is a check with the poster, not a guarantee.`
+    ? `How Cuna checks its own listings: every ${ASK_EVERY_DAYS} days Cuna asks the person who posted an active listing whether it is still available. If they do not answer within ${ANSWER_WITHIN_DAYS} days, the listing is taken off the market. That is a check with the agent or owner, not a guarantee.`
     : 'How Cuna checks its own listings: the person who posted a listing keeps its status up to date. Cuna runs no availability check of its own right now, so do not claim one.')
   if (listing) {
-    lines.push(`\nThe person has this Cuna listing open (id ${listing.id}${listing.active ? '' : '; it is not active'}). Questions like "this place" mean this listing. Answer about it from these lines only; if they do not hold the answer, say the listing does not say, and that the agent can tell them ("Ask the agent" on the listing page).\nLISTING\n${listing.facts.join('\n')}`)
+    lines.push(`\nThe person has this Cuna listing open (id ${listing.id}${listing.active ? '' : '; it is not active'}). Questions like "this place" mean this listing. Answer about it from these lines only; if they do not hold the answer, say the listing does not say, and that the agent can tell them ("${(ctx.env || process.env).MESSAGING_ENABLED === 'true' ? 'Message' : 'Ask a question'}" on the listing page).\nLISTING\n${listing.facts.join('\n')}`)
   }
   return lines.join('\n')
 }
