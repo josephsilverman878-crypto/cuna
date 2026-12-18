@@ -8,6 +8,8 @@ import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { MESSAGING_ON, myConversations } from '../lib/messaging'
 import { fetchLeads, setLeadStatus, LEAD_STATUSES, leadStatusLabel, mailtoFor } from '../lib/leads'
+import { listingsByIds } from '../lib/bigReads'
+import { cutNote } from '../lib/readAll'
 import { documentUrl, documentLabel } from '../lib/applications'
 import { leadWords } from '../lib/leadWords'
 import { DEST } from '../lib/nav'
@@ -51,6 +53,7 @@ const KINDS = [
 export default function LeadInbox({ compact = false }) {
   const navigate = useNavigate()
   const [leads, setLeads] = useState(null)
+  const [cut, setCut] = useState('')   // 'Showing the newest 5,000 of 6,200 leads.' or ''
   const [addresses, setAddresses] = useState({})
   // Listing ids that are homes for sale: the person asking is a buyer.
   const [forSale, setForSale] = useState({})
@@ -83,13 +86,15 @@ export default function LeadInbox({ compact = false }) {
   async function load() {
     setFailed(false)
     setLeads(null)
-    const { data, error } = await fetchLeads()
+    const { data, error, truncated, count } = await fetchLeads()
     if (error) { console.error('Leads failed:', error); setFailed(true); setLeads([]); return }
     const rows = data || []
     setLeads(rows)
+    setCut(truncated ? cutNote({ shown: rows.length, total: count, noun: 'leads' }) : '')
     const ids = [...new Set(rows.map(r => r.listing_id))]
     if (ids.length) {
-      const { data: ls } = await supabase.from('listings').select('id, address, listing_type').in('id', ids)
+      // Asked 100 ids at a time: one long id list does not fit in a request.
+      const { data: ls } = await listingsByIds(supabase, ids, 'id, address, listing_type')
       const map = {}, sale = {}
       ;(ls || []).forEach(l => { map[l.id] = l.address; if (l.listing_type === 'sale') sale[l.id] = true })
       setAddresses(map)
@@ -177,6 +182,8 @@ export default function LeadInbox({ compact = false }) {
           )}
         </div>
       )}
+
+      {cut && <p className="pd-note">{cut}</p>}
 
       {visible.length === 0 ? (
         counts.all === 0 ? (

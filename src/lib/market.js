@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { activeListingPrices } from './bigReads.js'
 
 // Market data (wave 5, item 5.2). Two sources, each labelled on the page:
 //   - NYC DOF Rolling Sales medians by DOF neighborhood for the last twelve
@@ -36,11 +37,10 @@ export function median(nums) {
 // { asOf, rows: [{ neighborhood, borough, listing_type, n, median }] } for
 // buckets of MIN_RECORDS+ live listings.
 export async function cunaListingMedians() {
-  const { data, error } = await supabase
-    .from('listings')
-    .select('neighborhood, city, listing_type, price')
-    .eq('status', 'active')
-    .limit(5000)
+  // Every active listing, read in pages. The old .limit(5000) was never
+  // honoured: the API stops at 1,000 rows, and a median of the first
+  // thousand is not the median. `count` is the database's own total.
+  const { data, error, count } = await activeListingPrices(supabase)
   if (error) throw error
   const buckets = {}
   ;(data || []).forEach(l => {
@@ -55,5 +55,5 @@ export async function cunaListingMedians() {
       return { neighborhood, borough, listing_type, n: prices.length, median: median(prices) }
     })
     .sort((a, b) => a.borough.localeCompare(b.borough) || a.neighborhood.localeCompare(b.neighborhood))
-  return { asOf: new Date().toISOString().slice(0, 10), total: (data || []).length, rows }
+  return { asOf: new Date().toISOString().slice(0, 10), total: Number.isFinite(count) ? count : (data || []).length, rows }
 }

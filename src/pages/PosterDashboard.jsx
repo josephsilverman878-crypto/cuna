@@ -4,6 +4,9 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { getSaveCounts } from '../lib/swipes'
 import { listingStats } from '../lib/stats'
+import { fetchLeads } from '../lib/leads'
+import { posterListings } from '../lib/bigReads'
+import { cutNote } from '../lib/readAll'
 import ListingStats from '../components/ListingStats'
 import LeadInbox from '../components/LeadInbox'
 import PostingHelp from '../components/PostingHelp'
@@ -51,6 +54,9 @@ export default function PosterDashboard() {
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [leadsFailed, setLeadsFailed] = useState(false)   // the lead count could not be read
+  // Set only when a list is longer than the dashboard reads: { shown, total }.
+  const [listingsCut, setListingsCut] = useState(null)
+  const [leadsCut, setLeadsCut] = useState(null)
   const [openStats, setOpenStats] = useState(null)
   const [changing, setChanging] = useState(null)   // id of the listing whose status is being saved
   const [asking, setAsking] = useState(null)       // { listing, status } waiting for "are you sure?"
@@ -75,11 +81,9 @@ export default function PosterDashboard() {
   async function fetchData() {
     setFailed(false)
     setLoading(true)
-    const { data: listingData, error: listingError } = await supabase
-      .from('listings')
-      .select('*')
-      .eq('poster_id', user.id)
-      .order('created_at', { ascending: false })
+    // Every listing, read in pages: one request stops at 1,000 rows without
+    // saying so, and the tiles below are counted from this list.
+    const { data: listingData, error: listingError, truncated: listingsTruncated, count: listingTotal } = await posterListings(supabase, user.id)
 
     if (listingError) {
       console.error('Listings fetch error:', listingError)
@@ -89,6 +93,7 @@ export default function PosterDashboard() {
     }
 
     setListings(listingData || [])
+    setListingsCut(listingsTruncated ? { shown: (listingData || []).length, total: listingTotal } : null)
 
     if (listingData?.length > 0) {
       const ids = listingData.map(l => l.id)
@@ -114,10 +119,11 @@ export default function PosterDashboard() {
     // The lead list itself lives in LeadInbox (poster_inquiry_contacts(), a
     // SECURITY DEFINER function pinned to auth.uid()). This page only needs the
     // count for the tiles and the per-listing badge.
-    const { data: inquiryData, error: inqError } = await supabase.rpc('poster_inquiry_contacts')
+    const { data: inquiryData, error: inqError, truncated: leadsTruncated, count: leadTotal } = await fetchLeads()
     if (inqError) console.error('Inquiries fetch error:', inqError)
     setLeadsFailed(Boolean(inqError))
     setInquiries(inquiryData || [])
+    setLeadsCut(leadsTruncated ? { shown: (inquiryData || []).length, total: leadTotal } : null)
 
     setLoading(false)
   }
@@ -236,10 +242,10 @@ export default function PosterDashboard() {
   }
 
   const statCards = [
-    { label: 'Active listings', value: activeCount, sub: listings.length > activeCount ? `${listings.length} in total` : null },
+    { label: 'Active listings', value: activeCount, sub: listingsCut ? cutNote({ ...listingsCut, noun: 'listings' }) : listings.length > activeCount ? `${listings.length} in total` : null },
     { label: 'Views, 7 days', value: views7d, sub: `${totalViews} all time` },
     { label: 'Saves', value: totalSaves },
-    { label: 'Leads', value: inquiries.length, sub: leadsFailed ? 'Could not load' : newLeads ? `${newLeads} new` : null },
+    { label: 'Leads', value: inquiries.length, sub: leadsFailed ? 'Could not load' : leadsCut ? cutNote({ ...leadsCut, noun: 'leads' }) : newLeads ? `${newLeads} new` : null },
   ]
 
   // The sidebar already lists these on a desktop. A phone's tab bar has no

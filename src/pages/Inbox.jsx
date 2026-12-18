@@ -12,7 +12,7 @@ import UpdatesList, { MarkAllRead, useUpdates } from '../components/inbox/Update
 import { CHAT_ENABLED } from '../lib/ai'
 import { ROUTES, inboxOpensOn, inboxSections } from '../lib/nav'
 import {
-  MESSAGING_ON, REPLY_BY_EMAIL_ON, REPORT_REASONS, fetchMessages, markRead, messageError, myConversations, reportConversation,
+  EARLIER_LINE, MESSAGING_ON, REPLY_BY_EMAIL_ON, REPORT_REASONS, fetchMessages, markRead, messageError, myConversations, reportConversation,
   notifyMessage, sendMessage, setBlocked, timeLabel,
 } from '../lib/messaging'
 import { PHONE_ON, contactShares, myPhone, shareContact } from '../lib/phone'
@@ -304,6 +304,7 @@ function Thread({ conv, userId, onChanged }) {
   // The shared back rule: the page they came from, else the inbox list.
   const goBack = useBack(ROUTES.inbox)
   const [messages, setMessages] = useState(null)
+  const [earlier, setEarlier] = useState(false)   // the thread is longer than what was read
   const [failed, setFailed] = useState(false)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -320,10 +321,11 @@ function Thread({ conv, userId, onChanged }) {
   const countRef = useRef(0)
 
   const load = useCallback(async () => {
-    const { data, error } = await fetchMessages(conv.id)
+    const { data, error, earlier } = await fetchMessages(conv.id)
     if (error) { console.error('Thread failed:', error); setFailed(true); setMessages(prev => prev || []); return }
     if (PHONE_ON) setShares(await contactShares(conv.id))
     setFailed(false)
+    setEarlier(earlier === true)
     setMessages(data || [])
   }, [conv.id])
 
@@ -478,6 +480,7 @@ function Thread({ conv, userId, onChanged }) {
               <p className="ms-day">No messages here yet. Say hello below.</p>
             )}
 
+            {earlier && <p className="ms-day">{EARLIER_LINE}</p>}
             {messages.map((m, i) => {
               const mine = m.sender_id === userId
               const prev = messages[i - 1]

@@ -26,6 +26,7 @@ import {
   searchListings, searchListingPoints, countListings, loadSearchState, saveSearchState, filtersForServer,
   activeFilterChips, clearFiltersPatch, hasSearchParams, searchFromParams, browsePath,
 } from '../lib/search'
+import { MAP_PIN_LIMIT, mapPinNote } from '../lib/search'
 import { listNeighborhoods, idsForNames } from '../lib/areas'
 import { createSavedSearch, getSavedSearch } from '../lib/savedSearches'
 import { mapsEnabled } from '../lib/mapbox'
@@ -440,7 +441,9 @@ export default function Feed() {
     }
     const pts = (data || []).filter(p => !sessionHiddenRef.current.has(p.id))
     setPoints(pts)
-    setPointsCount(pts.length)
+    // How many rows the read gave back, before this visit's hidden homes
+    // came off: a full read is what tells the map it is not everything.
+    setPointsCount((data || []).length)
   }
 
   async function loadMore({ retry = false } = {}) {
@@ -785,10 +788,10 @@ export default function Feed() {
   }, [peekId, listings, points, criteria.filters.listing_type])
 
   // pointsCount is null until the pins have been read (or when they could
-  // not be). After that the number is the pins on the map right now.
+  // not be). After that it is how many rows that read gave back; the line
+  // counts the pins on the map right now (points).
   const mapNote = typeof pointsCount !== 'number' ? null
-    : points.length === 0 ? 'No homes on the map yet'
-      : points.length === 1 ? '1 home on the map' : `${points.length} homes on the map`
+    : mapPinNote(points.length, MAP_PIN_LIMIT, pointsCount)
 
   const pageClass = ['br-page', sideBySide && 'br-wide', shell.fab && 'br-has-fab'].filter(Boolean).join(' ')
 

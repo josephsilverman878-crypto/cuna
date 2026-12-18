@@ -18,6 +18,17 @@ export const PRICE_BASIS_OPTIONS = [
 ]
 export const DEFAULT_SORT = 'newest'
 
+// The line beside the map's buttons. `shown` is the pins on the map now,
+// `limit` the most the map asks for, `read` how many rows the pin read
+// itself gave back (before homes hidden in this visit were taken off the
+// map). Only a read that came back full means the map is not everything;
+// homes hidden under an earlier search say nothing about this one.
+export function mapPinNote(shown, limit, read = shown) {
+  if (shown === 0) return 'No homes on the map yet'
+  if (Math.max(shown, Number(read) || 0) >= limit) return `Showing ${shown.toLocaleString('en-US')} homes on the map. Narrow your search to see them all.`
+  return shown === 1 ? '1 home on the map' : `${shown} homes on the map`
+}
+
 // Stored labels, exactly as PostListing/EditListing write them into
 // listings.amenities, so the array containment filter matches.
 export const AMENITY_OPTIONS = [

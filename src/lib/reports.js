@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { adminRpcPage } from './bigReads.js'
 
 // Listing reports (public.listing_reports, 44-wave2-listing-page.sql).
 // A signed-in user files one; the database trigger allows 5 a day per user
@@ -38,8 +39,11 @@ export async function myReportForListing(userId, listingId) {
     .maybeSingle()
 }
 
-export async function adminListReports(status = 'open') {
-  return supabase.rpc('admin_listing_reports', { p_status: status })
+// The newest `limit` rows (one screen of 200 unless "Show more" asked for
+// more) and the database's own total.
+// -> { data, error, count }
+export async function adminListReports(status = 'open', limit) {
+  return adminRpcPage(supabase, 'admin_listing_reports', { p_status: status }, { limit })
 }
 
 export async function adminResolveReport(id, note) {

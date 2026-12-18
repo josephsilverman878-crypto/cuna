@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { posterLeads } from './bigReads.js'
 import { questionSubject, tourSubject } from './leadSubjects.js'
 
 // The lead inbox: every tour request and question on the poster's own
@@ -18,8 +19,11 @@ export function leadStatusLabel(id) {
   return LEAD_STATUSES.find(s => s.id === id)?.label || id
 }
 
+// Every lead, read in pages (one request stops at 1,000 rows without saying
+// so). -> { data, error, truncated, count }: `truncated` is true when the
+// poster has more than LEADS_MAX leads and `data` is the newest LEADS_MAX.
 export async function fetchLeads() {
-  return supabase.rpc('poster_inquiry_contacts')
+  return posterLeads(supabase)
 }
 
 export async function setLeadStatus(inquiryId, status) {

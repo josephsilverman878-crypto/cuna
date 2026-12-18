@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { listingsOfPosters } from './bigReads.js'
 
 // Team accounts (public.brokerages + brokerage_members, 46-wave4-broker-tools.sql).
 // One brokerage per owner; a poster belongs to at most one team. The owner
@@ -33,12 +34,11 @@ export async function removeMember(userId) {
 }
 
 // Listings posted by the given team members (the owner's RLS policy lets the
-// owner read them). Used for the Team tab on the dashboard.
+// owner read them). Used for the Team tab on the dashboard. Read in pages,
+// so a big team's list is whole. -> { data, error, truncated, count }
+const TEAM_LISTING_COLUMNS = 'id, poster_id, address, neighborhood, city, state, price, listing_type, property_type, bedrooms, bathrooms, status, views, created_at, status_changed_at, photos'
+
 export async function teamListings(memberIds) {
-  if (!memberIds.length) return { data: [], error: null }
-  return supabase
-    .from('listings')
-    .select('id, poster_id, address, neighborhood, city, state, price, listing_type, property_type, bedrooms, bathrooms, status, views, created_at, status_changed_at, photos')
-    .in('poster_id', memberIds)
-    .order('created_at', { ascending: false })
+  if (!memberIds.length) return { data: [], error: null, truncated: false, count: 0 }
+  return listingsOfPosters(supabase, memberIds, TEAM_LISTING_COLUMNS)
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { attachPosterContacts, hasPosterContact } from '../lib/posterContacts'
@@ -9,6 +9,7 @@ import { PageHeader } from '../components/shell'
 import { Button, Card, ConfirmDialog, EmptyState, ListingListSkeleton, Segmented } from '../components/ui'
 import { useListingExtras } from '../lib/listingExtras'
 import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
+import { listingsByIds } from '../lib/bigReads'
 import { CHAT_ENABLED } from '../lib/ai'
 import { ROUTES } from '../lib/nav'
 import toast from 'react-hot-toast'
@@ -23,6 +24,14 @@ import '../styles/pages/browse.css'
 // back above it. Saved and hidden are two views of the same swipes rows, and
 // a home can be in both. Every read and write of swipes goes through
 // src/lib/swipes.js.
+//
+// The swipes rows are small and ALL of them are read (in pages, by
+// getMySwipes), so the counts are right however long the list is. The homes
+// themselves are read a screen at a time: SAVED_PAGE cards, then "Show
+// more". Reading every home at once failed without a word past a few hundred
+// (the id list no longer fits in one request) and every card then said "no
+// longer available".
+const SAVED_PAGE = 24
 
 // A small drawing for the "did not load" screen (it sits in ui/EmptyState's
 // badge). A screen that only says "nothing here yet" is plain words and buttons.
@@ -43,6 +52,14 @@ export default function SwipeHistory() {
   const [swipes, setSwipes] = useState([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  // listing id -> the home, or null when it can no longer be read. An id that
+  // is not in the map yet has not been asked for.
+  const [homes, setHomes] = useState(() => new Map())
+  const [limit, setLimit] = useState(SAVED_PAGE)
+  const [homesFailed, setHomesFailed] = useState(false)
+  const [homesTry, setHomesTry] = useState(0)
+  const asked = useRef(new Set())
+  const rowCache = useRef(new Map())
   const [tourListing, setTourListing] = useState(null)
   const [removing, setRemoving] = useState(null)   // the swipe waiting for "Remove?"
   const [busy, setBusy] = useState(false)
@@ -56,25 +73,11 @@ export default function SwipeHistory() {
 
     if (error) { console.error('Saved homes did not load:', error); setFailed(true); setLoading(false); return }
 
-    let enriched = []
-    if (swipeData?.length > 0) {
-      const listingIds = [...new Set(swipeData.map(s => s.listing_id))]
-      const { data: listingData } = await supabase
-        .from('listings')
-        .select('*')
-        .in('id', listingIds)
-
-      const withContacts = await attachPosterContacts(listingData || [])
-
-      // Keep the swipe even when its listing can no longer be read. After 2c a
-      // paused or delisted listing is not readable by a renter, and silently
-      // dropping the card would make a listing they deliberately saved vanish
-      // with no explanation. Render it as unavailable instead.
-      enriched = swipeData
-        .map(s => ({ ...s, listing: withContacts.find(l => l.id === s.listing_id) || null }))
-    }
-
-    setSwipes(enriched)
+    asked.current = new Set()
+    rowCache.current = new Map()
+    setHomes(new Map())
+    setHomesFailed(false)
+    setSwipes(swipeData || [])
     setLoading(false)
   }
 
@@ -109,8 +112,55 @@ export default function SwipeHistory() {
 
   const openTour = useCallback((listing) => setTourListing(listing), [])
 
-  const filtered = useMemo(() => swipes.filter(s => tab === 'saved' ? s.liked : s.hidden), [swipes, tab])
+  const matching = useMemo(() => swipes.filter(s => tab === 'saved' ? s.liked : s.hidden), [swipes, tab])
   const passedCount = swipes.filter(s => s.hidden).length
+  const visible = useMemo(() => matching.slice(0, limit), [matching, limit])
+
+  // Each view starts again at one screen.
+  useEffect(() => { setLimit(SAVED_PAGE) }, [tab])
+
+  // The homes for the cards on screen that have not been asked for yet. A
+  // failed read is shown as a failure, never as "no longer available".
+  useEffect(() => {
+    const ids = [...new Set(visible.map(s => s.listing_id))].filter(id => !asked.current.has(id))
+    if (ids.length === 0) return
+    ids.forEach(id => asked.current.add(id))
+    setHomesFailed(false)
+    ;(async () => {
+      const { data, error } = await listingsByIds(supabase, ids)
+      if (error) {
+        console.error('Saved homes did not load:', error)
+        ids.forEach(id => asked.current.delete(id))
+        // Not tied to this run of the effect: if the list changed meanwhile,
+        // the failure still has to show, or the cards would wait for ever.
+        setHomesFailed(true)
+        return
+      }
+      const withContacts = await attachPosterContacts(data || [])
+      const byId = new Map(withContacts.map(l => [l.id, l]))
+      // Keep the swipe even when its listing can no longer be read. After 2c a
+      // paused or delisted listing is not readable by a renter, and silently
+      // dropping the card would make a listing they deliberately saved vanish
+      // with no explanation. It is rendered as unavailable instead.
+      setHomes(prev => {
+        const next = new Map(prev)
+        ids.forEach(id => next.set(id, byId.get(id) || null))
+        return next
+      })
+    })()
+  }, [visible, homesTry])
+
+  // The swipe with its home. The same object comes back while neither has
+  // changed, so a card keeps its place (and its photo) when more are loaded.
+  const filtered = useMemo(() => visible.filter(s => homes.has(s.listing_id)).map(s => {
+    const listing = homes.get(s.listing_id)
+    const kept = rowCache.current.get(s.id)
+    if (kept && kept.swipe === s && kept.listing === listing) return kept.row
+    const row = { ...s, listing }
+    rowCache.current.set(s.id, { swipe: s, listing, row })
+    return row
+  }), [visible, homes])
+  const waiting = visible.length - filtered.length
   const shownListings = useMemo(() => filtered.map(s => s.listing).filter(Boolean), [filtered])
   // Open houses and Verified for the cards. Subway lines are left out: a
   // saved list can be long, and they cost one small call per home.
@@ -149,7 +199,7 @@ export default function SwipeHistory() {
 
             {view === 'searches' ? (
               <SavedSearchesCard userId={user.id} />
-            ) : filtered.length === 0 ? (
+            ) : matching.length === 0 ? (
               tab === 'saved' ? (
                 <EmptyState title="No saved homes yet" text="Tap the heart on a home and it waits for you here.">
                   <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
@@ -199,6 +249,23 @@ export default function SwipeHistory() {
                     />
                   )
                 })}
+              </div>
+            )}
+
+            {view !== 'searches' && waiting > 0 && !homesFailed && (
+              <ListingListSkeleton layout="grid" size="compact" count={Math.min(waiting, 3)} />
+            )}
+
+            {view !== 'searches' && matching.length > 0 && homesFailed && (
+              <EmptyState icon={CloudArt} tone="alert" title="Some homes did not load" text="This is a loading problem. Your list is safe.">
+                <Button variant="secondary" onClick={() => setHomesTry(n => n + 1)}>Try again</Button>
+              </EmptyState>
+            )}
+
+            {view !== 'searches' && matching.length > limit && (
+              <div className="br-saved-more">
+                <span>Showing {Math.min(limit, matching.length).toLocaleString('en-US')} of {matching.length.toLocaleString('en-US')}.</span>
+                <Button variant="secondary" size="sm" onClick={() => setLimit(n => n + SAVED_PAGE)}>Show more</Button>
               </div>
             )}
 

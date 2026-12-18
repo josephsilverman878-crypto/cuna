@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { newestOf } from './bigReads.js'
 
 // Messaging between a renter and the poster of a Cuna listing
 // (53-growth.sql). Every write goes through a database function, where the
@@ -35,13 +36,20 @@ export async function conversationForListing(userId, listingId) {
   return supabase.from('conversations').select('id').eq('renter_id', userId).eq('listing_id', listingId).maybeSingle()
 }
 
+// The newest THREAD_MESSAGES of a conversation, oldest first. (Asked oldest
+// first with a limit, a long thread would never show its newest message.)
+// -> { data, error, earlier }: `earlier` is true when older messages exist
+// that were not read.
+export const THREAD_MESSAGES = 500
+// The one line a thread shows at its top when `earlier` is true.
+export const EARLIER_LINE = 'Earlier messages are not shown.'
+
 export function fetchMessages(conversationId) {
-  return supabase
-    .from('conversation_messages')
-    .select('id, sender_id, body, via, created_at')
-    .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true })
-    .limit(500)
+  return newestOf(supabase, 'conversation_messages', {
+    columns: 'id, sender_id, body, via, created_at',
+    match: { conversation_id: conversationId },
+    limit: THREAD_MESSAGES,
+  })
 }
 
 // Tells the server about something that changes which email should go out.

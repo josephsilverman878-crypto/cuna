@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { newestOf } from './bigReads.js'
 
 // Saved chats (52-chat.sql): ai_chat_folders, ai_chats, ai_chat_messages.
 // Every row belongs to the signed-in person and row-level security lets
@@ -47,8 +48,15 @@ export function deleteAllChats(userId) {
   return supabase.from('ai_chats').delete().eq('user_id', userId)
 }
 
+// The newest 400 of a saved chat, oldest first. (Asked oldest first with a
+// limit, a long chat would reopen without its latest answers.)
+// -> { data, error, earlier }
 export function listMessages(chatId) {
-  return supabase.from('ai_chat_messages').select('id, role, content, context, cards, sources, created_at').eq('chat_id', chatId).order('created_at', { ascending: true }).limit(400)
+  return newestOf(supabase, 'ai_chat_messages', {
+    columns: 'id, role, content, context, cards, sources, created_at',
+    match: { chat_id: chatId },
+    limit: 400,
+  })
 }
 export function addMessage(chatId, m) {
   return supabase.from('ai_chat_messages').insert({

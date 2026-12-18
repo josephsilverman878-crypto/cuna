@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { newestOf } from './bigReads.js'
 import { MESSAGING_ON, REPLY_BY_EMAIL_ON, messageError } from './messaging'
 import { isTypedUrl } from './webCards'
 
@@ -97,13 +98,14 @@ export async function myOutsideConversations() {
   return { data: (Array.isArray(data) ? data : []).map(c => ({ ...c, outside: true, address: outsideLabel(c), photo: null })), error: null }
 }
 
+// The newest 500 of the thread, oldest first (see fetchMessages in
+// messaging.js). -> { data, error, earlier }
 export function fetchOutsideMessages(conversationId) {
-  return supabase
-    .from('outside_messages')
-    .select('id, sender, body, via, created_at')
-    .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true })
-    .limit(500)
+  return newestOf(supabase, 'outside_messages', {
+    columns: 'id, sender, body, via, created_at',
+    match: { conversation_id: conversationId },
+    limit: 500,
+  })
 }
 
 // A follow-up, after the agent has answered.

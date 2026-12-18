@@ -21,6 +21,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { COMPANY_FOOTER, baseUrl, esc, isUuid, recipientFor, safeEqual, sign } from './_links.js'
 import { RESEND_TIMEOUT_MS, resendEmail } from './_outbound.js'
+import { readAll } from '../src/lib/readAll.js'
 
 export const ASK_EVERY_DAYS = 14
 export const ANSWER_WITHIN_DAYS = 4
@@ -215,6 +216,27 @@ export async function answer({ listingId, answer: a }, { store, now = Date.now()
   return 'already_down'
 }
 
+// Every active listing, oldest first, read in pages. The old .limit(2000)
+// was never honoured: the API stops at 1,000 rows without saying so, so the
+// 1,001st active listing and every newer one would never have been asked
+// "still available?" and would have stayed up for ever. `db` is a Supabase
+// client (a fake one in the tests). Throws when a page cannot be read: half
+// a list must not look like the whole one.
+export const FRESHNESS_MAX_LISTINGS = 50000
+
+export async function readActiveListings(db) {
+  const { data, error, truncated } = await readAll((from, to) => db
+    .from('listings').select('id, poster_id, address, status, created_at', { count: 'exact' })
+    .eq('status', 'active')
+    .order('created_at', { ascending: true }).order('id', { ascending: true })
+    .range(from, to), { maxRows: FRESHNESS_MAX_LISTINGS })
+  if (error) throw new Error(error.message || 'active listings could not be read')
+  // Counts only. The oldest are the ones most in need of the question, and
+  // they are the ones that were read.
+  if (truncated) console.error('Listing freshness: more active listings than one run reads', FRESHNESS_MAX_LISTINGS)
+  return data
+}
+
 // ---------------------------------------------------------------- real store / mailer
 export function makeStore(env = process.env) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
@@ -224,7 +246,7 @@ export function makeStore(env = process.env) {
   const must = async (q) => { const { data, error } = await q; if (error) throw new Error(error.message); return data }
   const upsert = (row) => must(db.from('listing_freshness').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'listing_id' }))
   return {
-    activeListings: () => must(db.from('listings').select('id, poster_id, address, status, created_at').eq('status', 'active').order('created_at', { ascending: true }).limit(2000)),
+    activeListings: () => readActiveListings(db),
     listing: (id) => must(db.from('listings').select('id, poster_id, address, status, created_at').eq('id', id).maybeSingle()),
     async freshness(ids) {
       const map = new Map()
