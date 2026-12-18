@@ -308,6 +308,9 @@ site does. That needs the smoke checklist after the deploy.
 | 53, 54, 55 | APPLIED. Do not re-run. | Messaging, one-email-per-burst, phone verification |
 | 56 | APPLIED 2026-12-13. Do not re-run. | Sign-up without a phone |
 | 60 | APPLIED 2026-12-17. Do not re-run. | Agent verification |
+| 63 | APPLIED 2026-12-18. Do not re-run. | Six indexes for speed |
+| 64 | APPLIED 2026-12-18. Do not re-run. | The numbers on /admin Today (`admin_today()`) |
+| 65 | APPLIED 2026-12-18. Do not re-run. | A record of each daily job run (`job_runs`) |
 | 57 | WRITTEN, NOT APPLIED. Waiting for your Run click. | Messaging agents of homes found on the web. Keep its switches off until it is in. |
 | 58 | WRITTEN, NOT APPLIED. Waiting for your Run click. | Delete my account. Apply before switching `VITE_ACCOUNT_DELETE_ENABLED` on. |
 | 59 | WRITTEN, NOT RUN. Needs a fresh backup first. | Removes every test account but the admin (4 of 5 accounts, and the one test listing) |
