@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Building2, ChevronRight, ShieldCheck } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { VerifiedPill } from '../../VerifiedBadge'
 import { getAgentPublic, LICENSE_TYPE_LABELS } from '../../../lib/agents'
 import LicensedAgentPill from '../../verify/LicensedAgentPill'
@@ -59,8 +59,8 @@ export default function AgentCard({ posterId, name }) {
               : <VerifiedPill kind="agent" label="Verified by Cuna" size="sm" />)}
           </div>
           {agent === undefined && <div className="skeleton ld-line-sk ld-agent-sk" role="status" aria-label="Loading" />}
-          {(badge?.brokerage_name || agent?.brokerage_name) && <div className="ld-agent-line"><Building2 size={14} aria-hidden="true" />{badge?.brokerage_name || agent.brokerage_name}</div>}
-          {agent && <div className="ld-agent-line"><ShieldCheck size={14} aria-hidden="true" />{badge ? badgeLicenseLine(badge) : license}</div>}
+          {(badge?.brokerage_name || agent?.brokerage_name) && <div className="ld-agent-line">{badge?.brokerage_name || agent.brokerage_name}</div>}
+          {agent && <div className="ld-agent-line">{badge ? badgeLicenseLine(badge) : license}</div>}
           {agent && (
             <Link className="ld-link ld-agent-link" to={'/agent/' + posterId}>
               See their page and listings <ChevronRight size={15} aria-hidden="true" />

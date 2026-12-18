@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search } from 'lucide-react'
 import ListingCard from '../ListingCard'
 import { Button } from '../../ui'
 import { ListingListSkeleton } from '../../Skeleton'
@@ -64,8 +63,8 @@ export default function SimilarHomes({ listing, canBrowse = false }) {
         <div className="ld-retry">
           <p className="ld-muted">No similar homes on Cuna right now.</p>
           {canBrowse
-            ? <Link className="btn-secondary btn-sm" to={ROUTES.browse}><Search size={15} aria-hidden="true" />Browse all homes</Link>
-            : <Link className="btn-secondary btn-sm" to="/">Go to Cuna</Link>}
+            ? <Link className="btn-secondary btn-neutral btn-sm" to={ROUTES.browse}>Browse all homes</Link>
+            : <Link className="btn-secondary btn-neutral btn-sm" to="/">Go to Cuna</Link>}
         </div>
       )}
 

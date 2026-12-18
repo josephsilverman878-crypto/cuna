@@ -10,20 +10,20 @@ export function Bone({ width = '100%', height = 14, radius = 8, style }) {
 }
 
 // The shape of the listing card (src/components/listing/ListingCard.jsx):
-// the photo, the price, the facts line, the address, the chips, the buttons.
+// the photo, then the price, the facts line and the address as lines on the
+// page. With a photo it carries the class ls-sk, which takes the white box
+// away (src/listings.css), because the card itself has none.
 // size="compact" is the small card of rows and tight grids. Without a photo
-// it is the plain three-line card other lists use while they load.
+// it is the plain three-line white card other lists use while they load.
 export function ListingCardSkeleton({ photo = true, size = 'full' }) {
   const compact = size === 'compact'
   return (
-    <div aria-hidden="true" className="sk-card">
+    <div aria-hidden="true" className={'sk-card' + (photo ? ' ls-sk' : '')}>
       {photo && <div className={'skeleton ls-sk-photo' + (compact ? ' is-compact' : '')} />}
       <div className="sk-card-body">
-        <Bone width="38%" height={compact ? 20 : 24} />
+        <Bone width="38%" height={photo ? (compact ? 18 : 20) : 24} />
         <Bone width="56%" />
         <Bone width="72%" />
-        {photo && !compact && <div className="ls-sk-chips"><Bone width={54} height={20} radius={999} /><Bone width={96} height={20} radius={999} /><Bone width={72} height={20} radius={999} /></div>}
-        {photo && <div className="ls-sk-actions"><Bone height={36} radius={12} /><Bone height={36} radius={12} /></div>}
       </div>
     </div>
   )

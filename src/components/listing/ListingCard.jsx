@@ -1,12 +1,11 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CalendarCheck, EyeOff, Heart, MapPin } from 'lucide-react'
-import { Badge, Button, IconButton, Menu } from '../ui'
-import MessageButton from '../MessageButton'
+import { CalendarCheck, EyeOff, Heart } from 'lucide-react'
+import { Badge, IconButton, Menu } from '../ui'
 import PhotoCarousel from './PhotoCarousel'
 import ListingChips, { SubwayRoutes } from './ListingChips'
 import { isSale, priceText, money } from '../../lib/listingTypes'
-import { hasConcession, concessionText } from '../../lib/netEffective'
+import { hasConcession, netEffective } from '../../lib/netEffective'
 import { statusLabel } from '../../lib/listingStatus'
 import { cardPhotos, factsLine, locationLine } from '../../lib/listingChips'
 import '../../listings.css'
@@ -20,19 +19,25 @@ import '../../listings.css'
 //   onToggleSave(listing)   the page calls setLiked() in src/lib/swipes.js
 //   onHide(listing)         the page calls setHidden() in src/lib/swipes.js
 //   onRequestTour(listing)  the page opens its ONE <RequestTour /> modal
-// "Message" is the shared MessageButton, which has its own rules (it shows
-// nothing when messaging is off or for a poster).
+//
+// What it draws: the photograph, then a few lines of words straight on the
+// page (price, facts, address, area, one line of notes). On the photo sit
+// the heart and the "..." menu, and nothing else. There is no row of
+// buttons. "Request a tour" is the first item of the "..." menu, then
+// "Hide this home", then whatever the page adds through `menuItems`.
+// The menu button's name says so when the tour request is inside it.
+// "Message" is on the listing page, not on a card.
 //
 // The address is the link to /listing/:id and the photos open it too. The
-// buttons (heart, menu, Message, Request a tour) sit outside the link, so
-// the HTML is valid and each one is its own Tab stop.
+// heart and the menu sit outside the link, so the HTML is valid and each
+// one is its own Tab stop.
 //
 // Declared at module scope and memoised on purpose: declared inside a page
 // it would be a new component on every render and every card would lose
 // its photo position. Pass the SAME function for each handler on every
 // render (useCallback) or memo cannot help.
 
-const ACTIONS = { save: true, hide: true, message: true, tour: true }
+const ACTIONS = { save: true, hide: true, tour: true }
 
 function ListingCard({
   listing,
@@ -45,10 +50,11 @@ function ListingCard({
   highlighted = false,      // the map pin for this card is hovered
   onHover,                  // (listingId | null) when the pointer or keyboard focus enters or leaves
   extras,                   // { nextOpenHouse, priceChange, subwayRoutes, verified }
-  footer,                   // anything the page wants under the card's own buttons
-  showActions,              // { save, hide, message, tour }: switch a button off
+  footer,                   // anything the page wants under the card's words
+  showActions,              // { save, hide, tour }: switch the heart or a menu item off
   menuItems,                // more items for the "..." menu: [{ label, icon, onSelect, danger }]
-  tourVariant = 'secondary',// 'primary' only where this card is the one thing on the screen
+  // `tourVariant` and `showActions.message` are still accepted from older
+  // callers and ignored: a card draws no Message or tour button any more.
   photoMode,                // 'swipe' | 'static'; compact cards default to 'static'
   eager = false,            // load the first photo at once (the first card on a page)
   tipIds,                   // { heart, menu }: data-tip ids for one-time tips (src/lib/tips.js). One card on a page at most, and the same object on every render
@@ -91,9 +97,13 @@ function ListingCard({
   // A row read without a price shows no price, never a placeholder.
   const hasPrice = listing.price !== null && listing.price !== undefined && listing.price !== '' && Number.isFinite(Number(listing.price))
   const concession = hasPrice && !sale && hasConcession(listing)
+  // The row's own figure when it carries one; otherwise the same sum the
+  // concession check used, so the line never prints a dash or "$0".
+  const net = listing.net_effective_price ?? netEffective(listing.price, listing.months_free, listing.lease_term_months)
   const notActive = listing.status && listing.status !== 'active'
   const Heading = `h${Math.min(6, Math.max(2, Number(headingLevel) || 3))}`
   const menu = [
+    canTour && { key: 'tour', label: 'Request a tour', icon: CalendarCheck, onSelect: () => onRequestTour(listing) },
     canHide && { key: 'hide', label: 'Hide this home', icon: EyeOff, onSelect: () => onHide(listing) },
     ...(menuItems || []),
   ].filter(Boolean)
@@ -125,7 +135,7 @@ function ListingCard({
         {(canSave || menu.length > 0) && (
           <div className="ls-media-actions">
             {menu.length > 0 && (
-              <Menu label={`More options for ${address}`} items={menu} buttonClassName="btn-icon btn-icon-solid btn-sm ls-round" tip={tipIds?.menu} />
+              <Menu label={`${canTour ? 'Request a tour and more options' : 'More options'} for ${address}`} items={menu} buttonClassName="btn-icon btn-icon-solid btn-sm ls-round" tip={tipIds?.menu} />
             )}
             {canSave && (
               <IconButton
@@ -145,15 +155,12 @@ function ListingCard({
 
       <div className="ls-body">
         {/* Everything in ls-main is covered by the address link, so a press
-            anywhere on the words opens the listing. The buttons come after. */}
+            anywhere on the words opens the listing. */}
         <div className="ls-main">
           <div className="ls-price-row">
             {hasPrice && <span className="ls-price">{priceText(listing)}</span>}
-            {concession && (
-              <span className="ls-net">{money(listing.net_effective_price)}/mo net effective</span>
-            )}
+            {concession && <span className="ls-net">{money(net)}/mo net effective</span>}
           </div>
-          {concession && !compact && <p className="ls-concession">{concessionText(listing)}</p>}
 
           {facts && <p className="ls-facts">{facts}</p>}
 
@@ -165,25 +172,14 @@ function ListingCard({
 
           {(where || routes.length > 0) && (
             <p className="ls-where">
-              {where && <span className="ls-where-text"><MapPin size={13} aria-hidden="true" />{where}</span>}
+              {where && <span className="ls-where-text">{where}</span>}
               <SubwayRoutes routes={routes} max={compact ? 4 : 6} />
             </p>
           )}
 
-          <ListingChips listing={listing} extras={extras} size={compact ? 'compact' : 'full'} />
+          <ListingChips listing={listing} extras={extras} max={compact ? 2 : 3} />
         </div>
 
-        {(show.message || canTour) && (
-          <div className="ls-actions">
-            {show.message && <MessageButton listing={listing} className="btn-secondary btn-sm ls-action" />}
-            {canTour && (
-              <Button
-                variant={tourVariant === 'primary' ? 'primary' : 'secondary'} size="sm" icon={CalendarCheck}
-                className="ls-action" onClick={() => onRequestTour(listing)}
-              >{compact ? 'Tour' : 'Request a tour'}</Button>
-            )}
-          </div>
-        )}
         {footer && <div className="ls-footer">{footer}</div>}
       </div>
     </article>

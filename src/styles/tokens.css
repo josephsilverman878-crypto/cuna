@@ -84,6 +84,8 @@
   --text-5xl: 64px;
   --leading-display: 1.05;
   --leading-tight: 1.2;
+  /* One- and two-line labels (a card's lines, a fact, a row of a list): between tight and normal. */
+  --leading-snug: 1.35;
   --leading-normal: 1.5;
 
   /* Spacing */

@@ -9,6 +9,12 @@
    src/styles/tokens.css. The listing card itself is the ls- family in
    src/listings.css and is not restyled here, except where a card sits on
    the map (br-peek).
+
+   The look: under the bar the first thing is a photograph. The words sit
+   straight on the page, lined up with the photos' left edge. White is kept
+   for what floats: the bar, and the home shown for a map pin. Filters and
+   Sort are plain ink (.btn-neutral), so the accent colour is left for the
+   one main action on a screen.
    ------------------------------------------------------------------ */
 
 /* A page that fills the screen above the phone tab bar. */
@@ -22,6 +28,10 @@
   min-height: calc(100dvh - var(--shell-bottom-h, 0px)); background: var(--color-bg);
 }
 
+/* The title and the bar under it read as one white band with one hairline,
+   the bar's. */
+.page-header.br-head { border-bottom: 0; }
+
 /* Filters, sort, save search: stays at the top while the list scrolls. */
 .br-bar {
   position: sticky; top: 0; z-index: var(--z-sticky);
@@ -31,7 +41,7 @@
 }
 .br-bar > * { flex-shrink: 0; }
 .br-bar .br-bar-end { margin-left: auto; }
-.br-bar .br-bar-count { padding: 1px 7px; }
+.br-bar .br-bar-count { padding: 0 var(--space-2); }
 /* The sort button gives way first on a narrow phone: its words are cut
    with an ellipsis instead of pushing the row sideways. */
 .br-bar .br-sort { flex: 0 1 auto; min-width: 0; }
@@ -43,19 +53,19 @@
 /* One column of content on a phone; the cards fall into as many columns as fit. */
 .br-split { display: block; }
 .br-list {
-  display: flex; flex-direction: column; gap: var(--space-5); min-width: 0;
-  width: 100%; max-width: 1100px; margin: 0 auto;
-  padding: var(--space-4) var(--space-4) calc(var(--space-8) + var(--space-7));
+  display: flex; flex-direction: column; gap: var(--space-6); min-width: 0;
+  width: 100%; max-width: var(--page-max); margin: 0 auto;
+  padding: var(--space-5) var(--space-4) calc(var(--space-8) + var(--space-7));
 }
 .br-sentinel { height: 1px; }
-.br-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); font-size: var(--text-sm-plus); color: var(--color-text-soft); }
-.br-end { text-align: center; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+.br-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--space-3); font-size: var(--text-sm-plus); color: var(--color-text-soft); }
+/* The last words under the homes: left, with the photos, and no wider than a line reads well. */
+.br-end { max-width: var(--measure); text-align: left; font-size: var(--text-sm-plus); line-height: var(--leading-normal); color: var(--text-muted); }
 .br-save-text { margin-bottom: var(--space-4); }
-/* Quiet text links: "Explore neighborhoods" above the list, "Ask Cuna" under it. */
-.br-explore { font-size: var(--text-sm); line-height: var(--leading-normal); }
-.br-link { display: inline-flex; align-items: center; min-height: var(--control-h); color: var(--color-primary-text); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+/* Quiet text links at the end of the list: "Ask Cuna", "Explore neighborhoods". */
+.br-explore { font-size: var(--text-sm-plus); line-height: var(--leading-normal); }
+.br-link { display: inline-flex; align-items: center; min-height: var(--control-h); color: var(--color-primary-text); font-weight: 500; text-decoration: underline; text-underline-offset: var(--underline-offset); }
 .br-end .br-link { display: inline; min-height: 0; }
-.br-explore + .empty { padding-top: var(--space-6); }
 
 /* The map pane. On a phone it takes the place of the list (both stay
    mounted; data-view on the page says which one shows). */
@@ -66,25 +76,39 @@
 .br-page:not(.br-wide)[data-view="list"] .br-map { display: none; }
 
 /* Wide screens: the list on the left, the map on the right, stuck in place
-   and as tall as the window. The window itself still scrolls the list. */
-.br-wide .br-split { display: grid; grid-template-columns: clamp(360px, 44%, 760px) minmax(0, 1fr); align-items: start; }
-.br-wide .br-list { max-width: none; margin: 0; padding-bottom: var(--space-7); }
+   and as tall as the window. The window itself still scrolls the list.
+   The list gets the larger share, so two photos sit side by side. */
+.br-wide .br-split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); align-items: start; }
+.br-wide .br-list { max-width: none; margin: 0; padding: var(--space-5) var(--space-5) var(--space-7); }
+/* On the list's own grids, so the loading shapes and the homes use the same columns. */
+.br-wide .br-list > .ls-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
 .br-wide .br-map {
   position: sticky; top: var(--br-bar-h); height: calc(100dvh - var(--br-bar-h));
-  border-left: 1px solid var(--color-border); --fm-hint-bottom: var(--space-3);
+  --fm-hint-bottom: var(--space-3);
 }
 /* The floating Ask Cuna button sits in the map's corner: lift the map's
    credit line clear of it. */
 .br-has-fab .br-map .mapboxgl-ctrl-bottom-right { bottom: calc(var(--control-h) + var(--space-6)); }
+/* On a wide screen the map column is narrow enough for the map's hint (and
+   a pin's home) to meet that button, so they sit above it. Before the page
+   is scrolled the title pushes the map's foot below the window by the
+   title's height (--br-head-h less --br-bar-h); the lift counts that in, so
+   the hint is clear of the button from the first look. */
+.br-wide.br-has-fab .br-map { --fm-hint-bottom: calc(var(--control-h) + var(--space-7) + var(--br-head-h) - var(--br-bar-h)); }
 
-/* A pressed pin's home, as a small card on the map. */
+/* A pressed pin's home, as a small card on the map. The listing card has no
+   box of its own, so on the map it gets one here. Nothing is clipped: the
+   card's "..." menu opens past its edge. */
 .br-peek {
   position: absolute; z-index: 2; left: var(--space-3); right: var(--space-3); bottom: var(--fm-hint-bottom, var(--space-3));
   max-width: 340px; margin: 0 auto;
 }
-.br-wide .br-peek { left: var(--space-4); right: auto; bottom: calc(var(--space-7) + var(--space-3)); width: 320px; margin: 0; }
-.br-peek .ls-card { box-shadow: var(--shadow-lg); }
-.br-peek .ls-photos { aspect-ratio: 16 / 7; }
+/* Wide: bottom left of the map, above the hint's line, and never wider
+   than the map column. */
+.br-wide .br-peek { left: var(--space-4); right: var(--space-4); bottom: calc(var(--fm-hint-bottom) + var(--space-7)); max-width: 320px; margin: 0; }
+.br-peek .ls-card { background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.br-peek .ls-photos { aspect-ratio: 16 / 7; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.br-peek .ls-body { padding: var(--space-3); }
 .br-peek .br-peek-close { position: absolute; z-index: 3; top: var(--space-2); left: var(--space-2); border-radius: var(--radius-full); color: var(--color-text); }
 .br-peek .ls-flags { left: calc(var(--control-h) + var(--space-4)); }
 /* A pin whose home is not loaded in the list yet: no photo to show. */
@@ -109,10 +133,14 @@
 
 /* ---------- Saved ---------- */
 .br-saved {
-  display: flex; flex-direction: column; gap: var(--space-4);
-  width: 100%; max-width: 1100px; margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-7);
+  display: flex; flex-direction: column; gap: var(--space-5);
+  width: 100%; max-width: var(--page-max); margin: 0 auto; padding: var(--space-4) var(--space-4) var(--space-7);
 }
 .br-saved .br-saved-tabs { align-self: flex-start; max-width: 100%; }
+/* "Homes you hid" starts where the photos start. */
+.br-saved .page-quiet-row { justify-content: flex-start; }
+.br-saved .page-quiet-row .btn-text { padding-left: var(--space-3); padding-right: var(--space-3); margin-left: calc(var(--space-3) * -1); }
+/* The two buttons on a saved home that is no longer available. */
 .br-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; }
 .br-gone { display: flex; flex-direction: column; }
 .br-gone-text { margin: var(--space-2) 0 var(--space-3); font-size: var(--text-sm-plus); line-height: var(--leading-normal); color: var(--text-muted); }
@@ -121,7 +149,7 @@
 .fs-section { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
 .fs-section:last-of-type { border-bottom: none; padding-bottom: 0; }
 .fs-title { margin-bottom: var(--space-3); font-family: var(--font-body); font-size: var(--text-sm-plus); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
-.fs-hint { margin-top: var(--space-2); font-size: var(--text-sm); line-height: 1.45; color: var(--text-muted); }
+.fs-hint { margin-top: var(--space-2); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
 .fs-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .fs-chips li { display: inline-flex; max-width: 100%; }
 .fs-gap { margin-top: var(--space-3); }
@@ -185,8 +213,8 @@
 .ss-row:last-child { padding-bottom: 0; }
 .ss-row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); width: 100%; }
 .ss-row-text { flex: 1; min-width: 0; }
-.ss-name { font-family: var(--font-body); font-size: var(--text-base); font-weight: 600; line-height: 1.35; color: var(--color-text); overflow-wrap: anywhere; }
-.ss-summary { margin-top: 2px; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+.ss-name { font-family: var(--font-body); font-size: var(--text-base); font-weight: 600; line-height: var(--leading-snug); color: var(--color-text); overflow-wrap: anywhere; }
+.ss-summary { margin-top: var(--space-1); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
 .ss-row-actions { display: flex; flex-shrink: 0; }
 .ss-card .ss-delete { color: var(--color-danger); }
 .ss-edit { display: flex; flex-direction: column; gap: var(--space-3); width: 100%; }

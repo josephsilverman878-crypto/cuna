@@ -263,6 +263,10 @@
 .fhn-compact { padding: var(--space-2) var(--space-3); gap: var(--space-2); font-size: var(--text-xs); }
 .fhn a { color: var(--color-primary-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
 .fhn a:hover { color: var(--color-primary-hover); }
+/* Plain: a sentence on the page, no box, kept to a line that reads well. */
+.fhn-plain { display: block; max-width: var(--measure); padding: 0; background: none; border: 0; border-radius: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.fhn-plain.fhn-compact { font-size: var(--text-xs); }
+.fhn-plain strong { font-weight: 600; color: var(--color-text-soft); }
 
 /* ---------- Admin: checks against public records (src/components/VerificationChecks.jsx) ---------- */
 .vc { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); margin-bottom: var(--space-4); border-top: 1px solid var(--color-border); }

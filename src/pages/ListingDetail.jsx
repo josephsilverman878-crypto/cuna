@@ -31,7 +31,7 @@ import AgentCard from '../components/listing/detail/AgentCard'
 import BuildingSection from '../components/listing/detail/BuildingSection'
 import SimilarHomes from '../components/listing/detail/SimilarHomes'
 import { isSale, priceText, propertyTypeLabel, money } from '../lib/listingTypes'
-import { hasConcession, concessionText } from '../lib/netEffective'
+import { hasConcession, concessionText, netEffective } from '../lib/netEffective'
 import { factsLine, locationLine } from '../lib/listingChips'
 import { getMySwipe, setLiked } from '../lib/swipes'
 import { recordView } from '../lib/stats'
@@ -39,8 +39,12 @@ import { markFirst } from '../lib/firsts'
 import { ROUTES, homePath } from '../lib/nav'
 import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
-import { MapPin, CalendarClock, Flag, Home as HomeIcon, WifiOff } from 'lucide-react'
+import { Home as HomeIcon, WifiOff } from 'lucide-react'
 import '../styles/pages/listing.css'
+
+// What the summary's facts line (factsLine(): type, beds, baths, size)
+// already says, so the facts grid under it does not say it again.
+const IN_SUMMARY_LINE = ['type', 'beds', 'baths', 'sqft']
 
 // /listing/:id, the one public page for a home. It is what emails link to.
 // Do not build a second listing view.
@@ -280,6 +284,10 @@ export default function ListingDetail() {
   const status = statusBadge(listing)
   const nextOpenHouse = listing.open_houses?.[0] || null
   const loginHref = ROUTES.login + '?next=' + encodeURIComponent('/listing/' + id)
+  // A home with no readable price shows no price line, never a dash.
+  const hasPrice = listing.price !== null && listing.price !== undefined && listing.price !== '' && Number.isFinite(Number(listing.price))
+  // The stored figure when the row carries it, otherwise the same sum worked out here.
+  const net = listing.net_effective_price ?? netEffective(listing.price, listing.months_free, listing.lease_term_months)
 
   return (
     <div className="ld-page">
@@ -315,7 +323,7 @@ export default function ListingDetail() {
           <div className="ld-main">
             <section className="ld-section ld-summary" aria-label="Price and address">
               <div className="ld-price-row">
-                <span className="ld-price">{priceText(listing)}</span>
+                {hasPrice && <span className="ld-price">{priceText(listing)}</span>}
                 {sale && <Badge tone="brand">For sale{propertyTypeLabel(listing.property_type) ? ` · ${propertyTypeLabel(listing.property_type)}` : ''}</Badge>}
                 {rise && (
                   <Badge tone="warning">
@@ -327,13 +335,13 @@ export default function ListingDetail() {
               </div>
               {hasConcession(listing) && (
                 <p className="ld-net">
-                  <strong>{money(listing.net_effective_price)}/mo net effective</strong>
+                  <strong>{money(net)}/mo net effective</strong>
                   <span> · {concessionText(listing)}. The gross rent above is what you pay each month you are charged.</span>
                 </p>
               )}
               {facts && <p className="ld-facts-line">{facts}</p>}
               <p className="ld-address">{listing.address}</p>
-              {where && <p className="ld-where"><MapPin size={14} aria-hidden="true" />{where}</p>}
+              {where && <p className="ld-where">{where}</p>}
               <div className="ld-flags">
                 <VerifiedBadge listingId={listing.id} />
                 <ListingChips listing={listing} extras={{ nextOpenHouse, priceChange: change }} max={4} />
@@ -341,7 +349,7 @@ export default function ListingDetail() {
             </section>
 
             <section className="ld-section" aria-label="Facts">
-              <FactsGrid listing={listing} />
+              <FactsGrid listing={listing} omit={facts ? IN_SUMMARY_LINE : undefined} />
             </section>
 
             {listing.open_houses?.length > 0 && (
@@ -349,7 +357,7 @@ export default function ListingDetail() {
                 <h2 className="heading ld-h">Open houses</h2>
                 <ul className="ld-openhouses">
                   {listing.open_houses.map(oh => (
-                    <li key={oh.id}><CalendarClock size={15} aria-hidden="true" /><span>{formatOpenHouse(oh.starts_at, oh.ends_at)}</span></li>
+                    <li key={oh.id}>{formatOpenHouse(oh.starts_at, oh.ends_at)}</li>
                   ))}
                 </ul>
                 <p className="ld-fine">Times are New York time. No appointment needed.</p>
@@ -364,7 +372,7 @@ export default function ListingDetail() {
               <section className="ld-section">
                 <h2 className="heading ld-h">Amenities</h2>
                 <ul className="ld-amenities">
-                  {listing.amenities.map(a => <li key={a}><Badge>{a}</Badge></li>)}
+                  {listing.amenities.map(a => <li key={a}>{a}</li>)}
                 </ul>
               </section>
             )}
@@ -379,6 +387,7 @@ export default function ListingDetail() {
             <section className="ld-section ld-ask">
               {CHAT_ENABLED ? (
                 <AskCunaEntry
+                  plain
                   title="Ask Cuna about this home"
                   text="Answers come from this listing's details and the subway stations near it. If those do not cover your question, Cuna may search the web and link its sources."
                   placeholder="Are cats allowed? What are the fees?"
@@ -414,9 +423,9 @@ export default function ListingDetail() {
             )}
 
             <section className="ld-section ld-foot" aria-label="Fair housing and reporting">
-              <FairHousingNotice />
+              <FairHousingNotice plain />
               {!isOwner && (
-                <Button variant="text" size="sm" icon={Flag} className="ld-report" onClick={handleReport}>Report this listing</Button>
+                <Button variant="text" size="sm" className="ld-report" onClick={handleReport}>Report this listing</Button>
               )}
             </section>
           </div>

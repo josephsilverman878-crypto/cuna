@@ -4,8 +4,10 @@ import { availabilityBox, lastPriceChangeText } from '../../../lib/listingStatus
 import { petsPolicyLabel } from '../../../lib/petsPolicy'
 import '../../../styles/pages/listing.css'
 
-// The facts of a home in a grid a person can scan: one small tile per fact,
-// two across on a phone and more on a wide screen. Only facts the listing
+// The facts of a home in a grid a person can scan: a small label with its
+// value under it, two across on a phone and more on a wide screen. Plain
+// words on the page: no tiles and no icons (listingFacts() still names an
+// icon for each fact; this grid does not draw it). Only facts the listing
 // actually carries are shown; nothing is guessed and there are no blanks.
 
 const has = (v) => v !== null && v !== undefined && v !== ''
@@ -61,14 +63,18 @@ export function listingFacts(listing) {
   return out
 }
 
-export default function FactsGrid({ listing }) {
-  const facts = listingFacts(listing)
+// `omit` is a list of fact keys the page has already said just above the
+// grid (the summary line "2 bed · 1 bath · 850 sqft"), so they are not
+// printed twice. listingFacts() itself always returns every fact.
+export default function FactsGrid({ listing, omit }) {
+  const all = listingFacts(listing)
+  const facts = omit?.length ? all.filter(f => !omit.includes(f.key)) : all
   if (facts.length === 0) return null
   return (
     <dl className="ld-facts">
       {facts.map(f => (
         <div key={f.key} className="ld-fact">
-          <dt><f.icon size={14} aria-hidden="true" />{f.label}</dt>
+          <dt>{f.label}</dt>
           <dd>{f.value}</dd>
         </div>
       ))}
