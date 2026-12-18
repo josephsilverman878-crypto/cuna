@@ -13,7 +13,7 @@
 // main.jsx unless a first-time visitor needs it at once.
 //
 // A download that fails is handled by src/components/ChunkBoundary.jsx.
-import { lazy } from 'react'
+import { createElement, lazy } from 'react'
 import { pick, withRetry, groupFor } from '../lib/chunkLoad'
 
 export const groups = {
@@ -27,7 +27,24 @@ export const groups = {
   admin: () => import('../pages/Admin'),
 }
 
-const page = (group, name) => lazy(pick(groups[group], name))
+// A group file already fetched before the app first draws (preloadGroup(),
+// used by main.jsx for a page that arrived pre-rendered) is drawn straight
+// away, with no skeleton in between. Every other page is a plain lazy page.
+const loaded = {}
+export async function preloadGroup(group) {
+  if (!groups[group]) return
+  try { loaded[group] = await withRetry(groups[group]) } catch { /* the lazy page asks again */ }
+}
+
+const page = (group, name) => {
+  const Lazy = lazy(pick(groups[group], name))
+  function Page(props) {
+    const ready = loaded[group]?.[name]
+    return createElement(ready || Lazy, props)
+  }
+  Page.displayName = name
+  return Page
+}
 
 export const Login = page('signin', 'Login')
 export const Register = page('signin', 'Register')

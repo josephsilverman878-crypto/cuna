@@ -23,8 +23,9 @@ import {
   Terms, Privacy, Admin, Inbox, AskCuna,
   ForBrokers, Help, WhatCunaDoes, Market, Neighborhoods, Neighborhood, Building, AgentPage,
   NewToNY, NewToNYResults, NeighborhoodGuide,
-  preloadFor,
+  preloadFor, preloadGroup,
 } from './routes'
+import { groupFor } from './lib/chunkLoad'
 import ChunkBoundary, { RouteFallback } from './components/ChunkBoundary'
 import { safeNextPath } from './lib/safeNext'
 import AppShell from './components/shell/AppShell'
@@ -200,7 +201,8 @@ function AppRoutes() {
   )
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+function drawApp() {
+  ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <AuthProvider>
@@ -218,3 +220,12 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>
 )
+}
+
+// A page that arrived pre-rendered (the guides: /for-brokers, the
+// neighborhood pages) keeps its text on screen until its code is here, so
+// the app takes over without a skeleton flashing in between.
+const rootEl = document.getElementById('root')
+const preGroup = rootEl && rootEl.children.length > 0 ? groupFor(window.location.pathname) : null
+if (preGroup) preloadGroup(preGroup).then(drawApp)
+else drawApp()

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { cardSources } from '../../lib/photoSizes'
 
 // One listing photo at card size, for a thumbnail or a small picture that is
@@ -12,8 +12,11 @@ import { cardSources } from '../../lib/photoSizes'
 // is drawn in its place (nothing by default), never a broken image.
 // Below the fold by default: loading="lazy" and decoding="async".
 export default function CardPhoto({ src, alt = '', fallback = null, loading = 'lazy', onError, ...rest }) {
-  const [tried, setTried] = useState(0)
-  useEffect(() => { setTried(0) }, [src])
+  // How many of the sources failed, for THIS src only: a new photo starts
+  // again at the card-size copy on its very first render.
+  const [state, setState] = useState({ src, tried: 0 })
+  const tried = state.src === src ? state.tried : 0
+  const setTried = (fn) => setState(s => ({ src, tried: fn(s.src === src ? s.tried : 0) }))
   const sources = cardSources(src)
   if (!sources.src) return fallback
   const now = tried === 0 ? sources.src : tried === 1 ? sources.fallback : null
