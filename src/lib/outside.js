@@ -16,7 +16,8 @@ import { isTypedUrl } from './webCards'
 
 // Off unless VITE_OUTSIDE_MESSAGING_ENABLED=true, and only when messaging and
 // replies by email are on too (the server needs both; see outsideOn() in
-// api/_outside.js). Off means no "Message agent" button anywhere.
+// api/_outside.js). Off means no "Ask if it's still available" button
+// (or "Find the agent") anywhere.
 export const OUTSIDE_ON = MESSAGING_ON && REPLY_BY_EMAIL_ON && import.meta.env.VITE_OUTSIDE_MESSAGING_ENABLED === 'true'
 
 export const MAX_FIRST_MESSAGE = 1500

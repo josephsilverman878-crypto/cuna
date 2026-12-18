@@ -6,23 +6,17 @@ import {
   APPLICATIONS_ENABLED, MAX_DOCUMENTS, getMyApplication, saveMyApplication, validateApplication,
   uploadDocument, deleteDocument, documentUrl, deleteMyApplication, documentLabel,
 } from '../lib/applications'
+import { APPLICATION_SECTIONS } from '../lib/applicationProgress'
 import { PageHeader, useBottomBarRef } from '../components/shell'
 import { Badge, Bone, Button, Card, ConfirmDialog, EmptyState, Field, IconButton } from '../components/ui'
 import '../styles/pages/account.css'
 
 const EMPTY = { employer: '', job_title: '', annual_income: '', move_in_date: '', current_address: '', references_list: [], notes: '', documents: [] }
 
-const filled = (v) => v !== '' && v !== null && v !== undefined && String(v).trim() !== ''
-
-// The sections, in order. `done` only drives the progress bar and the
+// The sections, in order, live in src/lib/applicationProgress.js (Profile
+// counts them the same way). `done` only drives the progress bar and the
 // ticks; nothing is required, and Save works at any point.
-const SECTIONS = [
-  { id: 'work', name: 'Work', done: a => filled(a.employer) && filled(a.annual_income) },
-  { id: 'move', name: 'Move', done: a => filled(a.move_in_date) },
-  { id: 'references', name: 'References', done: a => (a.references_list || []).some(r => filled(r.name)) },
-  { id: 'documents', name: 'Documents', done: a => (a.documents || []).length > 0 },
-  { id: 'notes', name: 'Notes', optional: true, done: a => filled(a.notes) },
-]
+const SECTIONS = APPLICATION_SECTIONS
 
 // /application: the renter's reusable rental application. Filled once,
 // shared only when the renter ticks the box on a tour request, deletable

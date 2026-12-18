@@ -180,6 +180,46 @@ export function activeFilterChips(filters, names = [], area = null) {
   return chips
 }
 
+// The message "Look on other sites too" puts in Ask Cuna, built from the
+// search on screen: one plain sentence about the home, never about people.
+//   filters: the feed's filters   names: the chosen neighborhoods' names
+//   '2+ bedroom rentals in Tribeca, up to $8,000' ->
+//   'Search other sites for 2+ bedroom rentals in Tribeca, up to $8,000.'
+// A drawn map area cannot be put in words, so it is left out; with no
+// neighborhood the place is New York City. The renter taps the button; the
+// sentence is never sent by itself.
+// The button: "too" at the end of a list of Cuna's homes; without it on an
+// empty screen, where there is nothing on Cuna to add to.
+export const OTHER_SITES_LABEL = 'Look on other sites too'
+export const OTHER_SITES_EMPTY_LABEL = 'Look on other sites'
+// Shown when the button is tapped while Cuna is still answering, so the
+// tap is never silently lost.
+export const OTHER_SITES_BUSY = 'Cuna is still answering. Try again in a moment.'
+export function otherSitesAsk(filters, names = []) {
+  const f = normalizeFilters(filters)
+  const sale = f.listing_type === 'sale'
+  const usd = (n) => '$' + Math.round(n).toLocaleString('en-US')
+  const beds = num(f.beds_min)
+  const kind = sale ? 'homes for sale' : 'rentals'
+  const what = beds === null ? kind : beds === 0 ? `studio or larger ${kind}` : `${beds}+ bedroom ${kind}`
+  const hoods = (names || []).map(n => String(n || '').trim()).filter(Boolean)
+  const list = hoods.length <= 3 ? hoods : [...hoods.slice(0, 3), `${hoods.length - 3} more`]
+  const where = list.length === 0 ? 'New York City'
+    : list.length === 1 ? list[0]
+      : `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}`
+  const parts = []
+  const pmin = num(f.price_min), pmax = num(f.price_max)
+  const net = f.price_basis === 'net' && !sale ? ' net effective' : ''
+  if (pmin !== null && pmax !== null) parts.push(`${usd(pmin)} to ${usd(pmax)}${net}`)
+  else if (pmax !== null) parts.push(`up to ${usd(pmax)}${net}`)
+  else if (pmin !== null) parts.push(`${usd(pmin)} or more${net}`)
+  if (num(f.baths_min) !== null) parts.push(`${f.baths_min}+ baths`)
+  if (num(f.sqft_min) !== null) parts.push(`${Math.round(num(f.sqft_min)).toLocaleString('en-US')}+ sq ft`)
+  for (const p of f.pets) parts.push((PETS_OPTIONS.find(o => o.value === p)?.label || p).toLowerCase())
+  if (f.amenities.length) parts.push('with ' + f.amenities.map(a => a.toLowerCase()).join(', '))
+  return `Search other sites for ${what} in ${where}${parts.length ? ', ' + parts.join(', ') : ''}.`
+}
+
 // What "Clear all" applies: every filter off, Rent / Buy kept.
 export function clearFiltersPatch(filters) {
   const f = normalizeFilters(filters)

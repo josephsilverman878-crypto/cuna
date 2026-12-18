@@ -35,6 +35,9 @@ import { hasConcession, concessionText, netEffective } from '../lib/netEffective
 import { factsLine, locationLine } from '../lib/listingChips'
 import { getMySwipe, setLiked } from '../lib/swipes'
 import { recordView } from '../lib/stats'
+import { recordView as recordRecentView } from '../lib/recentlyViewed'
+import AddToCalendar from '../components/AddToCalendar'
+import { icsFileName, openHouseEvent } from '../lib/calendarFile'
 import { markFirst } from '../lib/firsts'
 import { ROUTES, homePath } from '../lib/nav'
 import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
@@ -45,6 +48,11 @@ import '../styles/pages/listing.css'
 // What the summary's facts line (factsLine(): type, beds, baths, size)
 // already says, so the facts grid under it does not say it again.
 const IN_SUMMARY_LINE = ['type', 'beds', 'baths', 'sqft']
+
+// A signed-in account that posts listings tapped Save, tour or question.
+// The same words for a rental and a sale: the account type is "posts
+// listings", never "renter", so a buyer is never told it needs a renter account.
+const POSTER_CANT = (what) => `This account is for posting listings, so it can't ${what}`
 
 // /listing/:id, the one public page for a home. It is what emails link to.
 // Do not build a second listing view.
@@ -148,6 +156,12 @@ export default function ListingDetail() {
     // One view per visitor per New York day, keyed by an anonymous session
     // string (src/lib/stats.js). The poster's own visits are not counted.
     if (!isOwner) recordView(id).then(({ error }) => { if (error) console.error('record_listing_view failed:', error) })
+    // Recently viewed on Saved: this listing's id, in this browser only
+    // (src/lib/recentlyViewed.js). Signed out counts too (for that tab only);
+    // it moves into the account at a sign-in in the same tab. Signed in, only
+    // a renter's views count: while the profile is still loading the role is
+    // unknown, so nothing is recorded rather than a poster's view by mistake.
+    if (!isOwner && (!user || profile?.role === 'renter')) recordRecentView(user?.id || null, data.id)
 
     if (user) {
       const { data: swipe } = await getMySwipe(user.id, id)
@@ -185,7 +199,7 @@ export default function ListingDetail() {
 
   async function saveAfterSignUp() {
     const { error } = await setLiked(user.id, id, true)
-    if (error) { console.error('Save failed:', error); toast.error('We could not save this home. Please try again.'); return }
+    if (error) { console.error('Save failed:', error); toast.error("Couldn't save this home. Try again."); return }
     setSaved(true)
     setJustSaved(true)
     markFirst(user.id, 'first_save')
@@ -199,7 +213,7 @@ export default function ListingDetail() {
   // means two fast taps cannot race into a UNIQUE(renter_id, listing_id) error.
   async function handleToggleSave() {
     if (!user) { requireAccount('save'); return }
-    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot save homes' : 'Only renter accounts can save listings'); return }
+    if (profile?.role !== 'renter') { toast.error(POSTER_CANT('save homes')); return }
     if (saving) return
     const next = !saved
     setSaving(true)
@@ -221,7 +235,7 @@ export default function ListingDetail() {
       }
     } catch (err) {
       console.error('Save failed:', err)
-      toast.error(next ? 'We could not save this home. Please try again.' : 'We could not remove this home from Saved. Please try again.')
+      toast.error(next ? "Couldn't save this home. Try again." : "Couldn't remove this home from Saved. Try again.")
     } finally {
       setSaving(false)
     }
@@ -235,16 +249,16 @@ export default function ListingDetail() {
 
   function handleRequestTour() {
     if (!user) { requireAccount('tour'); return }
-    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot request tours' : 'Only renter accounts can request tours'); return }
-    if (!canRequestTour) { toast.error('The agent for this listing cannot be reached right now'); return }
+    if (profile?.role !== 'renter') { toast.error(POSTER_CANT('request tours')); return }
+    if (!canRequestTour) { toast.error("The agent for this listing can't be reached right now"); return }
     setShowTour(true)
   }
 
   // Same gates as a tour: signed in, renter, reachable agent. Any status.
   function handleAskQuestion() {
     if (!user) { requireAccount('question'); return }
-    if (profile?.role !== 'renter') { toast.error(listing?.listing_type === 'sale' ? 'This account is for posting listings, so it cannot ask questions' : 'Only renter accounts can ask questions'); return }
-    if (!canRequestTour) { toast.error('The agent for this listing cannot be reached right now'); return }
+    if (profile?.role !== 'renter') { toast.error(POSTER_CANT('ask questions')); return }
+    if (!canRequestTour) { toast.error("The agent for this listing can't be reached right now"); return }
     setShowQuestion(true)
   }
 
@@ -255,7 +269,7 @@ export default function ListingDetail() {
       <PageHeader title="Listing" />
       <div className="ld-gone">
         {loadError ? (
-          <EmptyState icon={WifiOff} tone="alert" title="We could not load this home" text="Check your connection and try again. If Cuna was resting, it can take a few seconds to wake up.">
+          <EmptyState icon={WifiOff} tone="alert" title="Couldn't load this home" text="Check your connection and try again.">
             <Button onClick={fetchListing}>Try again</Button>
             <Button variant="secondary" onClick={() => navigate(homePath(profile?.role, CHAT_ENABLED))}>Go home</Button>
           </EmptyState>
@@ -275,7 +289,7 @@ export default function ListingDetail() {
   // 'other' only once the profile says so: while it is still loading, a
   // signed-in person keeps the buttons (the handlers above check the role).
   const viewer = !user ? 'visitor' : profile && profile.role !== 'renter' ? 'other' : 'renter'
-  const where = [listing.neighborhood, listing.city, listing.state].filter(Boolean).join(', ')
+  const where = locationLine(listing)
   const facts = factsLine(listing)
   const change = listing.last_price_change
   // A recent price cut is one of the chips below; a recent rise is said here.
@@ -292,7 +306,6 @@ export default function ListingDetail() {
     <div className="ld-page">
       <PageHeader
         title={listing.address || 'Home on Cuna'}
-        subtitle={locationLine(listing) || undefined}
         right={(
           <>
             {!user && <Link className="btn-text btn-sm" to={loginHref}>Sign in</Link>}
@@ -335,11 +348,11 @@ export default function ListingDetail() {
               {hasConcession(listing) && (
                 <p className="ld-net">
                   <strong>{money(net)}/mo net effective</strong>
-                  <span> · {concessionText(listing)}. The gross rent above is what you pay each month you are charged.</span>
+                  <span> · {concessionText(listing)}. You pay the gross rent above in each month you're charged.</span>
                 </p>
               )}
               {facts && <p className="ld-facts-line">{facts}</p>}
-              <p className="ld-address">{listing.address}</p>
+              {/* The address is the page title above; this line only says where. */}
               {where && <p className="ld-where">{where}</p>}
               <div className="ld-flags">
                 <VerifiedBadge listingId={listing.id} />
@@ -356,7 +369,14 @@ export default function ListingDetail() {
                 <h2 className="heading ld-h">Open houses</h2>
                 <ul className="ld-openhouses">
                   {listing.open_houses.map(oh => (
-                    <li key={oh.id}>{formatOpenHouse(oh.starts_at, oh.ends_at)}</li>
+                    <li key={oh.id} className="ld-openhouse">
+                      <span>{formatOpenHouse(oh.starts_at, oh.ends_at)}</span>
+                      <AddToCalendar
+                        events={[openHouseEvent(listing, oh, window.location.origin)]}
+                        fileName={icsFileName('open-house', listing)}
+                        label={`Add the open house on ${formatOpenHouse(oh.starts_at, oh.ends_at)} to your calendar`}
+                      />
+                    </li>
                   ))}
                 </ul>
                 <p className="ld-fine">Times are New York time. No appointment needed.</p>
@@ -388,7 +408,7 @@ export default function ListingDetail() {
                 <AskCunaEntry
                   plain
                   title="Ask Cuna about this home"
-                  text="Answers come from this listing's details and the subway stations near it. If those do not cover your question, Cuna may search the web and link its sources."
+                  text="Answers come from this listing's details and the subway stations near it. If those don't cover it, Cuna may search the web and link its sources."
                   placeholder="Are cats allowed? What are the fees?"
                   suggestions={['What does it cost to move in?', 'Which subway stations are nearby?']}
                   listingId={listing.id}

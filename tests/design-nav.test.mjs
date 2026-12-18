@@ -635,7 +635,7 @@ test('review fixes: wording points at places that exist, and the quiet screens a
   const inbox = src('src/pages/Inbox.jsx')
   assert.match(inbox, /<EmptyState\s+title="No messages yet"/)
   // A tour request is not a conversation: the empty Inbox says where it went.
-  assert.match(inbox, /Tour requests go to the agent by email and are not listed here\./)
+  assert.match(inbox, /Tour requests go to the agent by email, not here\./)
   // Saved > Searches: no second heading under the switch, and the same sentence is not said twice when empty.
   const card = src('src/components/SavedSearchesCard.jsx')
   assert.doesNotMatch(card, /className="card-title"/)

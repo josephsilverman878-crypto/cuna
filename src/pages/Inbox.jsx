@@ -191,7 +191,7 @@ export default function Inbox() {
             <RowListSkeleton count={6} />
           ) : failed && none ? (
             <div className="ms-empty">
-              <EmptyState icon={AlertCircle} tone="alert" title="Your messages did not load" text="This is usually a connection hiccup. Nothing was lost.">
+              <EmptyState icon={AlertCircle} tone="alert" title="Your messages didn't load" text="Nothing was lost. Try again.">
                 <Button variant="secondary" onClick={retry} loading={retrying}>Try again</Button>
               </EmptyState>
             </div>
@@ -201,14 +201,14 @@ export default function Inbox() {
                 <EmptyState
                   icon={MessageCircle}
                   title="No leads yet"
-                  text="When a renter or buyer taps Message on one of your listings, the conversation shows up here and in your email. Listings that are live get messages."
+                  text="When someone taps Message on one of your live listings, the conversation shows up here and in your email."
                 >
                   <Button variant="secondary" onClick={() => navigate('/dashboard?tab=listings')}>See your listings</Button>
                 </EmptyState>
               ) : (
                 <EmptyState
                   title="No messages yet"
-                  text="When you message an agent about a home on Cuna, the conversation shows here. Tour requests go to the agent by email and are not listed here."
+                  text="When you message an agent about a home on Cuna, the conversation shows here. Tour requests go to the agent by email, not here."
                 >
                   {CHAT_ENABLED
                     ? <Button onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>

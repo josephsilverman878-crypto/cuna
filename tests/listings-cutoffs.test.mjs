@@ -552,7 +552,7 @@ test('the pages use the paged reads, and say so when a list is cut', () => {
   assert.match(saved, /listingsByIds\(supabase, ids\)/)
   assert.ok(!/\.from\('listings'\)/.test(saved), 'Saved no longer reads every home in one request')
   assert.match(saved, /Showing \{Math\.min\(limit, matching\.length\)\.toLocaleString\('en-US'\)\} of \{matching\.length\.toLocaleString\('en-US'\)\}\./)
-  assert.match(saved, /Some homes did not load/)
+  assert.match(saved, /Some homes didn't load/)
   assert.match(saved, /Homes you hid \(\{passedCount\}\)/)
   const dash = read('src/pages/PosterDashboard.jsx')
   assert.match(dash, /posterListings\(supabase, user\.id\)/)

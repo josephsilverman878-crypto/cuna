@@ -99,7 +99,7 @@ function Stage({ items, alt, noun = 'photo', start = 0, contain = true }) {
           {items.map((src, i) => (
             <div key={i + src} className="ld-stage-slide" aria-hidden={i === index ? undefined : 'true'}>
               {failed.has(i)
-                ? <div className="ld-stage-none"><ImageOff size={24} aria-hidden="true" /><span>This {noun} could not be loaded</span></div>
+                ? <div className="ld-stage-none"><ImageOff size={24} aria-hidden="true" /><span>This {noun} couldn't be loaded</span></div>
                 : <img src={src} alt={`${alt}, ${noun} ${i + 1} of ${total}`} loading={i === first ? 'eager' : 'lazy'} decoding="async" draggable="false" onError={() => markFailed(i)} />}
             </div>
           ))}

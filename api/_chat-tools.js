@@ -24,7 +24,7 @@ import { pageKind, hasStreetAddress, knownListingSite } from './_chat-pages.js'
 import { readIntent } from './_chat-intent.js'
 import { cardToken, outsideOn, typedHomeUrl, isTypedUrl, nameTokens, TYPED_SITE } from './_outside.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
-import { STREETEASY_LABEL } from '../src/lib/chatNotes.js'
+import { STREETEASY_LABEL, ASK_AVAILABLE_LABEL } from '../src/lib/chatNotes.js'
 import { nearbyFor, SCHOOL_LIST_SCHOOL_YEAR } from '../src/lib/neighborhoodNearby.js'
 import { checkupItems } from '../src/lib/listingCheckup.js'
 import { CONTACT } from '../src/lib/helpContent.js'
@@ -445,7 +445,7 @@ async function proposeAction(ctx, input) {
 function showWebListings(ctx, input) {
   const turn = turnOf(ctx)
   turn.asked = true
-  const { cards, browse, dropped, reasons } = webCards(input.listings, ctx.webResults, { browse: input.browse, personText: ctx.personText || ctx.lastUserText || '', areas: (ctx.city?.hoods || []).map(h => h.name) })
+  const { cards, browse, dropped, reasons } = webCards(input.listings, ctx.webResults, { browse: input.browse, personText: ctx.personText || ctx.lastUserText || '', areas: (ctx.city?.hoods || []).map(h => h.name), now: Date.now() })
   // A card without a price is still one home on its own page, so it counts
   // here like any other (lastResortCard).
   turn.web += cards.length
@@ -460,7 +460,7 @@ function showWebListings(ctx, input) {
   st.homes += cards.length; st.no_price = (st.no_price || 0) + unpriced.length; st.browse += browse.length; st.dropped += dropped
   for (const [k, v] of Object.entries(reasons || {})) st.reasons[k] = (st.reasons[k] || 0) + v
   // With messaging to outside agents on, each card carries a signature over
-  // its own link and labels. "Message agent" works only for a card that has
+  // its own link and labels. "Ask if it's still available" works only for a card that has
   // it, so the lookup cannot be pointed at a link Cuna's search did not
   // return, and the labels cannot be swapped for other words.
   const outside = ctx.role !== 'poster' && outsideOn(ctx.env)
@@ -473,6 +473,7 @@ function showWebListings(ctx, input) {
   if (reasons.list) why.push(`${reasons.list} linked to a page of many homes or a page Cuna could not tell was one home`)
   if (reasons.unchecked) why.push(`${reasons.unchecked} had bedrooms or an address that is not in that page's own title or a passage cited from it, or had neither a price nor a street address that stands there`)
   if (reasons.gone) why.push(`${reasons.gone} linked to a page that says the home is rented, leased, sold, in contract or off the market`)
+  if (reasons.stale) why.push(`${reasons.stale} had a listing date too old for the home to still be likely available (the page did not say it was gone)`)
   if (reasons.link) why.push(`${reasons.link} had a link that is not in this message's search results, or repeated another card`)
   if (reasons.wording) why.push(`${reasons.wording} used wording that is not allowed`)
   const left = dropped ? `${dropped} ${dropped === 1 ? 'was' : 'were'} not shown (${why.join('; ')}). ` : ''
@@ -524,7 +525,7 @@ function showWebListings(ctx, input) {
       (left ? left + `Write as if only the ${cards.length} shown exist${cards.length === 1 ? 's' : ''}: do not mention the others or their prices. ` : '') + browseText +
       'Cuna cannot confirm any of these is still available; each card shows the date its page states, or "Date not shown". ' +
       (outside
-        ? 'Cuna cannot send a tour request for these. Each card has "Message agent" and "Ask if it\'s still available" buttons the person can tap themselves; you cannot send anything, and never state an agent\'s email address.'
+        ? `Cuna cannot send a tour request for these. Each card has an "${ASK_AVAILABLE_LABEL}" button the person can tap themselves, and they can write their own message instead before anything is sent; you cannot send anything, and never state an agent's email address.`
         : 'Cuna cannot send a tour request or a question for these: the person contacts the advertiser on the other site.'),
     more,
     cards: out,

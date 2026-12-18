@@ -154,9 +154,10 @@ function NeighborhoodCards({ card }) {
 // it. The server only makes one of these from a page that is a single home,
 // with details that are on that same page (api/_chat-check.js).
 //
-// Each card says what its source states about dates, or "Date not shown",
-// and the line under the group says Cuna cannot confirm any of them is
-// still available.
+// Each card says what its source states about dates, or "Date not shown"
+// (with how long ago, when the server could read the date as a day:
+// webDateLine in src/lib/webCards.js), and the line under the group says
+// Cuna cannot confirm any of them is still available.
 function WebCards({ card }) {
   const items = (card.items || []).filter(w => safeHref(w.url))
   if (items.length === 0) return null
@@ -176,8 +177,9 @@ function WebCards({ card }) {
             <a className="btn-secondary btn-sm ck-web-link" href={safeHref(w.url)} target="_blank" rel="noopener noreferrer nofollow">
               View on {w.source} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
             </a>
-            {/* "Message agent" and "Ask if it's still available" for a home
-                found on the web: one flow, one way to send. It renders
+            {/* "Ask if it's still available" for a home found on the web
+                (the person can write their own message instead on the
+                confirmation card): one flow, one way to send. It renders
                 nothing unless outside messaging is on, the card carries the
                 server's token and the person is not a poster; the empty
                 footer then takes no room (.ck-web-foot:empty in

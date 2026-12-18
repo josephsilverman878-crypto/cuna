@@ -192,7 +192,7 @@ export default function Team() {
               <section className="pd-stack-sm" aria-labelledby="pd-team-listings">
                 <h2 className="pd-h2" id="pd-team-listings">Team listings{listingsFailed ? '' : listingsCut ? ` (the newest ${listings.length.toLocaleString('en-US')})` : ` (${listings.length})`}</h2>
                 {listingsFailed ? (
-                  <EmptyState icon={AlertTriangle} tone="alert" title="We could not load the team's listings" text="This is a loading problem. The listings are safe." padding="32px 0">
+                  <EmptyState icon={AlertTriangle} tone="alert" title="Couldn't load the team's listings" text="The listings are safe. Try again." padding="32px 0">
                     <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>
                   </EmptyState>
                 ) : listings.length === 0 ? (

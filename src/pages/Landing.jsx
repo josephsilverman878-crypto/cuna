@@ -1,13 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { useChat } from '../context/ChatContext'
 import { CHAT_SMALL_PRINT, CHAT_FULL_PRINT, MAX_INPUT } from '../lib/chat'
 import { supabase } from '../lib/supabase'
 import { listNeighborhoods } from '../lib/areas'
 import { fetchFeatured } from '../lib/featured'
 import { signUpDoor } from '../lib/keepPlace'
-import { LANDING, landingMeta, landingPhotos, heroCopy, countOn, pickGrid, searchHref } from '../lib/landingContent'
+import { LANDING, landingMeta, landingPhotos, heroCopy, countOn, pickGrid, searchHref, askCopy, bridgeLine } from '../lib/landingContent'
+import { OTHER_SITES_EMPTY_LABEL, OTHER_SITES_BUSY, otherSitesAsk } from '../lib/searchFilters'
+import { WEB_SEARCH_ENABLED } from '../lib/ai'
+import { OUTSIDE_ON } from '../lib/outside'
 import { ROUTES } from '../lib/nav'
 import { PublicHeader } from '../components/shell'
 import { Button, Sheet } from '../components/ui'
@@ -24,6 +28,13 @@ import SiteFooter from '../components/landing/SiteFooter'
 // one line and draws no card.
 // The same words are written into static HTML at build time
 // (scripts/prerender-static.mjs), so keep the two in step.
+// With the chat and its web search on (webOn: WEB_SEARCH_ENABLED in
+// src/lib/ai.js, the browser twin of AI_WEB_SEARCH_ENABLED), one quiet line
+// under the search bar says Cuna can also look on other sites (bridgeLine),
+// and an empty "On Cuna now" offers "Look on other sites". Without web
+// search neither is drawn and the Ask Cuna words leave other sites out
+// (askCopy). The wordings follow OUTSIDE_ON, so the page never promises to
+// reach an agent while that is switched off.
 // Photographs come from LANDING_PHOTOS in landingContent.js, which is empty
 // until the owner adds his own; with none, the page is finished as it is.
 const PHOTOS = landingPhotos()
@@ -32,6 +43,7 @@ export default function Landing() {
   const navigate = useNavigate()
   const chat = useChat()
   const chatOn = Boolean(chat?.enabled)
+  const webOn = chatOn && WEB_SEARCH_ENABLED
   const [text, setText] = useState('')
   // Every neighborhood, for the search bar; the grid further down shows a chosen few.
   const [allHoods, setAllHoods] = useState([])
@@ -67,6 +79,14 @@ export default function Landing() {
     navigate('/ask')
   }
 
+  // "Look on other sites too" under an empty "On Cuna now": the visitor
+  // taps it, and only then does one plain sentence go into the chat.
+  function askOtherSites() {
+    if (chat.busy) toast(OTHER_SITES_BUSY)
+    else chat.send(otherSitesAsk({}))
+    navigate(ROUTES.ask)
+  }
+
   const ongoing = chatOn && chat.messages.length > 0
   const hero = heroCopy(chatOn)
   // The owner's wide photographs: the first under the featured homes, the rest under the neighborhoods.
@@ -94,10 +114,11 @@ export default function Landing() {
             <p className="lp-sub">{hero.sub}</p>
             <SearchBar hoods={allHoods} />
             <p className="lp-note">{LANDING.searchNote}</p>
+            {webOn && <p className="lp-note">{bridgeLine(OUTSIDE_ON)} <Link className="lp-link" to={ROUTES.ask}>{LANDING.askCta}</Link></p>}
           </div>
         </section>
 
-        <FeaturedHomes />
+        <FeaturedHomes onOtherSites={webOn ? askOtherSites : null} />
 
         {bands[0]}
 
@@ -127,7 +148,7 @@ export default function Landing() {
               {/* Two halves: the words, then the box. Side by side on a desktop. */}
               <div className="lp-ask-words">
                 <h2 id="lp-ask-title" className="lp-h2">{LANDING.askTitle}</h2>
-                <p className="lp-lead">{LANDING.askText}</p>
+                <p className="lp-lead">{askCopy(OUTSIDE_ON, webOn)}</p>
               </div>
               <div className="lp-ask-box">
                 <form className="ck-composer lp-composer" onSubmit={e => { e.preventDefault(); ask(text) }}>
@@ -187,7 +208,7 @@ export default function Landing() {
 //   no homes at all   one honest line and two ways forward (FeaturedEmpty)
 //   could not tell    the same as still reading, never a guess that Cuna is empty
 // fetchFeatured (src/lib/featured.js) says which: rows, [] or null.
-function FeaturedHomes() {
+function FeaturedHomes({ onOtherSites }) {
   const [rows, setRows] = useState(undefined)
   useEffect(() => {
     let live = true
@@ -201,7 +222,7 @@ function FeaturedHomes() {
     <section className="lp-section" aria-labelledby="lp-featured" aria-busy={reading ? 'true' : undefined}>
       <h2 id="lp-featured" className="lp-h2">{LANDING.featuredTitle}</h2>
       {some && <HomesGrid listings={rows} className="lp-homes" />}
-      {none && <FeaturedEmpty />}
+      {none && <FeaturedEmpty onOtherSites={onOtherSites} />}
       {!some && !none && <p className="lp-lead">{LANDING.featuredLead}</p>}
       {!none && (
         <p className={'lp-cta-row' + (some ? ' lp-after-homes' : '')}>
@@ -213,14 +234,16 @@ function FeaturedHomes() {
   )
 }
 
-// Cuna has no active home yet, for rent or for sale. Words and two outlined buttons, nothing
+// Cuna has no active home yet, for rent or for sale. Words and outlined buttons, nothing
 // that looks like a home: the alert button goes to sign-up and comes back
-// to Browse, where the same button saves the search.
-function FeaturedEmpty() {
+// to Browse, where the same button saves the search. With the chat on,
+// "Look on other sites" comes first (onOtherSites).
+function FeaturedEmpty({ onOtherSites }) {
   return (
     <>
       <p className="lp-lead">{LANDING.featuredEmpty}</p>
       <p className="lp-cta-row">
+        {onOtherSites && <Button variant="secondary" onClick={onOtherSites}>{OTHER_SITES_EMPTY_LABEL}</Button>}
         <Link className="btn-secondary" to={signUpDoor('/feed')}>{LANDING.alertCta}</Link>
         <Link className="btn-secondary" to={ROUTES.registerPro}>{LANDING.postCta}</Link>
       </p>

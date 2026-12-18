@@ -10,16 +10,17 @@
 // page leads with homes and a plain search; the chat, "Ask Cuna", is a
 // helper further down and is drawn only while it is switched on (chatOn).
 // The title, the description, the hero and the /for-brokers words are the
-// same whatever that switch says, and none of them mentions the chat.
+// same whatever that switch says, and none of them mentions the chat. The
+// one exception sits UNDER the search bar: a quiet line (bridgeLine) that
+// is drawn only while the chat is on, so the homes still come first.
 // tests/landing.test.mjs checks these rules.
 //
-// One switch this file cannot see: web search. The line that says Cuna
-// searches other sites (askText) is shown only with Ask Cuna on, and is
-// true only while AI_WEB_SEARCH_ENABLED is on.
-// That switch is server-only (api/_ai-config.js) and has no browser copy,
-// the same assumption AI_LABEL in src/lib/ai.js makes. It is on in
-// Production. If it is ever turned off while Ask Cuna stays on, that line
-// must change with it.
+// Web search: the words that say Cuna searches other sites (askText,
+// bridgeLine, and "Look on other sites" in Browse, otherSitesAsk in
+// searchFilters.js) are true only while the server's AI_WEB_SEARCH_ENABLED
+// is on. Its browser twin is WEB_SEARCH_ENABLED in src/lib/ai.js
+// (VITE_AI_WEB_SEARCH_ENABLED); the pages pass it in, and with it off the
+// bridge is not drawn and askCopy() gives askTextHere. Set both together.
 //
 // Runs under plain Node (the pre-render script imports it), so it imports
 // only ./nav.js and ./searchFilters.js, both pure, with the .js ending.
@@ -67,7 +68,17 @@ export const LANDING = {
   searchNote: 'No account needed to look around.',
   // The Ask Cuna section, lower on the page, only while the chat is on.
   askTitle: 'Not sure where to start? Ask Cuna.',
-  askText: 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.',
+  // Two versions, chosen by askCopy(): "reach the agent" only while
+  // messaging agents on other sites is on (OUTSIDE_ON in src/lib/outside.js).
+  // askText is the neutral one, and the one the pre-rendered page uses.
+  askText: 'Cuna searches New York rentals and homes for sale, here and on other sites, and links you to each one. No account needed.',
+  askTextReach: 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.',
+  // Web search off: Cuna's own homes only.
+  askTextHere: 'Cuna searches the rentals and homes for sale on Cuna and helps you narrow them down. No account needed.',
+  // The quiet line under the search bar, only while the chat is on, then a
+  // text link to Ask Cuna (askCta). Chosen by bridgeLine() the same way.
+  bridgeText: 'Cuna can also look on other sites for you and link you to each home.',
+  bridgeTextReach: 'Cuna can also look on other sites for you, link you to each home and try to reach the agent.',
   askCta: 'Ask Cuna',
   // The honest line under the Ask Cuna box. The React page shows the chat's
   // own CHAT_SMALL_PRINT (src/lib/chat.js); this copy is for the build
@@ -92,7 +103,7 @@ export const LANDING = {
   featuredTitle: 'On Cuna now',
   // Under the heading until the homes are read, and when the read cannot
   // say what Cuna has. True either way, and the pre-rendered page says it too.
-  featuredLead: 'See what is on Cuna today.',
+  featuredLead: "See what's on Cuna today.",
   featuredAll: 'See all rentals',
   featuredSales: 'Homes for sale',
   // Shown only when the reads came back with no active home at all, for
@@ -101,7 +112,7 @@ export const LANDING = {
   featuredEmpty: 'Cuna is new. The first homes are being posted now.',
   alertCta: 'Get an alert when homes are posted',
   postCta: 'Post a listing free',
-  countTitle: 'The rules here',
+  countTitle: 'How Cuna works',
   hoodsTitle: 'Explore by neighborhood',
   hoodsText: 'Subway lines, public schools and recorded sales, from city records.',
   hoodsAll: 'All neighborhoods',
@@ -120,6 +131,20 @@ export function landingMeta() {
 
 export function heroCopy() {
   return { headline: LANDING.headline, sub: LANDING.sub }
+}
+
+// The Ask Cuna sentence and the line under the search bar, for the one
+// switch the page can read: whether Cuna can pass a message to an agent on
+// another site (OUTSIDE_ON). Off, neither says anything about agents: a
+// promise the page cannot keep reads as less trustworthy than no promise.
+// webOn: whether the chat can search other sites at all; false gives the
+// Cuna-only sentence whatever OUTSIDE_ON says.
+export function askCopy(outsideOn = false, webOn = true) {
+  if (webOn === false) return LANDING.askTextHere
+  return outsideOn === true ? LANDING.askTextReach : LANDING.askText
+}
+export function bridgeLine(outsideOn = false) {
+  return outsideOn === true ? LANDING.bridgeTextReach : LANDING.bridgeText
 }
 
 // ---------------------------------------------------------------- the search bar
@@ -171,7 +196,7 @@ export function searchHref({ type, hood, priceMax, bedsMin } = {}) {
   return href
 }
 
-// "The rules here": four plain lines, only things Cuna does today. All
+// "How Cuna works": four plain lines, only things Cuna does today. All
 // four are about homes and the people who post them, so they read the same
 // with Ask Cuna on or off (the callers still pass the switch; it is ignored).
 export function countOn() {
@@ -214,7 +239,7 @@ export const FOOTER_LINKS = [
 export const FOOTER_COPYRIGHT = '© 2026 Cuna LLC'
 export const FOOTER_CONTACT = 'Contact'
 // One line above the footer links; the address is CONTACT_EMAIL.
-export const FOOTER_QUESTIONS = 'Questions? A person reads'
+export const FOOTER_QUESTIONS = 'Questions? Email'
 
 export const BROKERS = {
   title: 'For brokers and owners | Post free on Cuna',

@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ShieldCheck, Building2, CalendarDays, UserX, Home } from 'lucide-react'
+import { ShieldCheck, Building2, CalendarDays, UserX, Home, ExternalLink, CalendarCheck, KeyRound } from 'lucide-react'
 import { VerifiedPill } from '../components/VerifiedBadge'
-import { getAgentPublic, LICENSE_TYPE_LABELS } from '../lib/agents'
+import MessageButton from '../components/MessageButton'
+import { useAuth } from '../context/AuthContext'
+import { MESSAGING_ON } from '../lib/messaging'
+import { getAgentPublic } from '../lib/agents'
+import {
+  NY_LICENSE_LOOKUP_URL, brokerageName, contactListing, firstName, licenseFacts, memberSince, trackRecordLine,
+} from '../lib/agentPage'
 import { useListingExtras } from '../lib/listingExtras'
 import { useShell } from '../components/shell'
 import { Card, EmptyState, Bone, ListingListSkeleton } from '../components/ui'
@@ -16,6 +22,13 @@ import { badgeLicenseLine } from '../lib/verifyCopy'
 // /agent/:id: a verified poster's public page: photo, bio, brokerage,
 // license, and their active and past Cuna listings. Works signed out.
 // agent_public() returns null for anyone who is not a verified poster.
+// The rules for what is shown are pure, in src/lib/agentPage.js.
+//
+// Contact goes through Cuna's existing paths only, about one of their live
+// homes: the shared MessageButton (messaging on, renters and visitors) and
+// "Request a tour", which opens that home's page, where the ONE RequestTour
+// form is. No new way to write anything, and never an email address or a
+// phone number on this page.
 const FAILED = 'failed'
 // Only the Verified chip is asked for here, the same check the page always
 // made per listing (listings_verified()). No open-house or subway lookups.
@@ -25,6 +38,7 @@ const NONE = []
 export default function AgentPage() {
   const { id } = useParams()
   const { chrome } = useShell()
+  const { user, profile } = useAuth()
   const next = useNextStep()
   const saves = useSaves()
   const [agent, setAgent] = useState(undefined)   // undefined loading, null not found, FAILED, or the row
@@ -85,8 +99,23 @@ export default function AgentPage() {
   }
 
   const initials = (agent.name || '?').split(' ').map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()
-  const since = agent.member_since ? new Date(agent.member_since).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : null
+  const since = memberSince(agent.member_since)
   const Name = chrome ? 'h2' : 'h1'
+  const first = firstName(agent.name)
+  const brokerage = brokerageName(agent, badge, { verifyOn: VERIFY_ON })
+  const license = licenseFacts(agent, badge, { verifyOn: VERIFY_ON })
+  // With a State badge: its own line, with only the last four characters
+  // of the license number (licenseFacts never gives the full one then).
+  const licenseText = badge
+    ? badgeLicenseLine(badge)
+    : `${license.label}${license.number ? ` · NY DOS license #${license.number}` : ''}`
+  const record = trackRecordLine(agent)
+  const about = contactListing(agent)
+  // A signed-in posting account cannot message or request a tour (the
+  // listing page refuses it), so it gets no contact block at all. With
+  // messaging off, Request a tour is the main button.
+  const postingAccount = Boolean(user && profile && profile.role !== 'renter')
+  const canMessage = MESSAGING_ON && !postingAccount
 
   return (
     <PublicPage title={agent.name || 'Agent'} heading={false} width="wide">
@@ -99,21 +128,44 @@ export default function AgentPage() {
           {VERIFY_ON
             ? (badge ? <div><LicensedAgentPill posterId={id} /></div> : null)
             : <div><VerifiedPill kind="agent" label="Verified by Cuna" /></div>}
-          {(badge?.brokerage_name || agent.brokerage_name) && (
-            <div className="pp-hero-line"><Building2 size={15} aria-hidden="true" /><span>{badge?.brokerage_name || agent.brokerage_name}</span></div>
+          {brokerage && (
+            <div className="pp-hero-line"><Building2 size={15} aria-hidden="true" /><span>{brokerage}</span></div>
           )}
           <div className="pp-hero-line">
             <ShieldCheck size={15} aria-hidden="true" />
-            {badge ? <span>{badgeLicenseLine(badge)}</span> : (
-            <span>
-              {LICENSE_TYPE_LABELS[agent.license_type] || 'Licensed'}
-              {agent.license_type !== 'owner' && agent.license_number ? ` · NY DOS #${agent.license_number}` : ''}
-            </span>
-            )}
+            <span>{licenseText}</span>
           </div>
           {since && <div className="pp-hero-line"><CalendarDays size={15} aria-hidden="true" /><span>On Cuna since {since}</span></div>}
+          {record && <div className="pp-hero-line"><Home size={15} aria-hidden="true" /><span>{record}</span></div>}
+
+          {about && !postingAccount && (
+            <div className="pp-agent-contact">
+              <div className="pp-agent-actions">
+                {canMessage && <MessageButton listing={about} className="btn-primary" label={first ? `Message ${first}` : 'Message'} />}
+                <Link className={canMessage ? 'btn-secondary' : 'btn-primary'} to={'/listing/' + about.id}>
+                  <CalendarCheck size={15} aria-hidden="true" /> Request a tour
+                </Link>
+              </div>
+              <p className="pp-agent-about">
+                About {about.address}.{active.length > 1 ? ' To ask about another home, open it below.' : ''}
+              </p>
+            </div>
+          )}
         </div>
       </Card>
+
+      {license.lookup && (
+        <Card className="pp-card pp-license">
+          <h2 className="pp-h2"><KeyRound size={18} aria-hidden="true" /> Check the license yourself</h2>
+          <p className="pp-license-text">
+            New York State keeps a public record of real estate licenses. Search for {agent.name}
+            {license.number ? <> or license number <strong>{license.number}</strong></> : null} on the State's own site.
+          </p>
+          <a className="btn-text pp-license-link" href={NY_LICENSE_LOOKUP_URL} target="_blank" rel="noopener noreferrer">
+            <ExternalLink size={15} aria-hidden="true" /> New York State license search<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </Card>
+      )}
 
       {agent.bio && (
         <Card className="pp-card">

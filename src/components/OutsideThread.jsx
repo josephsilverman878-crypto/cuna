@@ -6,7 +6,7 @@ import {
   NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
 } from '../lib/outside'
 import { EARLIER_LINE } from '../lib/messaging'
-import { isTypedUrl, safeHref } from '../lib/webCards'
+import { agentStatusLine, isTypedUrl, safeHref } from '../lib/webCards'
 import { Button, ConfirmDialog, EmptyState, IconButton, Menu } from './ui'
 import '../messaging.css'
 
@@ -137,6 +137,8 @@ export default function OutsideThread({ conv, onChanged }) {
   const TYPED_TITLE = 'A home you found on another site'
   const ended = conv.delivery_failed || conv.do_not_contact
   const canWrite = !conv.closed && !ended && !conv.waiting
+  // Who wrote last, from the messages read. A status, never a badge (agentStatusLine).
+  const status = agentStatusLine(messages)
 
   return (
     <>
@@ -169,6 +171,7 @@ export default function OutsideThread({ conv, onChanged }) {
             <ExternalLink size={16} aria-hidden="true" className="ms-listing-go" />
           </a>
         )}
+        {status && <p className="ms-day">{status}</p>}
       </header>
 
       <div className="ms-scroll" role="log" aria-label={'Messages with ' + name} tabIndex={0}>

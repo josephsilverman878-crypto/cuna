@@ -141,10 +141,11 @@ test('vercel.json serves the worker uncached and the manifest with its content t
   // Every page address without a file of its own still ends at the app
   // shell. Addresses under /assets/ are left out, so a file that is gone
   // answers 404 and not the shell (tests/pwa-chunks.test.mjs). The only rewrites before that one are
-  // the two for link previews and the listings sitemap, which go to a server
-  // function (tests/growth-share.test.mjs); neither touches the worker.
+  // the two for link previews (a listing and an agent page) and the listings
+  // sitemap, which go to a server function (tests/growth-share.test.mjs);
+  // none of them touches the worker.
   assert.deepEqual(vercel.rewrites[vercel.rewrites.length - 1], { source: '/((?!assets/).*)', destination: '/app.html' })
-  assert.deepEqual(vercel.rewrites.slice(0, -1).map(r => r.source), ['/sitemap-listings.xml', '/listing/:id'])
+  assert.deepEqual(vercel.rewrites.slice(0, -1).map(r => r.source), ['/sitemap-listings.xml', '/listing/:id', '/agent/:id'])
   for (const r of vercel.rewrites.slice(0, -1)) assert.match(r.destination, /^\/api\/recorded-sales\?share=/)
   assert.equal(vercel.crons.length, 1)
 })

@@ -163,7 +163,7 @@ const search = read('src/lib/search.js')
 
 test('search.js still re-exports the pure half, so pages import from ../lib/search', () => {
   assert.match(search, /export \* from '\.\/searchFilters\.js'/)
-  assert.match(feed, /hasSearchParams, searchFromParams, browsePath,\n\} from '\.\.\/lib\/search'/)
+  assert.match(feed, /hasSearchParams, searchFromParams, browsePath,\n(?:[^\n]*\n)?\} from '\.\.\/lib\/search'/)
   // The pure file stays pure: no import at all.
   assert.doesNotMatch(read('src/lib/searchFilters.js'), /^import /m)
 })
@@ -270,7 +270,7 @@ test('a visitor\'s heart: remembered as "save" for this search, then Create acco
 
 test('a visitor\'s Hide: a line and Create account; nothing is remembered', () => {
   const body = feed.slice(feed.indexOf('const askToHide = useCallback('), feed.indexOf('const askToTour = '))
-  assert.match(body, /toast\('Create a free account to hide homes you have seen\.'\)/)
+  assert.match(body, /toast\("Create a free account to hide homes you've seen\."\)/)
   assert.match(body, /navigate\(signUpDoor\(feedAddress\(\)\)\)/)
   assert.doesNotMatch(body, /rememberTap/)
 })
@@ -376,7 +376,8 @@ test('a visitor gets the public header with the way back; nobody gets a second b
 
 test('an empty Browse with no filter on: one honest line, never a stand-in', () => {
   assert.match(feed, /<EmptyState title="No homes here yet" text="Cuna is new\. The first homes are being posted now\.">/)
-  assert.match(feed, /\{canSaveSearch && <Button onClick=\{openSave\}>Get an alert when homes are posted<\/Button>\}/)
+  // With Ask Cuna on, "Look on other sites too" is the solid button and the alert steps down to outlined.
+  assert.match(feed, /\{canSaveSearch && <Button variant=\{bridgeOn \? 'secondary' : 'primary'\} onClick=\{openSave\}>Get an alert when homes are posted<\/Button>\}/)
   // "Cuna is new" is said only when that is the reason: Rent is chosen and
   // no home is held back by a hide. On Buy with nothing for sale, or for a
   // renter who has hidden every home, it would be a guess, so the title only
@@ -387,8 +388,8 @@ test('an empty Browse with no filter on: one honest line, never a stand-in', () 
   assert.match(empty, /\) : cunaIsNew \? \(\n[\s\S]*?<EmptyState title="No homes here yet"/)
   assert.equal(count(feed, /"Cuna is new\./g), 1, 'on screen once, in the cunaIsNew branch only')
   const neutral = empty.slice(empty.indexOf('<EmptyState title="No homes here yet"'))
-  assert.match(neutral, /title=\{sale \? 'No homes for sale to show right now' : 'No rentals to show right now'\}\n\s*text=\{heldBack \? 'Homes you have hidden are under Saved\.' : undefined\}/)
-  assert.equal(count(empty, /<Button onClick=\{openSave\}>Get an alert when homes are posted<\/Button>/g), 2)
+  assert.match(neutral, /title=\{sale \? 'No homes for sale to show right now' : 'No rentals to show right now'\}\n\s*text=\{heldBack \? "Homes you've hidden are under Saved\." : undefined\}/)
+  assert.equal(count(empty, /<Button variant=\{bridgeOn \? 'secondary' : 'primary'\} onClick=\{openSave\}>Get an alert when homes are posted<\/Button>/g), 2)
   assert.equal(count(empty, /\{exploreLink\}/g), 3, 'every empty screen keeps the quiet way out')
   assert.match(feed, /title="No homes match these filters"/, 'with filters on, the older empty state stays')
   assert.match(feed, /<Link to=\{ROUTES\.neighborhoods\} className="br-link">Explore neighborhoods<\/Link>/)

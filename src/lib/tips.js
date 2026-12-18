@@ -21,29 +21,29 @@
 export const TIPS = [
   // Renters
   { id: 'feed-heart', role: 'renter', route: '/feed',
-    text: 'Tap the heart to save a home. Saves are private, and you will find them under Saved.' },
+    text: "Tap the heart to save a home. Saves are private, and you'll find them under Saved." },
   { id: 'feed-rent-buy', role: 'renter', route: '/feed',
     text: 'Rent or Buy. Switch any time.' },
   { id: 'feed-hide', role: 'renter', route: '/feed',
-    text: 'Hide takes a home out of Browse. It is in this menu.' },
+    text: "Hide takes a home out of Browse. It's in this menu." },
   { id: 'feed-save-search', role: 'renter', route: '/feed',
-    text: 'Save this search and Cuna will let you know when a new match is posted.' },
+    text: 'Save this search to hear when a new match is posted.' },
   { id: 'saved-hidden', role: 'renter', route: '/history',
-    text: 'Homes you hid are kept here. You can bring any of them back.' },
+    text: 'Homes you hid are here. You can bring any of them back.' },
   { id: 'profile-privacy', role: 'renter', route: '/profile',
-    text: 'These switches decide what an agent sees when you request a tour. Change them whenever you like.' },
+    text: 'These switches decide what an agent sees when you request a tour. Change them any time.' },
 
   // Both roles
   { id: 'inbox-share-contact', role: 'any', route: '/inbox',
-    text: 'To talk by phone or email, share your contact info from this menu. You pick what is sent.' },
+    text: "To talk by phone or email, share your contact info from this menu. You pick what's sent." },
 
   // Posters
   { id: 'post-fill-notes', role: 'poster', route: '/post-listing',
     text: 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.' },
   { id: 'post-checkup', role: 'poster', route: '/post-listing',
-    text: 'The checkup shows what is missing and what could be clearer before you post.' },
+    text: "The checkup shows what's missing and what could be clearer before you post." },
   { id: 'dashboard-leads', role: 'poster', route: '/dashboard',
-    text: 'Tour requests and questions from renters are collected under Leads.' },
+    text: 'Tour requests and questions from renters land under Leads.' },
 ]
 
 export const TIP_BUTTON = 'Got it'

@@ -139,7 +139,7 @@ export default function LeadInbox({ compact = false }) {
 
   if (failed) {
     return (
-      <EmptyState icon={AlertTriangle} tone="alert" title="We could not load your leads" text="This is a loading problem, not an empty inbox. Your leads are safe." padding="44px 0">
+      <EmptyState icon={AlertTriangle} tone="alert" title="Couldn't load your leads" text="Your leads are safe. Try again." padding="44px 0">
         <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>
       </EmptyState>
     )

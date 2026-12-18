@@ -56,7 +56,7 @@ export default function StickyActionBar({
   const concession = hasPrice && !sale && hasConcession(listing)
   // The stored figure when the row carries it, otherwise the same sum worked out here.
   const net = listing.net_effective_price ?? netEffective(listing.price, listing.months_free, listing.lease_term_months)
-  const unreachable = 'The agent for this listing cannot be reached right now'
+  const unreachable = "The agent for this listing can't be reached right now"
 
   return (
     <div ref={bar} className="ld-actions" role="region" aria-label="Actions for this home">
@@ -68,7 +68,7 @@ export default function StickyActionBar({
       {viewer === 'other' ? (
         <div className="ld-actions-other">
           <p className="ld-fine">
-            {isOwner ? `This is your listing. ${listing.listing_type === 'sale' ? 'Buyers' : 'Renters'} see Save, Message and Request a tour here.` : listing.listing_type === 'sale' ? 'Saving, messages and tour requests are not for accounts that post listings.' : 'Saving, messages and tour requests are for renter accounts.'}
+            {isOwner ? `This is your listing. ${listing.listing_type === 'sale' ? 'Buyers' : 'Renters'} see Save, Message and Request a tour here.` : "Saving, messages and tour requests aren't for accounts that post listings."}
           </p>
           {isOwner && <Link className="btn-secondary btn-neutral ld-actions-btn" to={'/edit-listing/' + listing.id}><Pencil size={17} aria-hidden="true" />Edit listing</Link>}
         </div>

@@ -240,7 +240,8 @@
 .ms-loading { display: flex; justify-content: center; padding: var(--space-8) 0; }
 .ms-note .btn-sm { margin-left: var(--space-2); }
 
-/* "Message agent" for a home found on the web (components/chat/AgentContact.jsx),
+/* Writing to the agent of a home found on the web ("Ask if it's still available",
+   components/chat/AgentContact.jsx),
    inside a ui/Sheet. A long email address wraps instead of scrolling the sheet. */
 .ms-oc-to { margin-bottom: var(--space-2); overflow-wrap: anywhere; }
 .ms-oc-field { margin: var(--space-3) 0; }

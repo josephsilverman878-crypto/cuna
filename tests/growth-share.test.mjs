@@ -297,7 +297,10 @@ test('no new route file: still 12, and the share helper is not one', () => {
   const src = read('api/_share.js')
   assert.ok(!/SERVICE_ROLE_KEY[^\n]*VITE_|VITE_[A-Z_]*(SECRET|SERVICE)/.test(src))
   // Reads only. Nothing in it writes a row.
-  assert.ok(!/\.(insert|update|upsert|rpc)\(/.test(src))
+  assert.ok(!/\.(insert|update|upsert)\(/.test(src))
+  // The only functions it calls are the two public read-only ones for agent pages.
+  assert.deepEqual([...new Set([...src.matchAll(/\.rpc\('([a-z_]+)'/g)].map(m => m[1]))].sort(), ['agent_public', 'poster_badge'])
+  assert.equal([...src.matchAll(/\.rpc\(/g)].length, 2)
   for (const m of src.matchAll(/\.from\('([a-z_]+)'\)\.(\w+)/g)) assert.deepEqual([m[1], m[2]], ['listings', 'select'])
   // A longer address under /listing/ is not this code's to answer.
   assert.equal(shareRequest({ url: '/listing/../admin', query: {} }), null)

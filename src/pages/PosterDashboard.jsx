@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { getSaveCounts } from '../lib/swipes'
 import { listingStats } from '../lib/stats'
+import { leadKindCounts, leadKindLine } from '../lib/posterStats'
 import { fetchLeads } from '../lib/leads'
 import { posterListings } from '../lib/bigReads'
 import { cutNote } from '../lib/readAll'
@@ -237,15 +238,18 @@ export default function PosterDashboard() {
   const emptyGo = () => navigate(refused ? '/get-verified' : DEST.post.path)
   const emptyButton = (e) => (refused ? verifyBanner.button : e?.button || DEST.post.label)
 
-  function inquiryCountFor(listingId) {
-    return inquiries.filter(i => i.listing_id === listingId).length
-  }
+  // Tour requests and questions are counted apart: a question is not a tour.
+  const allKinds = leadKindCounts(inquiries)
 
   const statCards = [
     { label: 'Active listings', value: activeCount, sub: listingsCut ? cutNote({ ...listingsCut, noun: 'listings' }) : listings.length > activeCount ? `${listings.length} in total` : null },
     { label: 'Views, 7 days', value: views7d, sub: `${totalViews} all time` },
     { label: 'Saves', value: totalSaves },
-    { label: 'Leads', value: inquiries.length, sub: leadsFailed ? 'Could not load' : leadsCut ? cutNote({ ...leadsCut, noun: 'leads' }) : newLeads ? `${newLeads} new` : null },
+    {
+      label: 'Leads', value: inquiries.length,
+      sub: leadsFailed ? 'Could not load' : leadsCut ? cutNote({ ...leadsCut, noun: 'leads' })
+        : inquiries.length ? [leadKindLine(allKinds), newLeads ? `${newLeads} new` : ''].filter(Boolean).join(' · ') : null,
+    },
   ]
 
   // The sidebar already lists these on a desktop. A phone's tab bar has no
@@ -327,8 +331,8 @@ export default function PosterDashboard() {
                     <li className="pd-notice">
                       <span className="pd-notice-icon"><AlertTriangle size={20} aria-hidden="true" /></span>
                       <div className="pd-notice-text">
-                        <div className="pd-notice-title">We could not load your leads</div>
-                        <div className="pd-notice-sub">This is a loading problem, not an empty inbox. Your leads are safe.</div>
+                        <div className="pd-notice-title">Couldn't load your leads</div>
+                        <div className="pd-notice-sub">Your leads are safe. Try again.</div>
                       </div>
                       <Button variant="secondary" size="sm" icon={RefreshCw} onClick={fetchData}>Try again</Button>
                     </li>
@@ -445,7 +449,7 @@ export default function PosterDashboard() {
                   <div className="pd-counts">
                     <span><Eye size={14} aria-hidden="true" /> {listing.views || 0} views</span>
                     <span><Users size={14} aria-hidden="true" /> {saves[listing.id] || 0} saves</span>
-                    <span><CalendarCheck size={14} aria-hidden="true" /> {inquiryCountFor(listing.id)} requests</span>
+                    <span><CalendarCheck size={14} aria-hidden="true" /> {leadKindLine(leadKindCounts(inquiries, listing.id))}</span>
                   </div>
 
                   <div className="pd-actions">
@@ -462,7 +466,7 @@ export default function PosterDashboard() {
                     <Menu label={`More for ${listing.address}`} items={rowMenu(listing)} />
                   </div>
                   {openStats === listing.id && (
-                    <div className="pd-row-extra"><ListingStats listingId={listing.id} stats={stats[listing.id]} /></div>
+                    <div className="pd-row-extra"><ListingStats listingId={listing.id} stats={stats[listing.id]} listing={listing} /></div>
                   )}
                 </Card>
               ))}
