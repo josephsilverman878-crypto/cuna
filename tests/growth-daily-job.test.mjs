@@ -11,6 +11,9 @@ import {
 } from '../api/_daily-job.js'
 import { ANSWER_WITHIN_DAYS, freshnessEmailKey, plan, run as runFreshness, runFromCron as freshnessFromCron } from '../api/_freshness.js'
 import { RECHECK_DEADLINE_MS } from '../api/_verify-recheck.js'
+import { JOB_TAIL_MS, OWNER_ALERT_TIMEOUT_MS, RECORD_TIMEOUT_MS } from '../api/_daily-job.js'
+import { STAGES, jobReport, needsOwnerAlert, ownerAlertKey, ownerRecipient, renderOwnerAlert } from '../api/_job-report.js'
+import { HEALTH_CACHE_MS, HEALTH_FAIL_CACHE_MS, forgetSiteHealth, makeSitePing, siteHealth, siteHealthRoute } from '../api/_health.js'
 import handler from '../api/alerts-digest.js'
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
@@ -763,6 +766,7 @@ test('the real store and mailer, against a fake database and a fake provider: th
       assert.ok(init.signal instanceof AbortSignal)
       return json({ id: 'e1' })
     }
+    if (url.startsWith('/rest/v1/rpc/job_run_record')) return json(true)
     if (url.startsWith('/rest/v1/notifications') && method === 'GET') return json(rows)
     if (url.startsWith('/rest/v1/notifications')) return new Response(null, { status: 204 })
     if (url.startsWith('/rest/v1/profiles')) return json([{ id: U1, name: 'Rae Renter', email: 'rae@example.com' }])
@@ -781,6 +785,8 @@ test('the real store and mailer, against a fake database and a fake provider: th
     `GET /rest/v1/listings?select=id,address,neighborhood,city,status&id=in.(${L1})`,
     'POST https://api.resend.com/emails',
     'PATCH /rest/v1/notifications?id=in.(n1)',
+    // Last of all, and after the answer is decided: the record of the run.
+    'POST /rest/v1/rpc/job_run_record',
   ])
 })
 
@@ -818,4 +824,328 @@ test('the job\'s own clock ends before Vercel\'s, and the run time is one Hobby 
   assert.ok(JOB_BUDGET_MS + 4000 + 1000 < max * 1000, 'the job answers before the function is cut off')
   assert.ok(JOB_BUDGET_MS * 0.84 + CRON_SEND_TIMEOUT_MS <= JOB_BUDGET_MS, 'an email started at the last moment still ends inside the budget')
   assert.deepEqual(vercel.crons, [{ path: '/api/alerts-digest', schedule: '0 14 * * *' }])
+})
+
+// ---------------------------------------------------------------- the owner hears about a failure
+// The same fakes as above: digestWorld's store and mailer, the job() helper.
+const QUIET_DAY = { freshness: async () => ({ checked: 3, asked: 1, expired: 0, skipped: 0, failed: 0 }) }
+const ownerMails = (w) => w.sent.filter(m => m.payload.subject.startsWith('Cuna daily job'))
+
+test('a good day sends the owner nothing, and says nothing about an owner email', async () => {
+  const { logged, restore } = quiet()
+  try {
+    const j = job({ rows: [note('n1', U1, L1)], ...QUIET_DAY })
+    const out = await j.run()
+    assert.equal(out.status, 200)
+    assert.equal(j.w.sent.length, 1, 'the one alert email, and no other')
+    assert.equal(ownerMails(j.w).length, 0)
+    assert.equal('owner_alert' in out.json, false)
+    // Emails that failed while others got through, the quota used up, a
+    // re-check put off: counted, and still not a reason to write.
+    const some = job({ rows: [note('n1', U1, L1), note('n2', U2, L1)], freshness: async () => ({ checked: 5, asked: 1, expired: 0, skipped: 0, failed: 2 }) })
+    const send = some.w.mailer((n) => (n === 0 ? { ok: false, status: 422 } : { ok: true }))
+    const outSome = await runDaily({ env: ENV, store: some.w.store, send, freshness: async () => ({ checked: 5, asked: 1, expired: 0, skipped: 0, failed: 2 }), licenseRecheck: async () => null })
+    assert.deepEqual([outSome.status, outSome.json.failed, 'owner_alert' in outSome.json, ownerMails(some.w).length], [200, 1, false, 0])
+  } finally { restore() }
+  assert.ok(!logged.some(l => l.includes('owner email')))
+})
+
+test('a failed stage: ONE short plain-text email to the owner, with stage names, states and counts only', async () => {
+  const { logged, restore } = quiet()
+  let out, j
+  try {
+    j = job({
+      rows: [note('n1', U1, L1)],
+      freshness: async () => ({ error: 'not_configured' }),
+      licenseRecheck: async () => ({ dry_run: true, checked: 2 }),
+      env: { ...ENV, VERCEL_GIT_COMMIT_SHA: '18a8e32aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' },
+    })
+    out = await j.run()
+  } finally { restore() }
+  assert.equal(out.status, 500)
+  assert.equal(out.json.owner_alert, 'sent')
+  const mails = ownerMails(j.w)
+  assert.equal(mails.length, 1)
+  const { payload, opts } = mails[0]
+  // To the owner address the site already has, and to nobody else.
+  assert.deepEqual(payload.to, ['hello@hellocuna.com'])
+  assert.equal(payload.from, 'Cuna <hello@hellocuna.com>')
+  assert.equal('html' in payload, false, 'plain text only')
+  assert.equal(payload.subject, 'Cuna daily job: 1 of 4 steps failed on 2026-12-17'.replace('2026-12-17', new Date().toISOString().slice(0, 10)))
+  assert.match(opts.idempotencyKey, /^owner-alert\/[0-9a-f]{40}$/)
+  assert.equal(opts.label, 'Owner email')
+  assert.ok(opts.timeoutMs > 0 && opts.timeoutMs <= OWNER_ALERT_TIMEOUT_MS)
+  const text = payload.text
+  for (const name of STAGES) assert.ok(text.includes(`[${name}]: `), name)
+  assert.ok(text.includes('"Is this still available?" check [freshness]: failed (not_configured: a setting it needs is missing in Vercel)'))
+  assert.ok(text.includes('Saved-home alert emails [digest]: ok'))
+  assert.ok(text.includes('- Alert emails: 1 sent, 0 failed, 0 held, 0 sent but not marked'))
+  assert.ok(text.includes('Deployed commit: 18a8e32'))
+  assert.ok(text.split('\n').length <= 20, 'short')
+  // Nothing about anybody: no address, no name, no listing, no price, no
+  // text of an alert. (The renter, the listing and the alert line are all in
+  // this run's data.)
+  for (const never of ['@', 'Rae', 'rae', 'Example St', 'Astoria', '$', 'Price', L1, U1, 'n1', '—']) assert.ok(!text.includes(never) && !payload.subject.includes(never), never)
+  assert.ok(logged.includes('Daily job: owner email sent'))
+  assert.ok(!logged.join(' ').includes('@'))
+})
+
+test('the same failure reported twice in a day is one email: the same key and the same bytes', async () => {
+  const { restore } = quiet()
+  try {
+    const first = job({ freshness: async () => ({ error: 'failed' }) })
+    const second = job({ freshness: async () => ({ error: 'failed' }) })
+    await first.run()
+    await new Promise(r => setTimeout(r, 15)) // a later run: a different time of day, a different run time
+    await second.run()
+    const [a] = ownerMails(first.w), [b] = ownerMails(second.w)
+    assert.equal(a.opts.idempotencyKey, b.opts.idempotencyKey)
+    assert.deepEqual(a.payload, b.payload, 'byte for byte, so the provider takes the key as a repeat and sends nothing')
+    // A different failure is a different email, and another day is another key.
+    const other = job({ freshness: async () => ({ error: 'timeout' }) })
+    await other.run()
+    assert.notEqual(ownerMails(other.w)[0].opts.idempotencyKey, a.opts.idempotencyKey)
+    const rep = jobReport({ stages: { keepalive: 'ok', digest: 'ok', freshness: 'failed', license_recheck: 'off' }, errors: { freshness: 'failed' } }, { startedAt: NOW, env: {} })
+    assert.notEqual(ownerAlertKey('2026-12-18', rep), ownerAlertKey('2026-12-17', rep))
+    assert.ok(!a.opts.idempotencyKey.includes('hello'))
+  } finally { restore() }
+  // The text has no clock in it: nothing that changes between two runs.
+  const r = jobReport({ stages: { keepalive: 'failed', digest: 'ok', freshness: 'off', license_recheck: 'off' }, errors: { keepalive: 'timeout' } }, { startedAt: NOW, ms: 100, env: {} })
+  const later = { ...r, started_at: new Date(NOW + 3 * 3600000).toISOString(), ms: 48000 }
+  assert.deepEqual(renderOwnerAlert(r), renderOwnerAlert(later))
+})
+
+test('review: the same failed stage with different counts (or after a redeploy) is still one owner email', async () => {
+  const { restore } = quiet()
+  try {
+    // The cron fires twice, or the job is run again by hand. The first run
+    // sent the alert emails; the second finds them already marked and sends
+    // none. Freshness fails both times. A redeploy happened in between.
+    const world = digestWorld([note('n1', U1, L1), note('n2', U2, L1)])
+    const keys = new Map() // what the provider does: one email per key, 409 for the key with another body
+    let delivered = 0
+    const provider = async (payload, opts) => {
+      world.sent.push({ payload, opts })
+      if (!payload.subject.startsWith('Cuna daily job')) return { ok: true }
+      const body = JSON.stringify(payload)
+      if (!keys.has(opts.idempotencyKey)) { keys.set(opts.idempotencyKey, body); delivered += 1; return { ok: true } }
+      return keys.get(opts.idempotencyKey) === body ? { ok: true } : { ok: false, status: 409, name: 'invalid_idempotent_request', duplicate: true }
+    }
+    const failing = { freshness: async () => ({ error: 'failed' }), licenseRecheck: async () => null }
+    const first = await runDaily({ env: { ...ENV, VERCEL_GIT_COMMIT_SHA: 'aaaaaaa1' }, store: world.store, send: provider, ...failing })
+    const second = await runDaily({ env: { ...ENV, VERCEL_GIT_COMMIT_SHA: 'bbbbbbb2' }, store: world.store, send: provider, ...failing })
+    assert.deepEqual([first.json.sent, second.json.sent], [2, 0], 'the two runs have different counts')
+    const mails = ownerMails(world)
+    assert.equal(mails.length, 2, 'the provider was asked twice')
+    assert.notEqual(mails[0].payload.text, mails[1].payload.text)
+    assert.equal(mails[0].opts.idempotencyKey, mails[1].opts.idempotencyKey, 'under one key')
+    assert.equal(delivered, 1, 'so the owner gets one email')
+    // The second run says the owner was told (already, today), not that telling failed.
+    assert.deepEqual([first.json.owner_alert, second.json.owner_alert], ['sent', 'sent'])
+    // The key is the day, the failed stages and their codes. Nothing else.
+    const r = (over, counts = {}) => ({ ...jobReport({ stages: { keepalive: 'ok', digest: 'ok', freshness: 'failed', license_recheck: 'off', ...over.stages }, errors: { freshness: 'failed', ...over.errors }, ...counts }, { startedAt: NOW, env: {} }) })
+    const k = ownerAlertKey('2026-12-17', r({}))
+    assert.equal(ownerAlertKey('2026-12-17', r({}, { sent: 9, failed: 2 })), k)
+    assert.equal(ownerAlertKey('2026-12-17', { ...r({}), commit: 'ccccccc3', ms: 5 }), k)
+    assert.notEqual(ownerAlertKey('2026-12-17', r({ errors: { freshness: 'timeout' } })), k)
+    assert.notEqual(ownerAlertKey('2026-12-17', r({ stages: { digest: 'failed' }, errors: { digest: 'failed' } })), k)
+  } finally { restore() }
+})
+
+test('the owner email can fail, be held or have nowhere to go, and the job says which without changing its answer', async () => {
+  const { logged, restore } = quiet()
+  try {
+    const failing = { freshness: async () => ({ error: 'failed' }), licenseRecheck: async () => null }
+    const base = (over) => runDaily({ env: ENV, store: { ping: async () => {}, unsent: async () => [] }, send: async () => ({ ok: true }), ...failing, ...over })
+    // Refused, no answer, a mailer that throws, one that never answers.
+    for (const send of [async () => ({ ok: false, status: 401, name: 'invalid_api_key' }), async () => ({ ok: false, noAnswer: true, name: 'timeout' }), async () => { throw new Error('socket hang up') }]) {
+      const out = await base({ send })
+      assert.deepEqual([out.status, out.json.owner_alert, out.json.stages.freshness], [500, 'failed', 'failed'])
+    }
+    const t0 = Date.now()
+    const hung = await base({ send: () => new Promise(() => {}), budgetMs: 100 - JOB_TAIL_MS + 1700 })
+    assert.equal(hung.json.owner_alert, 'failed')
+    assert.ok(Date.now() - t0 < 3000, 'given up on, not waited for')
+    // No email key on this deployment.
+    assert.equal((await base({ send: null })).json.owner_alert, 'not_configured')
+    // The quota is used up: the provider is not asked again today.
+    let asked = 0
+    const quota = await base({ send: async () => { asked += 1; return { ok: false, quota: 'daily', status: 429, name: 'daily_quota_exceeded' } } })
+    assert.deepEqual([quota.json.owner_alert, quota.json.email_quota, asked], ['held', 'daily', 1])
+    const w = digestWorld([note('n1', U1, L1), note('n2', U2, L1)])
+    const known = await runDaily({ env: ENV, store: w.store, send: w.mailer(() => ({ ok: false, quota: 'monthly', status: 429 })), ...failing })
+    assert.deepEqual([known.json.owner_alert, w.sent.length], ['held', 1])
+    // A preview: the test inbox, or nobody. Never the real address.
+    const seen = []
+    const preview = { ...ENV, VERCEL_ENV: 'preview' }
+    assert.equal((await base({ env: preview, send: async (p) => { seen.push(p.to); return { ok: true } } })).json.owner_alert, 'no_recipient')
+    assert.equal((await base({ env: { ...preview, INQUIRY_TEST_RECIPIENT: 'inbox@test.example' }, send: async (p) => { seen.push(p.to); return { ok: true } } })).json.owner_alert, 'sent')
+    assert.deepEqual(seen, [['inbox@test.example']])
+    assert.equal(ownerRecipient({ VERCEL_ENV: 'production', VERIFY_ADMIN_EMAIL: 'owner@cuna.example' }), 'owner@cuna.example')
+    assert.equal(ownerRecipient({ VERCEL_ENV: 'production' }), 'hello@hellocuna.com')
+    assert.equal(ownerRecipient({}), '')
+  } finally { restore() }
+  assert.ok(!logged.join(' ').includes('@'))
+})
+
+test('the report keeps states, short codes and whole numbers, and nothing else gets in', () => {
+  const r = jobReport({
+    ok: false,
+    stages: { keepalive: 'ok', digest: 'failed', freshness: 'sent to rae@example.com', license_recheck: 'deferred' },
+    errors: { digest: 'emails_failed', freshness: 'Could not reach rae@example.com at 12 Example St' },
+    sent: 2, failed: '3', held: -4, unmarked: 'lots',
+    freshness: { asked: 1.9, expired: 2, failed: 0, untold: 1, held: null, note: 'rae@example.com' },
+    email_quota: 'weekly', error: 'Could not read notifications', skipped: 'text',
+  }, { startedAt: NOW, ms: 1234.5, env: { VERCEL_GIT_COMMIT_SHA: 'not a sha; drop table' } })
+  assert.deepEqual(r, {
+    started_at: '2026-12-17T14:05:00.000Z', ms: 1234, ok: false,
+    stages: { keepalive: 'ok', digest: 'failed', freshness: 'failed', license_recheck: 'deferred' },
+    codes: { digest: 'emails_failed', freshness: 'error' },
+    counts: { digest_sent: 2, digest_failed: 3, digest_held: 0, digest_unmarked: 0, freshness_asked: 1, freshness_expired: 2, freshness_failed: 0, freshness_untold: 1, freshness_held: 0 },
+    email_quota: '', commit: '',
+  })
+  assert.ok(!JSON.stringify(r).includes('@'))
+  assert.ok(!(renderOwnerAlert(r).text + renderOwnerAlert(r).subject).includes('@'))
+  assert.equal(needsOwnerAlert(r), true)
+  // Off and deferred are not failures. A stage that did not report is.
+  const calm = jobReport({ stages: { keepalive: 'ok', digest: 'off', freshness: 'off', license_recheck: 'deferred' }, failed: 9, email_quota: 'daily' }, { startedAt: NOW })
+  assert.deepEqual([calm.ok, needsOwnerAlert(calm), calm.email_quota], [true, false, 'daily'])
+  assert.equal(jobReport({ stages: { keepalive: 'ok' } }, { startedAt: NOW }).ok, false)
+  // Copy rules: plain English, no long dashes.
+  const code = read('api/_job-report.js')
+  assert.ok(!code.includes('—') && !code.includes('–'))
+})
+
+test('the run is recorded after the answer is decided; a missing table or a slow database changes nothing', async () => {
+  const { logged, restore } = quiet()
+  try {
+    const recorded = []
+    const w = digestWorld([note('n1', U1, L1)])
+    const store = { ...w.store, async recordRun(run, ms) { w.events.push('record'); recorded.push({ run, ms }); return true } }
+    const good = await runDaily({ env: ENV, store, send: w.mailer(), ...QUIET_DAY, licenseRecheck: async () => null })
+    assert.deepEqual(Object.keys(good.json), ['ok', 'stages', 'users', 'sent', 'suppressed', 'failed', 'savedSearchSuppressed', 'freshness'], 'the answer is what it was')
+    assert.equal(w.events.at(-1), 'record')
+    assert.equal(recorded.length, 1)
+    const run = recorded[0].run
+    assert.deepEqual(run.stages, { keepalive: 'ok', digest: 'ok', freshness: 'ok', license_recheck: 'off' })
+    assert.deepEqual([run.ok, run.counts.digest_sent, run.counts.freshness_asked, 'owner_alert' in run], [true, 1, 1, false])
+    assert.ok(recorded[0].ms > 0 && recorded[0].ms <= RECORD_TIMEOUT_MS)
+    assert.ok(!JSON.stringify(run).includes('@') && !JSON.stringify(run).includes('Example'))
+    // A failed day: the record says whether the owner was told.
+    const bad = await runDaily({ env: ENV, store, send: w.mailer(), freshness: async () => ({ error: 'failed' }), licenseRecheck: async () => null })
+    assert.equal(bad.status, 500)
+    assert.deepEqual([recorded[1].run.ok, recorded[1].run.owner_alert, recorded[1].run.codes.freshness], [false, 'sent', 'failed'])
+
+    // 65-job-runs.sql is not applied: one calm line, the same answer, no error line.
+    for (const over of [
+      { async recordRun() { const e = new Error('PGRST202'); e.missing = true; throw e } },
+      { async recordRun() { throw new Error('57014 canceling statement due to rae@example.com') } },
+      { recordRun: () => new Promise(() => {}) },
+      { async recordRun() { return false } },
+    ]) {
+      const t0 = Date.now()
+      const out = await runDaily({ env: ENV, store: { ...w.store, ...over }, send: w.mailer(), ...QUIET_DAY, licenseRecheck: async () => null, budgetMs: 300 - JOB_TAIL_MS })
+      assert.deepEqual([out.status, out.json.ok], [200, true])
+      assert.ok(Date.now() - t0 < 2500)
+    }
+  } finally { restore() }
+  assert.ok(logged.includes('Daily job: this run was not recorded (65-job-runs.sql is not applied yet).'))
+  assert.ok(logged.some(l => l.startsWith('Daily job: record failed: 57014canceling')), 'a code, cut short')
+  assert.ok(logged.includes('Daily job: record did not finish in time'))
+  assert.ok(logged.includes('Daily job: this run was not recorded (the daily ceiling of job_runs was reached).'))
+  assert.ok(!logged.join(' ').includes('@'))
+  // The real store asks the database function and nothing else, with a time limit.
+  const code = read('api/_daily-job.js')
+  assert.match(code, /db\.rpc\('job_run_record', \{ p_run: run \}\)\.abortSignal\(AbortSignal\.timeout\(timeoutMs\)\)/)
+  assert.ok(!code.includes("from('job_runs')"))
+})
+
+test('the owner email and the record end inside Vercel\'s limit, and the email goes through the shared sender', () => {
+  const max = JSON.parse(read('vercel.json')).functions['api/alerts-digest.js'].maxDuration * 1000
+  assert.ok(JOB_BUDGET_MS + JOB_TAIL_MS + 1000 <= max)
+  assert.ok(OWNER_ALERT_TIMEOUT_MS + RECORD_TIMEOUT_MS <= JOB_TAIL_MS)
+  // No fetch of its own anywhere in the new files: Resend through
+  // resendEmail() (timedFetch), the health read through timedFetch.
+  for (const f of ['api/_job-report.js', 'api/_daily-job.js', 'api/_health.js']) assert.ok(!/[^a-zA-Z]fetch\(/.test(read(f).replace(/timedFetch\(/g, '')), f)
+  assert.match(read('api/_health.js'), /await timedFetch\(/)
+})
+
+// ---------------------------------------------------------------- the uptime check
+test('the site check: 200 and ok when the database answers, 503 when it does not, and only ok and the commit', async () => {
+  const { logged, restore } = quiet()
+  try {
+    const env = { VERCEL_GIT_COMMIT_SHA: '18A8E32aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', SUPABASE_SERVICE_ROLE_KEY: 'secret-key', CRON_SECRET: 's3cret', RESEND_API_KEY: 're_x' }
+    let t = NOW, pings = 0
+    const now = () => t
+    forgetSiteHealth()
+    const up = await siteHealth({ env, now, ping: async () => { pings += 1; return true } })
+    assert.deepEqual(up, { status: 200, json: { ok: true, commit: '18a8e32aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, cached: false })
+    // Kept for a minute: asking often is not load on the database.
+    t += HEALTH_CACHE_MS - 1
+    assert.equal((await siteHealth({ env, now, ping: async () => { pings += 1; return false } })).cached, true)
+    assert.equal(pings, 1)
+    // After the minute it looks again. Down in every way is the same 503.
+    const late = Object.assign(new Error('The database did not answer in 4000 ms'), { code: 'timeout' })
+    for (const ping of [async () => false, async () => { throw new Error('fetch failed: secret-key') }, async () => 'yes', null,
+      async () => 'http_401', async () => 'http_540', async () => { throw late }, async () => 'http_200 secret-key']) {
+      t += HEALTH_CACHE_MS
+      const down = await siteHealth({ env, now, ping })
+      assert.deepEqual(down, { status: 503, json: { ok: false, commit: '18a8e32aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }, cached: false })
+    }
+    // A bad answer is kept for a few seconds only (not the minute), then it recovers.
+    assert.ok(HEALTH_FAIL_CACHE_MS < HEALTH_CACHE_MS)
+    t += HEALTH_FAIL_CACHE_MS - 1
+    assert.deepEqual([(await siteHealth({ env, now, ping: async () => true })).status, (await siteHealth({ env, now, ping: async () => true })).cached], [503, true])
+    t += 1
+    assert.equal((await siteHealth({ env, now, ping: async () => true })).status, 200)
+    // No commit known (a local run), or something that is not one: null.
+    forgetSiteHealth()
+    assert.deepEqual((await siteHealth({ env: { VERCEL_GIT_COMMIT_SHA: '<script>' }, now, ping: async () => true })).json, { ok: true, commit: null })
+  } finally { restore(); forgetSiteHealth() }
+  // review: the log says WHY, as one short word, so a wrong key or a lost
+  // grant does not read as "the database is paused". Never more than the word.
+  const why = logged.filter(l => l.startsWith('Site health: not ok ('))
+  assert.deepEqual(why, ['not_ok', 'unreachable', 'not_ok', 'not_configured', 'http_401', 'http_540', 'timeout', 'not_ok'].map(w => `Site health: not ok (${w})`))
+  assert.ok(!logged.join(' ').includes('secret-key'))
+})
+
+test('the site check reads one row through timedFetch, and the route sets what a monitor needs', async () => {
+  const calls = []
+  const ok = async (url, init) => { calls.push([String(url), init]); return new Response('[]', { status: 200 }) }
+  const env = { VITE_SUPABASE_URL: 'https://db.example.test/', VITE_SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service' }
+  assert.equal(await makeSitePing(env, { fetchImpl: ok })(), true)
+  assert.equal(calls[0][0], 'https://db.example.test/rest/v1/listings?select=id&limit=1')
+  assert.equal(calls[0][1].headers.apikey, 'anon', 'the public key when there is one')
+  assert.ok(calls[0][1].signal instanceof AbortSignal)
+  // A paused project answers, but not with a 2xx. One that never answers is given up on.
+  assert.equal(await makeSitePing(env, { fetchImpl: async () => new Response('{}', { status: 540 }) })(), 'http_540')
+  assert.equal(await makeSitePing(env, { fetchImpl: async () => new Response('{"message":"Invalid API key"}', { status: 401 }) })(), 'http_401')
+  // The public key under either of its names comes before the server's own key.
+  const other = []
+  await makeSitePing({ SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'anon2', SUPABASE_SERVICE_ROLE_KEY: 'service' }, { fetchImpl: async (u, init) => { other.push(init.headers.apikey); return new Response('[]', { status: 200 }) } })()
+  assert.deepEqual(other, ['anon2'])
+  await assert.rejects(makeSitePing(env, { fetchImpl: () => new Promise(() => {}), timeoutMs: 20 })(), /did not answer/)
+  assert.equal(makeSitePing({}), null)
+
+  const res = () => ({ code: 0, body: null, headers: {}, setHeader(k, v) { this.headers[k] = v }, status(c) { this.code = c; return this }, json(b) { this.body = b; return this } })
+  const { restore } = quiet()
+  try {
+    forgetSiteHealth()
+    const good = res()
+    await siteHealthRoute({ method: 'GET' }, good, { env: {}, ping: async () => true })
+    assert.deepEqual([good.code, good.body, good.headers['Cache-Control']], [200, { ok: true, commit: null }, 'public, max-age=0, s-maxage=60'])
+    forgetSiteHealth()
+    const bad = res()
+    await siteHealthRoute({ method: 'GET' }, bad, { env: {}, ping: async () => false })
+    assert.deepEqual([bad.code, bad.body, bad.headers['Cache-Control']], [503, { ok: false, commit: null }, 'no-store'])
+  } finally { restore(); forgetSiteHealth() }
+  // It sits on the existing AI route, ahead of the assistant's switch, and is no new route file.
+  const ai = read('api/ai.js')
+  const at = ai.indexOf("req.query?.feature === 'site'")
+  assert.ok(at > 0 && at < ai.indexOf("if (feature === 'health')"))
+  assert.ok(at < ai.indexOf('if (!aiEnabled(env) || !featureAllowed(feature, env))'))
+  // The answer is built in one place and has two keys.
+  const health = read('api/_health.js')
+  assert.equal((health.match(/json: \{/g) || []).length, 2)
+  assert.ok(!/env\.(?!SUPABASE_URL|VITE_SUPABASE_URL|VITE_SUPABASE_ANON_KEY|SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY)[A-Z_]+/.test(health), 'it reads the database settings and nothing else')
 })

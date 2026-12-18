@@ -32,7 +32,9 @@ test('a listing with no photos cannot be made Active or In contract from anywher
   assert.match(read('src/lib/teams.js'), /status_changed_at, photos'/, 'Team rows carry photos, or every row would look empty')
   assert.match(read('src/pages/EditListing.jsx'), /if \(needsPhotosFirst\(\{ photos: new Array\(loaded\.current\.photoCount\) \}, newStatus\)\)/)
   // Nothing else in src/ writes a status the poster picked.
-  assert.match(dash, /select\('\*'\)/, 'dashboard rows carry photos')
+  // The dashboard reads its rows in pages (src/lib/bigReads.js), every column.
+  assert.match(dash, /posterListings\(supabase, user\.id\)/, 'dashboard rows carry photos')
+  assert.match(read('src/lib/bigReads.js'), /export function posterListings\(client, posterId, columns = '\*'\)/, 'dashboard rows carry photos')
 })
 
 test('a status chosen on Edit listing is not overridden when photos are saved', () => {

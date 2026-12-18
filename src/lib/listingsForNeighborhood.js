@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { quizListings } from './bigReads.js'
 import { PUBLIC_STATUSES } from './listingStatus'
 import { matchListingToNeighborhood } from './neighborhoodAliases'
 
@@ -25,36 +26,50 @@ export async function fetchListingsForNeighborhoods(neighborhoodIds = [], answer
 
   if (wanted.size === 0) return grouped
 
-  let query = supabase
-    .from('listings')
-    .select('id, address, city, state, neighborhood, zip_code, price, bedrooms, bathrooms, photos, listing_type, sqft, status, created_at')
-    .in('status', PUBLIC_STATUSES)
-    .eq('listing_type', answers.tenure === 'buy' ? 'sale' : 'rent')
-
   // Budget is applied as a ceiling only, the same way the matcher treats it.
   // Filtering out listings below the band would hide cheaper places the renter
   // would happily see. `max: null` means "and up", so there is no ceiling.
   const ceiling = answers.budget?.max
-  if (Number.isFinite(ceiling)) query = query.lte('price', ceiling)
-
   const minBeds = BEDROOM_MINIMUM[answers.size]
-  if (Number.isFinite(minBeds) && minBeds > 0) query = query.gte('bedrooms', minBeds)
+  const narrow = (query) => {
+    let q = query
+    if (Number.isFinite(ceiling)) q = q.lte('price', ceiling)
+    if (Number.isFinite(minBeds) && minBeds > 0) q = q.gte('bedrooms', minBeds)
+    return q
+  }
 
-  // Stable order so the same three previews show on every render.
-  const { data, error } = await query
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: false })
+  // Newest first, a page of rows at a time (one request stops at 1,000 rows
+  // without saying so, which used to leave every neighborhood whose homes
+  // were older than the newest thousand looking empty). The read stops as
+  // soon as every wanted neighborhood has its previews.
+  const { data, error, truncated } = await quizListings(supabase, {
+    statuses: PUBLIC_STATUSES,
+    listingType: answers.tenure === 'buy' ? 'sale' : 'rent',
+    narrow,
+    enough: (rows) => allFilled(groupByNeighborhood(rows, wanted), wanted),
+  })
 
   if (error) throw new Error(error.message || 'Could not load listings')
+  if (truncated) console.warn('Quiz listings: stopped at the read ceiling before every neighborhood was filled.')
 
-  // Neighborhood assignment is client-side: it depends on ZIP and alias rules
-  // the database does not know about, so it cannot be pushed into the query.
-  for (const listing of data || []) {
+  return groupByNeighborhood(data || [], wanted)
+}
+
+// Neighborhood assignment is client-side: it depends on ZIP and alias rules
+// the database does not know about, so it cannot be pushed into the query.
+export function groupByNeighborhood(rows, wanted) {
+  const grouped = {}
+  for (const id of wanted) grouped[id] = []
+  for (const listing of rows || []) {
     const id = matchListingToNeighborhood(listing)
     if (!id || !wanted.has(id)) continue
     if (grouped[id].length >= MAX_LISTINGS_PER_NEIGHBORHOOD) continue
     grouped[id].push(listing)
   }
-
   return grouped
+}
+
+function allFilled(grouped, wanted) {
+  for (const id of wanted) if ((grouped[id] || []).length < MAX_LISTINGS_PER_NEIGHBORHOOD) return false
+  return true
 }

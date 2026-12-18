@@ -26,6 +26,17 @@
 // The answer and the log line hold counts and states only: no address, no
 // name, no text of any email.
 //
+// AFTER the four stages, two small things (api/_job-report.js), neither of
+// which can change the answer's status or stop the other:
+//   - When a stage failed, the owner gets one short plain-text email with
+//     the stage names, states and counts. Never on a good day. A run that
+//     repeats the same failure the same day sends nothing more (one key per
+//     day and set of failed stages, whatever the counts).
+//   - The run is recorded in job_runs through job_run_record()
+//     (65-job-runs.sql): times, states and counts. Until that script is
+//     applied the call is refused, one calm line is logged and the job
+//     carries on exactly as before.
+//
 // A leading underscore keeps Vercel from exposing this file as a route.
 
 import { createHash } from 'node:crypto'
@@ -34,6 +45,7 @@ import { renderDigest } from './_alerts-email.js'
 import { freshnessOn, runFromCron as runFreshness } from './_freshness.js'
 import { RECHECK_DEADLINE_MS, recheckOn, runFromCron as runLicenseRecheck } from './_verify-recheck.js'
 import { resendEmail } from './_outbound.js'
+import { jobReport, needsOwnerAlert, ownerAlertKey, ownerRecipient, renderOwnerAlert } from './_job-report.js'
 
 // The job's own clock. vercel.json gives api/alerts-digest.js 60 seconds, the
 // most the Hobby plan allows whether or not Fluid compute is on, so the job
@@ -44,6 +56,14 @@ export const JOB_BUDGET_MS = 50000
 // One email in the job may wait this long for the provider.
 export const CRON_SEND_TIMEOUT_MS = 8000
 export const KEEPALIVE_TIMEOUT_MS = 5000
+// After the stages: the owner's email (only when a stage failed) and the
+// record of the run. Together they end at most JOB_TAIL_MS after the budget,
+// which is still inside Vercel's limit (a test holds the sum). The last
+// stage may itself end 5 seconds after the budget, so on the worst day each
+// of the two gets under two seconds, and gives up rather than be cut off.
+export const JOB_TAIL_MS = 8500
+export const OWNER_ALERT_TIMEOUT_MS = 4000
+export const RECORD_TIMEOUT_MS = 3000
 // The license re-check is the last stage and gets what is left of the clock.
 // It is not started in the last 8% of the budget: by then less than 8
 // seconds are left (the 4 seconds of grace included), which is not enough
@@ -222,6 +242,18 @@ export function makeDigestStore(env = process.env) {
     async markEmailed(ids, at) {
       await inChunks(ids, (part) => must(db.from('notifications').update({ emailed_at: at }).in('id', part)))
     },
+    // The record of one run: states, short codes and counts (jobReport() in
+    // api/_job-report.js). The database function checks every value again.
+    // Throws when it is refused; `missing` says the function is not there yet.
+    async recordRun(run, timeoutMs = RECORD_TIMEOUT_MS) {
+      const { data, error } = await db.rpc('job_run_record', { p_run: run }).abortSignal(AbortSignal.timeout(timeoutMs))
+      if (error) {
+        const err = new Error(String(error.code || 'error'))
+        err.missing = ['PGRST202', '42883', 'PGRST205', '42P01'].includes(error.code)
+        throw err
+      }
+      return data === true
+    },
     profiles: (ids) => inChunks(ids, (part) => must(db.from('profiles').select('id, name, email').in('id', part))),
     listings: (ids) => inChunks(ids, (part) => must(db.from('listings').select('id, address, neighborhood, city, status').in('id', part))),
   }
@@ -229,10 +261,12 @@ export function makeDigestStore(env = process.env) {
 
 export function makeDigestMailer(env = process.env, { fetchImpl, timeoutMs = CRON_SEND_TIMEOUT_MS } = {}) {
   if (!env.RESEND_API_KEY) return null
-  return async (payload, { idempotencyKey } = {}) => {
-    const out = await resendEmail(payload, { apiKey: env.RESEND_API_KEY, idempotencyKey, timeoutMs, fetchImpl })
+  // `timeoutMs` per email is for the owner's email at the end of the job,
+  // which has less time than the others; `label` names it in the log.
+  return async (payload, { idempotencyKey, timeoutMs: ms, label = 'Alert digest' } = {}) => {
+    const out = await resendEmail(payload, { apiKey: env.RESEND_API_KEY, idempotencyKey, timeoutMs: ms || timeoutMs, fetchImpl })
     // The status and the provider's error name. Never its message, never the address.
-    if (!out.ok) console.error('Alert digest send failed:', out.status, out.name)
+    if (!out.ok) console.error(label + ' send failed:', out.status, out.name)
     return out
   }
 }
@@ -384,5 +418,59 @@ export async function runDaily({ env = process.env, now = Date.now, budgetMs = J
     }))
   }
   if (ok) console.log('Daily job:', JSON.stringify(summary)); else console.error('Daily job:', JSON.stringify(summary))
+
+  // ---- after the stages. Nothing below changes `ok` or the status.
+  const tailEnd = started + budgetMs + JOB_TAIL_MS
+  const report = jobReport(json, { startedAt: started, ms: now() - started, env })
+
+  // 5. The owner hears about a failed stage, once.
+  if (needsOwnerAlert(report)) {
+    json.owner_alert = await ownerAlert({ report, send, env, mail, now, hardEnd: tailEnd - 1500 })
+    report.owner_alert = json.owner_alert
+    // The owner's email is where the quota was first met: say so in the answer.
+    if (mail.quota && !json.email_quota) { json.email_quota = mail.quota; report.email_quota = mail.quota }
+    console.log('Daily job: owner email', json.owner_alert)
+  }
+
+  // 6. The run is recorded, when there is somewhere to record it.
+  if (typeof store?.recordRun === 'function') {
+    const left = Math.max(500, Math.min(RECORD_TIMEOUT_MS, tailEnd - now()))
+    let missing = false
+    const out = await isolated('record', now() + left + 250, now, async () => {
+      try { return { recorded: await store.recordRun(report, left) } } catch (err) {
+        if (err?.missing) { missing = true; return { recorded: false } }
+        throw new Error(String(err?.message || 'error').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20))
+      }
+    })
+    if (missing) console.log('Daily job: this run was not recorded (65-job-runs.sql is not applied yet).')
+    else if (!out?.stageFailed && out?.recorded === false) console.error('Daily job: this run was not recorded (the daily ceiling of job_runs was reached).')
+  }
   return { status: ok ? 200 : 500, json }
+}
+
+// One short plain-text email to the owner. Never throws. Answers one word:
+//   sent            the provider took it, or already took an email about
+//                   this same failure earlier today and sends nothing more
+//                   (it answers 409 when the counts differ from that one)
+//   held            the provider's quota is used up: not asked again today
+//   failed          refused, or no answer in time
+//   not_configured  no email key on this deployment
+//   no_recipient    not Production and no test inbox: nowhere to send it
+async function ownerAlert({ report, send, env, mail, now, hardEnd }) {
+  if (!send) return 'not_configured'
+  const to = ownerRecipient(env)
+  if (!to) return 'no_recipient'
+  if (mail.quota) return 'held'
+  const day = report.started_at.slice(0, 10)
+  const { subject, text } = renderOwnerAlert(report, { day })
+  const timeoutMs = Math.max(1000, Math.min(OWNER_ALERT_TIMEOUT_MS, hardEnd - now()))
+  const out = await isolated('owner email', now() + timeoutMs + 250, now, () => send(
+    { from: 'Cuna <hello@hellocuna.com>', to: [to], subject, text },
+    { idempotencyKey: ownerAlertKey(day, report), timeoutMs, label: 'Owner email' },
+  ))
+  if (out?.quota) { mail.quota = out.quota; return 'held' }
+  // A repeat of today's key with other counts in the text: the owner was
+  // already told about this failure today. Not a failure to send.
+  if (out?.duplicate) return 'sent'
+  return out?.ok ? 'sent' : 'failed'
 }

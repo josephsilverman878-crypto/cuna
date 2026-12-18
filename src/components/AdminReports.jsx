@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { ADMIN_PAGE, moreAdminRows } from '../lib/bigReads'
+import { cutNote } from '../lib/readAll'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, ExternalLink, CheckCircle2, ClipboardList, AlertTriangle, RefreshCw } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -71,26 +73,63 @@ export function ResolveForm({ value, onChange, onResolve, busy }) {
 // /admin → Reports: every listing report, open or resolved, with a resolve
 // button. Reads and writes go through the admin_* functions, which check
 // is_admin in the database.
+
+// Under a list that shows one screen of a longer one: how many are shown and
+// a button that reads the next 200 as well. Without it the rows past the
+// first screen could not be opened at all. Renders nothing when the list is
+// whole. Posters, Reports and Flags share it.
+export function ShowMore({ shown, total, noun, busy, onMore }) {
+  if (total === null || total === undefined || total <= shown) return null
+  return (
+    <div className="ad-more">
+      <span>{cutNote({ shown, total, noun })}</span>
+      <Button variant="secondary" size="sm" loading={busy} onClick={onMore}>Show more</Button>
+    </div>
+  )
+}
+
 export default function AdminReports() {
   const navigate = useNavigate()
   const [status, setStatus] = useState('open')
   const [rows, setRows] = useState(null)
   const [failed, setFailed] = useState(false)
+  const [total, setTotal] = useState(null)   // the database's own count; the list shows the newest 200
+  const [limit, setLimit] = useState(ADMIN_PAGE)   // how many rows were asked for; "Show more" raises it
+  const [moreBusy, setMoreBusy] = useState(false)
+  const loadSeq = useRef(0)   // only the newest read may fill the list
   const [attempt, setAttempt] = useState(0)
   const [note, setNote] = useState({})
   const [busy, setBusy] = useState(null)
 
   useEffect(() => {
-    let cancelled = false
+    const seq = ++loadSeq.current
     setRows(null)
     setFailed(false)
-    adminListReports(status).then(({ data, error }) => {
-      if (cancelled) return
+    setLimit(ADMIN_PAGE)
+    setMoreBusy(false)
+    adminListReports(status).then(({ data, error, count }) => {
+      if (seq !== loadSeq.current) return
+      setTotal(Number.isFinite(count) ? count : null)
       if (error) { console.error('Reports failed:', error); setFailed(true) }
       setRows(data || [])
     })
-    return () => { cancelled = true }
+    return () => { loadSeq.current += 1 }
   }, [status, attempt])
+
+  // The same list, 200 rows longer. The rows on screen stay until the longer
+  // list is here; a failed read leaves them as they are and says so.
+  async function showMore() {
+    const seq = ++loadSeq.current
+    const next = moreAdminRows(limit)
+    setMoreBusy(true)
+    const { data, error, count } = await adminListReports(status, next)
+    if (seq !== loadSeq.current) return
+    setMoreBusy(false)
+    if (error) { console.error('Reports failed:', error); toast.error('Could not load more. Try again.'); return }
+    setLimit(next)
+    setTotal(Number.isFinite(count) ? count : null)
+    setRows(data || [])
+  }
 
   async function resolve(r) {
     setBusy(r.id)
@@ -98,6 +137,7 @@ export default function AdminReports() {
     setBusy(null)
     if (error) { toast.error(error.message || 'Could not resolve that. Try again.'); return }
     setRows(prev => prev.filter(x => x.id !== r.id))
+    setTotal(t => (t === null ? t : Math.max(0, t - 1)))
     if (!data) toast('Someone already resolved that one')
     else toast.success('Report resolved')
   }
@@ -110,6 +150,9 @@ export default function AdminReports() {
       <p className="ad-note">
         Reports people filed on a listing. Open the listing, decide, then mark the report resolved.
       </p>
+      {rows !== null && !failed && total !== null && total > rows.length && total > ADMIN_PAGE - 1 && (
+        <p className="ad-note">{cutNote({ shown: rows.length, total, noun: 'reports' })}</p>
+      )}
       {rows === null ? (
         <PanelLoading />
       ) : failed ? (
@@ -123,6 +166,7 @@ export default function AdminReports() {
               <Button variant="secondary" onClick={() => setStatus('open')}>See open reports</Button>
             </EmptyState>
       ) : (
+        <>
         <div className="ad-grid">
           {rows.map(r => (
             <Card key={r.id} padding="sm" className="ad-card">
@@ -149,6 +193,8 @@ export default function AdminReports() {
             </Card>
           ))}
         </div>
+        <ShowMore shown={rows.length} total={total} noun="reports" busy={moreBusy} onMore={showMore} />
+        </>
       )}
     </div>
   )

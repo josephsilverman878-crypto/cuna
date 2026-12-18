@@ -22,6 +22,7 @@
     "test:listings": "node --test tests/listings-*.test.mjs",
     "test:inquiry": "node --test tests/inquiry-email.test.mjs",
     "test:verify": "node --test tests/verify-*.test.mjs",
+    "test:admin": "node --test tests/admin-*.test.mjs",
     "test:posting": "node --test tests/posting-*.test.mjs",
     "emails": "node emails/build.mjs",
     "test:tz": "TZ=Asia/Tokyo node --test tests/nyTime.test.mjs && TZ=America/Los_Angeles node --test tests/nyTime.test.mjs && TZ=UTC node --test tests/nyTime.test.mjs"

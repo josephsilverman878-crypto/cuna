@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { listingStatsFor } from './bigReads.js'
 
 // Listing statistics for posters (46-wave4-broker-tools.sql).
 //
@@ -32,8 +33,10 @@ export function recordView(listingId) {
 }
 
 // [{ listing_id, views_total, views_7d, views_30d, saves, inquiries, inquiries_new }]
+// One row per listing, so a long list is asked in parts (bigReads.js): an
+// answer past 1,000 rows is cut without a word.
 export async function listingStats(listingIds = null) {
-  return supabase.rpc('listing_stats', { p_listing_ids: listingIds })
+  return listingStatsFor(supabase, listingIds)
 }
 
 // [{ day, views }] for the last `days` New York days, own listings only.

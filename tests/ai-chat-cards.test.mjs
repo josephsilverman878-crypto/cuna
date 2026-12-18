@@ -154,7 +154,7 @@ test('the note is one plain line of text: the server\'s words, untouched, not a 
 test('the note survives saving and reopening a chat: it is a card like any other', async () => {
   // Saved with the message's cards, as they are, and read back with them.
   assert.equal(count(STORE_SRC, /cards: Array\.isArray\(m\.cards\) \? m\.cards : \[\]/g), 2)
-  assert.match(STORE_SRC, /\.select\('id, role, content, context, cards, sources, created_at'\)/)
+  assert.match(STORE_SRC, /columns: 'id, role, content, context, cards, sources, created_at'/)
   const context = read('src/context/ChatContext.jsx')
   assert.match(context, /else if \(e\.t === 'card'\) patch\(m => \(\{ \.\.\.m, cards: \[\.\.\.m\.cards, e\.card\] \}\)\)/)
   assert.match(context, /cards: m\.cards \|\| \[\]/)
