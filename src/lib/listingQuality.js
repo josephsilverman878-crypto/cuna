@@ -41,7 +41,7 @@ export function validateListing({ form, photoCount }) {
 
   const scan = scanDescription(form.description || '')
   if (scan.blocked.length > 0) {
-    errors.push({ tab: 0, message: 'Your description may violate fair housing law. Please remove the highlighted language.' })
+    errors.push({ tab: 0, message: 'The description may break fair housing law. Remove the highlighted wording.' })
   }
 
   if (!isSale) {

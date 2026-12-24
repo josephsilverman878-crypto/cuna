@@ -1013,6 +1013,14 @@ test('replies: attachments are dropped, a blocked conversation takes nothing, a 
   assert.equal(withFile.attachment, true)
   assert.match(w.messages.at(-1).body, /^Floor plan attached\.\n\n/)
   assert.ok(!JSON.stringify(w.messages).includes('plan.pdf'))
+  // An outside agent's signature and its logo do not reach the renter's thread.
+  const signed = await receivedBy(w, conv, 'agent', {
+    from: 'jane.roe@examplerealty.com', emailId: 'em_signed',
+    text: 'Sunday at 1 also works.\n\nBest,\nJane Roe\n[image001.png]\nCell: (212) 555-0100\nEmail: jane.roe@examplerealty.com<mailto:jane.roe@examplerealty.com>',
+    attachments: [{ filename: 'image001.png', content_type: 'image/png', size: 5200 }],
+  })
+  assert.equal(signed.attachment, false)
+  assert.equal(w.messages.at(-1).body, 'Sunday at 1 also works.')
 
   w.convs[0].renter_blocked_at = new Date(w.t).toISOString()
   const count = w.mail.sent.length; const msgs = w.messages.length

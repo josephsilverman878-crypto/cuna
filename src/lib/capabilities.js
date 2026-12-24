@@ -46,17 +46,17 @@ export const PAGE = {
   description: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings.',
   heading: 'What can Cuna do?',
   // The chat is on.
-  intro: 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words. Here is everything it can help with.',
+  intro: 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words.',
   // The chat is off: nothing here promises a conversation.
-  introClassic: 'Cuna is your home-finder for New York City. Here is everything it can help with.',
+  introClassic: 'Cuna is your home-finder for New York City. Here is what it does.',
   // Every AI switch is off (the kill switch): the page does not say "AI".
   // (The lines above no longer say it either; these stay so the kill switch
   // keeps its own words, whatever the others become.)
   descriptionPlain: 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings.',
-  introPlain: 'Cuna is your home-finder for New York City. Here is everything it can help with.',
+  introPlain: 'Cuna is your home-finder for New York City. Here is what it does.',
   tryLabel: 'Try it',
   limitsTitle: 'Good to know',
-  limitsText: 'A few honest limits, so nothing surprises you.',
+  limitsText: 'A few honest limits.',
 }
 
 // The words at the top of the page, by what is switched on.
@@ -98,27 +98,27 @@ export const GROUPS = [
         // src/pages/Feed.jsx and src/components/FilterSheet.jsx: filters, Rent or Buy.
         id: 'browse',
         title: 'Browse and filter',
-        text: 'Filter by price, bedrooms, pets and amenities, and switch between Rent and Buy.',
+        text: 'Filter by price, bedrooms, pets and amenities. Switch between Rent and Buy.',
         link: { to: '/feed', label: 'Browse homes', open: true },
       },
       {
         // src/components/FeedMap.jsx: pins and the draw-your-own-area mode.
         id: 'map', needs: 'maps',
         title: 'Search on the map',
-        text: 'See homes on a map, or draw your own area and search inside it.',
+        text: 'See homes on a map, or draw your own area.',
         link: { to: '/feed?map=1', label: 'Open the map', open: true },
       },
       {
         // src/lib/swipes.js and src/pages/SwipeHistory.jsx.
         id: 'save',
         title: 'Save homes you like',
-        text: 'Tap the heart and the home waits for you in Saved. The agent sees a count of saves, never who saved.',
+        text: 'Tap the heart and the home is in Saved. The agent sees a count, never who saved.',
         link: { to: '/history', label: 'Open Saved' },
       },
       {
         // src/lib/savedSearches.js; propose_action save_search in the chat.
         id: 'alerts',
-        title: 'Get alerts for new matches',
+        title: 'Get alerts',
         text: 'Save a search and Cuna tells you when a matching home is posted.',
         prompt: 'Tell me when a 2 bed under $9,000 in the West Village is posted',
         // A renter's alerts are the Updates part of the Inbox (/alerts sends a renter there).
@@ -129,7 +129,7 @@ export const GROUPS = [
         // tour_request in the chat (a card the person confirms).
         id: 'tour',
         title: 'Request a tour or ask a question',
-        text: 'Pick the times that work for you. Cuna sends your request to the agent of a Cuna listing. Any reply comes from the agent.',
+        text: 'Pick your times. Cuna sends the request to the agent of a Cuna listing. Any reply comes from the agent.',
         prompt: 'Show me 2 beds in Tribeca and help me request a tour',
         link: { to: '/feed', label: 'Find a home to tour', open: true },
       },
@@ -137,14 +137,14 @@ export const GROUPS = [
         // src/lib/messaging.js, src/pages/Inbox.jsx.
         id: 'message', flag: 'MESSAGING_ON',
         title: 'Message the agent',
-        text: 'Write to the agent of a Cuna listing and keep the whole conversation in your Inbox.',
+        text: 'Write to the agent of a Cuna listing. The conversation stays in your Inbox.',
         link: { to: '/inbox', label: 'Open Inbox' },
       },
       {
         // src/pages/Neighborhoods.jsx and Neighborhood.jsx (public).
         id: 'hoods',
         title: 'Read up on a neighborhood',
-        text: 'Subway lines, public schools, hospitals and recorded sales for New York City neighborhoods, from public records.',
+        text: 'Subway lines, public schools, hospitals and recorded sales, from public records.',
         prompt: 'What do two-bedrooms rent for in Tribeca?',
         link: { to: '/neighborhoods', label: 'See neighborhoods', open: true },
       },
@@ -159,7 +159,7 @@ export const GROUPS = [
         // /new-to-ny: the chat when it is on, the quiz otherwise (src/main.jsx).
         id: 'new',
         title: 'New to New York?',
-        text: 'Share your budget and where you need to get to, and get a short list of neighborhoods to start with.',
+        text: 'Share your budget and where you need to get to. Get a short list of neighborhoods.',
         prompt: "I'm new to New York, where should I look?",
         link: { to: '/new-to-ny', label: 'Start here', open: true },
       },
@@ -167,21 +167,21 @@ export const GROUPS = [
         // api/_chat-tools.js: search_cuna_listings.
         id: 'find', flag: 'CHAT_ENABLED',
         title: 'Find a home by describing it',
-        text: 'Say what you want in your own words and Cuna searches the homes listed on Cuna.',
+        text: 'Say what you want in your own words. Cuna searches its listings.',
         prompt: '2 bed with a doorman in Tribeca',
       },
       {
         // The floating Ask Cuna panel on /listing/:id (listingContext in api/_chat-tools.js).
         id: 'listing', flag: 'CHAT_ENABLED',
         title: 'Ask about a listing',
-        text: 'Open a home on Cuna and ask about the price, the fees, pets or the subway. Cuna answers from what the listing says.',
+        text: 'Ask about the price, fees, pets or the subway. Cuna answers from what the listing says.',
         link: { to: '/feed', label: 'Find a home to ask about', open: true },
       },
       {
         // api/_chat-tools.js: neighborhood_facts with criteria.
         id: 'compare', flag: 'CHAT_ENABLED',
         title: 'Compare neighborhoods',
-        text: 'Give Cuna a budget, a size and where you need to get to, and it suggests neighborhoods that fit, with the source of every figure.',
+        text: 'Give a budget, a size and where you need to get to. Cuna suggests neighborhoods that fit, with the source of every figure.',
         prompt: 'Which neighborhoods fit a $7,000 budget and a Midtown commute?',
       },
       {
@@ -189,7 +189,7 @@ export const GROUPS = [
         // decides (AI_WEB_SEARCH_ENABLED): see `webSearch` in NEEDS.
         id: 'web', flag: 'CHAT_ENABLED', needs: 'webSearch',
         title: 'Look beyond Cuna',
-        text: 'When Cuna has no match, it can look on the web and show what it finds as link cards.',
+        text: 'With no match on Cuna, it can look on the web and show links.',
         prompt: '1 bed with outdoor space in the West Village, and look on the web too',
       },
       {
@@ -208,20 +208,20 @@ export const GROUPS = [
     id: 'posters',
     audience: 'poster',
     title: 'For agents and owners',
-    text: 'List a home and hear from the people looking for it.',
+    text: 'List a home. Hear from the people looking for it.',
     items: [
       {
         // src/pages/PostListing.jsx and BulkUpload.jsx.
         id: 'post',
         title: 'Post your listings',
-        text: 'List rentals and homes for sale, one at a time or from a spreadsheet.',
+        text: 'Rentals and sales, one at a time or from a spreadsheet.',
         link: { to: '/post-listing', label: 'Post a listing' },
       },
       {
         // fill_from_notes in the chat; src/components/FillFromNotes.jsx without it.
         id: 'notes', flag: 'AI_ENABLED', needs: 'posterTools',
         title: 'Fill a listing from your notes',
-        text: 'Paste your notes and Cuna fills in the form with only what the notes say. Nothing is posted until you post it.',
+        text: 'Paste your notes and Cuna fills the form with only what they say. Nothing is posted until you post it.',
         prompt: 'Fill a listing from my notes:\n',
         link: { to: '/post-listing', label: 'Open the listing form' },
       },
@@ -229,7 +229,7 @@ export const GROUPS = [
         // draft_description in the chat.
         id: 'draft', flag: 'CHAT_ENABLED',
         title: 'Draft a description',
-        text: 'Give Cuna the facts about a home and it drafts a description you can copy and edit.',
+        text: 'Give Cuna the facts and it drafts a description you can edit.',
         prompt: 'Draft a description for a 2 bed, 1 bath rental in Astoria with a dishwasher',
       },
       {
@@ -237,7 +237,7 @@ export const GROUPS = [
         // chat it sits in the form of each listing (PostListing, EditListing).
         id: 'checkup', flag: 'AI_ENABLED', needs: 'posterTools',
         title: 'Check a listing',
-        text: 'Cuna points out what is missing or weak in one of your listings: photos, fees, price against the area, wording.',
+        text: 'Cuna points out what is missing or weak: photos, fees, price against the area, wording.',
         prompt: 'Check one of my listings',
         link: { to: '/dashboard?tab=listings', label: 'Open your listings' },
       },
@@ -245,28 +245,28 @@ export const GROUPS = [
         // posting_help in the chat (src/lib/helpContent.js and the posting rules).
         id: 'rules', flag: 'CHAT_ENABLED',
         title: 'Ask how posting works',
-        text: 'Questions about fees, photos or statuses get answers from Cuna’s Help page and posting rules.',
+        text: 'Answers on fees, photos and statuses, from Cuna’s Help page and posting rules.',
         prompt: 'Which fees do I have to disclose on a rental?',
       },
       {
         // src/pages/Leads.jsx; api/send-inquiry.js sends the email.
         id: 'leads',
         title: 'Leads in one place',
-        text: 'Tour requests and questions reach you by email and sit in Leads with a status you set.',
+        text: 'Tour requests and questions reach you by email and sit in Leads.',
         link: { to: '/leads', label: 'Open Leads' },
       },
       {
         // src/pages/Inbox.jsx.
         id: 'reply', flag: 'MESSAGING_ON',
         title: 'Reply to messages',
-        text: 'When someone writes to you about a listing, the conversation is in Messages.',
+        text: 'Conversations about your listings are in Messages.',
         link: { to: '/inbox', label: 'Open Messages' },
       },
       {
         // src/pages/Demand.jsx: verified posters only.
         id: 'demand',
-        title: 'See what people are looking for',
-        text: 'Once your account is approved, see counts of the searches people have saved on Cuna, by neighborhood, bedrooms and budget. Nothing says who is searching.',
+        title: 'See what people want',
+        text: 'Once your account is approved, see counts of saved searches by neighborhood, bedrooms and budget. Nothing says who is searching.',
         link: { to: '/demand', label: 'Open Demand' },
       },
       {
@@ -290,7 +290,7 @@ export const GROUPS = [
 // Honest limits. `flag` works the same way as on an item.
 export const LIMITS = [
   { id: 'ai', flag: 'AI_ENABLED', text: 'Cuna is an AI and can be wrong. Check details before you rely on them.' },
-  { id: 'tours', text: 'Cuna does not schedule tours itself. It sends your request to the agent. Setting a time is between you and the agent.' },
+  { id: 'tours', text: 'Cuna does not schedule tours itself. It sends your request to the agent, and the two of you set the time.' },
   { id: 'likes', text: 'A like is a private save. It does not contact anyone.' },
   { id: 'web', flag: 'CHAT_ENABLED', text: 'Homes found on the web are not verified by Cuna. Confirm a home is real and available, and never send money before you have seen it.' },
   { id: 'fees', text: 'Every Cuna listing discloses its fees, and there is no tenant-paid broker fee on Cuna listings.' },
@@ -334,7 +334,7 @@ export const CLOSING = {
   },
   renterClassic: {
     title: 'Ready when you are',
-    text: 'Set your filters and see what is on Cuna today.',
+    text: "See what's on Cuna today.",
     primary: { to: '/feed', label: 'Browse homes' },
     secondary: { to: '/history', label: 'Open Saved' },
   },

@@ -26,13 +26,13 @@ export default function ChatHistoryCard() {
     <Card className="ck-history">
       <h2 className="card-title">Ask Cuna chats</h2>
       <p className="ck-history-text">
-        {count === 0 ? 'You have no saved chats yet.' : `You have ${count} saved chat${count === 1 ? '' : 's'}.`} Chats are saved to your account so you can come back to them. Only you can see them. You can delete one from its menu in the chat list, or all of them here.
+        {count === 0 ? 'No saved chats.' : `${count} saved chat${count === 1 ? '' : 's'}.`} Only you can see them.
       </p>
       <Button variant="danger" quiet size="sm" icon={Trash2} disabled={count === 0} onClick={() => setConfirming(true)}>Delete all chats</Button>
       <ConfirmDialog
         open={confirming} title="Delete all chats?"
-        message={`All ${count} of your chats and their messages will be gone for good. This cannot be undone.`}
-        confirmLabel="Delete all chats" loading={working}
+        message={`All ${count} chats will be gone for good.`}
+        confirmLabel="Delete all" loading={working}
         onConfirm={removeAll} onCancel={() => setConfirming(false)}
       />
     </Card>

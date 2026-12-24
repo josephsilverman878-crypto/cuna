@@ -204,7 +204,7 @@ test('wired in: a tab opens with its own chat only; the copy is written by the s
 test('the empty chat and the limit notices: no label above the greeting, a free account for a visitor, no sparkle', () => {
   assert.doesNotMatch(VIEW, /ck-eyebrow|Sparkles|Sign in for more|Sign in to save this chat/)
   assert.match(VIEW, /'Where would you like to live\?'/)
-  assert.match(VIEW, /'Say it in your own words\. Cuna searches its listings and the web\.'/)
+  assert.match(VIEW, /'Say it in your own words\.'/)
   assert.match(VIEW, /<Button size="sm" onClick=\{onSignIn\}>Sign up<\/Button>/)
   assert.doesNotMatch(read('src/pages/AskCuna.jsx'), /Find the space where you belong/)
   const css = read('src/styles/chat.css')

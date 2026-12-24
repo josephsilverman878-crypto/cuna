@@ -11,7 +11,7 @@ import { WORK_EMAIL_ON, previewLicense } from '../../lib/verify'
 import { licenseKey } from '../../lib/verifyRules'
 import { COPY } from '../../lib/verifyCopy'
 
-const TERMS_MESSAGE = 'Please tick the box to agree to the Terms of Service and Privacy Policy.'
+const TERMS_MESSAGE = 'Tick the box to agree to the Terms of Service and Privacy Policy.'
 const IDLE = { status: 'idle', snapshot: null, key: '' }
 
 // /register/pro with agent verification on. Name, email, password, and for
@@ -84,7 +84,7 @@ export default function RegisterProVerify() {
       toast.success(COPY.signup.created)
       navigate('/get-verified')
     } catch (err) {
-      setProblem(friendlyAuthError(err, 'We could not create your account. Please try again.'))
+      setProblem(friendlyAuthError(err, 'Account not created. Try again.'))
     } finally {
       setLoading(false)
     }

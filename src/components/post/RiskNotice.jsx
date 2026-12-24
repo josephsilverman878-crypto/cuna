@@ -27,7 +27,7 @@ export default function RiskNotice({ risk, reviewed = false, editing = false }) 
   if (risk.level === 'high') {
     return (
       <Notice tone="danger" role="alert" title={editing ? 'Change this before saving' : 'Change this before posting'} className="pl-risk">
-        Cuna can't post this wording as it is.
+        This wording cannot be posted.
         <RiskList reasons={risk.high} />
       </Notice>
     )
@@ -35,8 +35,8 @@ export default function RiskNotice({ risk, reviewed = false, editing = false }) 
   return (
     <Notice tone="warning" role="status" title={reviewed ? 'Cuna will look at this' : 'Worth a second look'} className="pl-risk">
       {reviewed
-        ? 'You can post it as it is. Cuna checks it first, and a listing from a new account waits for that check before it goes live.'
-        : 'You can post it as it is, or change it first.'}
+        ? 'Post as is and Cuna checks it. From a new account, it waits for that check.'
+        : 'Post as is, or change it.'}
       <RiskList reasons={risk.medium} />
     </Notice>
   )

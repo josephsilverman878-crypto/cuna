@@ -64,7 +64,7 @@ export const WORDING_RULES = [
   {
     id: 'payment_method', level: 'high',
     title: 'It names a way to send money',
-    fix: 'Take out Zelle, Venmo, Cash App, Western Union, MoneyGram or paying by gift card. How a renter pays is agreed after they have seen the home.',
+    fix: 'Take out Zelle, Venmo, Cash App, Western Union, MoneyGram or gift cards. Payment is agreed after a viewing.',
     patterns: [
       /\b(?:zelle|venmo|cash ?app|western union|money ?gram|paypal friends)\b/i,
       // A gift card as a way to pay; "a $500 gift card when you sign" is a perk.
@@ -76,7 +76,7 @@ export const WORDING_RULES = [
     // or closing often goes by wire, so for a sale it is only looked at.
     id: 'wire_or_crypto', level: 'high', saleLevel: 'medium',
     title: 'It asks for a wire transfer or crypto',
-    fix: 'Take out wire transfers and crypto. How the money moves is agreed after a viewing, with the brokerage or the closing attorney.',
+    fix: 'Take out wire transfers and crypto. Payment is agreed after a viewing, with the brokerage or the closing attorney.',
     patterns: [
       /\bwire (?:transfer|the (?:money|deposit|rent|funds|payment)|your (?:money|deposit|rent|funds|payment)|money|funds|payment)\b/i,
       /\b(?:bitcoin|crypto|cryptocurrency|usdt)\b/i,
@@ -85,7 +85,7 @@ export const WORDING_RULES = [
   {
     id: 'money_before_viewing', level: 'high',
     title: 'It asks for money before a viewing',
-    fix: 'Take out any deposit, hold fee or payment asked for before the renter has seen the home. No money changes hands on Cuna before a viewing.',
+    fix: 'Take out any deposit, hold fee or payment asked for before a viewing.',
     patterns: [
       /\b(?:send|pay|wire|transfer|deposit)\b[^.!?\n]{0,40}\bbefore\s+(?:the\s+|a\s+|any\s+|you\s+|we\s+|i\s+)?(?:view|viewing|see|seeing|showing|tour|visit)/i,
       /\b(?:hold|holding|reserve|reservation) fee\b/i,
@@ -97,7 +97,7 @@ export const WORDING_RULES = [
     // who is away is a reason to look, never a refusal.
     id: 'owner_away', level: 'medium',
     title: 'It says the owner is away',
-    fix: 'Every home on Cuna can be shown, in person or by live video. If someone else shows it, say who, such as the super.',
+    fix: 'Every home on Cuna can be shown, in person or by live video. If someone else shows it, say who.',
     patterns: [
       /\bout of the country\b/i,
       /\b(?:i am|i'm|we are|we're|owner is|landlord is|currently)\s+(?:overseas|abroad|out of town|out of state)\b/i,
@@ -120,7 +120,7 @@ export const WORDING_RULES = [
   {
     id: 'off_platform', level: 'high',
     title: 'It asks renters to write somewhere else',
-    fix: 'Take out WhatsApp, Telegram, "text only" or "contact me at". Renters reach you through Request a tour and messages on Cuna.',
+    fix: 'Take out WhatsApp, Telegram, "text only" or "contact me at". Renters reach you on Cuna.',
     patterns: [
       /\b(?:whats ?app|telegram|wechat|kik)\b/i,
       /\bon signal\b/i,
@@ -131,7 +131,7 @@ export const WORDING_RULES = [
   {
     id: 'email', level: 'high',
     title: 'It has an email address',
-    fix: 'Take out the email address. Renters reach you through Request a tour and messages on Cuna, which keep both addresses private.',
+    fix: 'Take out the email address. Renters reach you on Cuna.',
     patterns: [
       /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i,
       /\b(?:at|@)\s*(?:gmail|yahoo|hotmail|outlook|icloud|aol|protonmail|proton)\b/i,
@@ -141,7 +141,7 @@ export const WORDING_RULES = [
   {
     id: 'phone', level: 'high',
     title: 'It has a phone number',
-    fix: 'Take out the phone number. Renters reach you through Request a tour and messages on Cuna.',
+    fix: 'Take out the phone number. Renters reach you on Cuna.',
     patterns: [
       /(?<![\d$,.])(?:\+?1[\s.-]?)?\(?[2-9]\d{2}\)?[\s.-]?[2-9]\d{2}[\s.-]?\d{4}(?![\d,])/,
     ],
@@ -149,7 +149,7 @@ export const WORDING_RULES = [
   {
     id: 'link', level: 'medium',
     title: 'It has a link',
-    fix: 'Take out the web link. Photos, a video and a 3D tour have their own places on the form.',
+    fix: 'Take out the web link. Photos, video and 3D tours have their own fields.',
     patterns: [
       /\b(?:https?:\/\/|www\.)\S+/i,
       // Lower-case ending only, then a space, a slash or the end: "unit.Co-op"
@@ -160,7 +160,7 @@ export const WORDING_RULES = [
   {
     id: 'personal_data', level: 'medium',
     title: 'It asks for private details up front',
-    fix: 'Take out requests for a social security number or a credit report link. Screening happens after a viewing, through the brokerage.',
+    fix: 'Take out requests for a social security number or a credit report link. Screening comes after a viewing.',
     patterns: [
       // A request, not a mention: "Social Security income welcome" is fine.
       /\b(?:send|provide|share|give|need|require|requires|required|text|email)\s+(?:me\s+|us\s+)?(?:your\s+|a\s+|the\s+)?(?:ssn|social security number|social security card)\b/i,
@@ -274,8 +274,8 @@ export function priceReasons({ listingType, price, bedrooms, comparables }) {
   if (p < floor) {
     out.push({
       id: 'price_floor', level: 'medium',
-      title: 'The price is far below what such a home goes for in New York',
-      fix: `Check the price. ${isSale ? 'A sale' : rentalWord(bedrooms)} under ${money(floor)}${isSale ? '' : ' a month'} is very rare, so Cuna looks at it before trusting it.`,
+      title: 'The price is far below New York prices',
+      fix: `Check the price. ${isSale ? 'A sale' : rentalWord(bedrooms)} under ${money(floor)}${isSale ? '' : ' a month'} is very rare, so Cuna checks it first.`,
     })
   }
   const list = Array.isArray(comparables) ? comparables : []
@@ -369,7 +369,7 @@ export function photoReasons({ newHashes, known, address }) {
   return [{
     id: 'photo_match', level: 'medium',
     title: 'A photo matches one of your other listings at another address',
-    fix: 'Use photos of this home only. If it is the same home, edit that listing instead of posting it again.',
+    fix: 'Use photos of this home only. If it is the same home, edit that listing.',
   }]
 }
 
@@ -392,7 +392,7 @@ export function paceReasons({ own, adding = 1, now = Date.now() }) {
     return [{
       id: 'posting_burst', level: 'medium',
       title: 'Many new listings in one day',
-      fix: 'Cuna looks at a burst of new listings before trusting them. Nothing to change if each one is a real home you may advertise.',
+      fix: 'Cuna checks a burst of new listings first. Nothing to change if each is a real home you may advertise.',
     }]
   }
   return []
@@ -408,7 +408,7 @@ export function duplicateReasons({ address, live, posterId }) {
   return [{
     id: 'duplicate_address', level: 'medium',
     title: 'Another account already has this address and unit live',
-    fix: 'If this is a different unit, add the unit to the address. If it is the same home, only one listing can be live for it.',
+    fix: 'If this is a different unit, add the unit to the address. One home, one live listing.',
   }]
 }
 
@@ -455,11 +455,11 @@ export function serverRiskMessage(error) {
   if (!id) return null
   const rule = WORDING_RULES.find(r => r.id === id)
   if (rule) return `Not saved: ${rule.title.charAt(0).toLowerCase() + rule.title.slice(1)}. ${rule.fix}`
-  if (id === 'price_band') return 'Not saved: the price is outside what Cuna accepts for this kind of listing. Check the price.'
-  if (id === 'refused') return 'Not saved: Cuna did not approve this listing, so it cannot go live. Write to hello@hellocuna.com if you think that is wrong.'
-  return 'Not saved: Cuna could not accept this listing as it is. Check the description and the price.'
+  if (id === 'price_band') return 'Not saved: the price is outside the range Cuna accepts. Check it.'
+  if (id === 'refused') return 'Not saved: Cuna did not approve this listing. If that is wrong, write to hello@hellocuna.com.'
+  return 'Not saved. Check the description and the price.'
 }
 
 // What the poster reads when a listing is waiting for Cuna to look at it.
 export const REVIEW_MESSAGE =
-  'Your listing is saved and waiting for a quick check by Cuna before it goes live. Nothing for you to do. You can still edit it.'
+  'Saved. Cuna checks it before it goes live. Nothing for you to do.'

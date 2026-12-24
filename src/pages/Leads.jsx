@@ -10,7 +10,7 @@ export default function Leads() {
   const { side } = useShell()
   return (
     <div className="pd-page">
-      <PageHeader title={DEST.leads.label} subtitle="Tour requests and questions on your listings" back={!side} fallback={DEST.dashboard.path} />
+      <PageHeader title={DEST.leads.label} subtitle="Tour requests and questions" back={!side} fallback={DEST.dashboard.path} />
       <div className="pd-body pd-body-wide">
         <LeadInbox />
       </div>

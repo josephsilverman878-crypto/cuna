@@ -163,7 +163,7 @@ test('a listing is never live with no photos', () => {
   assert.match(insert, /status: 'off_market'/, 'the row starts off market')
   assert.ok(!insert.includes("status: 'active'"), 'and is not inserted as active')
   assert.match(post, /photoUrls\.length > 0 \? \{ status: 'active' \} : \{\}/, 'it goes active only in the write that attaches photos')
-  assert.match(post, /saved but off market, because the photos did not upload/)
+  assert.match(post, /Saved, but off market: the photos did not upload/)
   const edit = read('src/pages/EditListing.jsx')
   assert.match(edit, /data\.status === 'off_market' && \(data\.photos \|\| \[\]\)\.length === 0/)
   assert.match(edit, /const goLive = held && status === 'off_market' && allPhotos\.length > 0/)
@@ -181,7 +181,7 @@ test('"Listing updated" is said only when a row really came back', () => {
 test('open houses cannot be added in the past', () => {
   const edit = read('src/pages/EditListing.jsx')
   assert.match(edit, /new Date\(ohForm\.id \? endsAt : startsAt\)\.getTime\(\) <= Date\.now\(\)/)
-  assert.match(edit, /That time has already passed\. Pick a later date or time\./)
+  assert.match(edit, /That time has passed\. Pick a later one\./)
   assert.match(edit, /type="date" min=\{isoToNyFields\(new Date\(\)\.toISOString\(\)\)\.date\}/)
 })
 

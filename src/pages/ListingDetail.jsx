@@ -9,7 +9,7 @@ import AskQuestion from '../components/AskQuestion'
 import AskAboutListing from '../components/AskAboutListing'
 import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { useChat } from '../context/ChatContext'
-import { CHAT_ENABLED } from '../lib/ai'
+import { CHAT_ENABLED, WEB_SEARCH_ENABLED } from '../lib/ai'
 import { PageHeader } from '../components/shell'
 import { Badge, Button, Celebration, EmptyState, Bone } from '../components/ui'
 import { formatOpenHouse } from '../lib/openHouses'
@@ -52,15 +52,15 @@ const IN_SUMMARY_LINE = ['type', 'beds', 'baths', 'sqft']
 
 // Why a visitor's tap went to sign-up, in Browse's words (Feed.jsx).
 const ACCOUNT_REASON = {
-  save: 'Create an account to save this home.',
-  tour: 'Create an account to request a tour.',
-  question: 'Create an account to ask a question.',
-  report: 'Create an account to report this listing.',
+  save: 'Sign up to save homes.',
+  tour: 'Sign up to request a tour.',
+  question: 'Sign up to ask a question.',
+  report: 'Sign up to report a listing.',
 }
 // A signed-in account that posts listings tapped Save, tour or question.
 // The same words for a rental and a sale: the account type is "posts
 // listings", never "renter", so a buyer is never told it needs a renter account.
-const POSTER_CANT = (what) => `This account is for posting listings, so it can't ${what}`
+const POSTER_CANT = (what) => `Posting accounts can't ${what}`
 
 // /listing/:id, the one public page for a home. It is what emails link to.
 // Do not build a second listing view.
@@ -79,7 +79,7 @@ const POSTER_CANT = (what) => `This account is for posting listings, so it can't
 function LoadingPage() {
   return (
     <div className="ld-page">
-      <PageHeader title="Loading this home" />
+      <PageHeader title="Loading" />
       <div className="ld-wrap" role="status" aria-label="Loading this home">
         <div className="skeleton ld-sk-photo" />
         <div className="ld-cols">
@@ -239,7 +239,7 @@ export default function ListingDetail() {
         setJustSaved(true)
         if (markFirst(user.id, 'first_save')) {
           setParty(true)
-          toast.success('Your first saved home. Find it under Saved.')
+          toast.success('First home saved. Find it under Saved.')
         } else {
           toast.success('Saved. Find it under Saved.')
         }
@@ -283,15 +283,15 @@ export default function ListingDetail() {
       <PageHeader title="Listing" />
       <div className="ld-gone">
         {loadError ? (
-          <EmptyState icon={WifiOff} tone="alert" title="Couldn't load this home" text="Check your connection and try again.">
+          <EmptyState icon={WifiOff} tone="alert" title="Couldn't load this home" text="Check your connection.">
             <Button onClick={fetchListing}>Try again</Button>
             <Button variant="secondary" onClick={() => navigate(homePath(profile?.role, CHAT_ENABLED))}>Go home</Button>
           </EmptyState>
         ) : (
-          <EmptyState icon={HomeIcon} tone="quiet" title="This listing is no longer available" text="It may have been rented, sold or taken down.">
+          <EmptyState icon={HomeIcon} tone="quiet" title="No longer available" text="Rented, sold or taken down.">
             {/* Browse is open to everyone, signed in or not, and comes first, as on the "page not found" screen. */}
             <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
-            {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Find similar with Ask Cuna</Button>}
+            {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
           </EmptyState>
         )}
       </div>
@@ -423,7 +423,7 @@ export default function ListingDetail() {
                 <AskCunaEntry
                   plain
                   title="Ask Cuna about this home"
-                  text="Answers come from this listing's details and the subway stations near it. If those don't cover it, Cuna may search the web and link its sources."
+                  text={'Answers come from this listing and nearby subway stations.' + (WEB_SEARCH_ENABLED ? ' Cuna may also search the web and link its sources.' : '')}
                   placeholder="Are cats allowed? What are the fees?"
                   suggestions={['What does it cost to move in?', 'Which subway stations are nearby?']}
                   listingId={listing.id}

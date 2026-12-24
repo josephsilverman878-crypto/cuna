@@ -10,6 +10,7 @@ import {
 } from '../api/_messaging.js'
 import { QUEUE_CHANGES_PER_HOUR, cancelPending, makeMailer, queueNotification } from '../api/_messaging-store.js'
 import { handleInbound, isAutomatic, noteKey } from '../api/inbound-email.js'
+import { cleanReply } from '../api/_reply-clean.js'
 
 const CONV = '11111111-2222-4333-8444-555555555555'
 const RENTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -470,7 +471,7 @@ test('a message to an agent on Cuna: the home and the person in the subject, the
     '',
     'Is it still available?',
     '',
-    "Reply to this email to answer Rae. Your reply goes straight to Rae's own email address and will not show in the conversation on Cuna.",
+    "Reply to this email to answer Rae. Your reply goes to Rae's own email, not to Cuna.",
     '',
     'Answer on Cuna: https://hellocuna.com/inbox/' + CONV,
     '',
@@ -681,7 +682,7 @@ test('a message about a home for sale: a buyer, and a price with no /mo', () => 
   }
   assert.match(named.text, /^Jane Roe wrote about the 3 bed at 9 Oak Ave #2 \(\$1,250,000\):/)
   assert.match(anon.text, /^A buyer wrote about the 3 bed at 9 Oak Ave #2/)
-  assert.match(anon.text, /Reply to this email to answer the buyer\. Your reply goes straight to the buyer's own email address/)
+  assert.match(anon.text, /Reply to this email to answer the buyer\. Your reply goes to the buyer's own email, not to Cuna\./)
   // a rental with no name on the profile says "renter"
   const rent = renderMessageEmail({ ...base, listing: { ...listing, listing_type: 'rental', price: 3200 }, to: 'poster', senderName: '', replyMode: 'direct' })
   assert.match(rent.text, /^A renter wrote about the 3 bed at 9 Oak Ave #2 \(\$3,200\/mo\):/)
@@ -726,7 +727,15 @@ test('quoted text and signatures are stripped from a reply', () => {
   assert.equal(stripQuotedReply('Yes, Saturday at 2 works.\n\nOn Mon, Dec 7, 2026 at 10:01 AM Cuna <hello@hellocuna.com> wrote:\n> New lead from Cuna\n> text'), 'Yes, Saturday at 2 works.')
   assert.equal(stripQuotedReply('Sure.\r\n\r\nOn Mon, Dec 7, 2026 at 10:01 AM Cuna\r\n<hello@hellocuna.com> wrote:\r\n> q'), 'Sure.')
   assert.equal(stripQuotedReply('It is available.\n-- \nPat Poster\nLicensed salesperson'), 'It is available.')
-  assert.equal(stripQuotedReply('Come by at 5.\n\nSent from my iPhone'), 'Come by at 5.')
+  // "Sent from my iPhone" is cleanReply()'s job now (api/_reply-clean.js): cutting
+  // here lost whatever the person wrote under that line.
+  assert.equal(stripQuotedReply('Come by at 5.\n\nSent from my iPhone'), 'Come by at 5.\n\nSent from my iPhone')
+  assert.equal(cleanReply('Come by at 5.\n\nSent from my iPhone'), 'Come by at 5.')
+  // Outlook's header block in Spanish and French, and as Gmail shows it.
+  assert.equal(stripQuotedReply('Sí, mañana.\n\nDe: Cuna <m@hellocuna.com>\nEnviado: lunes\nPara: Pat\nAsunto: Nuevo\n\nhola'), 'Sí, mañana.')
+  assert.equal(stripQuotedReply('Oui.\n\nDe : Cuna <m@hellocuna.com>\nEnvoyé : lundi\nÀ : Pat\nObjet : Nouveau\n\nbonjour'), 'Oui.')
+  assert.equal(stripQuotedReply('Yes.\n\n*From:* Cuna <m@hellocuna.com>\n*Sent:* Monday\n*To:* Pat\n*Subject:* New lead\n\nhi'), 'Yes.')
+  assert.equal(stripQuotedReply('De: la oficina, sí puede.\nNos vemos.'), 'De: la oficina, sí puede.\nNos vemos.')
   assert.equal(stripQuotedReply('Ok\n\n________________________________\nFrom: Cuna <hello@hellocuna.com>\nSent: Monday\nTo: Pat\nSubject: New lead'), 'Ok')
   assert.equal(stripQuotedReply('From: the owner, yes you can.\nSee you then.'), 'From: the owner, yes you can.\nSee you then.')
   assert.equal(stripQuotedReply('On Saturday I am free.\nDoes 2 work?'), 'On Saturday I am free.\nDoes 2 work?')
@@ -794,6 +803,26 @@ test('an attachment is dropped and the thread says so', async () => {
   out = await w.inbound({ email_id: 'em_2', attachments: [{ filename: 'photo.jpg' }] }, { fetchEmail: async () => ({ text: '', headers: {} }) })
   assert.equal(w.messages.at(-1).body, ATTACHMENT_LINE)
   assert.ok(!JSON.stringify(w.messages).includes('lease.pdf'))
+})
+
+// The live test: an agent answered from Outlook and the whole signature,
+// with a phone number and a real address, landed in the renter's thread.
+test('a reply by email is saved without the signature, its logo or its address', async () => {
+  const w = world()
+  const text = 'Hi, please available times to below\n\nBest,\nJoseph M. Silverman\n[SilverLine_Logo_Redrawn_HD_White_1.png]\nCell: (646) 270-7396\nEmail: Joseph@slrgrp.com<mailto:Joseph@slrgrp.com>\n433 Broadway\nNew York, New York 10013'
+  let out = await w.inbound({ attachments: [{ filename: 'SilverLine_Logo_Redrawn_HD_White_1.png', content_type: 'image/png', content_disposition: 'inline', content_id: '<image001.png@01DB>', size: 41200 }] },
+    { fetchEmail: async () => ({ text, headers: {} }) })
+  assert.equal(out.delivered, true)
+  assert.equal(out.attachment, false)
+  assert.equal(w.messages.at(-1).body, 'Hi, please available times to below')
+  for (const leak of ['slrgrp', '270-7396', 'Broadway', 'mailto', '.png', 'attachment']) assert.ok(!w.messages.at(-1).body.includes(leak), leak)
+  // A real file next to the logo still gets the line.
+  out = await w.inbound({ email_id: 'em_2', attachments: [{ filename: 'image001.png', size: 900 }, { filename: 'lease.pdf' }] }, { fetchEmail: async () => ({ text, headers: {} }) })
+  assert.equal(out.attachment, true)
+  assert.equal(w.messages.at(-1).body, 'Hi, please available times to below\n\n' + ATTACHMENT_LINE)
+  // A picture with no words at all is still mentioned, so nothing vanishes.
+  out = await w.inbound({ email_id: 'em_3', attachments: [{ filename: 'image001.png', size: 900 }] }, { fetchEmail: async () => ({ text: '[image001.png]', headers: {} }) })
+  assert.equal(w.messages.at(-1).body, ATTACHMENT_LINE)
 })
 
 test('a reply to a real reply address that fails a check is rejected, nothing is added, and the sender gets a short note', async () => {

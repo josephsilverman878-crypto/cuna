@@ -206,7 +206,7 @@ export default function PosterDashboard() {
       <div className="pd-page">
         {header}
         <div className="pd-body">
-          <EmptyState icon={AlertTriangle} tone="alert" title="We could not load your dashboard" text="Your listings are safe. Check your connection and try again.">
+          <EmptyState icon={AlertTriangle} tone="alert" title="This did not load" text="Your listings are safe. Check your connection and try again.">
             <Button variant="secondary" icon={RefreshCw} onClick={fetchData}>Try again</Button>
           </EmptyState>
         </div>
@@ -265,7 +265,7 @@ export default function PosterDashboard() {
     const open = openStats === listing.id
     return [
       { label: 'Edit listing', icon: Pencil, onSelect: () => navigate(`/edit-listing/${listing.id}`) },
-      { label: 'See the public page', icon: ExternalLink, onSelect: () => navigate('/listing/' + listing.id) },
+      { label: 'View listing', icon: ExternalLink, onSelect: () => navigate('/listing/' + listing.id) },
       { label: open ? 'Hide stats' : 'Show stats', icon: BarChart3, onSelect: () => setOpenStats(open ? null : listing.id) },
       { separator: true },
       ...statusesFor(listing.listing_type).filter(st => st.id !== listing.status).map(st => ({
@@ -301,9 +301,9 @@ export default function PosterDashboard() {
         {tab === 'overview' && (
           <>
             <section className="pd-stack-sm" aria-labelledby="pd-attention">
-              <h2 className="pd-h2" id="pd-attention">Needs your attention</h2>
+              <h2 className="pd-h2" id="pd-attention">Needs attention</h2>
               {calm ? (
-                <p className="pd-calm"><CheckCircle2 size={16} aria-hidden="true" /> You are all caught up.</p>
+                <p className="pd-calm"><CheckCircle2 size={16} aria-hidden="true" /> All caught up.</p>
               ) : (
                 <ul className="pd-notices">
                   {VERIFY_ON && <VerifyBanner as="li" banner={verifyBanner} />}
@@ -312,7 +312,7 @@ export default function PosterDashboard() {
                       <span className="pd-notice-icon"><Clock size={20} aria-hidden="true" /></span>
                       <div className="pd-notice-text">
                         <div className="pd-notice-title">We are checking your license</div>
-                        <div className="pd-notice-sub">You can publish listings as soon as your account is verified.</div>
+                        <div className="pd-notice-sub">You can publish once you are verified.</div>
                       </div>
                       <Button variant="secondary" size="sm" onClick={() => navigate(DEST.profile.path)}>View status</Button>
                     </li>
@@ -330,7 +330,7 @@ export default function PosterDashboard() {
                   {leadsFailed && (
                     // The same failure looks the same as on the Leads page (LeadInbox).
                     <li>
-                      <EmptyState compact icon={AlertTriangle} tone="alert" title="Couldn't load your leads" text="Your leads are safe. Try again.">
+                      <EmptyState compact icon={AlertTriangle} tone="alert" title="Leads did not load" text="Your leads are safe. Try again.">
                         <Button variant="secondary" size="sm" icon={RefreshCw} onClick={fetchData}>Try again</Button>
                       </EmptyState>
                     </li>
@@ -340,7 +340,7 @@ export default function PosterDashboard() {
                       <span className="pd-notice-icon"><Inbox size={20} aria-hidden="true" /></span>
                       <div className="pd-notice-text">
                         <div className="pd-notice-title">{newLeads === 1 ? '1 new lead' : `${newLeads} new leads`}</div>
-                        <div className="pd-notice-sub">A quick reply makes a tour much more likely.</div>
+                        <div className="pd-notice-sub">A quick reply helps.</div>
                       </div>
                       <Button variant="secondary" size="sm" onClick={() => navigate(DEST.leads.path)}>See leads</Button>
                     </li>
@@ -352,8 +352,8 @@ export default function PosterDashboard() {
                         <div className="pd-notice-title">{listing.address}</div>
                         <div className="pd-notice-sub">
                           {needsPhotosFirst(listing, 'active')
-                            ? 'Off-market because it has no photos. Add at least 3 and it goes live.'
-                            : `Off-market${formatShortDate(listing.status_changed_at) ? ` since ${formatShortDate(listing.status_changed_at)}` : ''}. Nobody can find it in search. Still available?`}
+                            ? 'Off-market: no photos. Add at least 3 and it goes live.'
+                            : `Off-market${formatShortDate(listing.status_changed_at) ? ` since ${formatShortDate(listing.status_changed_at)}` : ''}. Still available?`}
                         </div>
                       </div>
                       {needsPhotosFirst(listing, 'active') ? (
@@ -393,7 +393,7 @@ export default function PosterDashboard() {
             </ul>
 
             {listings.length === 0 && !draft && (
-              <EmptyState icon={HomeIcon} title={empty?.title || 'No listings yet'} text={empty?.text || 'Post your first listing and it shows up here, with its views, saves and leads.'}>
+              <EmptyState icon={HomeIcon} title={empty?.title || 'No listings yet'} text={empty?.text || 'Your listings show here, with views, saves and leads.'}>
                 <Button variant="secondary" onClick={emptyGo}>{emptyButton(empty)}</Button>
               </EmptyState>
             )}
@@ -401,7 +401,7 @@ export default function PosterDashboard() {
             {CHAT_ENABLED ? (
               <AskCunaEntry
                 title="Ask Cuna"
-                text="Paste your notes about a home and Cuna fills the listing form for you to review. It also drafts a description, checks one of your listings, and answers posting questions."
+                text="Paste your notes and Cuna fills the listing form. It also drafts descriptions, checks listings and answers posting questions."
                 placeholder="Ask a posting question, or paste your notes"
                 suggestions={['How many photos does a listing need?', 'Check one of my listings', 'Which fees do I have to disclose?']}
               />
@@ -429,7 +429,7 @@ export default function PosterDashboard() {
 
         {tab === 'listings' && (
           listings.length === 0 ? (
-            <EmptyState icon={HomeIcon} title={emptyListings?.title || 'No listings yet'} text={emptyListings?.text || 'Post your first listing to start hearing from renters and buyers.'}>
+            <EmptyState icon={HomeIcon} title={emptyListings?.title || 'No listings yet'} text={emptyListings?.text || 'Post one to hear from renters and buyers.'}>
               <Button variant="secondary" onClick={emptyGo}>{emptyButton(emptyListings)}</Button>
             </EmptyState>
           ) : (
@@ -485,13 +485,13 @@ export default function PosterDashboard() {
 
         {tab === 'saves' && (
           totalSaves === 0 ? (
-            <EmptyState icon={Heart} title="No saves yet" text="When someone saves one of your listings it is counted here. Only active listings can be found and saved.">
+            <EmptyState icon={Heart} title="No saves yet" text="Saves on your listings are counted here.">
               <Button variant="secondary" onClick={() => setTab('listings')}>See your listings</Button>
             </EmptyState>
           ) : (
             <>
               <p className="pd-text">
-                Saves show interest in a listing. You see who someone is only when they send you a tour request or a question.
+                You see who someone is only when they send a tour request or a question.
               </p>
               <ul className="pd-rows">
                 {listings.map(listing => {
@@ -520,7 +520,7 @@ export default function PosterDashboard() {
       <ConfirmDialog
         open={Boolean(asking)}
         title="De-list this home?"
-        message={asking ? `${asking.listing.address} comes off Cuna. Its page stays up for people who have the link, marked as de-listed. You can change the status again later.` : ''}
+        message={asking ? `${asking.listing.address} comes off Cuna. Its page stays up for people with the link, marked De-listed. You can change this later.` : ''}
         confirmLabel="De-list"
         loading={Boolean(asking) && changing === asking.listing.id}
         onConfirm={confirmStatus}

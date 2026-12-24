@@ -57,7 +57,7 @@ export const LANDING = {
   // there is no broker to hire. It never says what Cuna is (never a broker or
   // an agent), and never a word about money for Cuna itself.
   headline: 'Find your home. No broker to hire.',
-  sub: 'Search New York City rentals and homes for sale, reach the agent, request a tour and keep track of it all in one place.',
+  sub: 'New York City rentals and homes for sale. Reach the agent and request a tour.',
   // The search bar under the headline. It sends people to Browse (/feed).
   searchLabel: 'Search homes',
   typeLabel: 'Rent or buy',
@@ -69,20 +69,20 @@ export const LANDING = {
   priceCleared: 'Max price cleared',
   bedroomsLabel: 'Bedrooms',
   searchCta: 'Search',
-  searchNote: 'No account needed to look around.',
+  searchNote: 'No account needed.',
   // The Ask Cuna section, lower on the page, only while the chat is on.
   askTitle: 'Not sure where to start? Ask Cuna.',
   // Two versions, chosen by askCopy(): "reach the agent" only while
   // messaging agents on other sites is on (OUTSIDE_ON in src/lib/outside.js).
   // askText is the neutral one, and the one the pre-rendered page uses.
-  askText: 'Cuna searches New York rentals and homes for sale, here and on other sites, and links you to each one. No account needed.',
-  askTextReach: 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.',
+  askText: 'Cuna searches homes here and on other sites. No account needed.',
+  askTextReach: 'Cuna searches homes here and on other sites, and helps you reach the agent. No account needed.',
   // Web search off: Cuna's own homes only.
-  askTextHere: 'Cuna searches the rentals and homes for sale on Cuna and helps you narrow them down. No account needed.',
+  askTextHere: 'Cuna searches the homes on Cuna and helps you narrow them down. No account needed.',
   // The quiet line under the search bar, only while the chat is on, then a
   // text link to Ask Cuna (askCta). Chosen by bridgeLine() the same way.
-  bridgeText: 'Cuna can also look on other sites for you and link you to each home.',
-  bridgeTextReach: 'Cuna can also look on other sites for you, link you to each home and try to reach the agent.',
+  bridgeText: 'Cuna can also look on other sites.',
+  bridgeTextReach: 'Cuna can also look on other sites and try to reach the agent.',
   askCta: 'Ask Cuna',
   // The honest line under the Ask Cuna box. The React page shows the chat's
   // own CHAT_SMALL_PRINT (src/lib/chat.js); this copy is for the build
@@ -102,7 +102,7 @@ export const LANDING = {
   aboutTitle: "About Cuna's answers",
   aboutMore: 'More',
   aboutMoreLabel: "More about Cuna's answers",
-  aboutLast: 'Nothing is saved, sent or booked until you confirm it yourself.',
+  aboutLast: 'Nothing is saved, sent or booked until you confirm it.',
   aboutClose: 'Got it',
   featuredTitle: 'On Cuna now',
   // Under the heading until the homes are read, and when the read cannot
@@ -219,28 +219,28 @@ export function landingSteps({ messagingOn = false } = {}) {
   return [
     {
       key: 'find', icon: 'search', title: 'Find a home',
-      text: 'Search rentals and homes for sale across New York City. Every fee is on the page, and no tenant pays a broker fee on Cuna.',
+      text: 'Every fee is on the page, and no tenant pays a broker fee on Cuna.',
       to: browse, cta: 'Start looking',
     },
     messagingOn ? {
       key: 'message', icon: 'message', title: 'Message the agent',
-      text: 'Tap "Message" on any home and write to the agent in seconds. Every conversation stays in one inbox.',
-      to: browse, cta: 'Find a home to message',
+      text: 'Tap "Message" on any home. Every conversation stays in one inbox.',
+      to: browse, cta: 'Browse homes',
     } : {
       key: 'message', icon: 'question', title: 'Ask the agent a question',
-      text: 'Tap "Ask a question" on any home. The agent gets it by email, and you get a copy.',
-      to: browse, cta: 'Find a home to ask about',
+      text: 'Tap "Ask a question" on any home. The agent gets it by email.',
+      to: browse, cta: 'Browse homes',
     },
     {
       key: 'tour', icon: 'calendar', title: 'Request a tour',
-      text: 'Tap "Request a tour" on any home and pick the times that suit you. Saved keeps each request with the times you asked for.',
-      to: browse, cta: 'Find a home to tour',
+      text: 'Tap "Request a tour" and pick your times. Saved keeps each request.',
+      to: browse, cta: 'Browse homes',
     },
     {
       key: 'track', icon: 'heart', title: 'Keep track',
       text: messagingOn
-        ? 'Saved keeps the homes you liked and viewed and your tour requests. Conversations with agents are in your Inbox.'
-        : 'Saved is your one place for it all: the homes you liked and viewed, and the tour requests and questions you sent.',
+        ? 'Saved keeps your homes and tour requests. Conversations with agents are in your Inbox.'
+        : 'Saved keeps your homes and the tour requests and questions you sent.',
       // The front page is for signed-out visitors: Saved needs an account,
       // so the link is the sign-up door that comes back to Saved.
       to: signUpDoor(ROUTES.saved), cta: 'Sign up',
@@ -285,28 +285,28 @@ export const BROKERS = {
   title: 'For agents and owners | Post your listings on Cuna',
   description: 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.',
   headline: 'Post your listings. Leads reach you by email.',
-  sub: 'Cuna is a home search for New York City. Renters and buyers look for what they want. When your listing fits, they find it and you get the lead.',
-  cta: 'Create an account to post',
+  sub: 'Renters and buyers search Cuna. When your listing fits, you get the lead.',
+  cta: 'Create an account',
   ctaPoster: 'Post a listing',
   ctaHelp: 'Posting help',
   pointsTitle: 'What you get',
   points: [
-    { title: 'Rentals and sales', text: 'Post one at a time or many at once from a spreadsheet.' },
-    { title: 'Fees shown up front', text: 'Every listing shows all of its fees, and no listing may charge a tenant a broker fee.' },
-    { title: 'Leads by email', text: 'Tour requests and questions reach you by email and sit in your Leads page with a status you set.' },
+    { title: 'Rentals and sales', text: 'One at a time, or many from a spreadsheet.' },
+    { title: 'Fees shown up front', text: 'Every listing shows all of its fees. No listing may charge a tenant a broker fee.' },
+    { title: 'Leads by email', text: 'Tour requests and questions reach you by email and sit in Leads.' },
   ],
   stepsTitle: 'How posting works',
   steps: [
-    { title: 'Create your account', text: 'Sign up with your license or property details. Cuna checks them against public records and a person approves the account.' },
-    { title: 'Post your listing', text: 'Add photos, the price and every fee. Once you are approved, your listings publish as you post them.' },
-    { title: 'Hear from renters and buyers', text: 'When someone asks for a tour or has a question, you get an email and see it in your Leads page.' },
+    { title: 'Create your account', text: 'Sign up with your license or property details. A person approves the account.' },
+    { title: 'Post your listing', text: 'Add photos, the price and every fee. Once approved, listings go live as you post.' },
+    { title: 'Hear from renters and buyers', text: 'Tour requests and questions come by email and show in Leads.' },
   ],
-  demandTitle: 'What people are looking for right now',
-  demandNote: 'Counts of searches people have saved on Cuna to be alerted about. A group is shown only once 3 or more searches fall in it, and nothing here says who is searching.',
-  demandEmpty: 'A count shows here once three or more people are looking for the same thing.',
+  demandTitle: 'What people want now',
+  demandNote: 'Saved-search counts, shown at 3 or more. Never who is searching.',
+  demandEmpty: 'A count shows once three or more people want the same thing.',
   demandLoading: 'Loading what people are looking for',
   closingTitle: 'Ready to post?',
-  closingText: 'Signing up takes a few minutes. A person approves your account before your first listing goes live.',
+  closingText: 'A few minutes to sign up. A person approves your account first.',
 }
 // One answer whatever the chat switch says (the callers still pass it; it is ignored).
 export function brokersMeta() {

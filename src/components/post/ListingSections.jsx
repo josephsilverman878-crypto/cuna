@@ -30,7 +30,7 @@ export function LocationCard({ form, update, filled, errors = {}, geo, setGeo })
         onChange={e => update('address', e.target.value)} inputClassName={ring(filled, 'address')} error={errors.address} />
       <div className="pl-row">
         <Field label="Borough" required as="select" value={form.city}
-          hint="Cuna is New York City only, so the state is always NY."
+          hint="New York City only."
           onChange={e => update('city', e.target.value)} inputClassName={ring(filled, 'city')} error={errors.city}>
           <option value="">Choose one</option>
           {boroughOptions(form.city).map(b => <option key={b} value={b}>{boroughLabel(b)}</option>)}
@@ -66,7 +66,7 @@ export function UnitCard({ form, update, filled, errors = {}, children }) {
         <Field label="Square feet" optional type="number" inputMode="numeric" placeholder="850" value={form.sqft}
           onChange={e => update('sqft', e.target.value)} inputClassName={ring(filled, 'sqft')} />
         <Field label="Available from" optional type="date" value={form.available_date}
-          hint="Leave blank if it is available now."
+          hint="Blank means now."
           onChange={e => update('available_date', e.target.value)} inputClassName={ring(filled, 'available_date')} />
       </div>
     </FormCard>
@@ -113,10 +113,10 @@ export function RentCostsCards({ form, update, filled, errors = {}, fees, netPre
           onChange={e => update('move_in_fee', e.target.value)} inputClassName={ring(filled, 'move_in_fee')} error={errors.move_in_fee} />
       </FormCard>
 
-      <FormCard title="Other fees" hint="Anything else the renter pays, such as an amenity fee. Each one needs a name and an amount."
+      <FormCard title="Other fees" hint="Anything else the renter pays. Each needs a name and an amount."
         aside={<Button variant="secondary" size="sm" icon={Plus} onClick={fees.add}>Add a fee</Button>}>
-        {form.other_fees.length === 0 && <p className="pl-sub">No other fees added.</p>}
-        {filled?.other_fees && <p className="pl-filled-note">Added from your notes. Check each fee and its amount.</p>}
+        {form.other_fees.length === 0 && <p className="pl-sub">None added.</p>}
+        {filled?.other_fees && <p className="pl-filled-note">From your notes. Check each one.</p>}
         {form.other_fees.map((fee, i) => (
           <div key={i} className="pl-fee">
             <Field label="What it is" placeholder="Amenity fee" value={fee.description}
@@ -146,8 +146,8 @@ export function RentCostsCards({ form, update, filled, errors = {}, fees, netPre
         </div>
         <p className="pl-text" role="status">
           {free
-            ? <>Net effective rent: <strong>${netPreview.toLocaleString()}/mo</strong> (gross ${parseInt(form.price).toLocaleString()}). Renters see both, clearly labeled.</>
-            : 'If you offer free months, enter them here and the net effective rent is shown next to the gross rent.'}
+            ? <>Net effective rent: <strong>${netPreview.toLocaleString()}/mo</strong> (gross ${parseInt(form.price).toLocaleString()}). Renters see both.</>
+            : 'With free months, renters see the net effective rent next to the gross rent.'}
         </p>
       </FormCard>
     </>
@@ -168,7 +168,7 @@ export function PetsCard({ form, update, filled, errors = {} }) {
 
 export function AmenitiesCard({ form, onToggle, filled }) {
   return (
-    <FormCard title="Building and unit amenities" hint="Pick everything that applies. You can leave this empty.">
+    <FormCard title="Building and unit amenities" hint="Optional.">
       <div className="pl-chips" role="group" aria-label="Amenities">
         {AMENITIES.map(([key, , label]) => (
           <Chip key={key} selected={Boolean(form[key])} icon={form[key] ? Check : undefined}
@@ -191,12 +191,12 @@ export function PhotosCard({ items, onFiles, error, flagNew = false, progress })
   const left = MAX_PHOTOS - items.length
   return (
     <FormCard title="Photos" aside={<span className="pl-sub">{items.length} of {MAX_PHOTOS}</span>}
-      hint={`Add at least ${MIN_PHOTOS} and up to ${MAX_PHOTOS}. The first photo is the cover. Press Make cover under another photo to change it.`}>
+      hint={`${MIN_PHOTOS} to ${MAX_PHOTOS}. The first is the cover.`}>
       <Thumbs items={items} cover flagNew={flagNew} what="photo" />
       {progress && <p className="pl-status" role="status">{progress}</p>}
       {left > 0 && (
         <DropZone onFiles={onFiles} invalid={Boolean(error)} describedBy={error ? errorId : undefined}
-          title={items.length === 0 ? 'Drop photos here, or press to choose' : 'Add more photos'}
+          title={items.length === 0 ? 'Drop photos here, or choose' : 'Add more photos'}
           sub={`${left} more allowed`} />
       )}
       {error && <InlineError id={errorId}>{error}</InlineError>}
@@ -207,7 +207,7 @@ export function PhotosCard({ items, onFiles, error, flagNew = false, progress })
 export function FloorPlansCard({ items, onFiles, flagNew = false }) {
   const input = useRef(null)
   return (
-    <FormCard title="Floor plans" hint={`Optional. Up to ${MAX_FLOOR_PLANS} images, shown in their own section, not in the photo carousel.`}>
+    <FormCard title="Floor plans" hint={`Optional. Up to ${MAX_FLOOR_PLANS} images, shown apart from the photos.`}>
       <Thumbs items={items} plan flagNew={flagNew} what="floor plan" />
       {items.length < MAX_FLOOR_PLANS && (
         <div className="pl-actions">
@@ -222,12 +222,12 @@ export function FloorPlansCard({ items, onFiles, flagNew = false }) {
 
 export function MediaCard({ form, update, videoOk, tourOk }) {
   return (
-    <FormCard title="Video and 3D tour" hint="Paste links. Cuna shows them on the listing page; nothing is uploaded here.">
+    <FormCard title="Video and 3D tour" hint="Paste a link. Nothing is uploaded.">
       <Field label="Video tour" optional type="url" inputMode="url" placeholder="https://www.youtube.com/watch?v=..." value={form.video_url}
-        hint="A YouTube or Vimeo link."
+        hint="YouTube or Vimeo."
         onChange={e => update('video_url', e.target.value)} error={videoOk ? undefined : 'That is not a YouTube or Vimeo link.'} />
       <Field label="3D walkthrough" optional type="url" inputMode="url" placeholder="https://my.matterport.com/show/?m=..." value={form.tour_3d_url}
-        hint="A Matterport link."
+        hint="Matterport."
         onChange={e => update('tour_3d_url', e.target.value)} error={tourOk ? undefined : 'That is not a Matterport link.'} />
     </FormCard>
   )
@@ -258,7 +258,7 @@ export function FairHousingCard({ fhScan, fhAck, setFhAck, onEdit, doing }) {
         <div className="pl-stack" role="alert">
           <Notice tone="danger" title={`Fix this before ${doing}`}>
             The description has wording that fair housing law does not allow.
-            <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={onEdit}>Edit the description</Button></div>
+            <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={onEdit}>Edit description</Button></div>
           </Notice>
           {fhScan.blocked.map(hit => <FhHit key={hit.phrase} hit={hit} blocking />)}
         </div>

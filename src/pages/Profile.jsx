@@ -304,7 +304,7 @@ export default function Profile() {
   )
   const renterError = (
     <div className="ac-fields" role="alert">
-      <p className="ac-sub">Couldn't load this part of your profile. Nothing was changed.</p>
+      <p className="ac-sub">This part didn't load. Nothing was changed.</p>
       <div className="ac-foot"><Button variant="secondary" onClick={fetchRenterProfile}>Try again</Button></div>
     </div>
   )
@@ -344,7 +344,7 @@ export default function Profile() {
                 <Card className="ac-card">
                   <div>
                     <h2 className="ac-h">Search preferences</h2>
-                    <p className="ac-sub">Where Browse starts for rentals. Buying? Pick Buy in Browse. Agents and owners never see these.</p>
+                    <p className="ac-sub">Where Browse starts for rentals. Agents and owners never see these.</p>
                   </div>
                   {renterLoad === 'loading' ? renterSkeleton : renterLoad === 'error' ? renterError : (
                     <>
@@ -375,7 +375,7 @@ export default function Profile() {
                   <div>
                     <h2 className="ac-h" data-tip="profile-privacy">Your details and what you share</h2>
                     <p className="ac-sub">
-                      All optional. Your name and email always go with a tour request. The switches decide what else goes with it.
+                      All optional. Name and email always go with a tour request. The switches decide the rest.
                       A request keeps what you shared when you sent it.
                     </p>
                   </div>
@@ -410,8 +410,8 @@ export default function Profile() {
                         <Toggle
                           label="Share my phone number" checked={form.show_phone} onChange={v => update('show_phone', v)}
                           hint={PHONE_ON
-                            ? 'Adds your verified phone number to your tour requests.'
-                            : 'Adds your phone number to your tour requests.'}
+                            ? 'Adds your verified number to tour requests.'
+                            : 'Adds your number to tour requests.'}
                         />
                         <Toggle
                           label="Share my move-in date" checked={form.show_move_in} onChange={v => update('show_move_in', v)}
@@ -419,7 +419,7 @@ export default function Profile() {
                         />
                         <Toggle
                           label="Share pet information" checked={form.show_pets} onChange={v => update('show_pets', v)}
-                          hint="Adds whether you have pets, and what you wrote about them."
+                          hint="Adds whether you have pets and what you wrote."
                         />
                         <Toggle
                           label="Share credit score range" checked={form.show_credit} onChange={v => update('show_credit', v)}
@@ -428,11 +428,11 @@ export default function Profile() {
                       </div>
                       {form.show_phone && !PHONE_ON && !profile?.phone && (
                         <p className="ac-hint-box">
-                          There is no phone on your account yet, so none is shared. Add one under Account.
+                          No phone on your account, so none is shared. Add one under Account.
                         </p>
                       )}
                       {form.show_phone && PHONE_ON && (
-                        <p className="ac-sub">Only a verified number is shared. You can check yours under Phone number.</p>
+                        <p className="ac-sub">Only a verified number is shared. Check yours under Phone number.</p>
                       )}
                       {renterSave}
                     </>
@@ -530,7 +530,7 @@ export default function Profile() {
                 <div>
                   <h2 className="ac-h">Updates on saved homes</h2>
                   <p className="ac-sub">
-                    Changes to homes you saved, and new matches for your saved searches, show up in Updates. We email a summary at most twice a day.
+                    Changes to saved homes and new matches show in Updates. A summary email goes out at most twice a day.
                   </p>
                 </div>
                 <div className="ac-links-row">
@@ -544,7 +544,7 @@ export default function Profile() {
               <Card className="ac-card">
                 <div>
                   <h2 className="ac-h">Rental application</h2>
-                  <p className="ac-sub">Fill it in once. Share it with an agent only when you choose, from a tour request. No application fee.</p>
+                  <p className="ac-sub">Fill it in once. Share it only when you choose, from a tour request. No application fee.</p>
                 </div>
                 {application !== undefined && application !== false && (
                   <div className="ap-progress">
@@ -561,7 +561,7 @@ export default function Profile() {
                   </div>
                 )}
                 <div className="ac-foot">
-                  <Button variant="secondary" iconRight={ChevronRight} onClick={() => navigate('/application')}>Open my application</Button>
+                  <Button variant="secondary" iconRight={ChevronRight} onClick={() => navigate('/application')}>Open application</Button>
                 </div>
               </Card>
             )}

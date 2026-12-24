@@ -60,16 +60,16 @@ export default function CheckEmail({ email, next = '/', onWrongAddress, note }) 
 
   return (
     <ConfirmFrame icon={MailCheck} title="Check your email">
-      <p className="au-text">We sent a confirmation email to</p>
+      <p className="au-text">We sent a link to</p>
       <p className="au-email">{email}</p>
-      <p className="au-text">Open it and tap <strong>Confirm my email</strong> to finish creating your account. It works on any device.</p>
+      <p className="au-text">Open it and tap <strong>Confirm my email</strong>. Any device works.</p>
       {note && <p className="au-text">{note}</p>}
-      {next && next !== '/' && <p className="au-text">Open the link in this browser and you will be back where you left off.</p>}
-      <p className="au-small">It can take a minute to arrive. Look in spam or promotions if you do not see it.</p>
+      {next && next !== '/' && <p className="au-text">Open the link in this browser to pick up where you left off.</p>}
+      <p className="au-small">It can take a minute. Check spam or promotions.</p>
 
       <div className="au-actions">
         <Button variant="secondary" block onClick={() => resend()} loading={busy} disabled={wait > 0}>
-          {busy ? 'Sending' : wait > 0 ? `Resend email in ${wait}s` : 'Resend email'}
+          {busy ? 'Sending' : wait > 0 ? `Resend in ${wait}s` : 'Resend'}
         </Button>
       </div>
       {notice && <p role="status" className="au-note">{notice}</p>}

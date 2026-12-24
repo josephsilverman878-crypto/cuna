@@ -420,7 +420,7 @@ test('each shared_* field appears only when the row has it', async () => {
     [{ shared_has_pets: true, shared_pet_details: 'One calm cat' }, ['Pets: One calm cat'], ['Move-in', 'Credit score', 'Pets: none'], 'pets'],
     [{ shared_has_pets: true }, ['Pets: yes'], ['One calm cat'], 'pets'],
     [{ shared_credit_score_range: '700_749' }, ['Credit score: 700 to 749'], ['Move-in', 'Pets', '700_749'], 'credit score range'],
-    [{ shared_application: { income: 1 } }, ['shared a rental application with you. It is not sent by email.'], ['income', 'chose to share'], 'your application'],
+    [{ shared_application: { income: 1 } }, ['shared a rental application. Read it in Leads.'], ['income', 'chose to share'], 'your application'],
   ]
   for (const [over, present, absent, named] of cases) {
     const r = await call({ store: fakeStore({ inquiries: [tourRow(over)] }) })
@@ -616,7 +616,7 @@ test('a tour request with times: the whole email, word for word', async () => {
     'Credit score: 700 to 749',
     'Phone: (917) 555-0100',
     '',
-    'Reply to this email to reach Jane directly, or write to rita@example.com. If this home is no longer available, a one-line reply saves you both time.',
+    'Reply to this email to reach Jane directly, or write to rita@example.com. If the home is gone, a one-line reply saves you both time.',
     '',
     'See this lead on Cuna: https://hellocuna.com/leads',
     'The listing: https://hellocuna.com/listing/' + LISTING,
@@ -646,7 +646,7 @@ test('a tour request with times: the whole email, word for word', async () => {
     '',
     'The agent sees your name and your email address, and what you chose to share: move-in date, pets, credit score range, phone number.',
     '',
-    'Nothing is booked until the two of you agree on a time. If the agent answers, it comes to this email address. Replying to this email goes to the agent.',
+    'Nothing is booked until you both agree on a time. Reply to this email to reach the agent.',
     '',
     'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.',
     '',
@@ -667,7 +667,7 @@ test('a tour request without times asks the agent to offer some', async () => {
     '',
     'Jane did not pick a time. Reply with two or three that work for you.',
     '',
-    'Reply to this email to reach Jane directly, or write to rita@example.com. If this home is no longer available, a one-line reply saves you both time.',
+    'Reply to this email to reach Jane directly, or write to rita@example.com. If the home is gone, a one-line reply saves you both time.',
     '',
     'See this lead on Cuna: https://hellocuna.com/leads',
     'The listing: https://hellocuna.com/listing/' + LISTING,
@@ -700,7 +700,7 @@ test('a home for sale has a buyer: no "renter", no "/mo", in either email of a t
   }
   assert.equal(tour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
   assert.match(tour.mail.sent[0].text, /^Jane Roe would like to see 9 Oak Ave #2 \(3 bed, \$1,250,000\) in person\./)
-  assert.match(tour.mail.sent[0].text, /Jane shared an application with you\./)
+  assert.match(tour.mail.sent[0].text, /Jane shared an application\. Read it in Leads\./)
   assert.match(question.mail.sent[0].text, /^Jane Roe asked about 9 Oak Ave #2 \(3 bed, \$1,250,000\):/)
   assert.equal(anonTour.mail.sent[0].from, 'Cuna <hello@hellocuna.com>')
   assert.equal(anonTour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Tue, Dec 22, 6:00 PM (+2 more)')

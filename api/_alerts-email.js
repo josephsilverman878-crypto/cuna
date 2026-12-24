@@ -56,10 +56,10 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
     ? 'New homes for your saved searches'
     : 'Updates on homes you saved'
   const intro = count === 0 && mcount > 0
-    ? (mcount === 1 ? 'A new home on Cuna matches one of your saved searches.' : `${mcount} new homes on Cuna match your saved searches.`)
+    ? (mcount === 1 ? 'A new home matches one of your saved searches.' : `${mcount} new homes match your saved searches.`)
     : count === 1
-      ? "Here's what changed on a home you saved on Cuna."
-      : `Here's what changed on ${count} homes you saved on Cuna.`
+      ? 'A home you saved has changed.'
+      : `${count} homes you saved have changed.`
 
   const blocksHtml = groups.map(({ listing, rows }) => {
     const link = `${base}/listing/${listing.id}`

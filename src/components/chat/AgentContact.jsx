@@ -105,7 +105,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
       // 'unconfirmed': Cuna does not know whether the email went out. The
       // conversation is kept, so the card says so and links to it.
       if (out.reason === 'proof' || out.reason === 'card' || out.reason === 'unconfirmed') { setResult(out); setPhase('no'); return }
-      setError(out.message || 'Your message could not be sent. Please try again.')
+      setError(out.message || 'Message not sent. Try again.')
       return
     }
     setSentId(out.conversationId)
@@ -139,7 +139,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
   return (
     <>
       {phase === 'sent' ? (
-        <Link className="btn-secondary btn-sm ck-web-act" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. See it in your Inbox' : 'Sent. See it in your Inbox'}</Link>
+        <Link className="btn-secondary btn-sm ck-web-act" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. Open Inbox' : 'Sent. Open Inbox'}</Link>
       ) : (
         typed ? (
           <Button size="sm" icon={Search} onClick={() => start('')}>Find the agent</Button>
@@ -155,8 +155,8 @@ export default function AgentContact({ web, typed = false, linked = true }) {
           <div aria-live="polite">
             <div className="ms-loading" role="status" aria-label="Loading"><div className="spinner" /></div>
             <p className="ms-sub">{typed
-              ? "Cuna is looking for this agent's public contact details, working from what you typed. This can take a few seconds. Nothing is sent."
-              : "Cuna is looking for this agent's contact details on their own page. This can take a few seconds. Nothing is sent."}</p>
+              ? "Cuna is looking for this agent's public contact details. Nothing is sent."
+              : "Cuna is looking for this agent's contact details on their own page. Nothing is sent."}</p>
           </div>
         )}
 
@@ -181,16 +181,16 @@ export default function AgentContact({ web, typed = false, linked = true }) {
               )}
             </div>
             <Field
-              ref={field} as="textarea" id="oc-text" className="ms-oc-field" label="Your message, exactly as it will be sent"
+              ref={field} as="textarea" id="oc-text" className="ms-oc-field" label="Your message, as it will be sent"
               rows={5} maxLength={MAX_FIRST_MESSAGE} value={text} disabled={sending}
               onChange={e => { setText(e.target.value); setError('') }} error={error || undefined}
             />
             {!typed && text.trim() && isStockMessage(text, web) && (
-              <Button variant="text" size="sm" onClick={writeOwn} disabled={sending}>Write your own message instead</Button>
+              <Button variant="text" size="sm" onClick={writeOwn} disabled={sending}>Write your own</Button>
             )}
             <div className="ms-note">
               <strong>What is shared:</strong> your name{profile?.name ? ' (' + profile.name + ')' : ''} and this message{pageUrl ? ', with a link to the listing' : typedAddress ? ', with the address you typed' : ''}. Not your email address or phone number.
-              The email says a renter on Cuna asked about the listing. Replies come to your Inbox on Cuna.
+              The email says a renter on Cuna asked about the listing. Replies land in your Inbox.
             </div>
             <div className="ms-oc-actions">
               <Button icon={Send} onClick={send} loading={sending} disabled={!sending && !text.trim()}>{sending ? 'Sending…' : 'Send'}</Button>
@@ -206,10 +206,10 @@ export default function AgentContact({ web, typed = false, linked = true }) {
             <div className="ms-note">{pageUrl ? `You can still reach them on ${site}, where the home is listed.` : 'You can still reach them on the site where you found the home.'}</div>
             <div className="ms-oc-actions">
               {viewLink}
-              {result?.alert && <Button icon={BellPlus} onClick={offerAlert}>Get an alert for a similar home on Cuna</Button>}
+              {result?.alert && <Button icon={BellPlus} onClick={offerAlert}>Get an alert</Button>}
               {!viewLink && !result?.alert && <Button variant="secondary" onClick={close}>Close</Button>}
             </div>
-            {result?.alert && <p className="ms-fine">Cuna will show you the search first. Nothing is saved until you confirm it.</p>}
+            {result?.alert && <p className="ms-fine">For a similar home on Cuna. Nothing is saved until you confirm.</p>}
           </>
         )}
 
@@ -218,7 +218,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
             <p className="ms-sub" role="status">{result?.message || 'That did not work just now. Please try again.'}</p>
             <div className="ms-oc-actions">
               {result?.conversation_id
-                ? <Link className="btn-primary" to={'/inbox/' + result.conversation_id} onClick={close}>Open the conversation</Link>
+                ? <Link className="btn-primary" to={'/inbox/' + result.conversation_id} onClick={close}>Open conversation</Link>
                 : result?.reason === 'proof' || result?.reason === 'error'
                   ? <Button onClick={() => { setPhase('idle'); setResult(null); start(intent) }}>Try again</Button>
                   : null}
@@ -232,7 +232,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
           <>
             {dryRun
               ? <p className="ms-sub" role="status">Test mode: this went to Cuna's test inbox, not to {contact?.name || 'the agent'}. The agent did not get it.</p>
-              : <p className="ms-sub">Sent to {contact?.name || 'the agent'}. When they answer, the reply shows up in your Inbox and you get an email.</p>}
+              : <p className="ms-sub">Sent to {contact?.name || 'the agent'}. A reply lands in your Inbox.</p>}
             <div className="ms-oc-actions">
               <Link className="btn-primary" to={sentId ? '/inbox/' + sentId : '/inbox'} onClick={close}>Open Inbox</Link>
               <Button variant="text" onClick={close}>Close</Button>

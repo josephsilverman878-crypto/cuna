@@ -89,7 +89,7 @@ export default function BulkUpload() {
     } catch (err) {
       console.error('Reading the CSV failed:', err)
       setReading(false)
-      refuseFile('We could not read that file. Save it as a CSV and try again.')
+      refuseFile('That file could not be read. Save it as a CSV and try again.')
       return
     }
     setReading(false)
@@ -99,8 +99,8 @@ export default function BulkUpload() {
       refuseFile(`The file is missing these columns: ${missing.join(', ')}. Start from the template.`)
       return
     }
-    if (!records.length) { refuseFile('We found no listing rows in that file.'); return }
-    if (records.length > 200) { refuseFile('A file can hold up to 200 listings. Split it into smaller files.'); return }
+    if (!records.length) { refuseFile('No listing rows in that file.'); return }
+    if (records.length > 200) { refuseFile('Up to 200 listings a file. Split it.'); return }
     setRows(records.map(rec => ({ rec, ...rowRisk(validateRow(rec)), state: 'pending' })))
   }
 
@@ -114,7 +114,7 @@ export default function BulkUpload() {
       const { phone } = await myPhone(user.id)
       setChecking(false)
       if (!posterMayPublish({ required: true, phoneRow: phone })) {
-        toast.error('Verify your phone number in your profile before publishing listings.')
+        toast.error('Verify your phone in Profile first.')
         return
       }
     }
@@ -139,11 +139,11 @@ export default function BulkUpload() {
       const { data, error } = await supabase.from('listings').insert(rowToInsert(r, user.id, geo, null)).select('id, status').single()
       if (error) {
         console.error('Bulk row failed:', error)
-        out.push({ address: r.form.address, ok: false, message: friendlyDbError(error, 'This listing was not saved. Check the row and try again.') })
+        out.push({ address: r.form.address, ok: false, message: friendlyDbError(error, 'Not saved. Check the row and try again.') })
       } else {
         // Saved, but held off market by 68 for a look by Cuna.
         const held = data.status && data.status !== 'active'
-        out.push({ address: r.form.address, ok: true, id: data.id, message: [held ? 'Saved. It waits for a quick check by Cuna before it goes live.' : null, warn].filter(Boolean).join(' ') || null })
+        out.push({ address: r.form.address, ok: true, id: data.id, message: [held ? 'Saved. Cuna checks it before it goes live.' : null, warn].filter(Boolean).join(' ') || null })
       }
     }
     setCreating(false)
@@ -161,7 +161,7 @@ export default function BulkUpload() {
 
   return (
     <div className="pd-page">
-      <PageHeader title={DEST.bulk.label} subtitle="Post many listings from a spreadsheet" back={!side} fallback={DEST.dashboard.path} />
+      <PageHeader title={DEST.bulk.label} subtitle="Many listings, one spreadsheet" back={!side} fallback={DEST.dashboard.path} />
 
       <div className="pd-body">
         {!profile?.verified && (
@@ -169,7 +169,7 @@ export default function BulkUpload() {
             <span className="pd-notice-icon"><Clock size={20} aria-hidden="true" /></span>
             <div className="pd-notice-text">
               <div className="pd-notice-title">We are still checking your license</div>
-              <div className="pd-notice-sub">You can prepare and check a file now. Listings can be created once your account is verified.</div>
+              <div className="pd-notice-sub">Check a file now. Create the listings once you are verified.</div>
             </div>
             <Button variant="secondary" size="sm" onClick={() => navigate(DEST.profile.path)}>View status</Button>
           </div>
@@ -178,14 +178,14 @@ export default function BulkUpload() {
         <Card className="pd-step">
           <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">1</span> Download the template</h2>
           <p className="pd-text">
-            One row per listing. The second row explains each column. You can delete it or leave it: it is ignored. Photos are links to images you already host (at least 3). Every fee column must be filled in for a rental, as a number: 3400, or 0 when there is none. A fee written in words, like "one month", is not accepted. Any other fee a renter pays (an amenity fee, a pet fee) goes in the other_fees column as name:amount, like Amenity fee:50, with | between fees. The FARE Act requires every cost to be disclosed.
+            One row per listing. The second row explains each column and is ignored. Photos are links to images you host (at least 3). For a rental, fill in every fee column as a number: 3400, or 0 when there is none. A fee written in words, like "one month", is not accepted. Any other fee a renter pays goes in the other_fees column as name:amount, like Amenity fee:50, with | between fees. The FARE Act requires every cost to be disclosed.
           </p>
-          <Button variant="secondary" icon={Download} onClick={downloadTemplate}>Download the template (CSV)</Button>
+          <Button variant="secondary" icon={Download} onClick={downloadTemplate}>Download template</Button>
         </Card>
 
         <Card className="pd-step">
           <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">2</span> Upload your file</h2>
-          <p className="pd-text">Nothing is created yet. You get a row-by-row check first.</p>
+          <p className="pd-text">Nothing is created yet. You check each row first.</p>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="sr-only" tabIndex={-1} aria-hidden="true" />
           <Button
             variant={createIsMain || results ? 'secondary' : 'primary'} icon={Upload} loading={reading} disabled={creating}
@@ -204,7 +204,7 @@ export default function BulkUpload() {
             <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">3</span> Check the rows</h2>
             <p className="pd-text" role="status">
               {validCount} of {rows.length} row{rows.length === 1 ? '' : 's'} ready.
-              {validCount < rows.length ? ' Rows with problems are skipped. Fix them in the file and upload it again.' : ''}
+              {validCount < rows.length ? ' Rows with problems are skipped. Fix the file and upload it again.' : ''}
             </p>
             <div className="pd-table-wrap pd-table-wrap-outline">
               <table className="pd-table">
@@ -260,13 +260,13 @@ export default function BulkUpload() {
                 <progress value={progress.done} max={progress.total} aria-label="Listings created so far" />
               </div>
             )}
-            {!results && validCount === 0 && <p className="pd-note">No row is ready yet, so there is nothing to create.</p>}
+            {!results && validCount === 0 && <p className="pd-note">No row is ready yet.</p>}
             {!results && validCount > 0 && (
               <>
                 <Button block loading={creating || checking} disabled={!profile?.verified} onClick={askCreate}>
                   {creating ? 'Creating your listings' : `Create ${plural(validCount)}`}
                 </Button>
-                {!profile?.verified && <p className="pd-note">You can create these once your account is verified.</p>}
+                {!profile?.verified && <p className="pd-note">Create these once you are verified.</p>}
               </>
             )}
           </Card>
@@ -300,8 +300,8 @@ export default function BulkUpload() {
         danger={false}
         title={`Create ${plural(validCount)} now?`}
         message={riskReviewed
-          ? 'They go live right away, except any Cuna holds for a quick check first. You can edit any of them, or change its status, from your dashboard.'
-          : 'They go live right away. You can edit any of them, or change its status, from your dashboard.'}
+          ? 'They go live right away, except any Cuna holds for a check. Edit them any time from your dashboard.'
+          : 'They go live right away. Edit them any time from your dashboard.'}
         confirmLabel={`Create ${plural(validCount)}`}
         onConfirm={createAll}
         onCancel={() => setAsking(false)}

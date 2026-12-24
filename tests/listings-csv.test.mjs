@@ -179,7 +179,7 @@ test('a buyer is called a buyer on a lead card', () => {
   // A buyer is never told to get a "renter account": the words name the
   // account that posts listings, for a rental and a sale alike.
   assert.ok(!/renter accounts/i.test(detail))
-  assert.match(detail, /const POSTER_CANT = \(what\) => `This account is for posting listings, so it can't \$\{what\}`/)
+  assert.match(detail, /const POSTER_CANT = \(what\) => `Posting accounts can't \$\{what\}`/)
   assert.match(detail, /toast\.error\(POSTER_CANT\('request tours'\)\)/)
   assert.match(detail, /toast\.error\(POSTER_CANT\('ask questions'\)\)/)
   const bar = read('src/components/listing/detail/StickyActionBar.jsx')

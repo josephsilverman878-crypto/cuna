@@ -11,7 +11,7 @@ import CheckEmail from '../components/CheckEmail'
 import AuthLayout, { DoorLink, FormAlert, PasswordField, TermsCheck, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
 import { Button, Field } from '../components/ui'
 
-const TERMS_MESSAGE = 'Please tick the box to agree to the Terms of Service and Privacy Policy.'
+const TERMS_MESSAGE = 'Tick the box to agree to the Terms of Service and Privacy Policy.'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -60,7 +60,7 @@ export default function Register() {
       toast.success("You're in.")
       navigate(next)
     } catch (err) {
-      setProblem(friendlyAuthError(err, 'We could not create your account. Please try again.'))
+      setProblem(friendlyAuthError(err, 'Account not created. Try again.'))
     } finally {
       setLoading(false)
     }
@@ -103,7 +103,7 @@ export default function Register() {
           checked={accepted} error={errors.accepted}
           onChange={v => { setAccepted(v); if (v) setErrors(e => ({ ...e, accepted: undefined })) }}
         />
-        <Button type="submit" block loading={loading}>{loading ? 'Creating your account' : 'Create account'}</Button>
+        <Button type="submit" block loading={loading}>{loading ? 'Creating' : 'Create account'}</Button>
       </form>
     </AuthLayout>
   )

@@ -68,7 +68,7 @@ export default function HistorySection({ listing }) {
           </li>
         ))}
       </ol>
-      <p className="ld-fine">Shows when it was listed, the latest price change and the latest status change.</p>
+      <p className="ld-fine">Listing date, latest price change and latest status change.</p>
     </div>
   )
 }

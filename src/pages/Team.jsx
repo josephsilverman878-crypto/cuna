@@ -67,7 +67,7 @@ export default function Team() {
     setBusy(true)
     const { error } = await createBrokerageFor(user.id, name)
     setBusy(false)
-    if (error) { setNameError(error.code === '42501' ? 'Only verified agents can create a brokerage.' : friendlyDbError(error, 'The brokerage was not created. Please try again.')); console.error('Create brokerage failed:', error); return }
+    if (error) { setNameError(error.code === '42501' ? 'Only verified agents can create a brokerage.' : friendlyDbError(error, 'Not created. Try again.')); console.error('Create brokerage failed:', error); return }
     toast.success('Brokerage created')
     setName('')
     load()
@@ -75,12 +75,12 @@ export default function Team() {
 
   async function add(e) {
     e?.preventDefault()
-    if (!email.trim()) { setEmailError('Type the email your agent signed up with.'); return }
+    if (!email.trim()) { setEmailError('Enter the email your agent signed up with.'); return }
     setEmailError('')
     setBusy(true)
     const { data, error } = await addMember(email)
     setBusy(false)
-    if (error) { console.error('Add agent failed:', error); setEmailError(friendlyDbError(error, 'Could not add that agent. Please try again.')); return }
+    if (error) { console.error('Add agent failed:', error); setEmailError(friendlyDbError(error, 'Not added. Try again.')); return }
     toast.success(`${data?.name || 'Agent'} added`)
     setEmail('')
     load()
@@ -92,7 +92,7 @@ export default function Team() {
     const { data, error } = await removeMember(member.user_id)
     setRemoveBusy(false)
     setRemoving(null)
-    if (error || !data?.length) { if (error) console.error('Remove agent failed:', error); toast.error(friendlyDbError(error, 'That agent was not removed. Please try again.')); return }
+    if (error || !data?.length) { if (error) console.error('Remove agent failed:', error); toast.error(friendlyDbError(error, 'Not removed. Try again.')); return }
     toast.success('Removed')
     load()
   }
@@ -137,26 +137,26 @@ export default function Team() {
         {team === null ? (
           <RowListSkeleton count={3} />
         ) : failed ? (
-          <EmptyState icon={AlertTriangle} tone="alert" title="We could not load your team" text="Nothing has changed. Check your connection and try again.">
+          <EmptyState icon={AlertTriangle} tone="alert" title="This did not load" text="Check your connection and try again.">
             <Button variant="secondary" icon={RefreshCw} onClick={retry}>Try again</Button>
           </EmptyState>
         ) : team.length === 0 ? (
           <Card className="pd-stack">
             <h2 className="pd-h2">Create your brokerage</h2>
             <p className="pd-text">
-              As the owner you can add your verified agents by email, see all of the team's listings in one place, and update them.
+              Add your verified agents by email, then see and update every team listing in one place.
             </p>
             <form className="pd-form-row" onSubmit={create} noValidate>
               <Field
                 label="Brokerage name" value={name} maxLength={120} autoComplete="organization"
                 onChange={e => { setName(e.target.value); if (nameError) setNameError('') }}
                 error={nameError}
-                hint={!profile?.verified ? 'Your account must be verified before you can create a brokerage.' : undefined}
+                hint={!profile?.verified ? 'Get verified first.' : undefined}
               />
               <Button type="submit" loading={busy} disabled={!profile?.verified}>Create</Button>
             </form>
             <p className="pd-note">
-              Invited to a team? Ask the owner to add the email you signed up with. The team then appears here.
+              Joining a team? Ask the owner to add the email you signed up with.
             </p>
           </Card>
         ) : (
@@ -185,7 +185,7 @@ export default function Team() {
                     label="Add an agent" type="email" placeholder="agent@example.com" value={email} autoComplete="off"
                     onChange={e => { setEmail(e.target.value); if (emailError) setEmailError('') }}
                     error={emailError}
-                    hint="Use the email they signed up with. Only verified agents who are not on a team yet can be added. You will see and be able to update their listings. They keep posting under their own name."
+                    hint="The email they signed up with. Verified agents not on a team only. You see and update their listings. They post under their own name."
                   />
                   <Button type="submit" icon={UserPlus} loading={busy}>Add</Button>
                 </form>
@@ -200,11 +200,11 @@ export default function Team() {
               <section className="pd-stack-sm" aria-labelledby="pd-team-listings">
                 <h2 className="pd-h2" id="pd-team-listings">Team listings{listingsFailed ? '' : listingsCut ? ` (the newest ${listings.length.toLocaleString('en-US')})` : ` (${listings.length})`}</h2>
                 {listingsFailed ? (
-                  <EmptyState icon={AlertTriangle} tone="alert" title="Couldn't load the team's listings" text="The listings are safe. Try again." padding="32px 0">
+                  <EmptyState icon={AlertTriangle} tone="alert" title="Listings did not load" text="The listings are safe. Try again." padding="32px 0">
                     <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>
                   </EmptyState>
                 ) : listings.length === 0 ? (
-                  <EmptyState icon={HomeIcon} tone="quiet" title="No team listings yet" text="When one of your agents posts a listing it shows up here, and you can update it. Add an agent above to get started." padding="32px 0" />
+                  <EmptyState icon={HomeIcon} tone="quiet" title="No team listings yet" text="Listings your agents post show here." padding="32px 0" />
                 ) : (
                   <div className="pd-table-wrap">
                     <table className="pd-table">
@@ -259,7 +259,7 @@ export default function Team() {
       <ConfirmDialog
         open={Boolean(removing)}
         title={removing ? `Remove ${removing.name} from the team?` : ''}
-        message="They keep their account and their listings. You will no longer see or update those listings."
+        message="They keep their account and listings. You stop seeing those listings."
         confirmLabel="Remove agent"
         loading={removeBusy}
         onConfirm={remove}
@@ -268,7 +268,7 @@ export default function Team() {
       <ConfirmDialog
         open={Boolean(delisting)}
         title="De-list this home?"
-        message={delisting ? `${delisting.address} comes off Cuna. Its page stays up for people who have the link, marked as de-listed. The status can be changed again later.` : ''}
+        message={delisting ? `${delisting.address} comes off Cuna. Its page stays up for people with the link, marked De-listed. You can change this later.` : ''}
         confirmLabel="De-list"
         loading={Boolean(delisting) && changing === delisting.id}
         onConfirm={confirmDelist}

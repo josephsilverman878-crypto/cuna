@@ -40,7 +40,7 @@ export default function ShareContact({ open, conv, userId, otherLabel, onClose, 
     setBusy(false)
     if (failure) {
       console.error('Share contact failed:', failure)
-      setError(messageError(failure, 'Your contact info could not be shared. Please try again.'))
+      setError(messageError(failure, 'Contact info not shared. Try again.'))
       return
     }
     notifyMessage(messageId)
@@ -59,7 +59,7 @@ export default function ShareContact({ open, conv, userId, otherLabel, onClose, 
         </>
       )}
     >
-      <p className="ms-sub">Choose what {otherLabel} gets. It is sent in this conversation only, about {conv.address}.</p>
+      <p className="ms-sub">Choose what {otherLabel} gets. Sent in this conversation only.</p>
       {phoneRow === undefined ? (
         <div className="ms-options" role="status" aria-label="Loading">
           <div className="skeleton ms-sk-option" aria-hidden="true" />
@@ -75,8 +75,8 @@ export default function ShareContact({ open, conv, userId, otherLabel, onClose, 
                 Phone{options.phone ? ': ' + prettyPhone(options.phone) : ''}
                 {!options.phone && (
                   <span className="ms-option-why">
-                    {options.phoneReason === 'unverified' ? 'Your number is not verified yet. ' : 'You have not added a phone number. '}
-                    <Link to="/profile#phone">{options.phoneReason === 'unverified' ? 'Verify it in your profile' : 'Add one in your profile'}</Link>
+                    {options.phoneReason === 'unverified' ? 'Number not verified. ' : 'No phone number. '}
+                    <Link to="/profile#phone">{options.phoneReason === 'unverified' ? 'Verify in Profile' : 'Add in Profile'}</Link>
                   </span>
                 )}
               </span>
@@ -88,9 +88,9 @@ export default function ShareContact({ open, conv, userId, otherLabel, onClose, 
           </fieldset>
           <div className="ms-note" aria-live="polite">
             {pick.canSend
-              ? <>This will be sent to {otherLabel}:<br />{pick.lines.map(l => <span key={l}>{l}<br /></span>)}</>
+              ? <>Goes to {otherLabel}:<br />{pick.lines.map(l => <span key={l}>{l}<br /></span>)}</>
               : <>Tick what you want to send.<br /></>}
-            <strong>This cannot be unsent.</strong> {otherLabel} will see it in this conversation and in the email about it.
+            <strong>This cannot be unsent.</strong> {otherLabel} sees it here and by email.
           </div>
           {error && <div className="field-error" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></div>}
         </>

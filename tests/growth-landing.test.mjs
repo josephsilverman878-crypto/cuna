@@ -35,9 +35,9 @@ test('four example searches, at most one of them a sale, and four steps', () => 
 
 test('the front page leads with finding a home, and the words for agents and owners name no AI', () => {
   assert.equal(LANDING.headline, 'Find your home. No broker to hire.')
-  assert.equal(LANDING.sub, 'Search New York City rentals and homes for sale, reach the agent, request a tour and keep track of it all in one place.')
+  assert.equal(LANDING.sub, 'New York City rentals and homes for sale. Reach the agent and request a tour.')
   assert.deepEqual(heroCopy(true), heroCopy(false))
-  assert.equal(BROKERS.sub, 'Cuna is a home search for New York City. Renters and buyers look for what they want. When your listing fits, they find it and you get the lead.')
+  assert.equal(BROKERS.sub, 'Renters and buyers search Cuna. When your listing fits, you get the lead.')
   assert.equal(BROKERS.description, 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.')
   for (const on of [true, false]) {
     assert.equal(brokersSub(on), BROKERS.sub)

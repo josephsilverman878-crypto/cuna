@@ -27,7 +27,7 @@ export default function ReportConversation({ open, conv, onClose, onDone }) {
     const { error: failure } = await reportConversation(conv.id, reason, note.trim())
     if (failure) {
       setBusy(false)
-      setError(messageError(failure, 'Your report could not be sent. Please try again.'))
+      setError(messageError(failure, 'Report not sent. Try again.'))
       return
     }
     // The report is saved either way. If the block was asked for and did
@@ -38,8 +38,8 @@ export default function ReportConversation({ open, conv, onClose, onDone }) {
       if (blocked.error) { console.error('Block after report failed:', blocked.error); blockFailed = true }
     }
     setBusy(false)
-    if (blockFailed) toast('Report sent. The conversation could not be blocked. Try Block from the menu.', { duration: 7000 })
-    else toast.success(alsoBlock && !conv.blocked_by_me ? 'Report sent and conversation blocked. Cuna will look at it.' : 'Report sent. Cuna will look at it.')
+    if (blockFailed) toast('Report sent. Blocking failed. Try Block from the menu.', { duration: 7000 })
+    else toast.success(alsoBlock && !conv.blocked_by_me ? 'Reported and blocked.' : 'Report sent.')
     onDone()
     onClose()
   }
@@ -67,11 +67,11 @@ export default function ReportConversation({ open, conv, onClose, onDone }) {
       {error && <div id="ms-report-error" className="field-error ms-gap" role="alert"><AlertCircle size={14} aria-hidden="true" /><span>{error}</span></div>}
       <Field
         as="textarea" className="ms-gap" label="Anything to add" optional rows={3} maxLength={1000}
-        hint="Up to 1,000 characters." value={note} onChange={e => setNote(e.target.value)}
+        value={note} onChange={e => setNote(e.target.value)}
       />
       {!conv.blocked_by_me && (
         <Toggle
-          className="ms-gap" label="Also block this conversation" hint="Neither of you can send messages here after that."
+          className="ms-gap" label="Also block this conversation" hint="Neither of you can send messages after that."
           checked={alsoBlock} onChange={setAlsoBlock} disabled={busy}
         />
       )}

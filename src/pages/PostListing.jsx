@@ -40,18 +40,18 @@ import RiskNotice, { RiskList } from '../components/post/RiskNotice'
 import '../styles/pages/post.css'
 
 // The one sentence a poster reads when the listing was saved but is not live.
-const SAVED_NO_PHOTOS = 'Your listing is saved but off market, because the photos did not upload. Add them and it goes live.'
-const SAVED_DUPLICATE = 'Your listing is saved but off market, because a live listing already exists on Cuna for this address and unit. If that one is yours, edit it instead. If this is a different unit, open this listing, add the unit to the address, then set the status to Active.'
-const SAVED_NOT_LIVE = 'Your listing and its photos are saved, but it is still off market. Open the listing and set the status to Active.'
-const SAVED_UNCHECKED = 'Your listing is saved, but we could not finish or check it. Open the listing to see what it still needs.'
+const SAVED_NO_PHOTOS = 'Saved, but off market: the photos did not upload. Add them and it goes live.'
+const SAVED_DUPLICATE = 'Saved, but off market: this address and unit is already live. Yours? Edit that one. Another unit? Add the unit, then set it to Active.'
+const SAVED_NOT_LIVE = 'Saved, but still off market. Open the listing and set the status to Active.'
+const SAVED_UNCHECKED = 'Saved, but not finished. Open the listing to see what it needs.'
 // Why a saved listing is not live, and what the page says about it.
 const SAVED = {
-  photos: { line: SAVED_NO_PHOTOS, strong: 'Saved off market.', bar: 'Add the photos and it goes live.', title: 'The photos did not upload', button: 'Open the listing to add photos' },
-  duplicate: { line: SAVED_DUPLICATE, strong: 'Saved off market.', bar: 'A live listing already has this address and unit.', title: 'Saved off market', button: 'Open the listing' },
-  status: { line: SAVED_NOT_LIVE, strong: 'Saved off market.', bar: 'Open the listing and set it to Active.', title: 'Saved off market', button: 'Open the listing' },
-  unknown: { line: SAVED_UNCHECKED, strong: 'Saved.', bar: 'Open the listing to check it.', title: 'Saved, but not finished', button: 'Open the listing' },
+  photos: { line: SAVED_NO_PHOTOS, strong: 'Saved off market.', bar: 'Add the photos and it goes live.', title: 'The photos did not upload', button: 'Add photos' },
+  duplicate: { line: SAVED_DUPLICATE, strong: 'Saved off market.', bar: 'A live listing already has this address and unit.', title: 'Saved off market', button: 'Open listing' },
+  status: { line: SAVED_NOT_LIVE, strong: 'Saved off market.', bar: 'Open the listing and set it to Active.', title: 'Saved off market', button: 'Open listing' },
+  unknown: { line: SAVED_UNCHECKED, strong: 'Saved.', bar: 'Open the listing to check it.', title: 'Saved, but not finished', button: 'Open listing' },
   // 68-no-fake-listings.sql held it for a look by Cuna (a medium reason from a poster not yet established).
-  review: { line: REVIEW_MESSAGE, strong: 'Waiting for a check.', bar: 'Cuna looks at it before it goes live.', title: 'Waiting for a quick check', button: 'Open the listing' },
+  review: { line: REVIEW_MESSAGE, strong: 'Waiting for a check.', bar: 'Cuna looks at it before it goes live.', title: 'Waiting for a check', button: 'Open listing' },
 }
 
 const EMPTY_FORM = {
@@ -329,16 +329,16 @@ export default function PostListing() {
     // by editing the description after an earlier pass.
     const scan = scanDescription(form.description)
     if (scan.blocked.length > 0) {
-      toast.error('Your description may violate fair housing law. Please remove the highlighted language before posting.')
+      toast.error('The description may break fair housing law. Remove the highlighted wording.')
       setTab(0)
       return
     }
     if (!fhAck) {
-      toast.error('Please confirm the fair housing acknowledgment before posting.')
+      toast.error('Tick the fair housing box first.')
       return
     }
     if (!form.pets_policy) {
-      toast.error('Please choose a pets policy before posting.')
+      toast.error('Choose a pets policy.')
       setTab(2)
       return
     }
@@ -382,7 +382,7 @@ export default function PostListing() {
     if (POSTER_PHONE_REQUIRED) {
       const { phone } = await myPhone(user.id)
       if (!posterMayPublish({ required: true, phoneRow: phone })) {
-        toast.error('Verify your phone number in your profile before publishing a listing.')
+        toast.error('Verify your phone in Profile first.')
         return
       }
     }
@@ -510,7 +510,7 @@ export default function PostListing() {
         setPosted({ id: listing.id })
         setParty(true)
       } else {
-        toast.success('Listing posted. It is live now.')
+        toast.success('Posted. It is live.')
         navigate('/dashboard')
       }
     } catch (err) {
@@ -522,7 +522,7 @@ export default function PostListing() {
         try { ({ data: row } = await supabase.from('listings').select('status, photos').eq('id', createdId).maybeSingle()) } catch { row = null }
         const hasPhotos = (row?.photos || []).length > 0
         if (row?.status === 'active' && hasPhotos) {
-          toast.success('Listing posted. It is live now.')
+          toast.success('Posted. It is live.')
           navigate('/dashboard')
           return
         }
@@ -532,7 +532,7 @@ export default function PostListing() {
         toast.error(SAVED[why].line)
       } else {
         console.error('Post listing failed:', err)
-        const message = missingColumnMessage(err) || friendlyDbError(err, 'We could not post the listing. Check your connection and try again.')
+        const message = missingColumnMessage(err) || friendlyDbError(err, 'Not posted. Check your connection and try again.')
         setSaveError(message)
         toast.error(message)
       }
@@ -569,10 +569,10 @@ export default function PostListing() {
     try {
       if (navigator.share) { await navigator.share({ title: form.address, url }); return }
       await navigator.clipboard.writeText(url)
-      toast.success('Link copied. Paste it anywhere.')
+      toast.success('Link copied.')
     } catch (err) {
       // Closing the share sheet is not an error.
-      if (err?.name !== 'AbortError') toast.error('We could not copy the link. Open the listing and copy it from the address bar.')
+      if (err?.name !== 'AbortError') toast.error('Could not copy. Open the listing and copy its address.')
     }
   }
 
@@ -608,7 +608,7 @@ export default function PostListing() {
         <div className="pl-center">
           <EmptyState icon={Clock} tone="warm" title={gate.title} text={gate.text}>
             <Button onClick={() => navigate('/get-verified')}>{gate.button}</Button>
-            <Button variant="secondary" onClick={() => navigate('/dashboard')}>Back to the dashboard</Button>
+            <Button variant="secondary" onClick={() => navigate('/dashboard')}>Back to Dashboard</Button>
           </EmptyState>
         </div>
       </div>
@@ -627,7 +627,7 @@ export default function PostListing() {
   const barText = gate
     ? draftBarText
     : submitting
-    ? (uploadProgress || 'Posting your listing...')
+    ? (uploadProgress || 'Posting...')
     : savedId
       ? <><strong>{SAVED[savedWhy].strong}</strong> {SAVED[savedWhy].bar}</>
       : saveError
@@ -641,14 +641,14 @@ export default function PostListing() {
   return (
     <>
       <FormShell
-        title="Post a listing" subtitle={gate ? DRAFT_COPY.subtitle : 'Nothing is posted until you press Post listing'}
+        title="Post a listing" subtitle={gate ? DRAFT_COPY.subtitle : 'Nothing goes live until you post'}
         sections={sections}
         dirty={!savedId && !posted && !submitting && (isDirty(form, baseline.current) || (draftLost && isDirty(form, EMPTY_FORM)) || photosTouched || (photosLost && pictureCount > 0))}
         leaveMessage={draftLost
-          ? 'This browser is not keeping what you type, so if you leave now it is lost.'
+          ? 'This browser does not keep drafts. Leave now and it is lost.'
           : photosLost
-            ? 'What you typed is kept on this device, so you can finish later. Photos are not kept, so you would add them again.'
-            : 'What you typed and the photos you added are kept on this device, so you can finish later.'}
+            ? 'Your text is kept on this device. Photos are not, so you would add them again.'
+            : 'Your draft is kept on this device. Finish any time.'}
         bar={{
           text: barText,
           children: gate ? (
@@ -691,17 +691,17 @@ export default function PostListing() {
         )}
 
         <p className="pl-lede">
-          Fill in each part in any order. Everything is needed unless it says optional.
+          Any order. Everything is needed unless marked optional.
           {!gate && <>{' '}{draftLost
-            ? 'This browser is not keeping what you type, so finish in one go.'
+            ? 'This browser does not keep drafts, so finish in one go.'
             : photosLost
-              ? 'What you type is kept on this device until you post, so you can stop and come back. This browser cannot keep photos.'
-              : 'What you type and the photos you add are kept on this device until you post, so you can stop and come back.'}</>}
+              ? 'Your text is kept on this device until you post. Photos are not.'
+              : 'Your draft is kept on this device until you post.'}</>}
         </p>
 
         {restored && !gate && (
           <Notice role="status" title="Draft restored">
-            {photosLost ? 'This is what you typed last time. Photos are not kept, so add them again.' : 'This is what you had last time. Any photos you added are here too.'}
+            {photosLost ? 'Your text is back. Add the photos again.' : 'Your draft is back, photos too.'}
             <div className="pl-note-actions"><Button variant="text" size="sm" onClick={() => setAskStartOver(true)}>Start over</Button></div>
           </Notice>
         )}
@@ -762,7 +762,7 @@ export default function PostListing() {
             ? <Notice icon={Clock} title="A draft for now">{DRAFT_COPY.review}</Notice>
             : <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="posting" />}
           {!gate && saveError && !submitting && !savedId && (
-            <Notice tone="danger" role="alert" title="Your listing was not posted">
+            <Notice tone="danger" role="alert" title="Not posted">
               {saveError} What you typed is still here.
               <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={handleSubmit}>Try again</Button></div>
             </Notice>
@@ -772,15 +772,15 @@ export default function PostListing() {
 
       <ConfirmDialog
         open={askStartOver} title="Start over?"
-        message="Everything typed on this form is cleared, and any photos you added here are removed. This cannot be undone."
+        message="This clears the form and its photos. It cannot be undone."
         confirmLabel="Start over" cancelLabel="Keep it" onCancel={() => setAskStartOver(false)} onConfirm={startOver}
       />
       <ConfirmDialog
         open={Boolean(riskAsk)} title="Before this goes live" danger={false}
         message={riskAsk?.ctx.reviewed
-          ? 'Cuna noticed something worth a look. You can change it first, or post it as it is: Cuna checks it, and a first listing waits for that check before it goes live.'
-          : 'Cuna noticed something worth a look. You can change it first, or post it as it is.'}
-        confirmLabel="Post it as it is" cancelLabel="Change it first"
+          ? 'Worth a look. Change it, or post as is. Cuna checks a first listing before it goes live.'
+          : 'Worth a look. Change it, or post as is.'}
+        confirmLabel="Post as is" cancelLabel="Change it"
         onCancel={() => setRiskAsk(null)} onConfirm={() => publish(riskAsk.ctx)}
       >
         <RiskList reasons={riskAsk?.risk.medium} />
@@ -789,11 +789,11 @@ export default function PostListing() {
       <Sheet open={Boolean(posted)} onClose={() => navigate('/dashboard')} title="Your listing is live"
         footer={posted && (
           <>
-            <Button variant="secondary" icon={Share2} onClick={shareListing}>Share it</Button>
-            <Button icon={Eye} onClick={() => navigate(`/listing/${posted.id}`)}>View it</Button>
+            <Button variant="secondary" icon={Share2} onClick={shareListing}>Share</Button>
+            <Button icon={Eye} onClick={() => navigate(`/listing/${posted.id}`)}>View</Button>
           </>
         )}>
-        <p>Nice work. {isSaleForm ? 'Buyers' : 'Renters'} can find {form.address || 'it'} on Cuna now. Have a look at how it reads, or send the link to someone.</p>
+        <p>{isSaleForm ? 'Buyers' : 'Renters'} can find {form.address || 'it'} on Cuna now.</p>
       </Sheet>
     </>
   )

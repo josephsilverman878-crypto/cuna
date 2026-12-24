@@ -42,7 +42,7 @@ export default function Help() {
         <div className="pp-stack">
           <div className="pp-tools">
             <div className="pp-search">
-              <Field label="Search the answers" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Broker fee, deposit, tour..." autoComplete="off" />
+              <Field label="Search" type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Broker fee, deposit, tour..." autoComplete="off" />
               <Search size={17} className="pp-search-icon" aria-hidden="true" />
             </div>
             {!needle && (
@@ -55,8 +55,8 @@ export default function Help() {
           {needle && <p className="sr-only" role="status">{found} {found === 1 ? 'answer' : 'answers'} found</p>}
 
           {sections.length === 0 ? (
-            <EmptyState icon={SearchX} tone="quiet" title="No answer matches that" text="Try one or two plain words. Or write to us: a person reads every message.">
-              <Button variant="secondary" onClick={() => setQ('')}>Clear the search</Button>
+            <EmptyState icon={SearchX} tone="quiet" title="No match" text="Try one or two plain words, or write to us.">
+              <Button variant="secondary" onClick={() => setQ('')}>Clear</Button>
               <a className="btn-text" href={`mailto:${CONTACT}`}>Email {CONTACT}</a>
             </EmptyState>
           ) : sections.map(s => (
@@ -78,7 +78,7 @@ export default function Help() {
             <p>Can’t find it here? Write to <a className="pp-link" href={`mailto:${CONTACT}`}>{CONTACT}</a>. A person reads every message.</p>
           </Card>
           <p className="pp-more">
-            Want the full picture? <Link className="pp-link" to={ROUTES.whatCunaDoes}>What can Cuna do?</Link>
+            See also: <Link className="pp-link" to={ROUTES.whatCunaDoes}>What can Cuna do?</Link>
           </p>
         </div>
       </div>

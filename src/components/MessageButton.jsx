@@ -59,7 +59,7 @@ export default function MessageButton({ listing, className, style, label = 'Mess
   if (!takesMessages(listing)) {
     return (
       <button type="button" className={className || (style ? undefined : 'btn-secondary')} style={style} disabled
-        title="This home is off the market, so it isn't taking new messages">
+        title="Off the market. No new messages.">
         <MessageCircle size={iconSize} aria-hidden="true" />{label ? ' Messages closed' : null}
       </button>
     )
@@ -69,7 +69,7 @@ export default function MessageButton({ listing, className, style, label = 'Mess
     if (!user) {
       const here = location.pathname + location.search
       rememberTap(browserStorage(), { path: here, action: 'message', id: String(listing.id) })
-      toast('Create an account to message the agent.')
+      toast('Sign up to message the agent.')
       navigate(signUpDoor(here))
       return
     }
@@ -123,7 +123,7 @@ function FirstMessage({ listing, name, email, onClose, onSent }) {
     setSending(false)
     if (error || !conversationId) {
       console.error('Start conversation failed:', error)
-      setError(messageError(error, 'Your message could not be sent. Please try again.'))
+      setError(messageError(error, 'Message not sent. Try again.'))
       return
     }
     toast.success('Message sent')
@@ -143,7 +143,7 @@ function FirstMessage({ listing, name, email, onClose, onSent }) {
           )}
           <div className="ct-foot-row">
             <Button icon={MessageCircle} loading={sending} onClick={submit}>
-              {sending ? 'Sending…' : error ? 'Try again' : 'Send message'}
+              {sending ? 'Sending…' : error ? 'Try again' : 'Send'}
             </Button>
           </div>
         </div>
@@ -167,8 +167,8 @@ function FirstMessage({ listing, name, email, onClose, onSent }) {
           <p className="ct-privacy-note">
             Sent as <strong>{name || 'you'}</strong>.{' '}
             {REPLY_BY_EMAIL_ON
-              ? 'The agent gets your message on Cuna and by email. Their answer shows up in your Inbox, and you get an email too.'
-              : <>The agent gets your message on Cuna and by email. If they reply to that email, the reply goes to your own address{email ? <> ({email})</> : null}, so the agent will see it.</>}
+              ? 'The agent gets this on Cuna and by email. Replies land in your Inbox.'
+              : <>The agent gets this on Cuna and by email. A reply to that email goes to your own address{email ? <> ({email})</> : null}, so the agent will see it.</>}
           </p>
         </section>
 
