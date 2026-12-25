@@ -7,6 +7,8 @@ import LicensedAgentPill from '../../verify/LicensedAgentPill'
 import { VERIFY_ON, usePosterBadge } from '../../../lib/verify'
 import { badgeLicenseLine } from '../../../lib/verifyCopy'
 import { listingAgentsShown } from '../../../lib/teamInvites'
+import { useBrokerageOf } from '../../../lib/brokerages'
+import { brokerageLink } from '../../../lib/brokerageLink'
 import '../../../styles/pages/listing.css'
 
 // "Listed by" on the listing page.
@@ -68,6 +70,10 @@ function AgentRow({ posterId, name }) {
   // come from the badge row (State data), when there is one. With it off
   // nothing is asked for and `badge` stays null.
   const badge = usePosterBadge(VERIFY_ON && agent ? posterId : null)
+  // Their verified brokerage's public page, when the database gives a row
+  // for them. Rows drawn together share one request. No row: null, and the
+  // brokerage line below is the plain text it always was.
+  const firm = brokerageLink(useBrokerageOf(agent ? posterId : null))
 
   const shown = agent?.name || name
   if (!shown) return null
@@ -89,7 +95,9 @@ function AgentRow({ posterId, name }) {
             : <VerifiedPill kind="agent" label="Verified by Cuna" size="sm" />)}
         </div>
         {agent === undefined && <div className="skeleton ld-line-sk ld-agent-sk" role="status" aria-label="Loading" />}
-        {(badge?.brokerage_name || agent?.brokerage_name) && <div className="ld-agent-line">{badge?.brokerage_name || agent.brokerage_name}</div>}
+        {firm
+          ? <div className="ld-agent-line"><Link className="ld-link" to={firm.to}>{firm.name}</Link></div>
+          : (badge?.brokerage_name || agent?.brokerage_name) && <div className="ld-agent-line">{badge?.brokerage_name || agent.brokerage_name}</div>}
         {agent && <div className="ld-agent-line">{badge ? badgeLicenseLine(badge) : license}</div>}
         {agent && (
           <Link className="ld-link ld-agent-link" to={'/agent/' + posterId}>

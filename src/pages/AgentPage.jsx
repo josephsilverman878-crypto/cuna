@@ -20,6 +20,8 @@ import { VERIFY_ON, usePosterBadge } from '../lib/verify'
 import { badgeLicenseLine } from '../lib/verifyCopy'
 import { withCoListings } from '../lib/teamRules'
 import { agentCoListings } from '../lib/teamInvites'
+import { useBrokerageOf } from '../lib/brokerages'
+import { brokerageLink } from '../lib/brokerageLink'
 
 // /agent/:id: a verified poster's public page: photo, bio, brokerage,
 // license, and their active and past Cuna listings. Works signed out.
@@ -84,6 +86,10 @@ export default function AgentPage() {
   // With agent verification on, the pill and the brokerage and license lines
   // come from the badge row (State data), when there is one. Off: null.
   const badge = usePosterBadge(VERIFY_ON && found ? id : null)
+  // Their verified brokerage's public page, when the database says they are
+  // its broker or chose to be shown under it. No row (the usual case, and
+  // always before script 72): null, and the brokerage line is plain text.
+  const firm = brokerageLink(useBrokerageOf(found ? id : null))
 
   if (agent === undefined) {
     return (
@@ -145,7 +151,9 @@ export default function AgentPage() {
           {VERIFY_ON
             ? (badge ? <div><LicensedAgentPill posterId={id} /></div> : null)
             : <div><VerifiedPill kind="agent" label="Verified by Cuna" /></div>}
-          {brokerage && (
+          {firm ? (
+            <div className="pp-hero-line"><Building2 size={15} aria-hidden="true" /><span>{firm.prefix}<Link className="pp-link" to={firm.to}>{firm.name}</Link></span></div>
+          ) : brokerage && (
             <div className="pp-hero-line"><Building2 size={15} aria-hidden="true" /><span>{brokerage}</span></div>
           )}
           <div className="pp-hero-line">

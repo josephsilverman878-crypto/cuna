@@ -278,8 +278,8 @@ export function homePath(role, chat = false) {
 
 // Is this item the page being shown? `search` is location.search.
 // An inner page lights the place it belongs to, so the bar always says
-// where you are: a listing, a building, an agent, a neighborhood and the
-// market page belong to Browse (the map is Browse too).
+// where you are: a listing, a building, an agent, a brokerage, a
+// neighborhood and the market page belong to Browse (the map is Browse too).
 // "What can Cuna do?" lights Ask Cuna, except for a poster, whose sidebar
 // has that page as its own item (pass { role }). /alerts lights a renter's
 // Inbox (their updates live there); a poster's Alerts is its own page.
@@ -288,7 +288,7 @@ export function isActive(item, pathname = '', search = '', { role } = {}) {
   const inside = (...bases) => bases.some(b => pathname === b || pathname.startsWith(b + '/'))
   switch (item.key) {
     case 'ask': case 'newChat': return inside('/ask', '/new-to-ny') || (role !== 'poster' && pathname === ROUTES.whatCunaDoes)
-    case 'browse': return inside('/feed', '/listing', '/building', '/agent', '/neighborhoods', '/market')
+    case 'browse': return inside('/feed', '/listing', '/building', '/agent', '/brokerage', '/neighborhoods', '/market')
     case 'inbox': return role === 'poster' ? inside('/inbox') : inside('/inbox', '/alerts')
     case 'neighborhoods': return inside('/neighborhoods')
     case 'market': return inside('/market')
@@ -319,7 +319,7 @@ export function isQuietPath(pathname = '') {
 // A listing is not one of them: someone who signed up with Google from a
 // listing picks a role first, then lands back on it. Visitors are not asked.
 export const PUBLIC_PATHS = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/help', '/what-cuna-does', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm', '/claim']
-export const PUBLIC_PREFIXES = ['/agent/', '/building/', '/neighborhoods/']
+export const PUBLIC_PREFIXES = ['/agent/', '/brokerage/', '/building/', '/neighborhoods/']
 export function isPublicPath(pathname = '') {
   return PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some(p => pathname.startsWith(p))
 }

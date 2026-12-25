@@ -23,6 +23,7 @@ import {
   PosterDashboard, PostListing, EditListing, Team, Demand, BulkUpload, GetVerified,
   Terms, Privacy, Admin, Inbox, AskCuna,
   ForBrokers, Help, WhatCunaDoes, Market, Neighborhoods, Neighborhood, Building, AgentPage,
+  BrokeragePage,
   NeighborhoodGuide, Claim,
   preloadFor, preloadGroup,
 } from './routes'
@@ -173,6 +174,7 @@ function AppRoutes() {
       <Route path="/terms" element={<Terms />} />
       <Route path="/listing/:id" element={<ListingDetail />} />
       <Route path="/agent/:id" element={<AgentPage />} />
+      <Route path="/brokerage/:id" element={<BrokeragePage />} />
       <Route path="/building/:bbl" element={<Building />} />
       <Route path="/help" element={<Help />} />
       <Route path="/what-cuna-does" element={<WhatCunaDoes />} />

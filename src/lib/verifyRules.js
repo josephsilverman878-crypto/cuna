@@ -79,6 +79,17 @@ export function licenseTypeLabel(stateType) {
   return 'Licensed'
 }
 
+// The same three types in one or two words, for a tile or a list where the
+// long form does not fit: "Salesperson", "Associate broker", "Broker".
+// Anything else the State may send is "Licensed".
+export function licenseShortLabel(stateType) {
+  const t = normKey(stateType)
+  if (t.includes('SALESPERSON')) return 'Salesperson'
+  if (t.includes('ASSOCIATE') && t.includes('BROKER')) return 'Associate broker'
+  if (t.includes('BROKER')) return 'Broker'
+  return 'Licensed'
+}
+
 // One address, or null. The +tag is dropped, so jane+a@ and jane+b@ are the
 // same mailbox. The domain is in punycode.
 export function emailParts(address) {

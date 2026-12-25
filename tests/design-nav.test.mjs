@@ -306,7 +306,7 @@ test('which item is lit', () => {
   // The map is Browse too.
   assert.equal(isActive(DEST.browse, '/feed', '?map=1'), true)
   // Inner pages light the place they belong to.
-  for (const p of ['/listing/1', '/building/9', '/agent/4', '/neighborhoods', '/neighborhoods/astoria', '/market']) {
+  for (const p of ['/listing/1', '/building/9', '/agent/4', '/brokerage/4', '/neighborhoods', '/neighborhoods/astoria', '/market']) {
     assert.equal(isActive(DEST.browse, p, ''), true, p)
   }
   assert.equal(isActive(DEST.browse, '/history', ''), false)
@@ -382,6 +382,10 @@ test('"finish your profile" (signed in, no profile, not a public page) is quiet 
   assert.equal(needsCompleteProfile({ ...half, pathname: '/listing/1' }), true)
   assert.equal(needsCompleteProfile({ user: null, profile: null, pathname: '/listing/1' }), false, 'a visitor still sees the listing')
   assert.equal(needsCompleteProfile({ ...half, pathname: '/agent/1' }), false)
+  // A brokerage's page is public the same way, and a look-alike address is not.
+  assert.equal(needsCompleteProfile({ ...half, pathname: '/brokerage/1' }), false)
+  assert.equal(isPublicPath('/brokerage/1'), true)
+  assert.equal(isPublicPath('/brokerages'), false)
   assert.equal(needsCompleteProfile({ ...renter, pathname: '/feed' }), false)
   assert.equal(needsCompleteProfile({ user: null, profile: null, pathname: '/feed' }), false)
   assert.equal(isPublicPath('/neighborhoods/astoria'), true)

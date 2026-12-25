@@ -148,8 +148,9 @@ test('before script 70 the pages are the old ones', () => {
     assert.ok(at > 0, control)
     assert.ok(team.lastIndexOf('{has70 &&', at) > 0 && at - team.lastIndexOf('{has70 &&', at) < 900, control + ' is not behind has70')
   }
-  // The help text still describes the page as it is before script 70.
-  assert.ok(read('src/lib/helpContent.js').includes('A brokerage owner adds verified agents by email'))
+  // The help text is true before and after scripts 70 and 72: the broker invites, nobody is "added".
+  assert.ok(read('src/lib/helpContent.js').includes("A brokerage’s broker invites verified agents, then sees and updates every team listing in Team (Dashboard, then More). Leads still go to the agent who posted."))
+  assert.ok(!read('src/lib/helpContent.js').includes('adds verified agents by email'))
   // The old lib file still calls the old function; nothing was taken out of it.
   assert.match(read('src/lib/teams.js'), /supabase\.rpc\('brokerage_add_member', \{ p_email: email\.trim\(\) \}\)/)
 
