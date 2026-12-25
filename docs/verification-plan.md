@@ -117,7 +117,12 @@ is applied.
   State writes it. It ships empty; you add rows in /admin.
 - National franchise domains and free mail never count as a firm domain.
 - The older "Team" feature (`src/lib/teams.js`) is free text and is never a
-  source for any badge. It has a known hole (see 4.6).
+  source for any badge. It has a known hole (see 4.7).
+- Written 2026-12-25, not applied (script 70, see 4.7): the team's owner
+  invites and the invited agent must accept; the team can be handed to a
+  member with a broker license; Team shows each member's license type and
+  tells the owner whether the State's record names the brokerage.
+  Information only. Still no badge reads it.
 
 ### 2.3 Owners and landlords
 
@@ -391,6 +396,28 @@ index, and a new body for `listings_status_timestamps()`. Not additive.
   their yes and edit their listings. Fix: drop the "Brokerage owners update
   team listings" policy, replace it with a function that changes status
   only, and add an accept step for the invited agent. Ship both together.
+  **Partly done 2026-12-25 (script 70, a draft, not applied; app code on
+  branch feature/brokerage-invites-colisting):** the accept step is built
+  (an invitation, by link for someone not on Cuna, and it never verifies
+  anyone; opened by an account with another email, it waits for the
+  inviter's confirmation), and the app stops calling the old add function
+  once 70 is in. The old `brokerage_add_member()` is closed by a second
+  draft, `71-close-add-member.sql` (not additive: it removes a permission,
+  so it needs an explicit yes). NOT done: the policy that lets the team's
+  owner edit a member's listing is still there. That needs a later,
+  non-additive script.
+- **Done in the same draft:** the person who runs a team can hand it to a
+  member whose State license is a broker license (not a salesperson, not
+  an associate broker; the State's record under the badge rule, never a
+  typed type), with that member's yes. Only such a person is shown as
+  "Principal broker"; anyone else running a team is "Team owner". This is
+  the brokerage's own choice, not Cuna's check: nobody at Cuna called the
+  firm, and no "Brokerage confirmed" line is shown.
+- **Done in the same draft:** up to 3 more listing agents on a listing,
+  from the poster's brokerage, each named only after they accept. The
+  listing keeps one poster, who alone gets its requests. Each name shows
+  with the same "Licensed agent" rules as the poster. The Verified chip is
+  unchanged.
 - A brokerage logo only when the team name matches the State firm name.
 
 ### 4.8 Lock what the agent typed (later)
@@ -435,6 +462,7 @@ What exists is enough to build on; none of it needs new SQL.
 | Listing passes `listings_verified()` | "Verified" chip | Database |
 | Poster's authority statement | "Listed as: Exclusive" / "Listed as: Open listing" / "Listed by the owner" | The poster's own statement |
 | Office address | "Office on the State record: ..." | State record |
+| More agents on a listing (script 70, not applied) | Under "Listed by": the poster, then each agent who accepted, with the same pill and license line | The agent's own yes, same brokerage as the poster |
 | Office phone | "Office phone (from the agent): ..." | The agent |
 | Home from another website | No badge, no Verified, no tour button. Marked as from the web with its source | Link only |
 

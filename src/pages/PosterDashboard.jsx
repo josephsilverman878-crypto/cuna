@@ -26,6 +26,7 @@ import { useShell } from '../components/shell/ShellContext'
 import { Button, Badge, Card, Menu, Segmented, ConfirmDialog, EmptyState, Bone, RowListSkeleton } from '../components/ui'
 import VerifyBanner, { useVerifyBanner } from '../components/verify/VerifyBanner'
 import { VERIFY_ON } from '../lib/verify'
+import TeamRequestNotices, { useTeamRequests } from '../components/team/TeamRequests'
 import { DRAFT_COPY } from '../lib/verifyCopy'
 import { browserStorage, draftSummary } from '../lib/listingDraft'
 import { CLAIM_ON, claimStorage, finishClaim, pendingClaim } from '../lib/claim'
@@ -194,6 +195,7 @@ export default function PosterDashboard() {
   // sentence for the step the poster is on). Off: null, and today's notice.
   // A hook, so it sits above the early returns below.
   const verifyBanner = useVerifyBanner(profile)
+  const teamWaiting = useTeamRequests(profile)
 
   if (loading) {
     return (
@@ -231,7 +233,7 @@ export default function PosterDashboard() {
   const activeCount = listings.filter(l => l.status === 'active').length
   const offMarket = listings.filter(l => l.status === 'off_market')
   const unverified = Boolean(profile && !profile.verified)
-  const calm = !(VERIFY_ON ? verifyBanner : unverified) && !draft && !leadsFailed && newLeads === 0 && offMarket.length === 0
+  const calm = !(VERIFY_ON ? verifyBanner : unverified) && !draft && !leadsFailed && newLeads === 0 && offMarket.length === 0 && teamWaiting.items.length === 0
   // Before the account can publish, the first listing is written as a draft.
   // A refused account is the exception: Post a listing is shut for it
   // (draftGate), so nothing here invites it in or says "soon".
@@ -319,6 +321,8 @@ export default function PosterDashboard() {
                       <Button variant="secondary" size="sm" onClick={() => navigate(DEST.profile.path)}>View status</Button>
                     </li>
                   )}
+                  {/* Invitations to a brokerage, the principal broker role, listing-agent requests (script 70). */}
+                  <TeamRequestNotices items={teamWaiting.items} onDone={teamWaiting.reload} />
                   {draft && (
                     <li className="pd-notice">
                       <span className="pd-notice-icon"><Pencil size={20} aria-hidden="true" /></span>

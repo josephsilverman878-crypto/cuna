@@ -8,6 +8,7 @@ import AuthLayout, { DoorLink, FormAlert, PasswordField, TermsCheck, focusFirstE
 import { Button, Field } from '../components/ui'
 import RegisterProVerify from '../components/verify/RegisterProVerify'
 import { VERIFY_ON } from '../lib/verify'
+import InviteNote from '../components/team/InviteNote'
 
 const TERMS_MESSAGE = 'Tick the box to agree to the Terms of Service and Privacy Policy.'
 
@@ -85,6 +86,7 @@ function RegisterProClassic() {
     >
       <form onSubmit={handleSubmit} className="au-form" noValidate>
         <FormAlert>{problem}</FormAlert>
+        <InviteNote />
         <Field
           label="Full name" name="name" type="text" required autoComplete="name" placeholder="Your full name"
           data-missing="Enter your name."

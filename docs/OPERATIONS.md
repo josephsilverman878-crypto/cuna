@@ -319,6 +319,41 @@ site does. That needs the smoke checklist after the deploy.
 | 59 | WRITTEN, NOT RUN. Needs a fresh backup first. | Removes every test account but the admin (4 of 5 accounts, and the one test listing) |
 | 61 | WRITTEN, NOT APPLIED. Comes after the work-email flags and the license re-check. | Hardens agent verification; `61-verify-switch.sql` goes with it |
 | 62 | A read-only check, not a change | Confirms what signed-out visitors may read |
+| 70 | WRITTEN, NOT APPLIED, AND NEVER RUN ANYWHERE. Waiting for your Run click. | Brokerage invitations that need a yes, handing a team over, more listing agents on a listing. Additive: 3 tables, 26 functions, 1 trigger on `brokerage_members`. No switch: the site notices by itself once it is in. |
+| 71 | WRITTEN, NOT APPLIED, never run. Needs your explicit yes: it is NOT additive. | Takes away one permission: signed-in people can no longer call the old `brokerage_add_member()`, which adds an agent to a team without asking them. Run right after 70. |
+
+**Scripts 70 and 71, in order.** They depend only on 46 and 60 (both
+applied). The files are `70-brokerage-invites-colisting*.sql` and
+`71-close-add-member*.sql`. Merge the app code first: Privacy and Terms
+already describe invitations, and they ship with it.
+
+1. A fresh backup.
+2. In a NEW SQL editor tab, run `70-brokerage-invites-colisting-test.sql`. It
+   ends in rollback and shows its report as an error message. Read it: 223
+   checks, every line PASS (one line starts with INFO and is not a check).
+   This test has never been run, so a FAIL may be a mistake in the test
+   itself. Stop and ask before going on.
+3. In a NEW tab, run `70-brokerage-invites-colisting.sql` (one script). The
+   last result says `cuna70applied`, 3 tables, 26 functions, 1 trigger.
+4. In a NEW tab, run `70-brokerage-invites-colisting-verify.sql` (read-only)
+   and compare with the list at its top.
+5. Reload hellocuna.com. Team now says "Invite an agent". Nothing to deploy
+   and no switch to set. A tab that was open before may take up to ten
+   minutes to notice.
+6. Then 71, with your yes: in a NEW tab run `71-close-add-member-test.sql`
+   (9 checks, ends in rollback), then in a NEW tab `71-close-add-member.sql`.
+   The last result says `cuna71applied` and
+   `signed_in_may_add_without_asking` false. Until 71 runs, someone who
+   knows the database can still put a verified agent on their team without
+   a yes.
+7. To undo 71: the one `grant` line in its header. To undo 70:
+   `70-brokerage-invites-colisting-rollback.sql` (undo 71 too, or the old
+   Team page cannot add anyone). Open invitations and listing agents are
+   lost; teams, and a team that was already handed over, stay as they are.
+
+Not built: a daily step that clears the typed address of an invitation
+nobody answered. Today that happens 30 days after the link runs out, the
+next time anyone on the site makes, opens or answers an invitation.
 
 Other packages in `docs/readiness-plan-2026-12.md` may hand over more small
 scripts (indexes, the Today numbers, the Ask Cuna visitor pool). Each arrives

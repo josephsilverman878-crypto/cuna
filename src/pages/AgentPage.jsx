@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ShieldCheck, Building2, CalendarDays, UserX, Home, ExternalLink, CalendarCheck, KeyRound } from 'lucide-react'
 import { VerifiedPill } from '../components/VerifiedBadge'
@@ -18,6 +18,8 @@ import { useSaves } from '../components/public/useSaves'
 import LicensedAgentPill from '../components/verify/LicensedAgentPill'
 import { VERIFY_ON, usePosterBadge } from '../lib/verify'
 import { badgeLicenseLine } from '../lib/verifyCopy'
+import { withCoListings } from '../lib/teamRules'
+import { agentCoListings } from '../lib/teamInvites'
 
 // /agent/:id: a verified poster's public page: photo, bio, brokerage,
 // license, and their active and past Cuna listings. Works signed out.
@@ -43,6 +45,9 @@ export default function AgentPage() {
   const saves = useSaves()
   const [agent, setAgent] = useState(undefined)   // undefined loading, null not found, FAILED, or the row
   const [attempt, setAttempt] = useState(0)
+  // Live homes this person is an accepted listing agent on (script 70). []
+  // before the script, and for most people.
+  const [coListed, setCoListed] = useState(NONE)
 
   useEffect(() => {
     let cancelled = false
@@ -61,7 +66,19 @@ export default function AgentPage() {
   }, [id, attempt])
 
   const found = agent && agent !== FAILED ? agent : null
-  const active = found?.active_listings || NONE
+  const foundId = found ? id : null
+  useEffect(() => {
+    setCoListed(NONE)
+    if (!foundId) return
+    let cancelled = false
+    agentCoListings(foundId).then(rows => { if (!cancelled && rows.length) setCoListed(rows) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [foundId])
+  // Their own homes first, then the ones they are a listing agent on. The
+  // contact buttons above stay about their OWN homes (contactListing reads
+  // agent.active_listings): a request about a co-listed home goes to its
+  // poster, from that home's page.
+  const active = useMemo(() => withCoListings(found?.active_listings || NONE, coListed), [found, coListed])
   const past = found?.past_listings || NONE
   const extras = useListingExtras(active, EXTRAS)
   // With agent verification on, the pill and the brokerage and license lines

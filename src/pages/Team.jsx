@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { UserPlus, Users, Pencil, X, AlertTriangle, RefreshCw, Home as HomeIcon } from 'lucide-react'
+import { UserPlus, Users, Pencil, X, AlertTriangle, RefreshCw, Home as HomeIcon, LogOut } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
@@ -9,6 +9,10 @@ import { priceText } from '../lib/listingTypes'
 import { statusesFor, statusLabel, needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import { DEST } from '../lib/nav'
 import { REVIEW_MESSAGE } from '../lib/listingRisk'
+import { teamV2, leaveTeam, offerPrincipal, cancelPrincipalOffer, removeListingAgent } from '../lib/teamInvites'
+import { canLeave, canOfferPrincipal, isPrincipal, memberLicenseLine, ownerWord, roleLabel, stateBrokerageCheck, stateBrokerageNote } from '../lib/teamRules'
+import TeamInvites from '../components/team/TeamInvites'
+import TeamRequestNotices, { useTeamRequests } from '../components/team/TeamRequests'
 import { friendlyDbError, statusChangeError } from '../lib/friendlyError'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
@@ -16,8 +20,17 @@ import { Button, IconButton, Badge, Card, Field, ConfirmDialog, EmptyState, RowL
 import '../styles/pages/poster.css'
 
 // /team: brokerage team accounts. A verified poster creates a brokerage and
-// becomes its owner; the owner adds verified agents by email, sees every
-// team listing and can change its status or edit it. Agents see the roster.
+// becomes its owner (role 'owner'); the owner sees every team listing and
+// can change its status or edit it. Agents see the roster.
+//
+// With script 70 applied (70-brokerage-invites-colisting.sql): the owner
+// INVITES by email and the person must accept; the team can be handed to a
+// member with a broker license, with their yes; a member can leave; each
+// member's license type shows, and the owner is told when the State's
+// record names another firm (information only). The owner is called
+// "Principal broker" only when their own State record is a broker license,
+// otherwise "Team owner" (roleLabel in teamRules.js). Before script 70 the
+// page is the old one: `ext` stays null, "Add an agent" and "Owner" show.
 export default function Team() {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
@@ -36,12 +49,31 @@ export default function Team() {
   const [removeBusy, setRemoveBusy] = useState(false)
   const [delisting, setDelisting] = useState(null) // the listing waiting for "are you sure?"
   const [changing, setChanging] = useState(null)
+  // Script 70's answer for this team: { is_principal, invites, principal_offer }.
+  // null until it is known to be applied (the old page is drawn then).
+  const [ext, setExt] = useState(null)
+  const [has70, setHas70] = useState(false)
+  const [handing, setHanding] = useState(null)     // the member waiting for "make principal broker?"
+  const [leaving, setLeaving] = useState(false)
+  const [extBusy, setExtBusy] = useState(false)
+  const waiting = useTeamRequests(profile)
 
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function load() {
     setFailed(false)
-    const { data, error } = await myTeam()
+    // Script 70 first; when it is not applied, the old roster (46).
+    const v2 = await teamV2()
+    let data, error
+    if (v2.missing) {
+      ({ data, error } = await myTeam())
+      setHas70(false); setExt(null)
+    } else {
+      error = v2.error
+      const t = v2.data
+      data = (t?.members || []).map(m => ({ ...m, brokerage_id: t.brokerage_id, brokerage_name: t.brokerage_name, is_owner: Boolean(t.is_principal) }))
+      setHas70(!error); setExt(t || null)
+    }
     if (error) { console.error('Team failed:', error); setFailed(true); setTeam([]); return }
     setTeam(data || [])
     const me = (data || []).find(m => m.user_id === user.id)
@@ -97,6 +129,52 @@ export default function Team() {
     load()
   }
 
+  async function handOver() {
+    const member = handing
+    setExtBusy(true)
+    const { error } = await offerPrincipal(member.user_id)
+    setExtBusy(false)
+    setHanding(null)
+    if (error) { console.error('Offer not made:', error.code || 'error'); toast.error(friendlyDbError(error, 'Not sent. Try again.')); return }
+    toast.success(`Asked ${member.name}. Nothing changes until they accept.`)
+    load()
+  }
+
+  async function takeBackOffer() {
+    setExtBusy(true)
+    const { error } = await cancelPrincipalOffer()
+    setExtBusy(false)
+    if (error) { console.error('Offer not cancelled:', error.code || 'error'); toast.error(friendlyDbError(error, 'Not cancelled. Try again.')); return }
+    toast.success('Offer cancelled')
+    load()
+  }
+
+  async function leave() {
+    setExtBusy(true)
+    const { data, error } = await leaveTeam()
+    setExtBusy(false)
+    setLeaving(false)
+    if (error || !data) { if (error) console.error('Leave failed:', error.code || 'error'); toast.error(friendlyDbError(error, 'You are still on the team. Try again.')); return }
+    toast.success('You left the team')
+    setTeam(null)
+    load()
+    waiting.reload()
+  }
+
+  async function removeMyName(row) {
+    const { data, error } = await removeListingAgent(row.listing_id, user.id)
+    if (error || !data) { if (error) console.error('Name not removed:', error.code || 'error'); toast.error(friendlyDbError(error, 'Not removed. Try again.')); return }
+    toast.success('Your name is off that listing')
+    waiting.reload()
+  }
+
+  // After an invitation, an offer or a listing request was answered.
+  function answered() {
+    waiting.reload()
+    setTeam(null)
+    load()
+  }
+
   async function setStatus(listing, newStatus) {
     if (!newStatus || newStatus === listing.status) return
     // Never live with no photos (they are added on the Edit listing page).
@@ -128,12 +206,21 @@ export default function Team() {
   const me = (team || []).find(m => m.user_id === user.id)
   const isOwner = Boolean(me?.is_owner)
   const brokerageName = team?.[0]?.brokerage_name
+  const offer = ext?.principal_offer || null
+  const owner = (team || []).find(isPrincipal)
+  const listedOn = waiting.requests.listed_on
 
   return (
     <div className="pd-page">
       <PageHeader title={DEST.team.label} subtitle={brokerageName || 'Your brokerage and its agents'} back={!side} fallback={DEST.dashboard.path} />
 
       <div className={'pd-body' + (isOwner ? ' pd-body-wide' : '')}>
+        {waiting.items.length > 0 && (
+          <section className="pd-stack-sm" aria-labelledby="pd-team-waiting">
+            <h2 className="pd-h2" id="pd-team-waiting">Waiting for your answer</h2>
+            <ul className="pd-notices"><TeamRequestNotices items={waiting.items} onDone={answered} /></ul>
+          </section>
+        )}
         {team === null ? (
           <RowListSkeleton count={3} />
         ) : failed ? (
@@ -144,7 +231,9 @@ export default function Team() {
           <Card className="pd-stack">
             <h2 className="pd-h2">Create your brokerage</h2>
             <p className="pd-text">
-              Add your verified agents by email, then see and update every team listing in one place.
+              {has70
+                ? 'Invite your agents by email, then see and update every team listing in one place.'
+                : 'Add your verified agents by email, then see and update every team listing in one place.'}
             </p>
             <form className="pd-form-row" onSubmit={create} noValidate>
               <Field
@@ -156,7 +245,9 @@ export default function Team() {
               <Button type="submit" loading={busy} disabled={!profile?.verified}>Create</Button>
             </form>
             <p className="pd-note">
-              Joining a team? Ask the owner to add the email you signed up with.
+              {has70
+                ? 'Joining a team? Ask the team owner to invite you. You accept here or on your Dashboard.'
+                : 'Joining a team? Ask the owner to add the email you signed up with.'}
             </p>
           </Card>
         ) : (
@@ -170,8 +261,17 @@ export default function Team() {
                       <div className="pd-member-text">
                         <div className="pd-member-name">{m.name}{m.user_id === user.id ? ' (you)' : ''}</div>
                         {m.email && <div className="pd-member-email">{m.email}</div>}
+                        {has70 && memberLicenseLine(m) && <div className="pd-member-meta">{memberLicenseLine(m)}</div>}
+                        {has70 && stateBrokerageNote(m, brokerageName, { principal: isOwner }) && (
+                          <div className={'pd-member-meta' + (stateBrokerageCheck(m, brokerageName) === 'differs' ? ' is-flag' : '')}>
+                            {stateBrokerageNote(m, brokerageName, { principal: isOwner })}
+                          </div>
+                        )}
                       </div>
-                      <Badge tone={m.role === 'owner' ? 'brand' : 'neutral'}>{m.role === 'owner' ? 'Owner' : 'Agent'}</Badge>
+                      <Badge tone={isPrincipal(m) ? 'brand' : 'neutral'}>{roleLabel(m, { has70 })}</Badge>
+                      {has70 && !offer && canOfferPrincipal({ me, member: m }).ok && (
+                        <Button variant="text" size="sm" aria-label={`Make ${m.name} the principal broker`} onClick={() => setHanding(m)}>Make principal broker</Button>
+                      )}
                       {isOwner && m.role === 'agent' && (
                         <IconButton label={`Remove ${m.name}`} icon={X} size="sm" onClick={() => setRemoving(m)} />
                       )}
@@ -179,7 +279,18 @@ export default function Team() {
                   </li>
                 ))}
               </ul>
-              {isOwner ? (
+              {has70 && offer && offer.from_id === user.id && (
+                <p className="pd-note">
+                  Waiting for {offer.to_name} to accept the principal broker role. Nothing changes until they do.{' '}
+                  <Button variant="text" size="sm" aria-label={`Cancel the offer to ${offer.to_name}`} loading={extBusy} onClick={takeBackOffer}>Cancel the offer</Button>
+                </p>
+              )}
+              {has70 && isOwner && !offer && !team.some(m => canOfferPrincipal({ me, member: m }).ok) && team.length > 1 && (
+                <p className="pd-note">You can hand this team to a member whose State record shows a broker license. They become its principal broker.</p>
+              )}
+              {has70 && isOwner ? (
+                <TeamInvites invites={ext?.invites || []} ownEmail={user.email} onChanged={load} />
+              ) : isOwner ? (
                 <form className="pd-form-row" onSubmit={add} noValidate>
                   <Field
                     label="Add an agent" type="email" placeholder="agent@example.com" value={email} autoComplete="off"
@@ -191,10 +302,32 @@ export default function Team() {
                 </form>
               ) : (
                 <p className="pd-note">
-                  Your team owner can see and update your listings. Leads still come to you.
+                  Your {ownerWord(owner, { has70 })} can see and update your listings. Leads still come to you.
                 </p>
               )}
+              {has70 && canLeave({ me }) && (
+                <div><Button variant="text" size="sm" icon={LogOut} onClick={() => setLeaving(true)}>Leave this team</Button></div>
+              )}
             </Card>
+
+            {has70 && listedOn.length > 0 && (
+              <Card className="pd-stack">
+                <h2 className="pd-h2">You are a listing agent on</h2>
+                <ul className="pd-members">
+                  {listedOn.map(row => (
+                    <li key={row.listing_id}>
+                      <div className="pd-member">
+                        <div className="pd-member-text">
+                          <Link to={'/listing/' + row.listing_id} className="pd-row-title">{row.address}</Link>
+                          <div className="pd-member-meta">Posted by {row.poster_name}. Requests go to them.</div>
+                        </div>
+                        <Button variant="text" size="sm" aria-label={`Take my name off ${row.address}`} onClick={() => removeMyName(row)}>Take my name off</Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
 
             {isOwner && (
               <section className="pd-stack-sm" aria-labelledby="pd-team-listings">
@@ -264,6 +397,24 @@ export default function Team() {
         loading={removeBusy}
         onConfirm={remove}
         onCancel={() => setRemoving(null)}
+      />
+      <ConfirmDialog
+        open={Boolean(handing)}
+        title={handing ? `Make ${handing.name} the principal broker?` : ''}
+        message="They must accept. Then they run this team: they invite and remove agents and see every team listing, and you become an agent of this brokerage. Your listings stay yours."
+        confirmLabel="Ask them"
+        loading={extBusy}
+        onConfirm={handOver}
+        onCancel={() => setHanding(null)}
+      />
+      <ConfirmDialog
+        open={leaving}
+        title="Leave this team?"
+        message="You keep your account and listings. Your name comes off teammates' listings, and theirs come off yours."
+        confirmLabel="Leave team"
+        loading={extBusy}
+        onConfirm={leave}
+        onCancel={() => setLeaving(false)}
       />
       <ConfirmDialog
         open={Boolean(delisting)}

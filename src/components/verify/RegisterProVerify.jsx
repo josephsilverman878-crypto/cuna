@@ -10,6 +10,7 @@ import IsThisYouCard from './IsThisYouCard'
 import { WORK_EMAIL_ON, previewLicense } from '../../lib/verify'
 import { licenseKey } from '../../lib/verifyRules'
 import { COPY } from '../../lib/verifyCopy'
+import InviteNote from '../team/InviteNote'
 
 const TERMS_MESSAGE = 'Tick the box to agree to the Terms of Service and Privacy Policy.'
 const IDLE = { status: 'idle', snapshot: null, key: '' }
@@ -108,6 +109,7 @@ export default function RegisterProVerify() {
     >
       <form onSubmit={handleSubmit} className="au-form" noValidate>
         <FormAlert>{problem}</FormAlert>
+        <InviteNote />
         <Field
           label="Full name" name="name" type="text" required autoComplete="name" placeholder="Your full name"
           data-missing="Enter your name." hint={owner ? undefined : COPY.signup.nameHint}
