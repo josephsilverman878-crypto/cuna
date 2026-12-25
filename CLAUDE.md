@@ -827,6 +827,54 @@ server-side only. Don't add a third model endpoint.
   as listed on [site]", the fee lines, and "See all fees on [site]." ("See
   all costs" on a sale) (src/lib/webCards.js). Don't loosen the parsing to
   show more prices or fees.
+- A web link card also shows, read the same way from that page's own
+  words and never from the model: baths (`baths`, listedBaths(): one stated
+  count from the cited passages, the title only when the passages state
+  none; a range, a half bath or "Unit 3 bathroom" gives nothing; only when
+  the size line has none) and the listing broker or brokerage (`broker`,
+  listedBroker(): cited passages only, "Listed / Listing / Offered /
+  Marketed by X", "Listing (provided) courtesy of X", "Brokerage: X",
+  "Listing broker: X", "X, Licensed Real Estate Salesperson"; 60 characters
+  at most; fair-housing scanned). No broker for "Photos courtesy of",
+  "Presented by", a bare "Broker:", a wording after previously / last / not
+  / buyer / mortgage / co-, a name with "owner", an MLS, a lender, a photo
+  studio or a listing portal, a name cut at a number, or two different
+  names. The card prints "Listed by X". Neither is read on a building's
+  page. Don't add wordings to raise the hit rate.
+- `broker` and `baths` are shown live and NEVER kept: cardsForSaving()
+  (src/lib/webCards.js) takes them off before a chat is saved to the
+  account (chatStore.js) and before a signed-out chat is put in the
+  browser's storage (saveTabChat and carryTabChat in src/lib/chat.js).
+- A web link card with a FULL street address (house number and street; an
+  area alone gets none of this) is enriched in the BROWSER with Cuna's own
+  and public facts: a map where a photo would be, the neighborhood, the
+  nearest subway lines, and the building's city records with a link to
+  /building/:bbl, under the heading "From city records and Cuna".
+  src/components/chat/WebCardExtras.jsx draws it, src/lib/webCardEnrich.js
+  loads it through loaders that already exist (geocodeAddress and
+  neighborhoodForPoint in geocode.js, nearbyStations, buildingFacts), and
+  src/lib/webCardAddress.js (pure, tested) decides whether the lookup found
+  THAT building: same house number exactly, same street after streetKey(),
+  no borough or ZIP that contradicts the card, and something on the card
+  that says where in the city it is. The place rule: a borough only as a
+  whole comma-separated part of the area ("Park Slope, Brooklyn"; never
+  "Manhattan Beach" or "Brooklyn Manor"), a ZIP in the address, or an area
+  that is the NAME of the neighborhood the point falls in (the same name,
+  or one leading East / West / North / South / Upper / Lower apart; never a
+  shared word like "Village" or "Heights"). No confident match means no
+  enrichment. Never guess, and don't loosen confidentMatch().
+- That enrichment runs once per card when it comes near the screen, is kept
+  in a Map for the session only, and is NEVER written anywhere: not the
+  database, the saved chat, localStorage or /api. A saved chat works it out
+  again when opened. The map is ONE still picture (`<img>`, Mapbox Static
+  Images through staticMapUrl(), the same public token as the live maps),
+  never a live Mapbox map per card. The two boxes have their full size
+  while it loads; a confirmed no-match removes both; a lookup that FAILED
+  (network, database) is not a no-match: plain boxes, no sentence, not
+  remembered, asked again the next time the card comes near. Still no
+  photo, no description and nothing fetched from the other site.
+- A web link card ends with ONE link to its source, worded "See photos on
+  [site]" (webSourceLabel() in src/lib/webCards.js).
 - Streamed text leaves one sentence at a time through SentenceGate: the
   fair-housing scan, and every dollar figure of $100 or more must be in a
   tool result, a cited search passage, or the person's own words. One redo,

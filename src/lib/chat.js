@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { CHAT_ENABLED, AI_LABEL, reportUsage } from './ai'
 import { writeCarry, readCarry, dropCarry, claimCarry } from './chatCarry.js'
+import { cardsForSaving } from './webCards.js'
 
 // Ask Cuna, browser side. The model is only ever called from the server
 // (/api/chat); the browser holds no key.
@@ -176,10 +177,14 @@ export function loadTabChat() {
   } catch { /* no chat */ }
   return null
 }
+// A signed-out chat is kept in the browser the way a saved chat is kept in
+// the account: a web card's broker line and bath count are shown live and
+// never stored (cardsForSaving in src/lib/webCards.js).
+const forKeeping = (messages) => messages.map(m => (Array.isArray(m?.cards) ? { ...m, cards: cardsForSaving(m.cards) } : m))
 export function saveTabChat(messages) {
   try {
     if (!messages.length) sessionStorage.removeItem(TAB_KEY)
-    else sessionStorage.setItem(TAB_KEY, JSON.stringify({ messages: messages.slice(-60) }))
+    else sessionStorage.setItem(TAB_KEY, JSON.stringify({ messages: forKeeping(messages.slice(-60)) }))
   } catch { /* private mode or full: the chat still works for this page */ }
 }
 export function clearTabChat() {
@@ -189,7 +194,7 @@ export function clearTabChat() {
 // that survives a new tab, for that address only.
 // Returns the chat's carry id, or null when nothing was kept.
 export function carryTabChat(messages, { panel = false, id = '', email = '' } = {}) {
-  const kept = writeCarry(local(), messages, { id, panel, email })
+  const kept = writeCarry(local(), forKeeping(messages), { id, panel, email })
   if (!kept) return null
   try { sessionStorage.setItem(CARRIED_KEY, kept.id) } catch { /* private mode */ }
   return kept.id

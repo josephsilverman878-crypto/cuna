@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 import {
   ADVISORY_LINES, WEB_AVAILABILITY, DATE_NOT_SHOWN, ASK_AVAILABLE_LABEL, ASK_AVAILABLE_MESSAGE, STREETEASY_LABEL,
 } from '../src/lib/chatNotes.js'
+import { CITY_FACTS_HEADING, cardsForSaving, webBaths, webBrokerLine, webSourceLabel } from '../src/lib/webCards.js'
 import { TYPED_PREFIX, agentStatusLine, agoWords, firstMessage, isStockMessage, isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webFeeLines, webFeesNote, webPriceLine } from '../src/lib/webCards.js'
 import { PRICE_ON_SITE } from '../src/lib/chatNotes.js'
 import { streetEasyUrl } from '../src/lib/streetEasyLink.js'
@@ -81,13 +82,23 @@ const STUBS = {
   'components/listing/ListingCard': `export default () => null`,
   'components/listing/ListingChips': `export const SubwayRoutes = () => null`,
   'components/RequestTour': `export default () => null`,
+  // What a web card adds for its address is worked out in the browser after
+  // the first paint; here the map and its loaders are stand-ins.
+  'lib/mapbox': `export const MAPBOX_TOKEN = globalThis.__cards.token || ''
+    export const MAP_COLORS = { terracotta: '#C4714A' }`,
+  'lib/geocode': `export const geocodeAddress = async () => { throw new Error('not here') }
+    export const neighborhoodForPoint = async () => null`,
+  'lib/subway': `export const nearbyStations = async () => []`,
+  'lib/building': `export const buildingFacts = async () => null`,
 }
 const ENTRY = `
   import { createElement as h } from 'react'
   import { renderToStaticMarkup } from 'react-dom/server'
   import { MemoryRouter } from 'react-router-dom'
   import ChatCard from './src/components/chat/ChatCards.jsx'
+  import { WebCardFacts, WebCardMap } from './src/components/chat/WebCardExtras.jsx'
   export const card = (c) => renderToStaticMarkup(h(MemoryRouter, null, h(ChatCard, { card: c, onChange() {} })))
+  export const extras = (x) => renderToStaticMarkup(h(MemoryRouter, null, h(WebCardMap, { extras: x }), h(WebCardFacts, { extras: x })))
 `
 let built = null
 async function bundle() {
@@ -128,6 +139,12 @@ async function render(card, { outside = true, auth = RENTER } = {}) {
   const m = await import(pathToFileURL(built.out).href + '?n=' + (++seq))
   return m.card(card)
 }
+async function renderExtras(x, { token = '' } = {}) {
+  built ||= await bundle()
+  globalThis.__cards = { token, outside: false, auth: RENTER, chat: { role: 'renter', panelOpen: false, addLocalCard() {}, closePanel() {} } }
+  const m = await import(pathToFileURL(built.out).href + '?n=' + (++seq))
+  return m.extras(x)
+}
 test.after(() => { if (built) rmSync(built.dir, { recursive: true, force: true }) })
 
 const count = (html, re) => (html.match(re) || []).length
@@ -153,7 +170,9 @@ test('the note is one plain line of text: the server\'s words, untouched, not a 
 
 test('the note survives saving and reopening a chat: it is a card like any other', async () => {
   // Saved with the message's cards, as they are, and read back with them.
-  assert.equal(count(STORE_SRC, /cards: Array\.isArray\(m\.cards\) \? m\.cards : \[\]/g), 2)
+  assert.equal(count(STORE_SRC, /cards: cardsForSaving\(m\.cards\)/g), 2)
+  // A note is not a web card: saving leaves it exactly as it is.
+  assert.deepEqual(cardsForSaving([NOTE]), [NOTE])
   assert.match(STORE_SRC, /columns: 'id, role, content, context, cards, sources, created_at'/)
   const context = read('src/context/ChatContext.jsx')
   assert.match(context, /else if \(e\.t === 'card'\) patch\(m => \(\{ \.\.\.m, cards: \[\.\.\.m\.cards, e\.card\] \}\)\)/)
@@ -175,9 +194,9 @@ test('a web card: one home, one link to that home, what the source says about da
   assert.deepEqual(hrefs(html), [HOME.url, UNDATED.url])
   assert.equal(count(html, /target="_blank" rel="noopener noreferrer nofollow"/g), 2)
   const t = text(html)
-  assert.match(t, /Zumper \$5,895\/mo as listed on Zumper See all fees on Zumper\. 3 bed, 2 bath · 233 Broadway #12A Listed December 3, 2026 · Available January 1, 2027 View on Zumper/)
+  assert.match(t, /Zumper \$5,895\/mo as listed on Zumper See all fees on Zumper\. 3 bed, 2 bath · 233 Broadway #12A Listed December 3, 2026 · Available January 1, 2027 See photos on Zumper/)
   // No date on the source: it says so.
-  assert.match(t, /Example Realty \$4,200\/mo as listed on Example Realty See all fees on Example Realty\. For rent Date not shown View on Example Realty/)
+  assert.match(t, /Example Realty \$4,200\/mo as listed on Example Realty See all fees on Example Realty\. For rent Date not shown See photos on Example Realty/)
   assert.equal(count(html, /<div class="ck-web-date ck-web-nodate">Date not shown<\/div>/g), 1)
   assert.equal(count(html, /<div class="ck-web-date">/g), 1)
   // Still nothing a Cuna home has: no photo, no Verified, no tour, no save.
@@ -216,8 +235,8 @@ test('a web card with no confirmed price: "See the price on [site]" where the pr
   assert.equal(count(html, /<div class="ck-web-onsite">See the price on Corcoran<\/div>/g), 1)
   assert.equal(count(html, /class="ck-web-price"/g), 1, 'the line without a price is not drawn as a price')
   // In the price's place: after the site's name, before the facts.
-  assert.match(text(html), /Corcoran See the price on Corcoran 88 Greenwich Street #1201 Date not shown View on Corcoran/)
-  assert.doesNotMatch(text(html).split('Found on the web').at(-1).split('View on Corcoran')[0], /\$/)
+  assert.match(text(html), /Corcoran See the price on Corcoran 88 Greenwich Street #1201 Date not shown See photos on Corcoran/)
+  assert.doesNotMatch(text(html).split('Found on the web').at(-1).split('See photos on Corcoran')[0], /\$/)
   // The link button is the same one.
   assert.deepEqual(hrefs(html), [HOME.url, NO_PRICE.url])
   assert.equal(count(html, /<a class="btn-secondary btn-sm ck-web-link" href="[^"]+" target="_blank" rel="noopener noreferrer nofollow">/g), 2)
@@ -261,7 +280,7 @@ test('"Ask if it\'s still available" is the one button on a web card, only with 
   const buttons = (html) => [...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim())
   // On, and the first card carries the server's token; the second does not.
   assert.deepEqual(buttons(await render(WEB)), ["Ask if it's still available"])
-  // It is the solid one on the card (the shared Button at its default); "View on [site]" stays outlined.
+  // It is the solid one on the card (the shared Button at its default); "See photos on [site]" stays outlined.
   assert.match(CONTACT_SRC, /<Button size="sm" icon=\{HelpCircle\} className="ck-web-act" onClick=\{\(\) => start\('availability'\)\}>\{ASK_AVAILABLE_LABEL\}<\/Button>/)
   assert.doesNotMatch(CONTACT_SRC, />Message agent<\/Button>/)
   // Signed out: the button is there (a tap sends the person to sign in).
@@ -587,4 +606,113 @@ test('a web card: the fees its page states under the price, and a note that the 
     const found = scanDescription(line)
     assert.equal(found.blocked.length + found.flagged.length, 0, line)
   }
+})
+
+// ---------------------------------------------------------------- Part 2: richer web cards
+test('a web card ends with ONE link to the source, worded "See photos on [site]"', async () => {
+  const html = await render(WEB, { outside: false })
+  assert.equal(webSourceLabel(HOME), 'See photos on Zumper')
+  assert.equal(webSourceLabel({}), 'See photos on the other site')
+  assert.equal(count(html, /See photos on /g), 2)
+  assert.equal(count(html, /View on /g), 0)
+  // One link a card, and it is the home's own page.
+  assert.equal(count(html, /<a /g), 2)
+  assert.match(html, /<a class="btn-secondary btn-sm ck-web-link" href="[^"]+" target="_blank" rel="noopener noreferrer nofollow">See photos on Zumper/)
+  assert.match(CARDS_SRC, /\{webSourceLabel\(w\)\} <ExternalLink/)
+})
+
+test('a web card shows the listing broker and baths the server read, in plain words, and never "Verified"', async () => {
+  const rich = { ...HOME, beds: '3 bed', baths: '2 bath', broker: 'Jane Roe of Example Realty' }
+  const html = await render({ type: 'web', note: WEB_AVAILABILITY, items: [rich, { ...UNDATED, broker: 'Verified Homes Realty' }] }, { outside: false })
+  const t = text(html)
+  assert.match(t, /3 bed · 2 bath · 233 Broadway #12A Listed by Jane Roe of Example Realty Listed December 3, 2026/)
+  assert.equal(count(html, /Listed by /g), 1, 'a name with that word in it is not drawn')
+  // The word is on no card. (The line UNDER the group says "not verified by
+  // Cuna", which is the opposite claim and stays.)
+  const articles = html.match(/<article[\s\S]*?<\/article>/g)
+  assert.equal(articles.length, 2)
+  for (const a of articles) assert.doesNotMatch(a, /verified/i)
+  // Baths are not said twice, and only in the server's shape.
+  assert.equal(webBaths({ beds: '3 bed, 2 bath', baths: '2 bath' }), '')
+  assert.equal(webBaths({ beds: '3 bed', baths: 'two lovely baths' }), '')
+  assert.equal(webBaths({ beds: '', baths: '1.5 bath' }), '1.5 bath')
+  // The broker line: short, plain, or nothing.
+  assert.equal(webBrokerLine({ broker: 'Compass' }), 'Listed by Compass')
+  for (const bad of ['', 'x', 'A'.repeat(61), 'Jane <b>Roe</b>', 'jane@example.com', 'Verified Broker LLC', 'see www.example.com', 42, null]) assert.equal(webBrokerLine({ broker: bad }), '', String(bad))
+  // Still no Request a tour and no Cuna Message button on a web card.
+  assert.doesNotMatch(html, /Request a tour|>Message</)
+})
+
+test('a card with a full street address keeps a box for the map from the first paint; a card with only an area has none', async () => {
+  const html = await render({ type: 'web', note: WEB_AVAILABILITY, items: [HOME, { ...UNDATED, area: 'Astoria' }] }, { outside: false })
+  // HOME has "233 Broadway #12A": the map's box and the facts' box are there, empty, before anything is looked up.
+  assert.equal(count(html, /<div class="ck-web-map">/g), 1)
+  assert.equal(count(html, /<div class="ck-web-city" aria-hidden="true"><\/div>/g), 1)
+  assert.doesNotMatch(html, new RegExp(CITY_FACTS_HEADING))
+  // The box sits first in the card, where a photo would be.
+  assert.match(html, /<article class="ck-web"><div class="ck-web-map">/)
+  assert.match(CSS, /\.ck-web-map \{[^}]*aspect-ratio: 16 \/ 9/)
+  assert.match(CSS, /\.ck-web-city \{[^}]*min-height:/)
+})
+
+test('what Cuna adds is under its own heading, links to the building page, and falls back quietly', async () => {
+  const found = { state: 'found', line: '233 Broadway', data: { lat: 40.71, lng: -74.0, neighborhood: 'Financial District', routes: ['R', 'W'], building: { bbl: '1001230001', line: 'Built 1913 · 57 floors · 34 homes · Office building' } } }
+  const html = await renderExtras(found)
+  const t = text(html)
+  assert.equal(CITY_FACTS_HEADING, 'From city records and Cuna')
+  assert.match(t, /From city records and Cuna Financial District Built 1913 · 57 floors · 34 homes · Office building See the building on Cuna/)
+  assert.deepEqual(hrefs(html), ['/building/1001230001'])
+  // The building line is one line; its full text is the title.
+  assert.match(html, /<div class="ck-web-cityline ck-web-cityfacts" title="Built 1913 · 57 floors · 34 homes · Office building">/)
+  assert.match(CSS, /\.ck-web-cityname, \.ck-web-cityfacts \{[^}]*text-overflow: ellipsis; white-space: nowrap;/)
+  // No map token here: the quiet placeholder, not an error.
+  assert.match(html, /<div class="ck-web-map"><div class="ck-web-mapwait" aria-hidden="true">/)
+  assert.doesNotMatch(html, /not available|error|verified|<img/i)
+  // No building in city records: the card goes without building facts.
+  const bare = await renderExtras({ ...found, data: { ...found.data, building: null } })
+  assert.deepEqual(hrefs(bare), [])
+  assert.match(text(bare), /From city records and Cuna Financial District\s*$/)
+  // An area-only card: nothing at all.
+  assert.equal(await renderExtras({ state: 'none', data: null, line: '' }), '')
+})
+
+test('the map is one still picture with a pin, not a live map per card', async () => {
+  const found = { state: 'found', line: '233 Broadway', data: { lat: 40.71274, lng: -74.00831, neighborhood: '', routes: [], building: null } }
+  const html = await renderExtras(found, { token: 'pk.test-token' })
+  assert.equal(count(html, /<img /g), 1)
+  assert.match(html, /<img class="ck-web-mapimg" src="https:\/\/api\.mapbox\.com\/styles\/v1\/mapbox\/light-v11\/static\/pin-s\+C4714A\(-74\.00831,40\.71274\)\/-74\.00831,40\.71274,15,0\/480x270@2x\?access_token=pk\.test-token" loading="lazy"[^>]* alt="Map of the area around 233 Broadway"/)
+  // No live map, and no landmark region per card.
+  const UI = read('src/components/chat/WebCardExtras.jsx')
+  assert.doesNotMatch(UI.replace(/\/\/.*$/gm, ''), /MapView|loadMapbox|mapboxgl|role="region"/)
+  assert.doesNotMatch(html, /role="region"/)
+  assert.match(UI, /onError=\{\(\) => setBroken\(src\)\}/)
+  assert.match(CSS, /\.ck-web-mapimg \{[^}]*pointer-events: none;/)
+})
+
+test('a lookup that failed draws the plain boxes with no sentence; a confirmed no-match takes both boxes away', async () => {
+  const wait = await renderExtras({ state: 'wait', data: null, line: '233 Broadway' })
+  const failed = await renderExtras({ state: 'failed', data: null, line: '233 Broadway' })
+  assert.equal(failed, wait)
+  assert.equal(text(failed).trim(), '', 'no words at all')
+  assert.match(failed, /<div class="ck-web-map">.*<div class="ck-web-city" aria-hidden="true"><\/div>/)
+  assert.equal(await renderExtras({ state: 'nomatch', data: null, line: '233 Broadway' }), '')
+  const UI = read('src/components/chat/WebCardExtras.jsx')
+  assert.doesNotMatch(UI, /No city records/)
+  // A failure puts the "asked" flag back, so the next time the card nears the screen asks again.
+  assert.match(UI, /\.catch\(\(\) => \{ if \(alive\) \{ setAnswer\(\{ key, state: 'failed', data: null \}\); setAsked\(false\) \} \}\)/)
+  // The answer belongs to one address: another key reads as waiting.
+  assert.match(UI, /const mine = answer\.key === key/)
+})
+
+test('a signed-out chat kept in the browser never holds the broker or the baths', async () => {
+  const CHAT_SRC = read('src/lib/chat.js')
+  assert.match(CHAT_SRC, /const forKeeping = \(messages\) => messages\.map\(m => \(Array\.isArray\(m\?\.cards\) \? \{ \.\.\.m, cards: cardsForSaving\(m\.cards\) \} : m\)\)/)
+  assert.match(CHAT_SRC, /sessionStorage\.setItem\(TAB_KEY, JSON\.stringify\(\{ messages: forKeeping\(messages\.slice\(-60\)\) \}\)\)/)
+  assert.match(CHAT_SRC, /writeCarry\(local\(\), forKeeping\(messages\), \{ id, panel, email \}\)/)
+  assert.equal(count(CHAT_SRC, /sessionStorage\.setItem\(TAB_KEY/g), 1)
+  // What that does to a message's cards.
+  const rich = { ...HOME, broker: 'Jane Roe', baths: '2 bath' }
+  const kept = cardsForSaving([{ type: 'web', note: WEB_AVAILABILITY, items: [rich] }, NOTE])
+  assert.deepEqual(kept, [{ type: 'web', note: WEB_AVAILABILITY, items: [HOME] }, NOTE])
+  assert.doesNotMatch(JSON.stringify(kept), /Jane Roe|"baths"|"broker"/)
 })

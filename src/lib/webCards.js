@@ -110,12 +110,44 @@ export function webFeesNote(item) {
   return item?.kind === 'sale' ? `See all costs on ${source}.` : `See all fees on ${source}.`
 }
 
-// The line under the price: beds, then the street address when the page
-// states one, otherwise the area.
+// The line under the price: beds, baths when the server read a count the
+// size line does not already carry ("2 bath"), then the street address when
+// the page states one, otherwise the area.
+const BATHS = /^\d(?:\.5)? bath$/
+export function webBaths(item) {
+  const baths = typeof item?.baths === 'string' ? item.baths.trim() : ''
+  const beds = typeof item?.beds === 'string' ? item.beds : ''
+  return BATHS.test(baths) && !/\bba(?:th)?s?\b/i.test(beds) ? baths : ''
+}
 export function webFacts(item) {
-  const text = [item?.beds, item?.address || item?.area].filter(x => typeof x === 'string' && x.trim()).join(' · ')
+  const text = [item?.beds, webBaths(item), item?.address || item?.area].filter(x => typeof x === 'string' && x.trim()).join(' · ')
   return text || (item?.kind === 'sale' ? 'For sale' : 'For rent')
 }
+
+// "Listed by Compass": the listing broker or brokerage, only as the server
+// read it from a passage cited from the card's own page (listedBroker in
+// api/_chat-check.js). The browser draws a short plain name or nothing, and
+// never the word "Verified": Cuna has not checked who lists this home.
+export const MAX_BROKER_CHARS = 60
+export function webBrokerLine(item) {
+  const name = typeof item?.broker === 'string' ? item.broker.replace(/\s+/g, ' ').trim() : ''
+  if (name.length < 2 || name.length > MAX_BROKER_CHARS) return ''
+  if (/[<>@$]|https?:|www\.|verif/i.test(name)) return ''
+  return 'Listed by ' + name
+}
+
+// The ONE link out of a web card: "See photos on [site]". Cuna shows no
+// photo and no description from another site; they are on the home's own page.
+export function webSourceLabel(item) {
+  const source = typeof item?.source === 'string' && item.source.trim() ? item.source.trim() : 'the other site'
+  return 'See photos on ' + source
+}
+
+// The heading over what Cuna adds to a web card from public sources (the
+// map, the neighborhood, the subway lines, the building's city records),
+// apart from what the other site states
+// (src/components/chat/WebCardExtras.jsx).
+export const CITY_FACTS_HEADING = 'From city records and Cuna'
 
 // What the person typed about a home they found elsewhere, as labelled
 // lines. Only what they typed; nothing is added.
@@ -170,4 +202,21 @@ export function agentStatusLine(messages) {
   if (!newest) return ''
   if (newest.sender === 'renter') return 'Waiting for the agent'
   return 'Agent answered ' + new Date(newest.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/New_York' })
+}
+
+// What a web card keeps when a chat is SAVED to the account. The broker
+// line and the bath count are shown live but never stored: nothing from
+// another site is kept beyond what was kept before (the link, the short
+// labels, the stated price and fees, the dates).
+export const WEB_FIELDS_NOT_SAVED = ['broker', 'baths']
+export function cardsForSaving(cards) {
+  if (!Array.isArray(cards)) return []
+  return cards.map(c => {
+    if (c?.type !== 'web' || !Array.isArray(c.items)) return c
+    return { ...c, items: c.items.map(it => {
+      const copy = { ...it }
+      for (const k of WEB_FIELDS_NOT_SAVED) delete copy[k]
+      return copy
+    }) }
+  })
 }

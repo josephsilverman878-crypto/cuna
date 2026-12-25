@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { newestOf } from './bigReads.js'
+import { cardsForSaving } from './webCards.js'
 
 // Saved chats (52-chat.sql): ai_chat_folders, ai_chats, ai_chat_messages.
 // Every row belongs to the signed-in person and row-level security lets
@@ -61,13 +62,13 @@ export function listMessages(chatId) {
 export function addMessage(chatId, m) {
   return supabase.from('ai_chat_messages').insert({
     chat_id: chatId, role: m.role, content: String(m.content || '').slice(0, 8000), context: String(m.context || '').slice(0, 3000),
-    cards: Array.isArray(m.cards) ? m.cards : [], sources: Array.isArray(m.sources) ? m.sources : [],
+    cards: cardsForSaving(m.cards), sources: Array.isArray(m.sources) ? m.sources : [],
   }).select('id').single()
 }
 export function addMessages(chatId, list) {
   return supabase.from('ai_chat_messages').insert(list.map((m, i) => ({
     chat_id: chatId, role: m.role, content: String(m.content || '').slice(0, 8000), context: String(m.context || '').slice(0, 3000),
-    cards: Array.isArray(m.cards) ? m.cards : [], sources: Array.isArray(m.sources) ? m.sources : [],
+    cards: cardsForSaving(m.cards), sources: Array.isArray(m.sources) ? m.sources : [],
     // One timestamp per message, in order, so the chat reads back in order.
     created_at: new Date(Date.now() - (list.length - i) * 1000).toISOString(),
   })))

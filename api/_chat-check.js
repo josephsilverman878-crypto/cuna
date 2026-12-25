@@ -603,6 +603,151 @@ export function listedFees(passages) {
   return lines
 }
 
+// ------------------------------------------------------- baths and the broker
+// The bathroom count a page states, as "2 bath", read from the passages
+// cited from the page, and from its title only when the passages state none
+// (a title that disagrees with the passages never wins). Only when they
+// state exactly ONE count: two different counts may be two homes, and a
+// "half bath" or a range ("3-4 baths") is not a number this reads, so those
+// give ''. A number that belongs to something else ("Unit 3 bathroom is
+// new", "Apt 2 bath renovated", "#2 bath", "no. 5 Bath St") is not a count.
+// Never the model's.
+const BATH_WORDS = { one: '1', two: '2', three: '3', four: '4', five: '5' }
+const BATH_COUNT = /(?<![\d.,$])(\d(?:\.5)?|one|two|three|four|five)(?:\s+full)?\s*-?\s*(?:baths?|bathrooms?|ba|bth)\b/gi
+const BATH_RANGE = /\d\s*(?:-|\u2013|\u2014|to|or)\s*\d(?:\.5)?(?:\s+full)?\s*-?\s*(?:baths?|bathrooms?|ba|bth)\b/i
+const NOT_A_COUNT_BEFORE = /(?:\b(?:unit|apt|apartment|no|number|suite|ste|floor|fl|room|rm|building|bldg|lot|box)\.?\s*|#\s*)$/i
+const NOT_A_COUNT_AFTER = /^\s+(?:st|street|ave|avenue|rd|road|beach|pl|place|blvd|ter|terrace)\b/i
+function bathCountsIn(text) {
+  const found = new Set()
+  const t = String(text || '')
+  for (const m of t.matchAll(BATH_COUNT)) {
+    if (NOT_A_COUNT_BEFORE.test(t.slice(0, m.index)) || NOT_A_COUNT_AFTER.test(t.slice(m.index + m[0].length))) continue
+    found.add(BATH_WORDS[m[1].toLowerCase()] || m[1])
+  }
+  return found
+}
+export function listedBaths(passages, title = '') {
+  const texts = (Array.isArray(passages) ? passages : [passages]).filter(t => typeof t === 'string' && t)
+  const all = [...texts, typeof title === 'string' ? title : ''].join(' \n ')
+  if (/\bhalf[\s-]*bath|\b(?:1\/2|½)\s*bath/i.test(all) || BATH_RANGE.test(all)) return ''
+  let found = new Set()
+  for (const t of texts) for (const n of bathCountsIn(t)) found.add(n)
+  if (found.size === 0) found = bathCountsIn(title)
+  return found.size === 1 ? `${[...found][0]} bath` : ''
+}
+
+// The listing broker or brokerage a cited passage names, in the passage's
+// own words. Read ONLY from plain wordings:
+//   "Listed by X"   "Listing by X"   "Offered by X"   "Marketed by X"
+//   "Listing courtesy of X"   "Listing provided courtesy of X"
+//   "Brokerage: X"  "Listing broker: X"  "Listing agent: X"
+//   "X, Licensed Real Estate Broker / Salesperson / Associate Broker"
+// Not read, because they name someone else: "Photos courtesy of", "Listing
+// data courtesy of", "Presented by", a bare "Broker:" (a mortgage broker, a
+// co-broker, the buyer's), and any of the wordings above after "previously",
+// "formerly", "last", "originally", "once", "not", "no longer", "buyer",
+// "tenant", "mortgage" or "co-". A name with "owner" in it, a listing
+// service, a photo studio, a lender or a listing portal is not a broker.
+// A name cut short at a number ("Section 8 ...", "Compass New York NY
+// 10013") is not shown at all.
+// X is the run of capitalised words that follows (or comes before), cut at
+// the first comma, full stop, dash or lower-case word, 60 characters and 8
+// words at most; a longer run is not a name and gives nothing. When the
+// passages name two different ones (two firms, or a person and a firm that
+// the words do not join), none is shown: Cuna cannot tell which is this
+// home's. Never the model's words, never the page's title.
+export const MAX_BROKER_CHARS = 60
+const BROKER_WORDS = 8
+const NAME_JOINERS = new Set(['of', '&', 'at', 'the', 'de', 'van', 'von'])
+const MONTH_NAMES = new Set(['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'sept', 'oct', 'nov', 'dec'])
+const NAME_SHORT = new Set(['st', 'mr', 'ms', 'mrs', 'dr'])
+// Words a sentence puts before a person's name that are not part of it.
+const NOT_IN_NAME = new Set(['contact', 'call', 'text', 'email', 'ask', 'meet', 'agent', 'broker', 'by', 'with', 'from', 'and', 'or', 'your', 'our', 'hi', 'hello'])
+const NOT_A_NAME = /^(?:the\s+)?(?:agent|agents|broker|brokers|brokerage|landlord|management|manager|seller|sellers|an?|this|our|your|their|its|licensed|real|estate|listing|team)\b|\bowners?\b|\b(?:mls|listing\s+service|studios?|lending|lender|bank|mortgage|photography)$/i
+// Listing portals and marketplaces: where a home is shown, not who lists it.
+const PORTAL_NAMES = /\b(?:zillow|streeteasy|street\s+easy|trulia|realtor\.?com|realtor|redfin|renthop|rent\s?hop|zumper|padmapper|hotpads|apartments\.?com|apartment\s+(?:list|finder|guide)|rent\.?com|rentals\.?com|homes\.?com|craigslist|facebook|rentcafe|leasebreak|naked\s+apartments|loopnet|onekey|rebny|cuna)\b/i
+const BROKER_LEAD = /\b(?:(?:listed|listing|offered|marketed)\s+by|listing\s+(?:provided\s+)?courtesy\s+of|(?:listing\s+)?brokerage\s*:|listing\s+(?:broker|agent|office|agency|firm)\s*:)\s*:?\s*/gi
+// A lead with one of these in the three words before it names someone else,
+// or says the home is no longer theirs.
+const NOT_THIS_LISTING = /\b(?:previously|formerly|last|originally|once|not|never|no\s+longer|buyer|buyers|buyer's|tenant|tenants|tenant's|mortgage|co)\b/i
+const leadStands = (before) => !NOT_THIS_LISTING.test(String(before || '').replace(/[’]/g, "'").split(/\s+/).filter(Boolean).slice(-3).join(' ')) && !/\bco-\s*$/i.test(before)
+const BROKER_TAIL = /,?\s+(?:an?\s+)?licensed\s+(?:associate\s+)?(?:real\s+estate\s+)?(?:associate\s+)?(?:broker|salesperson|sales\s+person|sales\s+agent)\b/gi
+const NAME_WORD = /^(?:[A-Z][A-Za-z0-9'’-]*|[A-Z](?:\.[A-Z])+|&)$/
+// The capitalised words a text opens with: 'Jane Roe' from 'Jane Roe, Compass'.
+function nameAhead(text) {
+  const words = String(text || '').split(/\s+/).filter(Boolean)
+  const out = []
+  let ran = false
+  for (const raw of words) {
+    if (out.length >= BROKER_WORDS) { ran = true; break }
+    if (/^[|·•\-\u2013\u2014(\[]/.test(raw)) break
+    const ends = /[,;:.!?)\]|]$/.test(raw)
+    const word = raw.replace(/[,;:.!?)\]|]+$/, '')
+    const joiner = NAME_JOINERS.has(word.toLowerCase()) && out.length > 0 && !ends
+    // "Compass and Corcoran" is two names: none is read.
+    if (out.length && /^(?:and|or)$/i.test(raw)) return ''
+    // A name that runs into a number ("Section 8 Welcome Realty", "Compass
+    // New York NY 10013") was cut short: none is read.
+    if (out.length && /^[#(]?\d/.test(raw)) return ''
+    if (!joiner && !NAME_WORD.test(word)) break
+    // "J. Roe" and "St. Marks Realty" go on after the stop (and keep it);
+    // any other stop ends the name.
+    const initial = ends && /^[A-Za-z]+\.$/.test(raw) && (word.length === 1 || NAME_SHORT.has(word.toLowerCase()))
+    out.push(initial ? raw : word)
+    if (ends && !initial) break
+  }
+  if (ran) return ''
+  while (out.length && NAME_JOINERS.has(out[out.length - 1].toLowerCase())) out.pop()
+  return out.join(' ')
+}
+// The capitalised words a text ends with: 'Jane Roe' from '... contact Jane Roe'.
+function nameBehind(text) {
+  const words = String(text || '').split(/\s+/).filter(Boolean)
+  const out = []
+  for (let i = words.length - 1; i >= 0; i--) {
+    const raw = words[i]
+    if (out.length && /[,;:.!?|]$/.test(raw) && !(/\.$/.test(raw) && raw.length === 2)) break
+    const word = raw.replace(/^[(\[|]+/, '').replace(/[,;:.!?]+$/, '')
+    const joiner = NAME_JOINERS.has(word.toLowerCase()) && out.length > 0
+    if (!joiner && !NAME_WORD.test(word)) break
+    if (NOT_IN_NAME.has(word.toLowerCase())) break
+    // A person's name: four words at most. A longer run is a sentence.
+    if (out.length >= 4) return ''
+    out.unshift(/^[A-Z]\.$/.test(raw) ? raw : word)
+  }
+  while (out.length && NAME_JOINERS.has(out[0].toLowerCase())) out.shift()
+  return out.join(' ')
+}
+function brokerName(v) {
+  const name = basic(v, 200)
+  if (name.length < 2 || name.length > MAX_BROKER_CHARS) return ''
+  if (!/[A-Za-z]{2}/.test(name) || NOT_A_NAME.test(name) || /\.$/.test(name)) return ''
+  if (/verif|https?:|www\.|@|\$/i.test(name) || PRICE_WORDS.test(name) || PORTAL_NAMES.test(name)) return ''
+  if (MONTH_NAMES.has(name.split(' ')[0].toLowerCase().replace(/\.$/, ''))) return ''
+  return scanAssistantOutput(name).ok ? name : ''
+}
+export function listedBroker(passages) {
+  const names = []
+  for (const p of Array.isArray(passages) ? passages : []) {
+    const t = typeof p === 'string' ? p : ''
+    for (const m of t.matchAll(BROKER_LEAD)) {
+      if (!leadStands(t.slice(0, m.index))) continue
+      const name = brokerName(nameAhead(t.slice(m.index + m[0].length)))
+      if (name) names.push(name)
+    }
+    for (const m of t.matchAll(BROKER_TAIL)) {
+      const name = brokerName(nameBehind(t.slice(0, m.index)))
+      if (name) names.push(name)
+    }
+  }
+  if (names.length === 0) return ''
+  // The same name twice is one name; "Compass" inside "Jane Roe of Compass"
+  // is the longer one. Anything else is two names, and none is shown.
+  const plain = (n) => ' ' + n.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' '
+  const longest = names.reduce((a, b) => (b.length > a.length ? b : a))
+  return names.every(n => plain(longest).includes(plain(n))) ? longest : ''
+}
+
 const isCunaPage = (url) => /(^|\.)hellocuna\.com$/i.test(new URL(url).hostname)
 
 // The label of a "Browse ..." link to a list page. Built here from a
@@ -650,7 +795,10 @@ export function browseLabel({ beds, area, kind, source }) {
 // The dates are the result's own words; no page is fetched for them.
 // A list page may be shown through `browse` instead, as a plainly labelled
 // link with no price and no address.
-//   -> { cards: [{ url, source, price, beds, area, kind, ..., price_on_site?, fees? }],
+// Baths (`baths`, when the size line has none) and the listing broker or
+// brokerage (`broker`) are read the same way, by listedBaths() and
+// listedBroker(): the page's own words, one clear answer or nothing.
+//   -> { cards: [{ url, source, price, beds, area, kind, ..., price_on_site?, fees?, baths?, broker? }],
 //        browse: [{ url, source, label, kind }], dropped, reasons }
 export const MAX_ITEMS = 24   // items read from one show_web_listings call
 export const MAX_CARDS = 10   // cards kept in one group
@@ -760,6 +908,12 @@ export function webCards(items, results, { browse = [], personText = '', areas =
     const age = listedDay !== null ? ageOf(listedDay) : ageOf(pageDay)
     // Fees as the passages state them (a rental's only): never the model's.
     const fees = kind === 'rent' ? listedFees(page.passages || []).filter(f => scanAssistantOutput(f).ok) : []
+    // Baths and the listing broker, in the page's own words, and only on a
+    // page of ONE home (a building's page speaks for several). Baths only
+    // when the size line does not already carry them.
+    const single = !buildingPage(url)
+    const baths = single && !bathCount(beds) ? listedBaths(page.passages || [], page.title) : ''
+    const broker = single ? listedBroker(page.passages || []) : ''
     seen.add(key)
     cards.push({
       url, source: siteName(url), price, beds, area, kind,
@@ -774,6 +928,8 @@ export function webCards(items, results, { browse = [], personText = '', areas =
       portal: isPortalHost(hostOf(url)),
       ...(price ? {} : { price_on_site: true }),
       ...(fees.length ? { fees } : {}),
+      ...(baths ? { baths } : {}),
+      ...(broker ? { broker } : {}),
     })
   }
   // The same home twice: keep the brokerage's own page over a portal's copy.

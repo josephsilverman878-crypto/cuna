@@ -616,6 +616,50 @@ edit. Target: January 2027, as its own small task.
   worktree (MOCK_ROOT), and `.claude/launch.json` has two extra preview
   entries. Neither is committed.
 
+## Part 2: richer web cards (2026-12-25, branch part2/web-cards, not merged)
+
+A home found on another site now looks like a real listing without anyone's
+photos or text.
+
+- From the other site's search result, read by the server (api/_chat-check.js):
+  address, price ("as listed on [site]"), beds, baths (new field `baths` when
+  the size line has none), the listing broker or brokerage (new field
+  `broker`, shown as "Listed by X") and the dates. Baths and broker follow
+  the same rule as price and fees: the page's own cited words, one clear
+  answer or nothing, never the model's.
+- From city records and Cuna, added in the browser for a card with a full
+  street address: a map where a photo would be, the neighborhood, the nearest
+  subway lines, and year built, floors, homes and building class with a link
+  to Cuna's building page. The address is matched with the city's own lookup
+  and used only on a confident match (src/lib/webCardAddress.js).
+- One link out: "See photos on [site]".
+- Nothing new is fetched from or stored about the other site. The enrichment
+  is remembered for the session only and never saved. The two new card
+  fields (`baths`, `broker`) are shown live and taken off before a chat is
+  saved to the account or kept in the browser (cardsForSaving).
+- After review (same day): the map is one still picture, not a live map per
+  card; a borough counts only as a whole part of the area and an area must
+  be the neighborhood's own name; the broker reading refuses photo credits,
+  listing services, lenders, portals, owners and past or buyer-side
+  wordings; a failed lookup is retried instead of shown as "no match"; a
+  confirmed no-match removes the map box and the facts box.
+- No new route (12), no SQL, no flag.
+- Not checked by eye: the map drawing, the layout at 375px and on a desktop,
+  and the real lookup's answers for real addresses. Tests cover the rules on
+  stand-ins only.
+- Left as it was: the "View on [site]" link inside AgentContact's "no
+  contact found" state and on the card for a home the person pasted in.
+
+Smoke checklist (preview, Ask Cuna with web search on, signed out is fine):
+1. Ask for homes that are not on Cuna. Web cards appear: yes/no.
+2. Count the cards that show a map picture at the top.
+3. Of those, count the ones that show "From city records and Cuna".
+4. Each of those shows a neighborhood or subway lines: yes/no.
+5. "See the building on Cuna" opens a /building page: yes/no.
+6. Every card ends with exactly one "See photos on [site]" link: yes/no.
+7. Swiping the row sideways over a map picture moves the row: yes/no.
+8. The word "Verified" appears on zero web cards: count.
+
 ## The prompt (copied word for word)
 
 ```
