@@ -89,7 +89,7 @@ export default function DeleteAccountCard() {
         <h2 className="ac-h">Delete my account</h2>
         {isAdmin ? (
           <p className="ac-sub">
-            This is an admin account, so it cannot be deleted in the app. Write to <strong>hello@hellocuna.com</strong> and we will help.
+            This is an admin account, so it cannot be deleted in the app. Write to <strong>team@hellocuna.com</strong> and we will help.
           </p>
         ) : (
           <p className="ac-sub">

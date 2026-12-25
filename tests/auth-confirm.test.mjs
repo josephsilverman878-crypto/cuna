@@ -124,7 +124,7 @@ test('the password reset email matches and keeps Supabase\'s own link', () => {
     assert.ok(part.includes('{{ .ConfirmationURL }}'))
     for (const line of FOOTER_LINES) assert.ok(part.includes(line))
   }
-  assert.deepEqual(FOOTER_LINES, ['Cuna LLC, 433 Broadway, New York, NY 10013', 'hello@hellocuna.com'])
+  assert.deepEqual(FOOTER_LINES, ['Cuna LLC, 433 Broadway, New York, NY 10013', 'team@hellocuna.com'])
   // Same shell as the confirmation email.
   const shell = (h) => h.slice(h.indexOf('<style>'), h.indexOf('</style>'))
   assert.equal(shell(html), shell(renderHtml(EMAILS['confirm-signup'])))

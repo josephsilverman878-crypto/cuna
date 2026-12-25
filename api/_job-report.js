@@ -10,7 +10,7 @@
 //                        names and codes, not the counts), so the same
 //                        failure reported twice in a day is one email.
 //   ownerRecipient()     where it goes: the owner address the site already
-//                        has (VERIFY_ADMIN_EMAIL, or hello@hellocuna.com),
+//                        has (VERIFY_ADMIN_EMAIL, or team@hellocuna.com),
 //                        and outside Production only ever the test inbox.
 //
 // Pure: no network, no database, no clock of its own. No address, no name,

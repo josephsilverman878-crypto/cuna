@@ -160,7 +160,7 @@ test('verifyHash: keyed, 40 hex, separate per kind, and the key is derived or se
 test('settings: defaults, and nonsense falls back', () => {
   assert.deepEqual(verifySettings({}), {
     claimsPerDay: 10, codesPerAccountDay: 5, codesPerAddressDay: 3, codesPerDomainDay: 20, maxWrong: 5,
-    codeTtlSeconds: 600, resendWaitSeconds: 60, adminEmail: 'hello@hellocuna.com',
+    codeTtlSeconds: 600, resendWaitSeconds: 60, adminEmail: 'team@hellocuna.com',
   })
   assert.equal(verifySettings({ VERIFY_CLAIMS_PER_DAY: '-4' }).claimsPerDay, 10)
   assert.equal(verifySettings({ WORK_EMAIL_MAX_WRONG: 'lots' }).maxWrong, 5)
@@ -700,5 +700,5 @@ test('review: the license on file cannot be swapped while a person at Cuna is lo
 })
 
 test('review: a license that is not listed yet says what to do next', () => {
-  assert.match(VERIFY_MESSAGES.not_found, /Try again in a few days, or write to hello@hellocuna\.com\.$/)
+  assert.match(VERIFY_MESSAGES.not_found, /Try again in a few days, or write to team@hellocuna\.com\.$/)
 })

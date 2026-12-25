@@ -232,7 +232,7 @@ export default function GetVerified() {
             {stage === 'refused' && (
               <>
                 <p className="ac-vtext">{refusedLine(v.state_reason)}</p>
-                <a className="btn-secondary btn-block" href="mailto:hello@hellocuna.com?subject=About%20my%20Cuna%20verification">Write to hello@hellocuna.com</a>
+                <a className="btn-secondary btn-block" href="mailto:team@hellocuna.com?subject=About%20my%20Cuna%20verification">Write to team@hellocuna.com</a>
               </>
             )}
 

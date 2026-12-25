@@ -46,14 +46,14 @@ Add as a new section after the section about messages, with this heading.
 > **If you are an agent and Cuna emailed you.** A renter asked Cuna to pass
 > on a question about a home you advertise. Every email has a "Don't email
 > me again" link. One click is enough, you do not need an account, and it is
-> permanent. You can also write to hello@hellocuna.com and ask us to stop
+> permanent. You can also write to team@hellocuna.com and ask us to stop
 > for one address or for your whole firm. When you do, Cuna deletes your
 > email address from its records and keeps a coded form of it (or of your
 > firm's domain) that cannot be read back, so that it can keep honoring your
 > request. Your name, your brokerage, your email domain and the link to the
 > public page where the address was found stay with the conversation a
 > renter started, so that the renter's inbox still makes sense. To have
-> those removed as well, write to hello@hellocuna.com.
+> those removed as well, write to team@hellocuna.com.
 >
 > **Email providers.** These emails are sent through Resend, the same
 > provider Cuna uses for its other email. Finding an agent's address uses
@@ -96,7 +96,7 @@ Add as a new section after the section about messaging, with this heading.
 >
 > If you are an agent who received an email through Cuna and do not want
 > another, use the "Don't email me again" link in that email or write to
-> hello@hellocuna.com. Cuna will stop, permanently.
+> team@hellocuna.com. Cuna will stop, permanently.
 
 ## One line for the Ask Cuna help text (optional)
 

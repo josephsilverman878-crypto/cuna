@@ -27,7 +27,7 @@ import { COMPANY_FOOTER, esc, baseUrl, linkSecret, sign, safeEqual, isUuid } fro
 // The signing and escaping helpers live in api/_links.js (one copy of the
 // key derivation). Re-exported so callers of this file keep working.
 export { COMPANY_FOOTER, esc, baseUrl, linkSecret, sign, safeEqual, isUuid }
-export const DEFAULT_FROM = 'Cuna <hello@hellocuna.com>'
+export const DEFAULT_FROM = 'Cuna <team@hellocuna.com>'
 
 export function messagingOn(env = process.env) {
   return env.MESSAGING_ENABLED === 'true'

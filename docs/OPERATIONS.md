@@ -13,7 +13,7 @@ Two honest limits of this page:
   Vercel shows today. Vercel is the truth.
 
 No secret, key value or personal address belongs in this file. Questions from
-the public go to hello@hellocuna.com.
+the public go to team@hellocuna.com.
 
 ## 1. The four dashboards
 
@@ -150,7 +150,7 @@ Settings that are not on/off switches but matter:
 | `AI_USER_DAILY_ALLOWANCE`, `AI_VISITOR_DAILY_ALLOWANCE` | One signed-in person (default 2.00) and one signed-out visitor (default 0.30) per day |
 | `PHONE_DAILY_COST_CAP` | Estimated dollars of text-message codes per day. Default 5. |
 | `INQUIRY_TEST_RECIPIENT` | A test inbox. If it is set in Production, EVERY email Cuna sends goes to that inbox and not to the real person: tour requests, alert emails, message emails, verification emails to agents, and the "someone is waiting for review" notice to you. Not checked. Look before real agents post. |
-| `VERIFY_ADMIN_EMAIL` | Where the "Cuna: someone is waiting for review" notice goes. hello@hellocuna.com when it is not set. Whether it is set: not checked. |
+| `VERIFY_ADMIN_EMAIL` | Where the "Cuna: someone is waiting for review" notice goes. team@hellocuna.com when it is not set. Whether it is set: not checked. |
 | `CRON_SECRET` | The key Vercel shows the daily job. If it is missing in Production the job is turned away and writes no log line. Whether it is set: not checked. |
 | `PRERENDER` | Leave it unset. `PRERENDER=0` makes a build skip the neighborhood pages and the check in section 4 ("BUILD STOPPED") on purpose. |
 | Resend click tracking (a setting in the Resend dashboard, per sending domain, not a Vercel name) | Must stay OFF for hellocuna.com and leads.hellocuna.com. With click tracking on, Resend rewrites every link in an email to pass through its own address. The "Add your photos" link keeps its token after a `#`, which is never sent to any server; a rewritten link would hand that token to the tracking server and may drop it. The "Don't email me again" link must also reach Cuna as written. Open tracking should stay off too: no lead email carries a picture. Whether it is off today: not checked. |
@@ -172,7 +172,7 @@ confirmation, that click is yours. Do not look for a way around it.
 | **Phone codes stopped** | /admin, **Phone**. Does it say "Paused today"? | The daily cost cap was reached. It resumes at midnight New York time. | `PHONE_VERIFY_ENABLED` and `VITE_PHONE_VERIFY_ENABLED` off. Profile goes back to a plain optional phone field. |
 | **A bad listing, or a report on one** | /admin, **Reports** or **Flags**. Open the listing and read it. | A wrong price, copied photos, a fee not disclosed, wording about who may live there | See "Taking a listing down" below |
 | **A report on a conversation** | /admin, **Messages**. You see names, the reason and counts, never the text. | | Resolve with a note. There is no admin button yet to close a conversation or suspend an account. |
-| **An agent is waiting for approval** | /admin, **Review**, "Waiting" | They asked for a person to check them | **Approve** or **Refuse**. You get an email, "Cuna: someone is waiting for review" (or "Cuna: 3 accounts are waiting for review"), at the address in `VERIFY_ADMIN_EMAIL` (hello@hellocuna.com when unset; the test inbox when `INQUIRY_TEST_RECIPIENT` is set). It is sent once, with no retry, so still look at the tab each morning. No such email has been seen arriving yet: not checked. |
+| **An agent is waiting for approval** | /admin, **Review**, "Waiting" | They asked for a person to check them | **Approve** or **Refuse**. You get an email, "Cuna: someone is waiting for review" (or "Cuna: 3 accounts are waiting for review"), at the address in `VERIFY_ADMIN_EMAIL` (team@hellocuna.com when unset; the test inbox when `INQUIRY_TEST_RECIPIENT` is set). It is sent once, with no retry, so still look at the tab each morning. No such email has been seen arriving yet: not checked. |
 | **A Production deploy failed and its build log says `BUILD STOPPED`** | Supabase dashboard: does the project say "Paused" or "Restoring"? | The database was asleep when the build ran, so the neighborhood pages could not be written. The build stops on purpose so a half-empty site never goes live. | **Restore project**, wait a few minutes, then Vercel, Deployments, the failed row, "...", **Redeploy**. The old site stayed up the whole time. This also stops a redeploy after flipping a switch, and a revert PR, until the database is awake. Instant Rollback (section 5) does not build, so it still works. |
 | **The daily job failed or is missing** | Section 2b | | Each stage has its own switch (the table in section 3) |
 | **A change you just shipped broke something** | Section 5, "How to undo a change" | | Revert, or roll back in Vercel |
@@ -409,7 +409,7 @@ Resend $20), plus usage.
 6. Supabase, the project's usage page: database size, stored photos, downloads.
 7. Open hellocuna.com signed out on your phone: the front page loads, a search
    opens, a listing opens.
-8. Read hello@hellocuna.com.
+8. Read team@hellocuna.com.
 
 **Monthly (30 minutes)**
 

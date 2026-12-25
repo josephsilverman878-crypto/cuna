@@ -420,7 +420,7 @@ export default function Profile() {
                   </li>
                 ))}
                 <li>
-                  <a href="mailto:hello@hellocuna.com"><Mail size={18} aria-hidden="true" /><span>Email us at hello@hellocuna.com</span><ChevronRight size={18} aria-hidden="true" /></a>
+                  <a href="mailto:team@hellocuna.com"><Mail size={18} aria-hidden="true" /><span>Email us at team@hellocuna.com</span><ChevronRight size={18} aria-hidden="true" /></a>
                 </li>
               </ul>
             </Card>

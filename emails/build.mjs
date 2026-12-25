@@ -29,7 +29,7 @@ const FAINT = '#9B8E88'
 const LINE = '#E0D4C4'
 const HEAD_FONT = "'Cormorant Garamond', Georgia, 'Times New Roman', serif"
 const BODY_FONT = "'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
-export const FOOTER_LINES = ['Cuna LLC, 433 Broadway, New York, NY 10013', 'hello@hellocuna.com']
+export const FOOTER_LINES = ['Cuna LLC, 433 Broadway, New York, NY 10013', 'team@hellocuna.com']
 
 export const EMAILS = {
   'confirm-signup': {

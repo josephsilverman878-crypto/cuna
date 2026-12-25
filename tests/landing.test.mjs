@@ -244,7 +244,7 @@ test('the footer, everywhere it is drawn: Help, Terms, Privacy, Contact, For age
   assert.deepEqual(FOOTER_LINKS, [['/help', 'Help'], ['/terms', 'Terms'], ['/privacy', 'Privacy']])
   assert.deepEqual(FOOTER_MORE_LINKS, [['/for-brokers', 'For agents and owners'], ['/market', 'Market'], ['/neighborhoods', 'Neighborhoods']])
   assert.equal(FOOTER_CONTACT, 'Contact')
-  assert.equal(CONTACT_EMAIL, 'hello@hellocuna.com')
+  assert.equal(CONTACT_EMAIL, 'team@hellocuna.com')
   // The paths are nav.js's own, and "What can Cuna do?" is no longer a footer link.
   assert.deepEqual([...FOOTER_LINKS, ...FOOTER_MORE_LINKS].map(l => l[0]), [ROUTES.help, ROUTES.terms, ROUTES.privacy, ROUTES.forBrokers, ROUTES.market, ROUTES.neighborhoods])
   assert.equal([...FOOTER_LINKS, ...FOOTER_MORE_LINKS].some(l => l[0] === ROUTES.whatCunaDoes), false)
@@ -258,7 +258,7 @@ test('the footer, everywhere it is drawn: Help, Terms, Privacy, Contact, For age
   for (const page of ['src/pages/Landing.jsx', 'src/pages/ForBrokers.jsx']) assert.ok(read(page).includes('<SiteFooter />'), page)
   for (const html of [landingBody([], true, landingPhotos([]), []), brokersBody([])]) {
     const foot = html.slice(html.indexOf('<footer'))
-    inOrder(foot, ['href="/help"', 'href="/terms"', 'href="/privacy"', 'href="mailto:hello@hellocuna.com"', 'href="/for-brokers"', 'href="/market"', 'href="/neighborhoods"'])
+    inOrder(foot, ['href="/help"', 'href="/terms"', 'href="/privacy"', 'href="mailto:team@hellocuna.com"', 'href="/for-brokers"', 'href="/market"', 'href="/neighborhoods"'])
     assert.equal((foot.match(/<a /g) || []).length, 7)
   }
   // The other public pages (Help, neighborhoods, market, legal, agent, building) end on the same links.

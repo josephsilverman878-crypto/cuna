@@ -111,7 +111,7 @@ no flag changed. Tables are untouched.
   src/lib/applications.js and what an agent reads on a request already
   received are untouched. A renter who saved an application earlier can no
   longer delete it themselves: Privacy now says to write to
-  hello@hellocuna.com for that.
+  team@hellocuna.com for that.
 - Old neighborhood quiz: both pages and their code deleted;
   /new-to-ny/classic and /new-to-ny/results go to /new-to-ny, which is Ask
   Cuna's neighborhoods mode (or /neighborhoods with the chat off). What the

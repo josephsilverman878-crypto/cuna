@@ -189,7 +189,7 @@ export default function Terms() {
             </UL>
             <P>
               If you are an agent who received an email through Cuna and do not want another, use the
-              "Don't email me again" link in that email or write to hello@hellocuna.com. Cuna will
+              "Don't email me again" link in that email or write to team@hellocuna.com. Cuna will
               stop, permanently.
             </P>
             </>
@@ -369,8 +369,8 @@ export default function Terms() {
           <H>14. Termination</H>
           <P>
             You may stop using the Service at any time, and {DEL
-              ? <>you may delete your account and the personal information tied to it yourself, at any time, in Profile (for a Renter, under More settings), "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email <strong>hello@hellocuna.com</strong> and we will delete the account for you.</>
-              : <>you may request deletion of your account and associated data by emailing <strong>hello@hellocuna.com</strong>.</>} We may suspend or
+              ? <>you may delete your account and the personal information tied to it yourself, at any time, in Profile (for a Renter, under More settings), "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email <strong>team@hellocuna.com</strong> and we will delete the account for you.</>
+              : <>you may request deletion of your account and associated data by emailing <strong>team@hellocuna.com</strong>.</>} We may suspend or
             terminate your access at any time, with or without cause or notice, including for
             violations of these Terms. Sections that by their nature should survive termination
             (including Sections 9 and 11 to 16) will survive.
@@ -406,7 +406,7 @@ export default function Terms() {
             Cuna LLC<br />
             433 Broadway<br />
             New York, NY 10013<br />
-            <strong>hello@hellocuna.com</strong>
+            <strong>team@hellocuna.com</strong>
           </P>
           </LegalPage>
   )

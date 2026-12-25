@@ -276,7 +276,7 @@ test('the digest: one email per user, each with its own key, stamped only after 
   try { out = await runDigest({ store: w.store, send: w.mailer(), env: ENV, now: () => NOW }) } finally { restore() }
   assert.deepEqual(out, { users: 2, sent: 2, suppressed: 0, failed: 0, savedSearchSuppressed: 0 })
   assert.deepEqual(w.events, ['unsent:' + DIGEST_ROWS, 'send:rae@example.com', 'mark:n1,n2', 'send:sam@example.com', 'mark:n3'])
-  assert.equal(w.sent[0].payload.from, 'Cuna <hello@hellocuna.com>')
+  assert.equal(w.sent[0].payload.from, 'Cuna <team@hellocuna.com>')
   assert.equal(w.sent[0].payload.subject, 'Updates on homes you saved')
   assert.equal(w.sent[0].opts.idempotencyKey, digestEmailKey(U1, '2026-12-17', ['n1', 'n2']))
   assert.notEqual(w.sent[0].opts.idempotencyKey, w.sent[1].opts.idempotencyKey)
@@ -868,8 +868,8 @@ test('a failed stage: ONE short plain-text email to the owner, with stage names,
   assert.equal(mails.length, 1)
   const { payload, opts } = mails[0]
   // To the owner address the site already has, and to nobody else.
-  assert.deepEqual(payload.to, ['hello@hellocuna.com'])
-  assert.equal(payload.from, 'Cuna <hello@hellocuna.com>')
+  assert.deepEqual(payload.to, ['team@hellocuna.com'])
+  assert.equal(payload.from, 'Cuna <team@hellocuna.com>')
   assert.equal('html' in payload, false, 'plain text only')
   assert.equal(payload.subject, 'Cuna daily job: 1 of 4 steps failed on 2026-12-17'.replace('2026-12-17', new Date().toISOString().slice(0, 10)))
   assert.match(opts.idempotencyKey, /^owner-alert\/[0-9a-f]{40}$/)
@@ -982,7 +982,7 @@ test('the owner email can fail, be held or have nowhere to go, and the job says 
     assert.equal((await base({ env: { ...preview, INQUIRY_TEST_RECIPIENT: 'inbox@test.example' }, send: async (p) => { seen.push(p.to); return { ok: true } } })).json.owner_alert, 'sent')
     assert.deepEqual(seen, [['inbox@test.example']])
     assert.equal(ownerRecipient({ VERCEL_ENV: 'production', VERIFY_ADMIN_EMAIL: 'owner@cuna.example' }), 'owner@cuna.example')
-    assert.equal(ownerRecipient({ VERCEL_ENV: 'production' }), 'hello@hellocuna.com')
+    assert.equal(ownerRecipient({ VERCEL_ENV: 'production' }), 'team@hellocuna.com')
     assert.equal(ownerRecipient({}), '')
   } finally { restore() }
   assert.ok(!logged.join(' ').includes('@'))

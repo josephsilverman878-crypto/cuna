@@ -815,7 +815,7 @@ test('"Don\'t email me again": the link works with every flag off, is permanent,
   const gurl = new URL(outsideStopUrl(ghost, w.env))
   const none = res()
   await outsideStop({ method: 'POST', query: { oa: ghost, t: gurl.searchParams.get('t') } }, none, { outside: w.outside, mail: w.mail, env: OFF })
-  assert.equal(none.statusCode, 404); assert.ok(!/will not email this address again/.test(none.body)); assert.match(none.body, /hello@hellocuna\.com/)
+  assert.equal(none.statusCode, 404); assert.ok(!/will not email this address again/.test(none.body)); assert.match(none.body, /team@hellocuna\.com/)
 
   // A changed link does nothing.
   const bad = res()

@@ -8,7 +8,7 @@
 // (StickyActionBar). This file reads no env: the page passes MESSAGING_ON
 // (src/lib/messaging.js), the server passes MESSAGING_ENABLED.
 
-export const CONTACT = 'hello@hellocuna.com'
+export const CONTACT = 'team@hellocuna.com'
 
 const CONTACT_ANSWER_OFF = 'Press "Request a tour" or "Ask a question" on a listing. The agent gets your name, email and message. Phone, move-in date, pets and credit range go only if you turned them on in Profile.'
 const CONTACT_ANSWER_ON = 'Press "Request a tour" or "Message" on a listing. A tour request sends the agent your name, email and message. Phone, move-in date, pets and credit range go only if you turned them on in Profile. A message starts a conversation in your Inbox.'

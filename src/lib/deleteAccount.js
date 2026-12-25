@@ -48,13 +48,13 @@ export const FILE_BUCKETS = ['applications', 'listing-photos']
 
 export const DELETE_MESSAGES = {
   word: 'Type DELETE in capital letters to confirm.',
-  admin: 'This is an admin account, so it cannot be deleted in the app. Please write to hello@hellocuna.com.',
+  admin: 'This is an admin account, so it cannot be deleted in the app. Please write to team@hellocuna.com.',
   signedOut: 'Please sign in again, then try once more.',
-  unavailable: 'Deleting an account is not available right now. Nothing was changed. Please try again later, or write to hello@hellocuna.com.',
-  files: 'We could not remove your stored files, so nothing was deleted. Please try again in a minute, or write to hello@hellocuna.com.',
-  filesPartial: 'Some of your photos or documents were removed, but not all of them, so your account is still here. Please try again in a minute, or write to hello@hellocuna.com.',
-  failed: 'We could not delete your account just now. Your account is still here. Please try again, or write to hello@hellocuna.com.',
-  failedAfterFiles: 'Your photos and documents were removed, but the account itself could not be deleted yet. Please try again, or write to hello@hellocuna.com.',
+  unavailable: 'Deleting an account is not available right now. Nothing was changed. Please try again later, or write to team@hellocuna.com.',
+  files: 'We could not remove your stored files, so nothing was deleted. Please try again in a minute, or write to team@hellocuna.com.',
+  filesPartial: 'Some of your photos or documents were removed, but not all of them, so your account is still here. Please try again in a minute, or write to team@hellocuna.com.',
+  failed: 'We could not delete your account just now. Your account is still here. Please try again, or write to team@hellocuna.com.',
+  failedAfterFiles: 'Your photos and documents were removed, but the account itself could not be deleted yet. Please try again, or write to team@hellocuna.com.',
   gone: 'This account is already deleted.',
   goodbye: 'Your account is deleted. Goodbye, and thank you for trying Cuna.',
 }

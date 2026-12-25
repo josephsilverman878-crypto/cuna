@@ -157,9 +157,9 @@ test('a refusal names its reason and where to write', () => {
   for (const key of Object.keys(REFUSE_REASONS)) {
     const line = refusedLine(key)
     assert.ok(line.startsWith('We could not verify your Cuna account because ' + REFUSE_REASONS[key] + '. '), key)
-    assert.ok(line.endsWith('If this is wrong, write to hello@hellocuna.com and a person will look again.'))
+    assert.ok(line.endsWith('If this is wrong, write to team@hellocuna.com and a person will look again.'))
   }
-  assert.equal(refusedLine('made_up'), 'We could not verify this account. If this is wrong, write to hello@hellocuna.com and a person will look again.')
+  assert.equal(refusedLine('made_up'), 'We could not verify this account. If this is wrong, write to team@hellocuna.com and a person will look again.')
 })
 
 test('the pill sheet is built from the badge row only', () => {

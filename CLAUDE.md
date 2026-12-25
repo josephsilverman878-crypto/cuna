@@ -35,7 +35,7 @@ check, every switch, what to do when something breaks, how a change ships
 and is undone, the database scripts and the paid services. When a flag, an
 /admin tab, a daily-job stage, a database script's state or a paid plan
 changes, update that page in the same change. It holds no secret, no key
-value and no address but hello@hellocuna.com, and it says "not checked"
+value and no address but team@hellocuna.com, and it says "not checked"
 where a live value was not read.
 
 ## Architecture notes
@@ -60,7 +60,7 @@ where a live value was not read.
   `npm run test:posting`, `test:verify`.
 - The owner is emailed when an account asks for a person to check it
   (reviewRequest in api/_verify.js, to VERIFY_ADMIN_EMAIL through
-  recipientFor, hello@hellocuna.com when unset). The notice counts everyone
+  recipientFor, team@hellocuna.com when unset). The notice counts everyone
   waiting; it carries no address. Sent once, no retry.
 - Admin approves posters at /admin (requires `is_admin` on profiles)
 - There is NO match loop. A like (the heart in the feed) = private save.
@@ -320,7 +320,7 @@ role and writes nothing. The rules and the wording are in api/_inquiry.js:
   drift: "Tour request: [address] · [name] · [first time] (+N more)" and
   "Question about [address] from [name]". The renter's copy is "Sent: your
   tour request for [address]" / "Sent: your question about [address]".
-- The agent's email is From "[Name] via Cuna" at hello@hellocuna.com with
+- The agent's email is From "[Name] via Cuna" at team@hellocuna.com with
   Reply-To set to the renter's own confirmed address. The renter's copy is
   From "Cuna" with Reply-To set to the poster's address. Don't change where
   a reply goes without changing the sentence in the email that says so.
@@ -779,7 +779,7 @@ The owner's morning page. Counts and states only.
   failed: one short plain-text email built by api/_job-report.js from stage
   names, states and counts. Never a daily "all fine" email, never an
   address, a name, a listing or email text in it. It goes to
-  VERIFY_ADMIN_EMAIL (default hello@hellocuna.com) through recipientFor(),
+  VERIFY_ADMIN_EMAIL (default team@hellocuna.com) through recipientFor(),
   so outside Production only to INQUIRY_TEST_RECIPIENT.
 - One email per day per failure: the key (ownerAlertKey) is the day plus the
   failed stage names and their codes. Never put the counts, the commit or a
@@ -943,7 +943,7 @@ else, and never from the browser.
   saves), "Listing checkup" (src/lib/listingCheckup.js, plain rules, no model
   call; only the wording fix in api/_ai-checkup.js uses the model) and
   "Posting help" (api/_ai-help.js; answers only from src/lib/helpContent.js
-  and POSTING_RULES in that file, otherwise hello@hellocuna.com). Keep
+  and POSTING_RULES in that file, otherwise team@hellocuna.com). Keep
   POSTING_RULES in step with the posting forms when their rules change.
 - Tests: `npm run test:ai` (fake model, fake store; no network, no cost).
 

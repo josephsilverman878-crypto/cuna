@@ -4,7 +4,7 @@
 // else: the /help page (src/lib/helpContent.js, the same words the page
 // shows) and the rules the posting forms enforce (POSTING_RULES below,
 // written from the code that enforces them). If neither holds the answer
-// the poster is pointed to hello@hellocuna.com. No web search here.
+// the poster is pointed to team@hellocuna.com. No web search here.
 import { z } from 'zod'
 import { runAi } from './_ai.js'
 import { sha256 } from './_ai-store.js'

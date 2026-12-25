@@ -8,7 +8,7 @@ import AiLabel from './AiLabel'
 // only from the Help page and the rules the posting forms enforce. When
 // they do not hold the answer the box says so and gives the address a
 // person reads. Nothing is kept: the question and answer live here only.
-const CONTACT = 'hello@hellocuna.com'
+const CONTACT = 'team@hellocuna.com'
 
 export default function PostingHelp() {
   const [q, setQ] = useState('')

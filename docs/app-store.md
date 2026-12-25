@@ -231,7 +231,7 @@ Rule: https://developer.apple.com/app-store/review/guidelines/#minimum-functiona
 | 1 | In-app account deletion is not live yet | 5.1.1(v) | Finish and ship Profile, Delete my account. It must delete the account, not just switch it off, and must not send the person to email or a support chat |
 | 2 | No notice and permission before text goes to the AI provider | 5.1.2(i) | Before the first Ask Cuna message (and before the first use of "Fill from notes"), show a short sheet once and store the answer. Draft wording below |
 | 3 | Ask Cuna does not say on screen that it is an AI and can be wrong | 5.1.2(i), 2.3 accuracy, and plain honesty | One quiet line under the chat box, always visible. Draft wording below |
-| 4 | No way to flag a bad Ask Cuna answer | 1.2 lists AI content apps alongside user content | A small "Report this answer" link that opens an email to hello@hellocuna.com with the chat's date (never the text, unless the person adds it) |
+| 4 | No way to flag a bad Ask Cuna answer | 1.2 lists AI content apps alongside user content | A small "Report this answer" link that opens an email to team@hellocuna.com with the chat's date (never the text, unless the person adds it) |
 | 5 | An administrator can see reports but has no button to remove a reported person | 1.2 expects you to be able to act on reports | Add an admin action that closes the reported conversation and suspends the account, without showing message text |
 | 6 | The Terms do not say objectionable content and abusive behaviour are not tolerated | 1.2 | Add one sentence to the Terms, and say reports are looked at within 24 hours |
 | 7 | Few real listings | 2.1 | Enough live, real listings that the feed looks alive on the day of review |
@@ -292,7 +292,7 @@ way to block abusive users, and published contact details.
 | Timely response | A person reviews reports. Commit to 24 hours in the Terms (gap 6) |
 | Block | Block in the menu of every conversation. It stops both people sending |
 | Remove content and eject users | Admin can de-list a listing. Suspending a person needs gap 5 |
-| Published contact | hello@hellocuna.com and the postal address, in Help, Terms and Privacy |
+| Published contact | team@hellocuna.com and the postal address, in Help, Terms and Privacy |
 
 ### Sign in with Apple: 4.8
 
@@ -407,7 +407,7 @@ analytics trackers.
 | Photos or Videos | Yes | Listing photos and floor plans; documents in the rental application | Yes | App Functionality |
 | Audio Data | No | | | |
 | Gameplay Content | No | | | |
-| Customer Support | No | Emails to hello@ are sent from the person's own mail app, not collected by the app |  | |
+| Customer Support | No | Emails to team@ are sent from the person's own mail app, not collected by the app |  | |
 | Other User Content | Yes | Listing text, tour request notes, questions, Ask Cuna chats, quiz answers, references, reports | Yes | App Functionality, Product Personalization |
 | **Browsing History** | No | | | |
 | **Search History** | Yes | Feed filters and saved searches | Yes | App Functionality, Product Personalization |
@@ -599,7 +599,7 @@ Second choice if taken: `Cuna: NYC Home Finder` (21)
 > person who posted the home. Cuna supports equal housing opportunity:
 > listings may not state preferences about who can live in a home.
 >
-> Questions? hello@hellocuna.com
+> Questions? team@hellocuna.com
 > Terms: https://hellocuna.com/terms
 > Privacy: https://hellocuna.com/privacy
 
@@ -687,7 +687,7 @@ approved, so create these on the live site first:
 > for fair-housing language before it is saved. Every listing and every
 > conversation can be reported, and a conversation can be blocked. We review
 > reports within 24 hours and can remove a listing and suspend an account.
-> Contact: hello@hellocuna.com.
+> Contact: team@hellocuna.com.
 >
 > AI (5.1.2)
 > Ask Cuna uses an AI model run by Anthropic. Before the first message the

@@ -114,7 +114,7 @@ test('an admin is told why, and nothing is touched', async () => {
   const out = await deleteAccount({ supabase: db, userId: ME, typed: 'DELETE', isAdmin: true })
   assert.equal(out.ok, false)
   assert.equal(out.step, 'admin')
-  assert.match(out.message, /hello@hellocuna\.com/)
+  assert.match(out.message, /team@hellocuna\.com/)
   assert.deepEqual(db.calls, [])
 })
 
@@ -363,7 +363,7 @@ test('copy rules: no em dashes, the address to write to, nothing technical', () 
     assert.doesNotMatch(text, /[—–]/, key)
     assert.doesNotMatch(text, /supabase|rpc|sql|storage api|null|undefined/i, key)
   }
-  for (const key of ['admin', 'unavailable', 'files', 'filesPartial', 'failed', 'failedAfterFiles']) assert.match(DELETE_MESSAGES[key], /hello@hellocuna\.com/, key)
+  for (const key of ['admin', 'unavailable', 'files', 'filesPartial', 'failed', 'failedAfterFiles']) assert.match(DELETE_MESSAGES[key], /team@hellocuna\.com/, key)
   const card = readFileSync(new URL('../src/components/DeleteAccountCard.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(card, /[—–]/)
   assert.match(card, /Messages you sent stay visible to the other person, shown as from Deleted user\./)

@@ -165,7 +165,7 @@ const WEB_ADDRESS = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]{2,}/i
 // flag AND everything the feature needs), a sentence
 // that holds an email address is left out too: an agent's address reaches the
 // person only through the checked lookup behind "Message agent", never from
-// the model's own words. Cuna's own addresses (hello@hellocuna.com) stay.
+// the model's own words. Cuna's own addresses (team@hellocuna.com) stay.
 const EMAIL_ADDRESS = /[a-z0-9._%+-]+@(?!(?:[a-z0-9-]+\.)*hellocuna\.com\b)[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/i
 
 export class SentenceGate {

@@ -14,7 +14,7 @@ import { COMPANY_FOOTER, baseUrl, esc, recipientFor } from './_links.js'
 import { licenseTypeLabel } from '../src/lib/verifyRules.js'
 import { timedFetch } from './_outbound.js'
 
-const FROM = 'Cuna <hello@hellocuna.com>'
+const FROM = 'Cuna <team@hellocuna.com>'
 
 function shell(inner, why) {
   return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">${inner}
