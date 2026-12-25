@@ -8,6 +8,17 @@ for word at the end. Earlier rounds: `docs/growth-build-progress.md`,
 `docs/audit-build-progress.md`; their rules still apply unless this round's
 prompt expands them.
 
+## 2026-12-25: Sign in with Google switched on
+
+- Google Cloud project "Cuna": OAuth client "Cuna web" (origin https://hellocuna.com,
+  redirect to the Supabase callback), sign-in screen published ("In production").
+- Supabase Auth: Google provider enabled (Joseph pasted the client secret).
+- Vercel Production: `VITE_OAUTH_PROVIDERS=google`.
+- A first Google sign-in has no profile yet, so the person picks "looking for a
+  home" or "agent or owner" once (CompleteProfile).
+- Not done: Apple sign-in (needed before the App Store if Google is offered in
+  the app); Google's screen names the Supabase address, not hellocuna.com.
+
 ## Part 3: Add your photos, 2026-12-25 (branch part3/add-your-photos, not merged, not committed)
 
 Goal: an agent who gets a lead through Cuna for a home on another site

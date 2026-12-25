@@ -774,6 +774,7 @@ read at build time, so changing one needs a redeploy.
 | Work-email proof | POSTER_WORK_EMAIL_ENABLED | VITE_POSTER_WORK_EMAIL_ENABLED |
 | Daily license re-check | LICENSE_RECHECK_ENABLED (LICENSE_RECHECK_DRY_RUN, on unless set to false) | none |
 | Installable app | none | VITE_PWA_ENABLED (on unless set to false) |
+| Sign in with Google | none (the provider is set up in Supabase Auth) | VITE_OAUTH_PROVIDERS (`google`; ON in Production since 2026-12-25) |
 | Agent verification | POSTER_VERIFY_ENABLED | VITE_POSTER_VERIFY_ENABLED |
 | Work-email shortcut for agents | POSTER_WORK_EMAIL_ENABLED | VITE_POSTER_WORK_EMAIL_ENABLED |
 | Daily license re-check | LICENSE_RECHECK_ENABLED (dry run unless LICENSE_RECHECK_DRY_RUN=false) | none |
