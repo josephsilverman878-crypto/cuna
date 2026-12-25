@@ -16,7 +16,10 @@
 //    before the app has loaded.
 // 3. Writes dist/for-brokers/index.html the same way, with the demand
 //    counts as they stood at build time (the live page refreshes them).
-// 4. Makes sure dist/sitemap-pages.xml lists the public pages, /for-brokers
+// 4. Writes dist/feed, dist/market and dist/help index.html: the shell
+//    with that page's own title, description and canonical link, and an
+//    empty root (PAGE_META in landingContent.js).
+// 5. Makes sure dist/sitemap-pages.xml lists the public pages, /for-brokers
 //    among them (prerender-sitemap.mjs). /sitemap.xml itself is a committed
 //    index in public/ and is not written here.
 //
@@ -30,7 +33,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { LANDING, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, pickGrid, hoodGroups, priceChoices, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
+import { LANDING, BROKERS, PAGE_META, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, pickGrid, hoodGroups, priceChoices, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
 import { LISTING_TYPES } from '../src/lib/listingTypes.js'
 import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
 import { writePagesSitemap } from './prerender-sitemap.mjs'
@@ -254,6 +257,15 @@ async function main() {
     writeFileSync(templatePath, template)
     console.warn('[prerender-static] pages not written, shell restored:', err.message)
   }
+  // Browse, Market and Help get a file of their own with their own title,
+  // description and canonical link, and an empty root: the app starts as it
+  // does from the shell. A failure here leaves them on the shell, as before.
+  try {
+    for (const [path, meta] of Object.entries(PAGE_META)) {
+      mkdirSync(resolve(DIST, path.slice(1)), { recursive: true })
+      writeFileSync(resolve(DIST, path.slice(1), 'index.html'), page(template, head(meta, path), ''))
+    }
+  } catch (err) { console.warn('[prerender-static] /feed, /market and /help not written:', err.message) }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch(err => { console.error('[prerender-static] failed:', err.message); process.exit(1) })

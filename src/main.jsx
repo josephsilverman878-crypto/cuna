@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
@@ -28,6 +28,7 @@ import {
 } from './routes'
 import { groupFor } from './lib/chunkLoad'
 import ChunkBoundary, { RouteFallback } from './components/ChunkBoundary'
+import { Button, EmptyState } from './components/ui'
 import { safeNextPath } from './lib/safeNext'
 import { takeInviteFromLocation } from './lib/inviteToken'
 import AppShell from './components/shell/AppShell'
@@ -95,8 +96,27 @@ function FeedRoute() {
   return <Feed key={user?.id || 'visitor'} />
 }
 
+// The profile could not be read (the database is waking up, or there is no
+// connection). The account is still there, so this never asks for a role.
+function AccountNotLoaded() {
+  const { user, fetchProfile, signOut } = useAuth()
+  const [busy, setBusy] = useState(false)
+  async function retry() {
+    setBusy(true)
+    try { await fetchProfile(user.id) } finally { setBusy(false) }
+  }
+  return (
+    <div role="alert" className="page-body">
+      <EmptyState title="We could not load your account." text="Check your connection, then try again.">
+        <Button loading={busy} onClick={retry}>Try again</Button>
+        <Button variant="secondary" onClick={signOut}>Sign out</Button>
+      </EmptyState>
+    </div>
+  )
+}
+
 function AppRoutes() {
-  const { user, profile, loading } = useAuth()
+  const { user, profile, loading, profileChecked, profileError } = useAuth()
   const location = useLocation()
   // A brokerage's invitation link (/register/pro#invite=...): the token is in
   // the fragment, which is never sent to a server. It is kept in this browser
@@ -118,6 +138,9 @@ function AppRoutes() {
   // page that is not public. The rule lives in src/lib/nav.js because the
   // app shell needs the same answer (no navigation while this shows).
   if (needsCompleteProfile({ user, profile, pathname: location.pathname })) {
+    // Just signed in and the profile is still on its way: wait for it.
+    if (!profileChecked) return <div className="center" style={{ height: '100dvh' }}><div className="spinner" /></div>
+    if (profileError) return <AccountNotLoaded />
     return <ChunkBoundary resetKey={location.pathname}><Suspense fallback={<RouteFallback />}><CompleteProfile /></Suspense></ChunkBoundary>
   }
 

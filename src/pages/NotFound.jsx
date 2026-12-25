@@ -12,7 +12,16 @@ import PublicPage from '../components/public/PublicPage'
 // then the person's own front page.
 export default function NotFound() {
   const { user, profile } = useAuth()
-  useEffect(() => { document.title = 'Page not found | Cuna' }, [])
+  // Search engines are told not to keep this page. The tag goes when the
+  // person moves on, so it never follows them to a real page.
+  useEffect(() => {
+    document.title = 'Page not found | Cuna'
+    const tag = document.createElement('meta')
+    tag.setAttribute('name', 'robots')
+    tag.setAttribute('content', 'noindex')
+    document.head.appendChild(tag)
+    return () => tag.remove()
+  }, [])
   const home = user ? homePath(profile?.role, CHAT_ENABLED) : '/'
   return (
     <PublicPage title="Page not found" heading="hidden" back={false}>

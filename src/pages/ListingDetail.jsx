@@ -121,6 +121,11 @@ export default function ListingDetail() {
   // A different home (from Similar homes or Past listings) starts at the top.
   useEffect(() => { window.scrollTo(0, 0) }, [id])
 
+  // The tab names the home: its address and price, never a person.
+  useEffect(() => {
+    if (listing?.address) document.title = `${listing.address}, ${priceText(listing)} | Cuna`
+  }, [listing?.id, listing?.address, listing?.price]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Ask Cuna opens on this page knowing which listing is on screen.
   const chat = useChat()
   useEffect(() => {
@@ -467,7 +472,8 @@ export default function ListingDetail() {
               </section>
             )}
 
-            {listingHistory(listing).length > 0 && (
+            {/* "Listed on Cuna" alone is already the "On Cuna" fact: no fold for it. */}
+            {listingHistory(listing).length > 1 && (
               <section className="ld-section ld-section-fold">
                 <Fold title="Price history">
                   <HistorySection bare listing={listing} />

@@ -189,13 +189,14 @@ test('a public agent answers 200; anyone else a 404 that says nothing; a databas
   forgetKept()
 })
 
-test('the sitemap names each poster of a live listing once, after the listings', () => {
+test('the sitemap names listings only, never an agent page (most say noindex)', () => {
   const xml = listingsSitemap([
     { id: L1, poster_id: ID }, { id: L2, poster_id: ID.toUpperCase() }, { id: '33333333-3333-4333-8333-333333333333', poster_id: 'junk' },
   ])
   assert.deepEqual(locsOf(xml), [
-    `${DEFAULT_SITE}/listing/${L1}`, `${DEFAULT_SITE}/listing/${L2}`, `${DEFAULT_SITE}/listing/33333333-3333-4333-8333-333333333333`, `${DEFAULT_SITE}/agent/${ID}`,
+    `${DEFAULT_SITE}/listing/${L1}`, `${DEFAULT_SITE}/listing/${L2}`, `${DEFAULT_SITE}/listing/33333333-3333-4333-8333-333333333333`,
   ])
+  assert.ok(!xml.includes('/agent/'))
 })
 
 test('vercel.json: fetchers get the agent preview, people get the app, through the same route', () => {

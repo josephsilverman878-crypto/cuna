@@ -157,6 +157,11 @@ test('signed-out taps on a listing go to Create account and are remembered', () 
   assert.match(message, /rememberTap\(browserStorage\(\), \{ path: here, action: 'message', id: String\(listing\.id\) \}\)/)
   assert.match(message, /navigate\(signUpDoor\(here\)\)/)
   assert.doesNotMatch(message, /\/login\?next/)
+  // A home that is off the market has no Message button at all (no greyed
+  // one beside a live Request a tour), and nothing reopens the box there.
+  assert.match(message, /if \(!takesMessages\(listing\)\) return null/)
+  assert.doesNotMatch(message, /Messages closed/)
+  assert.match(message, /const canReopen = .*&& takesMessages\(listing\)\n/)
 })
 
 test('back on the listing, the thing tapped reopens: a form opens, nothing is sent', () => {

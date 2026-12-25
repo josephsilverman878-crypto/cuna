@@ -37,6 +37,23 @@ test('a listing with no photos cannot be made Active or In contract from anywher
   assert.match(read('src/lib/bigReads.js'), /export function posterListings\(client, posterId, columns = '\*'\)/, 'dashboard rows carry photos')
 })
 
+test('the dashboard says what the database kept, not what was asked for', () => {
+  const dash = read('src/pages/PosterDashboard.jsx')
+  // A listing held for a check keeps its old status: no "Marked active" then.
+  assert.ok(before(dash, 'if (data.status !== newStatus) { toast(REVIEW_MESSAGE', 'toast.success(`Marked ${statusLabel(data.status)'), 'the held case is told first')
+  assert.doesNotMatch(dash, /Marked \$\{statusLabel\(newStatus\)/)
+  // The row menu holds only status changes; Edit and Stats are buttons on the row.
+  assert.doesNotMatch(dash, /label: 'Edit listing'|label: 'View listing'|'Show stats'/)
+  // No tiles of zeros for an account with no listings.
+  assert.match(dash, /\{listings\.length > 0 && \(\s*<ul className="pd-stats"/)
+})
+
+test('in a draft, Review is ticked once the other four parts are ready', () => {
+  const post = read('src/pages/PostListing.jsx')
+  assert.match(post, /const partsReady = \['details', 'costs', 'amenities', 'photos'\]\.every\(id => ready\[id\]\)/)
+  assert.match(post, /done: gate && s\.id === 'review' \? partsReady : ready\[s\.id\]/)
+})
+
 test('a status chosen on Edit listing is not overridden when photos are saved', () => {
   const edit = read('src/pages/EditListing.jsx')
   assert.match(edit, /const goLive = held && status === 'off_market' && allPhotos\.length > 0/)

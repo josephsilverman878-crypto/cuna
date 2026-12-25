@@ -20,6 +20,13 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(import.meta.env.DEV && preview ? preview.user : null)
   const [profile, setProfile] = useState(import.meta.env.DEV && preview ? preview.profile : null)
   const [loading, setLoading] = useState(!(import.meta.env.DEV && preview))
+  // The id of the person whose profile read has come back (found, not found
+  // or failed). Until it matches the signed-in person, "no profile" is not
+  // known yet, so main.jsx waits and does not draw the role screen.
+  const [checkedFor, setCheckedFor] = useState(import.meta.env.DEV && preview ? preview.user.id : null)
+  // The last profile read failed (database waking up, no connection). That
+  // is not "no profile": main.jsx offers Try again, never the role screen.
+  const [profileError, setProfileError] = useState(false)
 
   useEffect(() => {
     if (import.meta.env.DEV && preview) return
@@ -37,7 +44,7 @@ export function AuthProvider({ children }) {
       // Remembered so a later signed-out tap opens sign-in, not sign-up
       // (src/lib/keepPlace.js). A flag only: no id, no address.
       if (session?.user) { markHasAccount(browserStorage()); fetchProfile(session.user.id) }
-      else { setProfile(null); setLoading(false) }
+      else { setProfile(null); setProfileError(false); setCheckedFor(null); setLoading(false) }
     })
 
     return () => subscription.unsubscribe()
@@ -45,12 +52,21 @@ export function AuthProvider({ children }) {
 
   async function fetchProfile(userId) {
     if (import.meta.env.DEV && preview) return
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', userId)
       .maybeSingle()
-    setProfile(data)
+    // A failed read keeps the profile already on screen. Only a read that
+    // came back with no row means there is no profile.
+    if (error) {
+      console.error('Profile read failed:', error.message)
+      setProfileError(true)
+    } else {
+      setProfile(data)
+      setProfileError(false)
+    }
+    setCheckedFor(userId)
     setLoading(false)
   }
 
@@ -136,10 +152,12 @@ export function AuthProvider({ children }) {
     // A brokerage invitation link opened on this device is not carried to the next person.
     forgetInvite(browserStorage())
     setProfile(null)
+    // The next sign-in in this tab waits for its own profile read.
+    setCheckedFor(null)
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signUp, signIn, signOut, fetchProfile }}>
+    <AuthContext.Provider value={{ user, profile, loading, profileChecked: Boolean(user) && checkedFor === user.id, profileError, signUp, signIn, signOut, fetchProfile }}>
       {children}
     </AuthContext.Provider>
   )

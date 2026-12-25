@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { LANDING, LANDING_PHOTOS, MAX_BAND_PHOTOS, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, GRID_MAX, pickGrid, PRICE_CHOICES, priceChoices, priceChoiceLabel, BOROUGH_ORDER, hoodGroups, searchHref, AGENT_PITCH } from '../src/lib/landingContent.js'
+import { LANDING, LANDING_PHOTOS, MAX_BAND_PHOTOS, BROKERS, PAGE_META, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, GRID_MAX, pickGrid, PRICE_CHOICES, priceChoices, priceChoiceLabel, BOROUGH_ORDER, hoodGroups, searchHref, AGENT_PITCH } from '../src/lib/landingContent.js'
 import { pickFeatured, fetchFeatured, FEATURED_MAX, FEATURED_READ, FEATURED_COLUMNS } from '../src/lib/featured.js'
 import { WHAT_CUNA_DOES_READY, ROUTES } from '../src/lib/nav.js'
 import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
@@ -218,6 +218,26 @@ test('the tab title is set in every place from the same words, and the app shell
   const script = read('scripts/prerender-static.mjs')
   assert.ok(script.includes("head(landingMeta(chatOn), '/')"))
   assert.ok(script.includes("head(brokersMeta(chatOn), '/for-brokers')"))
+  // Browse, Market and Help have a file of their own with their own words,
+  // and the Browse title is the one the page itself sets, so the tab does
+  // not change on load.
+  assert.deepEqual(Object.keys(PAGE_META), ['/feed', '/market', '/help'])
+  assert.ok(read('src/pages/Feed.jsx').includes(`'${PAGE_META['/feed'].title}'`))
+  const titles = [landingMeta(true).title, ...Object.values(PAGE_META).map(m => m.title)]
+  assert.equal(new Set(titles).size, titles.length)
+  for (const m of Object.values(PAGE_META)) {
+    assert.match(m.title, / \| Cuna$/)
+    assert.ok(m.description.length >= 50 && m.description.length <= 160, m.title)
+    assert.ok(!/\u2014|\bAI\b|\bfree\b|broker/i.test(m.title + m.description), m.title)
+  }
+  assert.ok(script.includes('page(template, head(meta, path), \'\')'))
+  assert.ok(read('src/pages/Market.jsx').includes("document.title = PAGE_META['/market'].title"))
+  assert.ok(read('src/pages/Help.jsx').includes("document.title = PAGE_META['/help'].title"))
+  // Moving to a page that sets no title puts the site's own back. A layout
+  // effect, so it runs before the pages' own; never on first load.
+  const appShell = read('src/components/shell/AppShell.jsx')
+  assert.ok(/useLayoutEffect\(\(\) => \{\n\s+if \(firstPage\.current\) \{ firstPage\.current = false; return \}\n\s+document\.title = landingMeta\(CHAT_ENABLED\)\.title\n\s+\}, \[pathname\]\)/.test(appShell))
+  assert.ok(!read('src/pages/WhatCunaDoes.jsx').includes('oldTitle'))
   const shell = read('index.html')
   for (const on of [true, false]) {
     const out = shellFor(shell, on)

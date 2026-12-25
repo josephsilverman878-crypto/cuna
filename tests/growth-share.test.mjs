@@ -406,6 +406,16 @@ test('the pages sitemap: public pages only, nothing twice, safe to write twice',
   for (const p of STATIC_PATHS) assert.ok(main.includes(`path="${p}"`), `${p} is not a route`)
   for (const p of STATIC_PATHS) assert.ok(!/^\/(api|admin|dashboard|profile|inbox|history|alerts|application|leads|team|demand|bulk|post-listing|edit-listing|get-verified|auth|listing)(\/|$)/.test(p), p)
   assert.equal(locsOf(sitemapXml(['a', 'a', 'b'])).length, 2)
+  // /new-to-ny is not a page of its own (the chat, or a redirect).
+  assert.ok(!STATIC_PATHS.includes('/new-to-ny'))
+})
+
+test('the "page not found" page says noindex, and takes the tag away when the person moves on', () => {
+  const notFound = read('src/pages/NotFound.jsx')
+  assert.ok(notFound.includes("tag.setAttribute('name', 'robots')") && notFound.includes("tag.setAttribute('content', 'noindex')"))
+  assert.ok(notFound.includes('return () => tag.remove()'))
+  // A neighborhood page never does this: an empty read would mark real pages.
+  assert.ok(!read('src/pages/Neighborhood.jsx').includes('noindex'))
 })
 
 test('a Production build without its neighborhood pages stops; a preview or a laptop still builds', () => {

@@ -372,6 +372,9 @@
   padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--shell-safe-b, 0px));
   background: var(--color-surface); border-top: 1px solid var(--color-border); box-shadow: var(--shadow-up);
 }
+/* A posting account on someone else's home has no action here: no bar on a
+   phone. The wide layout below keeps the card (price and Report). */
+.ld-actions.ld-actions-none { display: none; }
 .ld-actions-price { display: none; }
 .ld-actions-amount { font-family: var(--font-body); font-size: var(--text-xl); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); font-variant-numeric: tabular-nums; }
 .ld-actions-net { font-size: var(--text-sm); font-weight: 400; line-height: var(--leading-snug); color: var(--text-muted); }
@@ -414,6 +417,7 @@
     position: static; z-index: auto; gap: var(--space-4); padding: var(--space-6);
     border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
   }
+  .ld-actions.ld-actions-none { display: flex; }
   /* The headline price is in the summary beside this card; here it is a
      smaller reminder that stays in view next to the buttons. */
   .ld-actions-price { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; }

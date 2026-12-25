@@ -235,7 +235,7 @@ test('swipes, the remembered search and saved searches are reached only for a re
   assert.equal(count(feed, /setHidden\(/g), 1)
   assert.match(feed, /if \(isRenter\) saveRememberedTap\(\)/)
   assert.match(feed, /const onCardSave = isRenter \? toggleLike : visitor \? askToSave : undefined/)
-  assert.match(feed, /const onCardHide = isRenter \? hideListing : visitor \? askToHide : undefined/)
+  assert.match(feed, /const onCardHide = isRenter \? hideListing : undefined/)
   assert.match(feed, /const onCardTour = isRenter \? openTour : visitor \? askToTour : undefined/)
   // The cards get those three, and only those.
   assert.doesNotMatch(feed, /onToggleSave=\{toggleLike\}|onHide=\{hideListing\}|onRequestTour=\{openTour\}/)
@@ -261,18 +261,15 @@ test('a visitor\'s heart: remembered as "save" for this search, then Create acco
   assert.match(feed, /const feedAddress = \(\) => browsePath\(criteriaRef\.current, hoodsRef\.current\)/)
   assert.doesNotMatch(feed, /searchToParams/, 'Feed.jsx never writes the address by hand')
   const at = feed.indexOf('const askToSave = useCallback(')
-  const body = feed.slice(at, feed.indexOf('const askToHide = '))
+  const body = feed.slice(at, feed.indexOf('const askToTour = '))
   assert.match(body, /const here = feedAddress\(\)/)
   assert.match(body, /rememberTap\(browserStorage\(\), \{ path: here, action: 'save', id: String\(listing\.id\) \}\)/)
   assert.match(body, /toast\('Sign up to save homes\.'\)/)
   assert.match(body, /navigate\(signUpDoor\(here\)\)/)
 })
 
-test('a visitor\'s Hide: a line and Create account; nothing is remembered', () => {
-  const body = feed.slice(feed.indexOf('const askToHide = useCallback('), feed.indexOf('const askToTour = '))
-  assert.match(body, /toast\('Sign up to hide homes\.'\)/)
-  assert.match(body, /navigate\(signUpDoor\(feedAddress\(\)\)\)/)
-  assert.doesNotMatch(body, /rememberTap/)
+test('a visitor is not offered Hide: nothing to tap, nothing remembered', () => {
+  assert.doesNotMatch(feed, /askToHide|Sign up to hide homes/)
 })
 
 test('a visitor\'s tour tap: remembered for the listing page, which opens the ONE form', () => {
@@ -310,7 +307,7 @@ test('the search in the address is read once in init() and then taken out', () =
   assert.match(feed, /const fromAddress = searchFromParams\(searchParams, hoods\)/)
   assert.match(feed, /filters: fromAddress\.filters, sort: next\.sort, neighborhood_ids: fromAddress\.neighborhoodIds, area: null, view: next\.view,/)
   assert.match(feed, /if \(searchParams\.get\('saved'\) \|\| hasSearchParams\(searchParams\)\) setSearchParams\(\{\}, \{ replace: true \}\)/)
-  assert.match(feed, /if \(!savedId && !searchParams\.get\('hood'\)\) next = \{ \.\.\.next, view: searchParams\.get\('map'\) === '1' && mapsEnabled\(\) \? 'map' : 'list' \}/)
+  assert.match(feed, /if \(!searchParams\.get\('hood'\)\) next = \{ \.\.\.next, view: searchParams\.get\('map'\) === '1' && mapsEnabled\(\) \? 'map' : 'list' \}/)
   // A restored feed never wins over an address that asks for a search.
   assert.match(feed, /if \(params\.get\('saved'\) \|\| params\.get\('apply'\) \|\| hasSearchParams\(params\)\) return null/)
   assert.match(feed, /readCache\(uid, searchParams\)/)
@@ -432,6 +429,45 @@ test('the other doors into Browse are open to everyone', () => {
   const chat = read('src/components/chat/ChatView.jsx')
   const steps = chat.slice(chat.indexOf('function NextSteps('), chat.indexOf('function Answer('))
   assert.match(steps, /if \(signedIn && role === 'poster'\) return null/)
-  assert.match(steps, /\{!signedIn && <Button size="sm" onClick=\{onSignIn\}>Sign up<\/Button>\}\n\s*<Link className="btn-text btn-sm" to=\{ROUTES\.browse\} onClick=\{closePanel\}>Browse homes<\/Link>/)
+  assert.match(steps, /\{!signedIn && !paused && <Button size="sm" onClick=\{onSignIn\}>Sign up<\/Button>\}\n\s*<Link className="btn-text btn-sm" to=\{ROUTES\.browse\} onClick=\{closePanel\}>Browse homes<\/Link>/)
   assert.doesNotMatch(steps, /ROUTES\.neighborhoods|signedIn\n?\s*\?/)
+})
+
+test('the Browse map: a tap closes an open pin card first, and only a filter search moves the map', () => {
+  const area = feed.slice(feed.indexOf('const toggleArea = useCallback('), feed.indexOf('function clearAreas()'))
+  assert.match(area, /if \(peekIdRef\.current\) \{ setPeekId\(null\); mapApi\.current\?\.select\(null\); return \}/)
+  assert.ok(area.indexOf('peekIdRef.current') < area.indexOf('applyCriteria('), 'the card closes before any search')
+  // Tapping a neighborhood, drawing an area and clearing them never refit.
+  assert.doesNotMatch(area, /refit/)
+  assert.match(feed, /function clearAreas\(\) \{ applyCriteria\(\{ neighborhoodIds: \[\], area: null \}\) \}/)
+  assert.match(feed, /onAreaChange=\{polygon => applyCriteria\(\{ area: polygon \}\)\}/)
+  assert.match(feed, /if \(refit && pointsKeyOf\(next\) !== pointsKey\.current\) mapApi\.current\?\.refit\(\)\n\s*if \(refetch\) runSearch\(/)
+  assert.match(feed, /applyCriteria\(\{ filters, neighborhoodIds \}, \{ refit: true \}\)/)
+  assert.match(read('src/components/FeedMap.jsx'), /refit\(\) \{ fittedRef\.current = false; refitAsked\.current = true \}/)
+  // A saved search opens on the list like any /feed; the address decides the view.
+  assert.doesNotMatch(feed, /\? 'map' : next\.view/)
+})
+
+test('Filters does not repeat the Rent / Buy switch from the page header', () => {
+  const sheet = read('src/components/FilterSheet.jsx')
+  assert.doesNotMatch(sheet, /Looking to|LISTING_TYPES|Segmented/)
+  assert.match(sheet, /listing_type: d\.listing_type/, 'Reset still keeps Rent / Buy')
+})
+
+test('Ask Cuna paused for everyone: no Sign up offered; a cut-off answer says so', () => {
+  const ring = read('src/components/chat/UsageRing.jsx')
+  assert.match(ring, /usedUp, paused: Boolean\(usage\.paused\)/)
+  assert.match(ring, /usage\.paused \? 'Ask Cuna is paused for today\.'/)
+  assert.match(ring, /\{!chat\?\.signedIn && !usage\.paused && <Button/)
+  const view = read('src/components/chat/ChatView.jsx')
+  assert.equal(count(view, /<NextSteps /g), 1, 'the buttons show once, above the message box')
+  assert.match(view, /m\.cutOff && <div className="ck-fine ck-after">Cuna could not finish this answer\. Ask again whenever you like\.<\/div>/)
+  const context = read('src/context/ChatContext.jsx')
+  assert.match(context, /cutOff: \(!stopped && Boolean\(failed\)\) \|\| undefined/)
+  // A reopened chat drops confirmation cards, and says when it cannot open.
+  assert.match(context, /cards: \(m\.cards \|\| \[\]\)\.filter\(c => c\?\.type !== 'action'\)/)
+  assert.match(context, /toast\.error\('Could not open that chat\. Please try again\.'\)/)
+  // The small Ask Cuna box keeps a question typed while Cuna is answering.
+  assert.match(read('src/components/chat/AskCunaLauncher.jsx'), /if \(v && chat\.busy\) chat\.setDraft\(v\)\n\s*else if \(v\) chat\.send\(v, \{ listingId \}\)/)
+  assert.match(read('src/components/chat/ChatCards.jsx'), /loading \|\| !profileChecked \|\| profileError \? null : <Link className="btn-secondary btn-sm" to=\{ROUTES\.profile\} onClick=\{closePanel\}>Finish your profile<\/Link>/)
 })

@@ -83,6 +83,7 @@ const FeedMap = forwardRef(function FeedMap(
   const propsRef = useRef({})
   propsRef.current = { onToggleArea, onOpenListing, onSelectPin, onHoverPin, selectedIds }
   const fittedRef = useRef(false)
+  const refitAsked = useRef(false)
 
   // One pin drawn larger and darker: the one under the pointer (or whose
   // card is), else the one that was pressed.
@@ -95,6 +96,8 @@ const FeedMap = forwardRef(function FeedMap(
     highlight(id) { hoverId.current = id || null; paintLit() },
     select(id) { pressedId.current = id || null; paintLit() },
     resize() { try { mapRef.current?.resize() } catch { /* the map is gone */ } },
+    // A new search: the next pins are fitted on screen again.
+    refit() { fittedRef.current = false; refitAsked.current = true },
   }), [])
 
   function handleReady(map) {
@@ -241,7 +244,12 @@ const FeedMap = forwardRef(function FeedMap(
         map.fitBounds(b, { padding: 48, maxZoom: 14, duration: 0 })
         fittedRef.current = true
       }
+    } else if (refitAsked.current) {
+      // The search that asked for a refit found no pins: the refit is used
+      // up, so a later neighborhood tap does not move the map.
+      fittedRef.current = true
     }
+    refitAsked.current = false
   }, [points, ready])
 
   // Selection highlight.

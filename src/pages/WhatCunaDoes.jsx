@@ -45,11 +45,11 @@ const FLAGS = { AI_ENABLED, CHAT_ENABLED, MESSAGING_ON }
 // the license is checked with New York State.
 const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster'), webSearch: CHAT_ENABLED && SWITCHES.WEB_SEARCH_ENABLED === true, outsideMessaging: CHAT_ENABLED && OUTSIDE_ON === true, outsideClaim: OUTSIDE_ON === true && CLAIM_ON === true, personApproves: VERIFY_ON !== true, licenseCheck: VERIFY_ON === true }
 
-// The page's own title and description while it is open; the ones the site
-// came with are put back on the way out.
+// The page's own title and description while it is open. The description
+// the site came with is put back on the way out; the next page's title is
+// AppShell's job.
 function usePageMeta(title, description) {
   useEffect(() => {
-    const oldTitle = document.title
     document.title = title
     let tag = document.querySelector('meta[name="description"]')
     const made = !tag
@@ -61,7 +61,6 @@ function usePageMeta(title, description) {
     }
     tag.setAttribute('content', description)
     return () => {
-      document.title = oldTitle
       if (made) tag.remove()
       else if (oldDescription !== null) tag.setAttribute('content', oldDescription)
     }

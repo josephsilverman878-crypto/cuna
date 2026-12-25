@@ -44,6 +44,18 @@ function timeLabel(t) {
   })
 }
 
+// A datetime-local value ('YYYY-MM-DDTHH:mm', local time) that has gone by.
+function isPast(t) {
+  return new Date(t).getTime() < Date.now()
+}
+
+// Now, in the picker's own form. Local on purpose: toISOString() is UTC.
+function localNow() {
+  const d = new Date()
+  const p = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
 // onSent (optional) is called once, as soon as the request row is saved.
 // initialMessage (optional) starts the note box with text the person can edit.
 export default function RequestTour({ listing, onClose, onSent, initialMessage = '' }) {
@@ -74,6 +86,8 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   // soon as the row is saved (onSent), before the email has finished.
   const mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
+  // A complete time that has already gone by is not offered to the agent.
+  const draftPast = Boolean(draft) && !draftBad && isPast(draft)
   const times = [...chosen, ...(draft && !chosen.includes(draft) ? [draft] : [])].slice(0, MAX_TIMES)
   const [message, setMessage] = useState(() => String(initialMessage || '').slice(0, 500))
   const [renterProfile, setRenterProfile] = useState(null)
@@ -207,7 +221,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   }
 
   function addTime() {
-    if (!draft || draftBad || chosen.length >= MAX_TIMES) return
+    if (!draft || draftBad || isPast(draft) || chosen.length >= MAX_TIMES) return
     if (!chosen.includes(draft)) setChosen(prev => [...prev, draft])
     setDraft('')
     refocus.current = true
@@ -236,8 +250,13 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     setError(null)
     // Refuse to send rather than quietly dropping a half-entered time and
     // telling the agent no times were offered. The message shows on the field.
-    if (draftBad) {
+    if (draftBad || (draft && isPast(draft))) {
       draftRef.current?.focus()
+      return
+    }
+    // A time that was fine when it was added can pass while the form sits open.
+    if (chosen.some(isPast)) {
+      setError({ text: 'One of your times has passed. Remove it and pick another.', retry: false })
       return
     }
     // Last line of defence. The callers disable their buttons when poster
@@ -458,15 +477,15 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
             <Field
               label="Times that work for you" optional
               hint={`Up to ${MAX_TIMES}.`}
-              error={draftBad ? 'Add the date and the full time, with AM or PM.' : undefined}
+              error={draftBad ? 'Add the date and the full time, with AM or PM.' : draftPast ? 'Pick a time in the future.' : undefined}
             >
               {(control) => (
                 <div className="ct-time-add">
                   <input
                     ref={draftRef} type="datetime-local" className="field-input" value={draft}
-                    onChange={updateDraft} onBlur={updateDraft} {...control}
+                    min={localNow()} onChange={updateDraft} onBlur={updateDraft} {...control}
                   />
-                  <Button variant="secondary" onClick={addTime} disabled={!draft || draftBad}>Add</Button>
+                  <Button variant="secondary" onClick={addTime} disabled={!draft || draftBad || draftPast}>Add</Button>
                 </div>
               )}
             </Field>

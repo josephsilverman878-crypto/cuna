@@ -205,14 +205,16 @@ export const INBOX_SECTION_LABELS = { requests: 'Requests', messages: 'Messages'
 // Which section an Inbox with two opens on: the one asked for in the
 // address (?tab=updates, ?tab=requests, ?tab=messages), else the first, or
 // the second when only the second has something new. A renter: Messages,
-// or Updates when only updates are unread. A poster: Requests, or Messages
+// or Updates when only updates are unread, or when there is no conversation
+// at all (`conversations` is 0), since the requests a renter sent are listed
+// under Updates. A poster: Requests, or Messages
 // when a conversation is unread and no request is new (`newRequests`,
 // which the Inbox page gets from LeadInbox's onCounts).
-export function inboxOpensOn({ sections = [], asked = '', unreadMessages = 0, unreadUpdates = 0, newRequests = 0 } = {}) {
+export function inboxOpensOn({ sections = [], asked = '', unreadMessages = 0, unreadUpdates = 0, newRequests = 0, conversations } = {}) {
   if (sections.includes(asked)) return asked
   if (sections.length < 2) return sections[0] || null
   if (sections[0] === 'requests') return newRequests <= 0 && unreadMessages > 0 && sections.includes('messages') ? 'messages' : 'requests'
-  return unreadMessages <= 0 && unreadUpdates > 0 && sections.includes('updates') ? 'updates' : sections[0]
+  return unreadMessages <= 0 && (unreadUpdates > 0 || conversations === 0) && sections.includes('updates') ? 'updates' : sections[0]
 }
 
 // Old addresses that still land somewhere (src/main.jsx draws one
@@ -314,8 +316,10 @@ export function isQuietPath(pathname = '') {
 }
 
 // Pages anyone can open without finishing their profile (src/main.jsx).
+// A listing is not one of them: someone who signed up with Google from a
+// listing picks a role first, then lands back on it. Visitors are not asked.
 export const PUBLIC_PATHS = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/help', '/what-cuna-does', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm', '/claim']
-export const PUBLIC_PREFIXES = ['/listing/', '/agent/', '/building/', '/neighborhoods/']
+export const PUBLIC_PREFIXES = ['/agent/', '/building/', '/neighborhoods/']
 export function isPublicPath(pathname = '') {
   return PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some(p => pathname.startsWith(p))
 }

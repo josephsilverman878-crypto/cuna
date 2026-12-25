@@ -62,7 +62,7 @@ export default function StickyActionBar({
   const unreachable = "The agent for this listing can't be reached right now"
 
   return (
-    <div ref={bar} className="ld-actions" role="region" aria-label="Actions for this home">
+    <div ref={bar} className={'ld-actions' + (viewer === 'other' && !isOwner ? ' ld-actions-none' : '')} role="region" aria-label="Actions for this home">
       <div className="ld-actions-price">
         {hasPrice && <span className="ld-actions-amount">{priceText(listing)}</span>}
         {concession && <span className="ld-actions-net">{money(net)}/mo net effective</span>}

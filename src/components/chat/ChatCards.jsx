@@ -25,6 +25,7 @@ import AgentContact from './AgentContact'
 import { useWebCardExtras, WebCardFacts, WebCardMap } from './WebCardExtras'
 import { useSignIn } from './useSignIn'
 import { savedSearchError } from '../../lib/friendlyError'
+import { ROUTES } from '../../lib/nav'
 
 // The cards Ask Cuna shows inside a chat. Every card is built by the server
 // from Cuna's own rows (or, for web finds, from a link that came back in
@@ -344,8 +345,8 @@ function SearchCard({ card }) {
 
 // ---------------------------------------------------------------- confirmations
 function ActionCard({ card, onChange }) {
-  const { user, profile } = useAuth()
-  const { role } = useChat()
+  const { user, profile, loading, profileChecked, profileError } = useAuth()
+  const { role, closePanel } = useChat()
   const join = useSignIn()
   const signIn = useSignIn('login')
   const [working, setWorking] = useState(false)
@@ -418,7 +419,9 @@ function ActionCard({ card, onChange }) {
             <Button size="sm" onClick={join}>Sign up</Button>
             <Button variant="text" size="sm" onClick={signIn}>Sign in</Button>
           </>
-        ) : profile?.role !== 'renter' ? (
+        ) : !profile ? (
+          loading || !profileChecked || profileError ? null : <Link className="btn-secondary btn-sm" to={ROUTES.profile} onClick={closePanel}>Finish your profile</Link>
+        ) : profile.role !== 'renter' ? (
           <span className="ck-fine">Only renter accounts can do this.</span>
         ) : (
           <Button size="sm" loading={working} onClick={confirm}>

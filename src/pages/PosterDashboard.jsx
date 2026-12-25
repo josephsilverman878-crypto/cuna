@@ -14,13 +14,14 @@ import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { CHAT_ENABLED } from '../lib/ai'
 import toast from 'react-hot-toast'
 import {
-  Plus, Users, Eye, BedDouble, Bath, Pencil, CalendarCheck, BarChart3, Inbox,
-  Home as HomeIcon, Heart, Clock, AlertTriangle, RefreshCw, CheckCircle2, ExternalLink, EyeOff, RotateCcw,
+  Users, Eye, BedDouble, Bath, Pencil, CalendarCheck, BarChart3, Inbox,
+  Home as HomeIcon, Heart, Clock, AlertTriangle, RefreshCw, CheckCircle2, EyeOff, RotateCcw,
 } from 'lucide-react'
 import { statusesFor, statusLabel, isPublicStatus, formatShortDate, needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import { priceText, isSale, propertyTypeLabel } from '../lib/listingTypes'
 import { DEST, ROUTES, posterMoreItems } from '../lib/nav'
 import { statusChangeError } from '../lib/friendlyError'
+import { REVIEW_MESSAGE } from '../lib/listingRisk'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
 import { Button, Badge, Card, Menu, Segmented, ConfirmDialog, EmptyState, Bone, RowListSkeleton } from '../components/ui'
@@ -165,7 +166,10 @@ export default function PosterDashboard() {
       return
     }
     setListings(prev => prev.map(l => l.id === listing.id ? { ...l, ...data } : l))
-    toast.success(`Marked ${statusLabel(newStatus).toLowerCase()}`)
+    // The database answers with the status it kept. A listing held for a check
+    // stays where it was, so say that and not "Marked active".
+    if (data.status !== newStatus) { toast(REVIEW_MESSAGE, { duration: 8000 }); return }
+    toast.success(`Marked ${statusLabel(data.status).toLowerCase()}`)
   }
 
   // De-listing takes a home off Cuna for good in most cases, so it asks first.
@@ -187,7 +191,6 @@ export default function PosterDashboard() {
       title={title}
       back={false}
       subtitle={firstName ? `Welcome, ${firstName}` : 'Welcome'}
-      right={<Button size="sm" icon={Plus} onClick={() => navigate(DEST.post.path)}>{DEST.post.label}</Button>}
     />
   )
 
@@ -263,22 +266,17 @@ export default function PosterDashboard() {
     },
   ]
 
+  // Edit and Stats are buttons on the row and the address opens the listing,
+  // so the menu holds only the status changes.
   function rowMenu(listing) {
-    const open = openStats === listing.id
-    return [
-      { label: 'Edit listing', icon: Pencil, onSelect: () => navigate(`/edit-listing/${listing.id}`) },
-      { label: 'View listing', icon: ExternalLink, onSelect: () => navigate('/listing/' + listing.id) },
-      { label: open ? 'Hide stats' : 'Show stats', icon: BarChart3, onSelect: () => setOpenStats(open ? null : listing.id) },
-      { separator: true },
-      ...statusesFor(listing.listing_type).filter(st => st.id !== listing.status).map(st => ({
-        key: 'status-' + st.id,
-        label: `Mark ${st.label.toLowerCase()}`,
-        icon: st.id === 'active' ? RotateCcw : st.id === 'delisted' ? EyeOff : undefined,
-        danger: st.id === 'delisted',
-        disabled: changing === listing.id,
-        onSelect: () => pickStatus(listing, st.id),
-      })),
-    ]
+    return statusesFor(listing.listing_type).filter(st => st.id !== listing.status).map(st => ({
+      key: 'status-' + st.id,
+      label: `Mark ${st.label.toLowerCase()}`,
+      icon: st.id === 'active' ? RotateCcw : st.id === 'delisted' ? EyeOff : undefined,
+      danger: st.id === 'delisted',
+      disabled: changing === listing.id,
+      onSelect: () => pickStatus(listing, st.id),
+    }))
   }
 
   if (wanted === 'leads') return <Navigate to={ROUTES.requests} replace />
@@ -377,6 +375,7 @@ export default function PosterDashboard() {
               )}
             </section>
 
+            {listings.length > 0 && (
             <ul className="pd-stats" aria-label="Your numbers">
               {statCards.map(stat => (
                 <Card as="li" key={stat.label} padding="sm" className="pd-stat">
@@ -397,6 +396,7 @@ export default function PosterDashboard() {
                 </Card>
               ))}
             </ul>
+            )}
 
             {listings.length === 0 && !draft && (
               <EmptyState icon={HomeIcon} title={empty?.title || 'No listings yet'} text={empty?.text || 'Your listings show here, with views, saves and leads.'}>
@@ -461,7 +461,7 @@ export default function PosterDashboard() {
                     >
                       Stats<span className="sr-only"> for {listing.address}</span>
                     </Button>
-                    <Menu label={`More for ${listing.address}`} items={rowMenu(listing)} />
+                    <Menu label={`Change status of ${listing.address}`} items={rowMenu(listing)} />
                   </div>
                   {openStats === listing.id && (
                     <div className="pd-row-extra"><ListingStats listingId={listing.id} stats={stats[listing.id]} listing={listing} /></div>

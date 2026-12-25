@@ -32,7 +32,6 @@ export default function AuthCallback() {
     return (
       <AuthLayout icon={AlertCircle} tone="alert" title="Sign-in did not finish">
         <p className="au-text">We did not get a sign-in back. Try again, or sign in with your email and password.</p>
-        {failed && <p className="au-small">What we were told: {String(failed).slice(0, 200)}</p>}
         <div className="au-actions">
           <Button block onClick={() => navigate('/login', { replace: true })}>Back to sign in</Button>
         </div>
