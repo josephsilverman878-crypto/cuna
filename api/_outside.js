@@ -37,7 +37,11 @@
 // the server only passes the numbers in.
 
 import { COMPANY_FOOTER, baseUrl, esc, isUuid, safeEqual, sign } from './_links.js'
-import { firstNameOf, inboundDomain, mailFrame, mailLink, mailP, mailQuote, mailText, messageTime, replyByEmailOn } from './_messaging.js'
+import {
+  REPLY_BUTTON, REPLY_LABEL, firstNameOf, inboundDomain, mailButton, mailButtonQuiet, mailCard, mailFrame, mailLabel, mailLink, mailP, mailText,
+  mailWords, mailtoUrl, messageTime, replyByEmailOn,
+} from './_messaging.js'
+import { AGENT_PITCH } from '../src/lib/landingContent.js'
 import { chatEnabled, webSearchEnabled } from './_ai-config.js'
 import { siteName, urlKey, addressStands } from './_chat-check.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
@@ -488,12 +492,21 @@ export function checkOutsideStop(agentId, token, env = process.env) {
 
 // ---------------------------------------------------------------- the email
 // The agent who gets this never signed up for Cuna and has never heard of it.
-// So the email is a person's question about one of their listings and nothing
-// else: which listing, where it was seen, the question, how to answer. Cuna is
-// explained once, in one quiet line at the foot. There is no invitation to
-// sign up and nothing to buy.
-export const REPLY_LINE = 'Reply to this email to answer'
+// So the email reads as what it is, a lead: a small label, a card that says
+// who it is from, which listing and what they wrote, ONE button to answer,
+// and the small print at the foot (one line about Cuna, the stop link, the
+// postal address). The first email may carry one more thing, and only while
+// OUTSIDE_CLAIM_ENABLED is on and script 69 is applied (api/_claim.js): the
+// agent pitch and the "Add your photos" button. There is nothing to buy.
+export const REPLY_LINE = 'Or just reply to this email.'
 export const STOP_LABEL = "Don't email me again"
+export const OUTSIDE_LEAD_LABEL = 'New lead through Cuna'
+// The owner's pitch to agents, word for word as on /for-brokers
+// (AGENT_PITCH in src/lib/landingContent.js), and the button under it.
+// One short sentence in front ties it to the lead the agent is reading.
+export const CLAIM_BRIDGE = 'Want more leads like this?'
+export const CLAIM_PITCH = `${CLAIM_BRIDGE} ${AGENT_PITCH.headline} ${AGENT_PITCH.text}`
+export const CLAIM_BUTTON = 'Add your photos to this listing on Cuna'
 // The one line about Cuna. `name` is the person's first name, or "them".
 export const passedOnLine = (name) => `Cuna, an AI home-finder for New York City, passed this on for ${name} at no cost to either of you. Cuna is not ${name === 'them' ? 'their' : name + "'s"} agent or broker.`
 // A postal address is required in an email to someone who did not ask for it
@@ -545,14 +558,25 @@ export function outsideHome(listing) {
   return { what, site, beds, isAddress: !!label && (typed || startsWithHouseNumber(label)) }
 }
 
-// "Question about 123 Main St #4B (seen on StreetEasy)"
-// "Question about your 2 bed listing in Astoria (seen on StreetEasy)"
-// "Question about a home at 350 W 42nd St Apt 12B"   (typed in: no page)
-// Built only from the saved labels, so it is the same for every email in one
-// conversation and they thread.
-export function outsideSubject(listing) {
-  const { what, site } = outsideHome(listing)
-  return headerText(`Question about ${what}${site ? ` (seen on ${site})` : ''}`, 200)
+// "New lead: 2 bed in Astoria from Sam"
+// "New lead: 2 bed at 123 Main St #4B from Sam"
+// "New lead: 350 W 42nd St Apt 12B from Sam"      (typed in, no bedrooms)
+// "New lead: one of your listings from Sam"
+// Built only from the saved labels and the sender's first name, so it is the
+// same for every email in one conversation and they thread. Where the home
+// was seen is said in the email's card, not here.
+export function outsideSubject(listing, renterName = '') {
+  const typed = isTypedUrl(listing?.url)
+  const beds = headerText(listing?.beds, 30)
+  const label = headerText(listing?.area, 60)
+  const isAddress = !!label && (typed || startsWithHouseNumber(label))
+  let home
+  if (isAddress) home = `${beds ? beds + ' at ' : ''}${label}`
+  else if (typed) home = 'one of your listings'
+  else if (beds) home = `${beds}${label ? ' in ' + label : ''}`
+  else home = `your listing${label ? ' in ' + label : ''}`
+  const first = headerText(firstName(renterName), 40)
+  return headerText(`New lead: ${home}${first ? ' from ' + first : ''}`, 200)
 }
 
 // The email an outside agent gets: the first one and any later one in the
@@ -561,46 +585,70 @@ export function outsideSubject(listing) {
 //   messages    [{ body, created_at }] read back from the database
 //   listing     { url, site, beds, area }  short labels and the link only
 //   stopUrl     the signed "Don't email me again" link
+//   replyTo     the agent's own signed relay address: the Reply button opens
+//               a new email to it. Left out, there is no button and the
+//               "Reply to this email" line does the work alone.
+//   claimUrl    the signed "Add your photos" link, handed in for the FIRST
+//               email only and only when the claim feature is on, script 69
+//               is applied and the agent may be written to. Left out, the
+//               email carries no pitch and no second button.
 // Whether the home is for rent or for sale is not saved with the
 // conversation, so this email never says "renter" or "buyer": it uses the
 // person's name.
-export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl }) {
+export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo = '', claimUrl = '' }) {
   const who = plainName(renterName) || 'Someone on Cuna'
   const first = firstName(renterName) || 'them'
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
   const many = list.length > 1
-  const subject = outsideSubject(listing)
+  const subject = outsideSubject(listing, renterName)
   const { what, site, beds, isAddress } = outsideHome(listing)
   // A home the person told Cuna about has no page to link to.
   const url = isTypedUrl(listing?.url) ? '' : listingLink(listing?.url)
   // "123 Main St #4B (2 bed)": the bedrooms follow an address; an area
   // label already carries them ("your 2 bed listing in Astoria").
-  const home = what + (isAddress && beds ? ` (${beds})` : '')
-  const intro = `${who} wrote about ${home}${site ? `, seen on ${site}` : ''}:`
+  // The card's line starts with a capital: "Your 2 bed listing in Astoria".
+  const home = what.charAt(0).toUpperCase() + what.slice(1) + (isAddress && beds ? ` (${beds})` : '') + (site ? `, seen on ${site}` : '')
   const linkLabel = `The listing on ${site || 'the web'}`
-  const replyLine = `${REPLY_LINE} ${first}.`
-  const replyNote = `Your reply reaches ${first} through Cuna. Attachments are not passed on.`
+  // One line under the button: replying to the email does the same thing.
+  const replyLine = REPLY_LINE
+  const replyNote = `It reaches ${first} through Cuna, without attachments.`
   const about = passedOnLine(first)
+  const replyUrl = mailtoUrl(replyTo, 'Re: ' + subject)
+  const replyButton = first === 'them' ? 'Reply' : `Reply to ${first}`
+  const claim = /^https:\/\//.test(String(claimUrl || '')) ? String(claimUrl) : ''
 
-  const htmlMessages = list.map(m => (many
-    ? `<p style="margin:0 0 2px;color:#6B5E57;font-size:12px">${esc(messageTime(m.created_at))}</p>` : '') + mailQuote(m.body)).join('')
+  const htmlMessages = list.map((m, i) => (many
+    ? `<span style="display:block;margin:${i ? '10px' : '0'} 0 2px;color:#6B5E57;font-size:12px">${esc(messageTime(m.created_at))}</span>` : '') + mailWords(m.body)).join('')
 
   const html = mailFrame(
-    mailP(esc(intro)) + htmlMessages
-    + (url ? mailP(mailLink(url, linkLabel)) : '')
-    + mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyNote)}`),
+    mailLabel(OUTSIDE_LEAD_LABEL)
+    + mailCard([
+      ['From', esc(who)],
+      ['Home', esc(home) + (url ? `<br/>${mailLink(url, linkLabel)}` : '')],
+      ['Message', htmlMessages],
+    ])
+    + (replyUrl ? mailButton(replyUrl, replyButton) : '')
+    + mailP(`${esc(replyLine)} ${esc(replyNote)}`)
+    + (claim
+      ? '<div style="border-top:1px solid #E0D4C4;margin:18px 0 14px"></div>' + mailP(esc(CLAIM_PITCH)) + mailButtonQuiet(claim, CLAIM_BUTTON)
+      : ''),
     [
       esc(about),
-      `<a href="${esc(stopUrl)}" style="color:#6B5E57">${esc(STOP_LABEL)}</a>`,
+      `<a href="${esc(stopUrl)}" style="color:#6B5E57;text-decoration:underline">${esc(STOP_LABEL)}</a>`,
       OUTSIDE_POSTAL_ADDRESS ? esc(OUTSIDE_POSTAL_ADDRESS) : '',
     ],
   )
 
   const text = mailText([
-    intro, '',
+    OUTSIDE_LEAD_LABEL, '',
+    `From: ${who}`,
+    `Home: ${home}`,
+    url ? `${linkLabel}: ${url}` : null, '',
+    'Message:',
     ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
-    url ? `${linkLabel}: ${url}` : null, url ? '' : null,
     `${replyLine} ${replyNote}`, '',
+    claim ? CLAIM_PITCH : null,
+    claim ? `${CLAIM_BUTTON}: ${claim}` : null, claim ? '' : null,
     about,
     `${STOP_LABEL}: ${stopUrl}`,
     OUTSIDE_POSTAL_ADDRESS || null,
@@ -609,49 +657,49 @@ export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl 
   return { subject, html, text }
 }
 
-// The email the renter gets when the agent answered. Same shape as the
-// message emails of stage 1: the reply, a button to the thread, the switch.
+// The email the renter gets when the agent answered. The same card as every
+// other message email: who answered, which home, what they wrote, one
+// button to the thread, then the small print and the switch.
 export function renderOutsideReplyEmail({ agentName, messages, listing, threadUrl, unsubscribe }) {
   const who = plainName(agentName) || 'The agent'
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
+  const many = list.length > 1
   const beds = headerText(listing?.beds, 30) || 'Home'
   const typed = isTypedUrl(listing?.url)
   const site = typed ? TYPED_SITE : headerText(listing?.site, 60) || 'the web'
   const area = headerText(listing?.area, 60)
   const where = area || `a listing on ${site}`
   const subject = typed && !area ? `${who} replied to your message` : `${who} replied about ${beds} at ${where}`
-  const intro = typed && !area
-    ? `${who} answered your message about a home you found on another site.`
-    : `${who} answered your message about ${beds === 'Home' ? 'a home' : beds} at ${where}, found on ${site}.`
+  const home = typed && !area
+    ? 'A home you found on another site'
+    : `${beds === 'Home' ? 'A home' : beds} at ${where}, found on ${site}`
   const replyLine = 'Reply to this email, or answer on Cuna.'
   const replyNote = 'Your reply by email is added to the conversation on Cuna. Attachments are not passed on.'
   const safety = 'This agent is not on Cuna and Cuna has not checked who they are. Never send money or personal financial information before you have confirmed who you are dealing with. Cuna never processes payments.'
+  const why = 'You get this email because someone answered a message you sent through Cuna.'
+  const still = 'Messages still reach you on Cuna, in your Inbox.'
 
-  const htmlMessages = list.map(m => `
-      <div style="border-left:3px solid #E0D4C4;padding-left:12px;margin:0 0 12px">
-        <p style="margin:0 0 2px;color:#9B8E88;font-size:12px">${esc(messageTime(m.created_at))}</p>
-        <p style="white-space:pre-wrap;margin:0">${esc(m.body)}</p>
-      </div>`).join('')
-  const html = `
-    <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
-      <h2 style="color:#C4714A;margin:0 0 12px">${esc(who)} replied on Cuna</h2>
-      <p style="margin:0 0 14px">${esc(intro)}</p>
-      ${htmlMessages}
-      <p style="margin:0 0 18px"><a href="${esc(threadUrl)}" style="display:inline-block;background:#C4714A;color:#ffffff;padding:12px 24px;border-radius:10px;text-decoration:none;font-weight:bold">View on Cuna</a></p>
-      <p style="margin:0 0 6px;font-weight:bold">${esc(replyLine)}</p>
-      <p style="margin:0 0 6px;color:#6B5E57;font-size:13px">${esc(replyNote)}</p>
-      <p style="margin:10px 0 0;color:#9B8E88;font-size:13px">${esc(safety)}</p>
-      <div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:14px;color:#9B8E88;font-size:12px;line-height:1.6">
-        <p style="margin:0">${esc(COMPANY_FOOTER)}</p>
-        <p style="margin:4px 0 0">You get this email because someone answered a message you sent through Cuna. <a href="${esc(unsubscribe)}" style="color:#9B8E88">Unsubscribe from message emails</a>. Messages still reach you on Cuna, in your Inbox.</p>
-      </div>
-    </div>`
-  const text = [
-    `${who} replied on Cuna`, '', intro, '',
-    ...list.flatMap(m => [`${messageTime(m.created_at)}  ${m.body}`, '']),
-    `View on Cuna: ${threadUrl}`, '', replyLine, replyNote, safety, '',
-    COMPANY_FOOTER, 'Unsubscribe from message emails: ' + unsubscribe,
-  ].join('\n').replace(/\n{3,}/g, '\n\n')
+  const htmlMessages = list.map((m, i) => (many
+    ? `<span style="display:block;margin:${i ? '10px' : '0'} 0 2px;color:#6B5E57;font-size:12px">${esc(messageTime(m.created_at))}</span>` : '') + mailWords(m.body)).join('')
+  const html = mailFrame(
+    mailLabel(REPLY_LABEL)
+    + mailCard([['From', esc(who)], ['Home', esc(home)], ['Message', htmlMessages]])
+    + mailButton(threadUrl, REPLY_BUTTON)
+    + mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyNote)}`)
+    + `<p style="margin:0 0 14px;line-height:1.5;color:#6B5E57;font-size:13px">${esc(safety)}</p>`,
+    [esc(COMPANY_FOOTER), `${esc(why)} <a href="${esc(unsubscribe)}" style="color:#6B5E57">Unsubscribe from message emails</a>. ${esc(still)}`],
+  )
+  const text = mailText([
+    REPLY_LABEL, '',
+    `From: ${who}`,
+    `Home: ${home}`, '',
+    'Message:',
+    ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
+    `${REPLY_BUTTON}: ${threadUrl}`,
+    `${replyLine} ${replyNote}`, '',
+    safety, '',
+    COMPANY_FOOTER, `${why} Unsubscribe from message emails: ${unsubscribe}`, still,
+  ])
   return { subject, html, text }
 }
 

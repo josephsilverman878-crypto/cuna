@@ -294,3 +294,6 @@
 .ms-req-time.is-past .ms-req-when { font-weight: 400; color: var(--text-muted); }
 .ms-updates .ms-hub { margin-bottom: var(--space-5); }
 .ms-updates[hidden] { display: none; }
+
+/* An outside conversation whose home the agent has since posted on Cuna. */
+.ms-on-cuna { color: var(--color-primary-text); font-weight: 600; text-decoration: underline; text-underline-offset: var(--underline-offset); }

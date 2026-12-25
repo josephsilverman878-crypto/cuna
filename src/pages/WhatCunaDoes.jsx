@@ -7,6 +7,7 @@ import * as ai from '../lib/ai'
 import { mapsEnabled } from '../lib/mapbox'
 import { MESSAGING_ON } from '../lib/messaging'
 import { OUTSIDE_ON } from '../lib/outside'
+import { CLAIM_ON } from '../lib/claim'
 import { VERIFY_ON } from '../lib/verify'
 import { ROUTES } from '../lib/nav'
 import {
@@ -42,7 +43,7 @@ const FLAGS = { AI_ENABLED, CHAT_ENABLED, MESSAGING_ON }
 // personApproves / licenseCheck: which "Checked once" card is true. With
 // agent verification off (VERIFY_ON) a person approves every account; on,
 // the license is checked with New York State.
-const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster'), webSearch: CHAT_ENABLED && SWITCHES.WEB_SEARCH_ENABLED === true, outsideMessaging: CHAT_ENABLED && OUTSIDE_ON === true, personApproves: VERIFY_ON !== true, licenseCheck: VERIFY_ON === true }
+const NEEDS = { maps: mapsEnabled(), posterTools: CHAT_ENABLED || aiFeature('poster'), webSearch: CHAT_ENABLED && SWITCHES.WEB_SEARCH_ENABLED === true, outsideMessaging: CHAT_ENABLED && OUTSIDE_ON === true, outsideClaim: OUTSIDE_ON === true && CLAIM_ON === true, personApproves: VERIFY_ON !== true, licenseCheck: VERIFY_ON === true }
 
 // The page's own title and description while it is open; the ones the site
 // came with are put back on the way out.

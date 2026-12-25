@@ -22,7 +22,8 @@
 //   - This file reads. It writes nothing.
 
 import {
-  COMPANY_FOOTER, baseUrl, esc, firstNameOf, homeFacts, isUuid, mailFrame, mailLink, mailP, mailQuote, mailText, plainName,
+  COMPANY_FOOTER, baseUrl, esc, firstNameOf, homeFacts, isUuid, mailButton, mailCard, mailFrame, mailLabel, mailLink, mailP, mailQuote,
+  mailText, mailWords, plainName,
 } from './_messaging.js'
 import { oneLine, questionSubject, timesOf, tourSubject } from '../src/lib/leadSubjects.js'
 
@@ -82,6 +83,9 @@ export function readablePhone(v) {
 }
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
+// The small label above the card of the agent's email.
+export const TOUR_LABEL = 'New tour request on Cuna'
+export const QUESTION_LABEL = 'New question on Cuna'
 const STAY_ALERT = 'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.'
 
 // Both emails, built from database rows only.
@@ -94,7 +98,10 @@ const STAY_ALERT = 'Stay alert: never send money or personal financial informati
 // -> { broker: { subject, html, text }, renter: { subject, html, text } }
 //
 // What an agent must see in three seconds: who, which home, what they want
-// and when. So the first sentence says all of it, and the subject does too.
+// and when. So the card at the top says all of it, and the subject does too.
+// The agent's email is the lead card (api/_messaging.js): a small label, the
+// card, ONE button that opens the lead on Cuna, one line saying a reply to
+// the email goes straight to the person, then the small print.
 // A home for sale has a buyer: the word "renter" and "/mo" never appear.
 export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl }) {
   const isQuestion = inquiry.kind === 'question'
@@ -118,24 +125,31 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   // With no name on the profile: "Sent by Cuna for a renter." (or "a buyer").
   const sentBy = name ? `Sent by Cuna for ${name}.` : `Sent by Cuna for a ${role}.`
   const brokerFoot = [esc(sentBy), esc(COMPANY_FOOTER)]
-  const replyDirect = `or write to ${renter.email}.`
+  // The one button opens the lead in the agent's Inbox. One line under it:
+  // replying to the email reaches the person (the Reply-To is their own
+  // confirmed address).
+  const leadButton = 'See this lead on Cuna'
+  const replyLine = `Or just reply to this email. It goes straight to ${first || 'the ' + role}.`
 
   if (isQuestion) {
     // A question carries the message, the person's name and email, and the
     // listing. None of the shared_* details, whatever the row holds.
-    const replyLine = `Reply to this email to answer ${them} directly,`
+    const subject = questionSubject({ address, name })
     const brokerHtml = mailFrame(
-      mailP(`<strong>${esc(who)}</strong> asked about ${homeHtml}:`)
-      + mailQuote(message)
-      + mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyDirect)}`)
-      + mailP(mailLink(leadsUrl, 'See this lead on Cuna')),
+      mailLabel(QUESTION_LABEL)
+      + mailCard([['From', esc(who)], ['Home', homeHtml], ['Question', mailWords(message)]])
+      + mailButton(leadsUrl, leadButton)
+      + mailP(esc(replyLine)),
       brokerFoot,
     )
     const brokerText = mailText([
-      `${who} asked about ${address}${factsPart}:`, '',
+      QUESTION_LABEL, '',
+      `From: ${who}`,
+      `Home: ${address}${factsPart}`, '',
+      'Question:',
       message, '',
-      `${replyLine} ${replyDirect}`, '',
-      `See this lead on Cuna: ${leadsUrl}`,
+      `${leadButton}: ${leadsUrl}`,
+      replyLine, '',
       `The listing: ${listingUrl}`, '',
       sentBy, COMPANY_FOOTER,
     ])
@@ -162,7 +176,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     ])
 
     return {
-      broker: { subject: questionSubject({ address, name }), html: brokerHtml, text: brokerText },
+      broker: { subject, html: brokerHtml, text: brokerText },
       renter: { subject: oneLine('Sent: your question about ' + address), html: renterHtml, text: renterText },
     }
   }
@@ -188,29 +202,36 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   // A yes/no only: the application itself never goes by email.
   const applicationShared = inquiry.shared_application != null && typeof inquiry.shared_application === 'object'
   const applicationLine = `${cap(them)} shared ${sale ? 'an' : 'a rental'} application. Read it in your Inbox.`
-  const replyLine = `Reply to this email to reach ${them} directly,`
-  const gone = 'If the home is gone, a one-line reply saves you both time.'
 
+  const subject = tourSubject({ address, name, times: inquiry.preferred_times })
   const brokerHtml = mailFrame(
-    mailP(`<strong>${esc(who)}</strong> would like to see ${homeHtml} ${how}.`)
-    + (times.length
-      ? mailP(`Times that work for ${esc(them)}:<br/>` + times.map(t => `<strong>${esc(t)}</strong>`).join('<br/>'))
-      : mailP(esc(noTimes)))
-    + (message ? mailP(`${esc(cap(theirs))} note:`) + mailQuote(message) : '')
-    + (details.length ? mailP(`${esc(detailsHead)}<br/>` + details.map(([k, v]) => `${k}: ${esc(v)}`).join('<br/>')) : '')
-    + (applicationShared ? mailP(esc(applicationLine)) : '')
-    + mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyDirect)} ${esc(gone)}`)
-    + mailP(mailLink(leadsUrl, 'See this lead on Cuna')),
+    mailLabel(TOUR_LABEL)
+    + mailCard([
+      ['From', esc(who)],
+      ['Home', homeHtml],
+      ['Tour', esc(cap(how))],
+      times.length
+        ? [`Times that work for ${them}`, times.map(t => `<strong>${esc(t)}</strong>`).join('<br/>')]
+        : ['When', esc(noTimes)],
+      [`${cap(theirs)} note`, message ? mailWords(message) : ''],
+      [cap(detailsHead.replace(/:$/, '')), details.map(([k, v]) => `${k}: ${esc(v)}`).join('<br/>')],
+      ['Application', applicationShared ? esc(applicationLine) : ''],
+    ])
+    + mailButton(leadsUrl, leadButton)
+    + mailP(esc(replyLine)),
     brokerFoot,
   )
   const brokerText = mailText([
-    `${who} would like to see ${address}${factsPart} ${how}.`, '',
+    TOUR_LABEL, '',
+    `From: ${who}`,
+    `Home: ${address}${factsPart}`,
+    `Tour: ${cap(how)}`, '',
     ...(times.length ? [`Times that work for ${them}:`, ...times] : [noTimes]), '',
     ...(message ? [`${cap(theirs)} note:`, message, ''] : []),
-    ...(details.length ? [detailsHead, ...details.map(([k, v]) => `${k}: ${v}`), ''] : []),
+    ...(details.length ? [cap(detailsHead), ...details.map(([k, v]) => `${k}: ${v}`), ''] : []),
     ...(applicationShared ? [applicationLine, ''] : []),
-    `${replyLine} ${replyDirect} ${gone}`, '',
-    `See this lead on Cuna: ${leadsUrl}`,
+    `${leadButton}: ${leadsUrl}`,
+    replyLine, '',
     `The listing: ${listingUrl}`, '',
     sentBy, COMPANY_FOOTER,
   ])
@@ -251,7 +272,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   ])
 
   return {
-    broker: { subject: tourSubject({ address, name, times: inquiry.preferred_times }), html: brokerHtml, text: brokerText },
+    broker: { subject, html: brokerHtml, text: brokerText },
     renter: { subject: oneLine('Sent: your tour request for ' + address), html: renterHtml, text: renterText },
   }
 }

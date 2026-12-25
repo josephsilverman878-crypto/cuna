@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import LegalPage, { H, P, UL } from '../components/public/LegalPage'
 import { ACCOUNT_DELETE_ON as DEL } from '../lib/deleteAccount'
 import { OUTSIDE_ON } from '../lib/outside'
+import { CLAIM_ON } from '../lib/claim'
 
 // /privacy. The layout (reading width, heading sizes, the list of sections,
 // the "Last updated" line) is src/components/public/LegalPage.jsx. This
@@ -282,6 +283,29 @@ export default function Privacy() {
               <strong>Email providers.</strong> These emails are sent through Resend, the same
               provider Cuna uses for its other email. Finding an agent's address uses Anthropic's web
               search, as Ask Cuna does. Your message is not sent to Anthropic for this.
+            </P>
+            </>
+          )}
+
+          {/* "Add your photos" (docs/claim-listing-policy.md). Shown only with
+              outside messaging AND the claim switch on (CLAIM_ON). */}
+          {OUTSIDE_ON && CLAIM_ON && (
+            <>
+            <H>5C. When an agent adds that home to Cuna</H>
+            <P>
+              The first email Cuna passes on to an agent who is not on Cuna may include one line inviting the agent to post their listings on Cuna, and one button, "Add your photos to this listing on Cuna". Using it is the agent's choice.
+            </P>
+            <P>
+              <strong>If you sent the message.</strong> If the agent uses the button, creates an agent account, is verified by Cuna and posts the home, your conversation with that agent shows one line, "This home is now on Cuna", with a link to the listing. Your message is not shown on the listing, and the button tells the agent nothing about you that the email did not already say.
+            </P>
+            <P>
+              <strong>What the link holds.</strong> The button's link is tied to that one agent and that one conversation. It works once and stops working after 14 days, and only an account whose confirmed email address is the one the lead was sent to, or one at the same firm, can use it. Cuna keeps a coded form of the link that cannot be read back, when the link was made and when it was used, which account used it and which listing it led to, and when the agent confirmed that they are authorized to advertise the home.
+            </P>
+            <P>
+              <strong>What Cuna does not take.</strong> Cuna does not copy the text, the photos or the price of the listing on the other website. The form the agent fills in starts with only what Cuna already holds: the number of bedrooms and whether the home is for rent or for sale, with the area shown as a reminder. The agent adds the address, their own photos and their own description.
+            </P>
+            <P>
+              <strong>If you are the agent.</strong> The "Don't email me again" link works the same whether or not you use the button. If you have asked Cuna not to email you, Cuna sends you no email and no button, and a button you already received stops working. A link kept in your browser while you sign up is removed when the listing is tied to the conversation, when you sign out, or after 14 days.
             </P>
             </>
           )}
@@ -692,9 +716,9 @@ export default function Privacy() {
             separately. They stop for a listing when it is no longer Active.
           </P>
           <P>
-            <strong>Promotional emails.</strong> We do not send any. If we ever start, we will ask
-            first, every such email will carry an unsubscribe link, and saying no will not affect
-            your account.
+            <strong>Promotional emails.</strong> {OUTSIDE_ON && CLAIM_ON
+              ? 'We do not send any to people who have an account. The first email Cuna passes on to an agent who is not on Cuna may carry one line about posting listings on Cuna (section 5C); that email has a "Don\'t email me again" link, and one click stops every email from Cuna to that address. If we ever start sending promotional emails to people with an account, we will ask first, every such email will carry an unsubscribe link, and saying no will not affect your account.'
+              : 'We do not send any. If we ever start, we will ask first, every such email will carry an unsubscribe link, and saying no will not affect your account.'}
           </P>
 
           <H>12. How long we keep information</H>

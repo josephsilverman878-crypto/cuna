@@ -21,6 +21,7 @@ import {
   outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail, sourceSiteOf,
 } from './_outside.js'
 import { urlKey } from './_chat-check.js'
+import { claimLinkFor } from './_claim.js'
 import { FREE_MAIL } from '../src/lib/emailDomainCheck.js'
 
 // A database function refused, with a sentence written for the person.
@@ -223,14 +224,16 @@ function agentAddress(conv, agentEmail, env) {
   return recipientFor(agentEmail, env)
 }
 
-function leadEmail({ conv, agentId, renterName, listing, messages, sendId, previousIds, env }) {
+function leadEmail({ conv, agentId, renterName, listing, messages, sendId, previousIds, env, claimUrl = '' }) {
   const stopUrl = outsideStopUrl(agentId, env)
-  const body = renderOutsideLeadEmail({ renterName, messages, listing, stopUrl })
+  // "[Renter name] via Cuna" at the leads subdomain. The reply address is the
+  // agent's own signed relay address: the renter's address appears nowhere.
+  // The email's Reply button opens a new email to that same relay address.
+  const replyTo = outsideReplyAddress(conv.id, 'agent', env)
+  const body = renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo, claimUrl })
   return {
-    // "[Renter name] via Cuna" at the leads subdomain. The reply address is the
-    // agent's own signed relay address: the renter's address appears nowhere.
     from: fromLine(renterName, env),
-    reply_to: outsideReplyAddress(conv.id, 'agent', env),
+    reply_to: replyTo,
     subject: body.subject, html: body.html, text: body.text,
     headers: {
       ...threadHeaders({ conversationId: conv.id, side: 'poster', batchId: sendId, previousBatchIds: previousIds }, env),
@@ -292,9 +295,12 @@ export async function cancelOutsidePending({ conversationId, sides, reason }, { 
 // ---------------------------------------------------------------- the first email
 // The renter tapped Send on the confirmation card.
 //   input: { userId, card, contact, proof, expiresAt, message }
-//   deps:  { outside, mail, env, now, resolveMx }
+//   deps:  { outside, mail, env, now, resolveMx, claims }
+//          claims: the store of api/_claim.js, or nothing. With it, the
+//          claim flag on and script 69 applied, the first email carries the
+//          "Add your photos" button; in every other case it does not.
 // -> { ok: true, conversationId } | { ok: false, reason, message }
-export async function sendFirstContact(input, { outside, mail, env = process.env, now = () => Date.now(), resolveMx }) {
+export async function sendFirstContact(input, { outside, mail, env = process.env, now = () => Date.now(), resolveMx, claims = null }) {
   if (!outsideOn(env)) return outsideNo('off')
   const { userId } = input
   if (!userId) return outsideNo('sign_in')
@@ -338,8 +344,14 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   try {
     const saved = await outside.message(begun.message_id)
     const conv = await outside.conversation(begun.conversation_id)
+    // The "Add your photos" link, for this first email only. '' (no button)
+    // unless the claim feature is on, 69 is applied and the database agreed.
+    // The database refused the send above for an agent on the do-not-contact
+    // list, so this line is never reached for one. If the email is refused
+    // below, the conversation goes and its claim goes with it.
+    const claimUrl = await claimLinkFor({ agentId: begun.agent_id, conversationId: conv.id, kind: card.kind }, { claims, env, now })
     payload = leadEmail({
-      conv, agentId: begun.agent_id, renterName: renter?.name, sendId: begun.send_id, previousIds: [], env,
+      conv, agentId: begun.agent_id, renterName: renter?.name, sendId: begun.send_id, previousIds: [], env, claimUrl,
       listing: { url: conv.listing_url, site: conv.listing_site, beds: conv.listing_beds, area: conv.listing_area },
       messages: [{ body: saved.body, created_at: saved.created_at }],
     })

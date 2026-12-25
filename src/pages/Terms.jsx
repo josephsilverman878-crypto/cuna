@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import LegalPage, { H, P, UL } from '../components/public/LegalPage'
 import { ACCOUNT_DELETE_ON as DEL } from '../lib/deleteAccount'
 import { OUTSIDE_ON } from '../lib/outside'
+import { CLAIM_ON } from '../lib/claim'
 
 // /terms. The layout (reading width, heading sizes, the list of sections,
 // the "Last updated" line) is src/components/public/LegalPage.jsx. This
@@ -190,6 +191,28 @@ export default function Terms() {
               If you are an agent who received an email through Cuna and do not want another, use the
               "Don't email me again" link in that email or write to hello@hellocuna.com. Cuna will
               stop, permanently.
+            </P>
+            </>
+          )}
+
+          {/* "Add your photos" (docs/claim-listing-policy.md). Shown only with
+              outside messaging AND the claim switch on (CLAIM_ON). */}
+          {OUTSIDE_ON && CLAIM_ON && (
+            <>
+            <H>5C. Adding a home from a lead to Cuna</H>
+            <P>
+              If you are an agent and you received a lead through Cuna for a home you advertise on another website, the email may offer a button, "Add your photos to this listing on Cuna". If you use it:
+            </P>
+            <UL>
+              <li><strong>The usual rules apply.</strong> You create an agent account and Cuna checks your license the same way it does for every Poster. Nothing is published before that. Everything in these Terms that applies to Posters and to listings applies to you and to this listing.</li>
+              <li><strong>You confirm that you are authorized.</strong> Before you post, you confirm "I am authorized to advertise this home". Post only a home you have the right to advertise, with photos and a description you have the right to use.</li>
+              <li><strong>Cuna copies nothing from the other website.</strong> The form starts with the number of bedrooms and rent or sale only. You add the address, your photos and your description.</li>
+              <li><strong>The link is yours.</strong> It is tied to you and to one conversation, works once and stops working after 14 days. It works only while you are signed in with the email address the lead came to, or one at your firm.</li>
+              <li><strong>The renter is told.</strong> When your listing is live, the person who wrote to you sees "This home is now on Cuna" with a link to it.</li>
+              <li><strong>Cuna stays what it is.</strong> Cuna is a home search service. It does not represent you or the person who wrote to you, and it takes no part in any agreement between you.</li>
+            </UL>
+            <P>
+              Using the button is your choice. If you do not want email from Cuna at all, use the "Don't email me again" link in the email.
             </P>
             </>
           )}

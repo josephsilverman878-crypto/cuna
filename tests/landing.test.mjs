@@ -922,7 +922,10 @@ test('no marketing line anywhere talks about Cuna being free or what it charges'
   const files = [...sourceFiles('src'), ...sourceFiles('api'), ...['scripts/prerender-static.mjs', 'scripts/prerender-neighborhoods.mjs', 'scripts/prerender-sitemap.mjs'].filter(f => existsSync(resolve(ROOT, f)))]
   // api/_outside.js: "at no cost to either of you" in the email to outside
   // agents is policy text (docs/outside-messaging-policy.md); it changes only
-  // with the owner's call, in step with that file.
+  // with the owner's call, in step with that file. Since Part 3 the first
+  // email to an outside agent may also carry the agent pitch above its "Add
+  // your photos" button (OUTSIDE_CLAIM_ENABLED): the same two sentences,
+  // taken from AGENT_PITCH and not typed a second time (checked below).
   const skip = /^(src\/(pages\/(Privacy|Terms)\.jsx|components\/admin\/)|api\/_outside\.js$)/
   const MONEY = /\b(for free|is free|it is free|at no cost|free of charge|free to post|post(ing)? free|posting is free|free for (renters|buyers|posters|agents)|free (poster )?account|free questions|charges? (posters |you )?nothing|charges no|never charges)\b/i
   const PITCH_FILES = ['src/lib/landingContent.js', 'src/lib/helpContent.js']
@@ -944,6 +947,18 @@ test('no marketing line anywhere talks about Cuna being free or what it charges'
   assert.deepEqual(said.sort(), [...PITCH_FILES].sort())
   assert.equal(LANDING.brokersCta, 'Post your listings free of charge')
   assert.equal(BROKERS.headline, 'Post your listings free of charge.')
+  // The allow-list for api/_outside.js is exact too: the policy line, and the
+  // pitch built from AGENT_PITCH. The words "free of charge" are not typed
+  // in that file, and nothing else there talks about what Cuna costs.
+  const outside = read('api/_outside.js').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')
+  assert.ok(outside.includes("import { AGENT_PITCH } from '../src/lib/landingContent.js'"))
+  assert.ok(outside.includes("export const CLAIM_BRIDGE = 'Want more leads like this?'"))
+  assert.ok(outside.includes('export const CLAIM_PITCH = `${CLAIM_BRIDGE} ${AGENT_PITCH.headline} ${AGENT_PITCH.text}`'))
+  assert.doesNotMatch(outside, /free of charge/i)
+  assert.deepEqual(outside.match(MONEY).slice(0, 1), ['at no cost'])
+  assert.equal((outside.match(new RegExp(MONEY.source, 'gi')) || []).length, 1, 'one money phrase in that file: the policy line')
+  // The page the button opens uses the same pitch object, and types no price words.
+  assert.ok(read('src/pages/Claim.jsx').includes('subtitle={`${AGENT_PITCH.headline} ${AGENT_PITCH.text}`}'))
   const posters = read('src/lib/helpContent.js')
   assert.ok(posters.indexOf("['Why post on Cuna?', 'Post your listings free of charge. Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.']") > posters.indexOf("id: 'posters'"))
   // Stated positively: no competitor and no price of anyone's in the pitch.

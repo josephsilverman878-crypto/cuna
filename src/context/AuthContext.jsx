@@ -1,6 +1,7 @@
 import { safeNextPath } from '../lib/safeNext'
 import { NEXT_KEY } from '../lib/confirmFlow'
 import { browserStorage, forgetPlace, markHasAccount } from '../lib/keepPlace'
+import { forgetClaim } from '../lib/claim'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { devPreview } from '../lib/devRole'
@@ -30,7 +31,8 @@ export function AuthProvider({ children }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null)
       // A tap remembered before signing in must not act for the next person.
-      if (event === 'SIGNED_OUT') forgetPlace(browserStorage())
+      // The same goes for an "Add your photos" link kept for sign-up.
+      if (event === 'SIGNED_OUT') { forgetPlace(browserStorage()); forgetClaim(browserStorage()) }
       // Remembered so a later signed-out tap opens sign-in, not sign-up
       // (src/lib/keepPlace.js). A flag only: no id, no address.
       if (session?.user) { markHasAccount(browserStorage()); fetchProfile(session.user.id) }

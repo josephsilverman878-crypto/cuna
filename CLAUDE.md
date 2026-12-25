@@ -302,12 +302,18 @@ role and writes nothing. The rules and the wording are in api/_inquiry.js:
   Don't drop that check: profiles.email is whatever was typed at sign-up.
 - The price follows the listing: a sale never says /mo, and the person
   asking about a sale is a "buyer", never a "renter".
-- The wording (renderInquiryEmails()): the first sentence says who wants
-  which home and how ("Jane Roe would like to see 123 Main St #4B (2 bed,
-  $3,200/mo) in person."), then the times, the note, what was shared, and
-  "Reply to this email to reach Jane directly". No heading, no button, one
-  small line at the foot. Every email has a plain-text part that says the
-  same thing. Beds and rent-or-sale are facts about the LISTING, read from
+- The wording (renderInquiryEmails()): the agent's email is the lead card
+  every lead email uses (the pieces are in api/_messaging.js: mailLabel,
+  mailCard, mailButton). A small label ("New tour request on Cuna" / "New
+  question on Cuna"), a card with From, Home, Tour, the times, the note and
+  "What Jane chose to share", then ONE button, "See this lead on Cuna" (the
+  Inbox's Requests), then one line, "Or just reply to this email. It goes
+  straight to Jane." (the Reply-To is the renter's own confirmed address,
+  which is no longer printed in the body), and the small print. No heading
+  and no picture. Buttons and the card are one-cell tables with the colour
+  and padding on the cell, so Outlook draws them (mailButton, mailCard). The
+  renter's own copy ("Sent: ...") is still a plain note with no button.
+  Every email has a plain-text part that says the same thing. Beds and rent-or-sale are facts about the LISTING, read from
   `listings`; they share nothing about the person.
 - Subjects are made in src/lib/leadSubjects.js (pure, no imports), which the
   "Email" link on a request in the Inbox (src/lib/leads.js) uses too, so the two cannot
@@ -760,6 +766,7 @@ read at build time, so changing one needs a redeploy.
 | Messaging | MESSAGING_ENABLED | VITE_MESSAGING_ENABLED |
 | Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |
 | Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox) | VITE_OUTSIDE_MESSAGING_ENABLED |
+| Add your photos (an outside agent claims a listing) | OUTSIDE_CLAIM_ENABLED | VITE_OUTSIDE_CLAIM_ENABLED |
 | Phone verification | PHONE_VERIFY_ENABLED | VITE_PHONE_VERIFY_ENABLED |
 | Delete my account | none (the database function is the gate) | VITE_ACCOUNT_DELETE_ENABLED |
 | Availability check | LISTING_FRESHNESS_ENABLED | none |
@@ -998,12 +1005,14 @@ One conversation per renter per listing; only a renter can start one.
   api/_messaging-store.js. The email is built from the saved messages read
   back with the service role, never from what the browser sends. Outside
   Production, mail goes only to INQUIRY_TEST_RECIPIENT.
-- Emails go BOTH ways: the poster gets "Message about [beds] at [address]
-  from [Name]", the renter gets "[Name] replied about [beds] at [address]"
-  (messageSubject() in api/_messaging.js). The body opens with who wrote
-  about which home, then the message, then "Reply to this email to answer
-  [first name]." and one sentence saying where that reply goes (the Cuna
-  conversation, or the other person's own address). With no address a reply
+- Emails go BOTH ways: the poster gets "New lead: [beds] at [address] from
+  [first name]", the renter gets "[Name] replied about [beds] at [address]"
+  (messageSubject() in api/_messaging.js). The body is the lead card: a
+  small label ("New lead on Cuna" / "New reply on Cuna"), a card with From,
+  Home and the message, ONE button ("Reply on Cuna", to the conversation),
+  then "Reply to this email to answer [first name]." and one sentence
+  saying where that reply goes (the Cuna conversation, or the other
+  person's own address). With no address a reply
   could go to (replyMode 'app') the email does not offer one. One switch
   for both roles: Profile → "Email me new messages" (email_opt_outs, kind
   'messages').
@@ -1026,10 +1035,11 @@ One conversation per renter per listing; only a renter can start one.
   worked out from the listing and the sender's name only, never from the
   messages, so it is the same for every email in a conversation. Keep it
   that way: Gmail threads on the subject as well as the headers. The
-  poster's subject was "New lead from Cuna: ..." until 2026-12-17: a
-  conversation started before then gets one new thread in Gmail on the
-  poster's side (other mail apps follow the headers and keep one thread);
-  nothing is lost. The same one-time split happens when a sender changes
+  poster's subject was "New lead from Cuna: ..." until 2026-12-17, then
+  "Message about ... from [Name]" until Part 3 (2026-12-25), and is "New
+  lead: ... from [first name]" since: a conversation started before a
+  change gets one new thread in Gmail on the poster's side (other mail apps
+  follow the headers and keep one thread); nothing is lost. The same one-time split happens when a sender changes
   their profile name, because the name is in the subject.
 - Replies by email are behind a second flag, MESSAGING_REPLY_BY_EMAIL (and
   VITE_MESSAGING_REPLY_BY_EMAIL), plus MESSAGING_INBOUND_DOMAIN and
@@ -1137,18 +1147,25 @@ Design and status: docs/messaging-web-listings.md.
   saved message read back with the service role. The renter's address is
   never in it; the agent's address is never shown in the inbox or in an
   email to the renter. Every value goes through esc().
-- It reads as one person's question about one listing, to a stranger:
-  subject "Question about your [beds] listing in [area] (seen on [Site])"
-  (outsideSubject(), from the saved labels and the site name the server
-  worked out from the link, so every email in the conversation gets the
-  same one); then who wrote about which listing and where it was seen, the
-  message, the link, "Reply to this email to answer [first name]", one line
-  saying Cuna passed this on at no cost to either side and is not that
-  person's agent or broker (passedOnLine()), the stop link, the postal
-  address (OUTSIDE_POSTAL_ADDRESS). No invitation to sign up, no "lead", no
-  heading, no button. A typed-in home says "a home at [address]" and has no
-  "seen on" and no link. Rent or sale is not saved with the conversation,
-  so this email never says "renter" or "buyer".
+- It reads as a lead (Part 3, 2026-12-25; the owner's call, reversing the
+  2026-12-17 "a question from a person, no lead, no button" wording):
+  subject "New lead: [beds] in [area] from [first name]", or "[beds] at
+  [address]" for a street address (outsideSubject(), from the saved labels
+  and the sender's first name, so every email in the conversation gets the
+  same one); a small label "New lead through Cuna"; a card with From, Home
+  (which listing, where it was seen, the link) and the message; ONE filled
+  button, "Reply to [first name]", a mailto: to the agent's own signed
+  relay address (the Reply-To; replying to the email works exactly as
+  before; mailtoUrl() encodes the part before the @); one line, "Or just
+  reply to this email. It reaches [first name] through Cuna, without
+  attachments."; then the small
+  print: one line saying Cuna passed this on at no cost to either side and
+  is not that person's agent or broker (passedOnLine(), unchanged), the
+  stop link as a plain underlined link, the postal address
+  (OUTSIDE_POSTAL_ADDRESS). No heading, no picture. A typed-in home says
+  "A home at [address]" and has no "seen on" and no link. Rent or sale is
+  not saved with the conversation, so this email never says "renter" or
+  "buyer". The pitch and the second button are the next section.
 - Nothing from another site is stored beyond the listing's link and short
   labels (beds, area, site name). No description, no photo, no price.
 - Later emails reuse stage 1 batching through the compose/addressFor hooks
@@ -1170,6 +1187,111 @@ Design and status: docs/messaging-web-listings.md.
 - Policy text: section 5B of src/pages/Privacy.jsx and src/pages/Terms.jsx,
   copied from docs/outside-messaging-policy.md. Keep the three in step.
 - Tests: `npm run test:outside`.
+
+## Add your photos: an outside agent claims a listing (behind OUTSIDE_CLAIM_ENABLED / VITE_OUTSIDE_CLAIM_ENABLED)
+An agent who is not on Cuna got a lead through Cuna and turns that home
+into a full Cuna listing they control. Off in Production; both flags
+together, and only after 69-claim-listing.sql is applied. With either off
+nothing new shows, sends or is reachable. Policy draft:
+docs/claim-listing-policy.md (a lawyer has not read it).
+
+- The email: the FIRST email to an outside agent, and only that one, gets
+  one line (CLAIM_PITCH: the bridge "Want more leads like this?",
+  CLAIM_BRIDGE, then AGENT_PITCH from src/lib/landingContent.js, so the
+  pitch itself has one source) and one outlined button, "Add your photos to
+  this listing on Cuna" (CLAIM_BUTTON), under the Reply button. Only when
+  claimLinkFor() (api/_claim.js) hands back a link: the server flag is on,
+  script 69 is applied and outside_claim_create() agreed. In every other
+  case the email is byte for byte the email without them (a test pins
+  both). An agent on the do-not-contact list never gets there: the send is
+  refused first, exactly as before, and outside_claim_create() checks
+  again. A claim never holds up or fails a lead email.
+- The token: `c1.<agent>.<conversation>.<last day>.<signature>`, signed
+  with sign() from api/_links.js, tied to ONE agent and ONE conversation,
+  good for 14 days (CLAIM_DAYS). It works ONCE. The database keeps its
+  SHA-256 (outside_claims.token_hash), never the token. Looking at the page
+  uses nothing up; finishing does. In the link it rides in the FRAGMENT
+  (`/claim#t=...`), never the query string, so no server log and no Referer
+  holds it. Resend click tracking must stay off (docs/OPERATIONS.md): it
+  would rewrite the link.
+- The link is tied to its agent, and the database enforces it:
+  outside_claim_finish() agrees only when the caller's CONFIRMED sign-in
+  address is the address the lead was emailed to (compared as the hash 57
+  keeps), or is at the same domain and that domain is not a free-mail one
+  (the list in the function mirrors FREE_MAIL in src/lib/emailDomainCheck.js;
+  keep them in step). Anyone else gets `not_yours`. Don't relax this to
+  "whoever holds the link".
+- A link held by an agent who has since asked not to be contacted, bounced,
+  or whose firm is on the list is inert: outside_claim_check() and
+  _finish() answer `stopped` (outside_claim_stopped(), the same condition
+  outside_claim_create() uses).
+- No new route file (still 12). POST /api/messages { action: 'claim_check',
+  token } needs no sign-in and answers only bedrooms, area and rent or
+  sale. { action: 'claim_finish', token, listing_id, authorized } needs a
+  sign-in. Both are answered before the messaging flag is read and both are
+  404 with OUTSIDE_CLAIM_ENABLED off. The stop link is still answered
+  first, before any flag. The token's signature is checked
+  (readClaimToken) BEFORE any sign-in lookup or database read. The claim
+  actions do not need outsideOn(): a link already in an inbox keeps
+  working while outside messaging is paused or off (a decision).
+- /claim (src/pages/Claim.jsx, ROUTES.claim) is public, in no menu, footer
+  or sitemap, and not indexed (the X-Robots-Tag rule in vercel.json). With
+  the browser flag off it is "Page not found". It reads the token once
+  from the fragment, takes it out of the address bar, shows what Cuna holds about the home and
+  one button, "Create your agent account", to /register/pro, and says to
+  use the email address the lead came to. Sign-up and verification are the
+  ordinary ones and know nothing about a claim.
+- The claim NEVER publishes and NEVER verifies. api/_claim.js calls three
+  database functions and touches no table. outside_claim_finish() only
+  records a link for a listing that is ALREADY active, owned by the caller,
+  posted after the lead, from a poster who is ALREADY verified, and only
+  with the "authorized" tick. The publish trigger, the draft gate
+  (draftGate) and POSTER_VERIFY are untouched. Don't add a path that sets
+  a status or `verified` from a claim.
+- Between the email and the listing the token lives in this browser only
+  (src/lib/claim.js, one localStorage key, `cuna_claim`, the same store as
+  the keep-your-place helper because confirming an email opens a new tab):
+  the token, the three labels, later the listing's id. Forgotten when the
+  claim is finished or can never work, after 14 days, and at sign-out.
+  Never in the database. A kept claim whose listing is already posted is
+  never replaced by another link (rememberClaim).
+- The post form (PostListing.jsx): a NEW form opens with bedrooms and rent
+  or sale only (claimPrefill()). The area is a hint in the note "From your
+  lead on Cuna ... Add the address, your photos and your description.",
+  never a field: the neighborhood still comes from the typed address. A
+  draft under way is left alone AND is not tied to the lead silently: the
+  form asks ("Use this for the lead" / "This is a different home") and the
+  claim counts for that form only after the first (`leadClaim`). One more required tick, "I am authorized
+  to advertise this home" (recorded as outside_claims.authorized_at by the
+  finish function; `listings` has no new column). Fill from notes, the
+  fair housing tick, the quality rules and the listing risk check all run
+  as before. Nothing from the other site is copied: no photo, no
+  description, no price, no address.
+- Linking: when the listing is live, PostListing asks claim_finish; if it
+  is not live yet (a first listing waiting for a check), the Dashboard
+  asks again on a later visit. The renter's OutsideThread then shows one
+  line, "This home is now on Cuna", linking to /listing/:id, read through
+  my_outside_listing_links() (a NEW function; nothing 57 created is
+  replaced), and only while that listing is active and its poster verified.
+- /what-cuna-does has one poster card for it (`lead-home`, needs
+  `outsideClaim`), shown only with both switches on.
+- /admin, Outside agents tab: three counts (links made, used, ran out) from
+  admin_outside_claim_stats(), shown only when that function answers. No
+  name, no address, no text.
+- Before 69 is applied, with the flags on or off: no button in the email,
+  the page says the link cannot be used, the line never shows, the admin
+  card is not drawn. The server treats a missing function (PGRST202, 42883)
+  or table (42P01, PGRST205) as "not applied" and nothing else.
+- Policy text: section 5C of Privacy.jsx and Terms.jsx, drawn only with
+  OUTSIDE_ON and CLAIM_ON, copied from docs/claim-listing-policy.md. Keep
+  the three in step. Section 5B and passedOnLine() were not reworded.
+  Privacy's "Promotional emails" paragraph has a second wording behind the
+  same two switches (it names the one line in the first email).
+- The agent pitch may say "free of charge" in this one email
+  (tests/landing.test.mjs allows api/_outside.js, and checks the words come
+  from AGENT_PITCH).
+- Tests: tests/claim-listing.test.mjs and the "Add your photos" tests in
+  tests/outside-send.test.mjs (`npm run test:outside` runs the second).
 
 ## Phone verification and contact sharing (behind PHONE_VERIFY_ENABLED / VITE_PHONE_VERIFY_ENABLED)
 A phone number is optional and private. Email and password stay the login.

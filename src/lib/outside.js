@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import { newestOf } from './bigReads.js'
 import { MESSAGING_ON, REPLY_BY_EMAIL_ON, messageError } from './messaging'
 import { isTypedUrl } from './webCards'
+import { CLAIM_ON } from './claim.js'
 
 // Messages to agents of homes found on the web (57-outside-messaging.sql).
 // A renter finds a home on another site through Ask Cuna and asks Cuna to
@@ -152,6 +153,31 @@ export function releaseHeld(conversationId) {
 }
 
 export const outsideError = messageError
+
+// "This home is now on Cuna" (69-claim-listing.sql, behind the claim
+// switch, CLAIM_ON in src/lib/claim.js): the agent of a conversation posted that home
+// on Cuna. -> the Cuna listing's id for this conversation, or ''.
+// Before 69 is applied the function does not exist: the answer is '' and
+// the line never shows.
+export async function outsideListingLink(conversationId) {
+  if (!OUTSIDE_ON || !CLAIM_ON || !conversationId) return ''
+  try {
+    const { data, error } = await supabase.rpc('my_outside_listing_links')
+    if (error || !Array.isArray(data)) return ''
+    const hit = data.find(r => r && r.conversation_id === conversationId)
+    return hit && /^[0-9a-f-]{36}$/.test(String(hit.listing_id || '')) ? hit.listing_id : ''
+  } catch { return '' }
+}
+
+// /admin: how many "Add your photos" links were made, used and ran out.
+// Counts only. null before 69 is applied or with the flag off.
+export async function adminOutsideClaimStats() {
+  if (!CLAIM_ON) return null
+  try {
+    const { data, error } = await supabase.rpc('admin_outside_claim_stats')
+    return error || !data || typeof data !== 'object' ? null : data
+  } catch { return null }
+}
 
 // ---------------------------------------------------------------- unread count
 // Conversations with an outside agent that hold something new. Added to the

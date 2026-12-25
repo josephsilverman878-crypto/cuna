@@ -244,8 +244,8 @@ test('a card with no price is signed and checked like any other, and a price can
   // not the token of the same card with a price
   assert.notEqual(cardToken({ ...card, price: '$3,000/mo' }, ENV, NOW), msg)
   // the email to the agent never carried a price: its subject and body read the same
-  assert.equal(outsideSubject({ url: card.url, site: 'Corcoran', beds: '', area: '' }), 'Question about your listing (seen on Corcoran)')
-  assert.equal(outsideSubject({ url: card.url, site: 'Corcoran', beds: '2 bed', area: 'Financial District' }), 'Question about your 2 bed listing in Financial District (seen on Corcoran)')
+  assert.equal(outsideSubject({ url: card.url, site: 'Corcoran', beds: '', area: '' }), 'New lead: your listing')
+  assert.equal(outsideSubject({ url: card.url, site: 'Corcoran', beds: '2 bed', area: 'Financial District' }, 'Riley Renter'), 'New lead: 2 bed in Financial District from Riley')
   const lead = renderOutsideLeadEmail({ renterName: 'Riley Renter', messages: [{ body: 'Hi, is it still available?', created_at: new Date(NOW).toISOString() }], listing: { url: card.url, site: 'Corcoran', beds: '', area: '' }, stopUrl: 'https://hellocuna.com/stop' })
   assert.match(lead.text, /The listing on Corcoran: https:\/\/www\.corcoran\.com\/listing\/for-rent\/88-greenwich-street-1201/)
   assert.doesNotMatch(lead.subject + lead.text + lead.html, /\$|undefined|null|See the price/)

@@ -312,7 +312,8 @@ test('addresses, names, text and links in the body are ignored', async () => {
   assert.equal(broker.subject, 'Tour request: 12 Elm St #3 · Rita Renter · Sat, Dec 19, 2:00 PM (+1 more)')
   for (const part of [broker.html, broker.text]) {
     assert.match(part, /12 Elm St #3/)
-    assert.match(part, /\(2 bed, \$3,200\/mo\) by video chat\./)
+    assert.match(part, /\(2 bed, \$3,200\/mo\)/)
+    assert.match(part, /By video chat/)
     assert.match(part, /Is the roof open\?/)
   }
   assert.match(broker.html, /<strong>Sat, Dec 19, 2:00 PM<\/strong><br\/><strong>Sun, Dec 20, 11:30 AM<\/strong>/)
@@ -404,9 +405,11 @@ test('a row with no shared_* value puts none of them in the email', async () => 
     for (const absent of ['chose to share', 'Move-in', 'Pets', 'Credit score', 'Phone', 'application']) {
       assert.ok(!part.includes(absent), absent + ' must be absent')
     }
-    // The way to reach them: the sign-in address, and nothing else of theirs.
-    assert.ok(part.includes('or write to rita@example.com.'))
+    // The way to reach them: a reply to the email, and nothing else of theirs.
+    assert.ok(part.includes('Or just reply to this email. It goes straight to Rita.'))
   }
+  // That reply goes to the sign-in address (the Reply-To), which the agent sees there.
+  assert.equal(r.mail.sent[0].reply_to, 'rita@example.com')
   // Their own copy says what the agent sees: name and address, and no more.
   assert.ok(r.mail.sent[1].text.includes('The agent sees your name and your email address.'))
 })
@@ -541,19 +544,25 @@ test('a question: its own wording, the message, and none of the tour details', a
   assert.equal(broker.subject, 'Question about 12 Elm St #3 from Rita Renter')
   assert.equal(renter.subject, 'Sent: your question about 12 Elm St #3')
   assert.equal(broker.text, [
-    'Rita Renter asked about 12 Elm St #3 (2 bed, $3,200/mo):',
+    'New question on Cuna',
     '',
+    'From: Rita Renter',
+    'Home: 12 Elm St #3 (2 bed, $3,200/mo)',
+    '',
+    'Question:',
     'Is heat included?',
     '',
-    'Reply to this email to answer Rita directly, or write to rita@example.com.',
-    '',
     'See this lead on Cuna: https://hellocuna.com/inbox?tab=requests',
+    'Or just reply to this email. It goes straight to Rita.',
+    '',
     'The listing: https://hellocuna.com/listing/' + LISTING,
     '',
     'Sent by Cuna for Rita Renter.',
     'Cuna LLC, 433 Broadway, New York, NY 10013',
   ].join('\n'))
-  assert.match(broker.html, /<strong>Rita Renter<\/strong> asked about /)
+  assert.match(broker.html, /^<div[^>]*><p[^>]*>New question on Cuna<\/p><table role="presentation"[^>]*><tr><td[^>]*><p[^>]*>From<\/p><div[^>]*>Rita Renter<\/div><p[^>]*>Home<\/p>/)
+  assert.ok(broker.html.includes('<a href="https://hellocuna.com/inbox?tab=requests" style="display:inline-block;') && broker.html.includes('>See this lead on Cuna</a>'))
+  assert.ok(broker.html.includes('<p style="margin:0 0 14px;line-height:1.5">Or just reply to this email. It goes straight to Rita.</p>'))
   assert.match(broker.html, /Is heat included\?/)
   assert.match(renter.text, /^Your question about 12 Elm St #3 \(2 bed, \$3,200\/mo\) is with Paula Poster\./)
   assert.match(renter.html, /Is heat included\?/)
@@ -575,7 +584,7 @@ test('renderInquiryEmails only knows what it is handed', () => {
     poster: { name: '', email: 'p@example.com' }, renter: { name: 'R', email: 'r@example.com' }, siteUrl: 'https://hellocuna.com',
   })
   assert.match(e.renter.html, /is with the listing agent\./)
-  assert.match(e.broker.text, /^R would like to see A \(\$10\/mo\) by video chat\./, 'no bedrooms on the row: none are shown')
+  assert.match(e.broker.text, /^New tour request on Cuna\n\nFrom: R\nHome: A \(\$10\/mo\)\nTour: By video chat\n/, 'no bedrooms on the row: none are shown')
   assert.ok(!e.broker.html.includes('p@example.com'), "the agent's own address is not in their email body")
 })
 
@@ -600,7 +609,11 @@ test('a tour request with times: the whole email, word for word', async () => {
   assert.equal(broker.reply_to, 'rita@example.com', 'a reply goes to the renter and nobody else')
   assert.equal(broker.subject, 'Tour request: 12 Elm St #3 · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
   assert.equal(broker.text, [
-    'Jane Roe would like to see 12 Elm St #3 (2 bed, $3,200/mo) in person.',
+    'New tour request on Cuna',
+    '',
+    'From: Jane Roe',
+    'Home: 12 Elm St #3 (2 bed, $3,200/mo)',
+    'Tour: In person',
     '',
     'Times that work for Jane:',
     'Tue, Dec 22, 6:00 PM',
@@ -616,16 +629,25 @@ test('a tour request with times: the whole email, word for word', async () => {
     'Credit score: 700 to 749',
     'Phone: (917) 555-0100',
     '',
-    'Reply to this email to reach Jane directly, or write to rita@example.com. If the home is gone, a one-line reply saves you both time.',
-    '',
     'See this lead on Cuna: https://hellocuna.com/inbox?tab=requests',
+    'Or just reply to this email. It goes straight to Jane.',
+    '',
     'The listing: https://hellocuna.com/listing/' + LISTING,
     '',
     'Sent by Cuna for Jane Roe.',
     'Cuna LLC, 433 Broadway, New York, NY 10013',
   ].join('\n'))
-  // The first thing in the HTML is the ask: who, which home, how.
-  assert.match(broker.html, /^<div[^>]*><p[^>]*><strong>Jane Roe<\/strong> would like to see <a href="https:\/\/hellocuna\.com\/listing\/[0-9a-f-]+"[^>]*><strong>12 Elm St #3<\/strong><\/a> \(2 bed, \$3,200\/mo\) in person\.<\/p>/)
+  // The first thing in the HTML is the lead card: who, which home, how.
+  assert.match(broker.html, /^<div[^>]*><p[^>]*>New tour request on Cuna<\/p><table role="presentation"[^>]*><tr><td[^>]*><p[^>]*>From<\/p><div[^>]*>Jane Roe<\/div><p[^>]*>Home<\/p><div[^>]*><a href="https:\/\/hellocuna\.com\/listing\/[0-9a-f-]+"[^>]*><strong>12 Elm St #3<\/strong><\/a> \(2 bed, \$3,200\/mo\)<\/div><p[^>]*>Tour<\/p><div[^>]*>In person<\/div>/)
+  // ONE button, to the lead in the agent's Inbox (an Outlook-safe one-cell table), and one
+  // line under it: a reply to the email goes straight to the person (the Reply-To).
+  assert.equal((broker.html.match(/display:inline-block/g) || []).length, 1)
+  assert.match(broker.html, /<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td bgcolor="#C4714A" style="background:#C4714A;border-radius:10px;padding:12px 24px"><a href="https:\/\/hellocuna\.com\/inbox\?tab=requests" style="display:inline-block;color:#ffffff;[^"]*">See this lead on Cuna<\/a><\/td><\/tr><\/table><p[^>]*>Or just reply to this email\. It goes straight to Jane\.<\/p><div style="border-top/)
+  assert.equal((broker.html.match(/<a /g) || []).length, 2, 'two links: the listing in the card and the button')
+  // The person's address is the Reply-To; it is no longer printed in the body.
+  assert.ok(!broker.html.includes('rita@example.com') && !broker.text.includes('rita@example.com'))
+  // Only what was shared is in the card, under its own heading.
+  assert.match(broker.html, /<p[^>]*>What Jane chose to share<\/p><div[^>]*>Move-in: Feb 1, 2027<br\/>Pets: One cat<br\/>Credit score: 700 to 749<br\/>Phone: \(917\) 555-0100<\/div>/)
   // The times are printed as the browser saved them. No time zone is named,
   // because the row does not say which one they are in.
   assert.doesNotMatch(broker.html + broker.text + renter.html + renter.text, /New York time|\bE[SD]?T\b|GMT|UTC/)
@@ -663,20 +685,24 @@ test('a tour request without times asks the agent to offer some', async () => {
   const [broker, renter] = r.mail.sent
   assert.equal(broker.subject, 'Tour request: 12 Elm St #3 · Jane Roe')
   assert.equal(broker.text, [
-    'Jane Roe would like to see 12 Elm St #3 (2 bed, $3,200/mo) by video chat.',
+    'New tour request on Cuna',
+    '',
+    'From: Jane Roe',
+    'Home: 12 Elm St #3 (2 bed, $3,200/mo)',
+    'Tour: By video chat',
     '',
     'Jane did not pick a time. Reply with two or three that work for you.',
     '',
-    'Reply to this email to reach Jane directly, or write to rita@example.com. If the home is gone, a one-line reply saves you both time.',
-    '',
     'See this lead on Cuna: https://hellocuna.com/inbox?tab=requests',
+    'Or just reply to this email. It goes straight to Jane.',
+    '',
     'The listing: https://hellocuna.com/listing/' + LISTING,
     '',
     'Sent by Cuna for Jane Roe.',
     'Cuna LLC, 433 Broadway, New York, NY 10013',
   ].join('\n'))
   assert.ok(broker.html.includes('Jane did not pick a time. Reply with two or three that work for you.'))
-  for (const part of [broker.html, broker.text]) assert.ok(!part.includes('note:') && !part.includes('Times that work'))
+  for (const part of [broker.html, broker.text]) assert.ok(!part.includes('note:') && !part.includes('note<') && !part.includes('Times that work') && !part.includes('chose to share'))
   assert.ok(renter.text.includes('You asked to see it by video chat. You did not pick a time, so the agent was asked to offer some.'))
   // preferred_times that is not a list is the same as none
   const odd = await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow({ preferred_times: 'Tuesday', message: null })] }) })
@@ -699,28 +725,28 @@ test('a home for sale has a buyer: no "renter", no "/mo", in either email of a t
     }
   }
   assert.equal(tour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
-  assert.match(tour.mail.sent[0].text, /^Jane Roe would like to see 9 Oak Ave #2 \(3 bed, \$1,250,000\) in person\./)
+  assert.match(tour.mail.sent[0].text, /^New tour request on Cuna\n\nFrom: Jane Roe\nHome: 9 Oak Ave #2 \(3 bed, \$1,250,000\)\nTour: In person\n/)
   assert.match(tour.mail.sent[0].text, /Jane shared an application\. Read it in your Inbox\./)
-  assert.match(question.mail.sent[0].text, /^Jane Roe asked about 9 Oak Ave #2 \(3 bed, \$1,250,000\):/)
+  assert.match(question.mail.sent[0].text, /^New question on Cuna\n\nFrom: Jane Roe\nHome: 9 Oak Ave #2 \(3 bed, \$1,250,000\)\n/)
   assert.equal(anonTour.mail.sent[0].from, 'Cuna <hello@hellocuna.com>')
   assert.equal(anonTour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Tue, Dec 22, 6:00 PM (+2 more)')
-  assert.match(anonTour.mail.sent[0].text, /^A buyer on Cuna would like to see 9 Oak Ave #2/)
+  assert.match(anonTour.mail.sent[0].text, /^New tour request on Cuna\n\nFrom: A buyer on Cuna\nHome: 9 Oak Ave #2/)
   assert.match(anonTour.mail.sent[0].text, /Times that work for the buyer:/)
   assert.match(anonTour.mail.sent[0].text, /The buyer's note:/)
-  assert.match(anonTour.mail.sent[0].text, /Reply to this email to reach the buyer directly,/)
+  assert.match(anonTour.mail.sent[0].text, /Or just reply to this email\. It goes straight to the buyer\./)
   assert.equal(anonQuestion.mail.sent[0].subject, 'Question about 9 Oak Ave #2')
-  assert.match(anonQuestion.mail.sent[0].text, /Reply to this email to answer the buyer directly,/)
+  assert.match(anonQuestion.mail.sent[0].text, /Or just reply to this email\. It goes straight to the buyer\./)
   // the same person asking about a rental is a renter
   const rent = await call({ store: fakeStore({ profiles: nameless, inquiries: [tourRow(FULL)] }) })
-  assert.match(rent.mail.sent[0].text, /^A renter on Cuna would like to see 12 Elm St #3 \(2 bed, \$3,200\/mo\)/)
+  assert.match(rent.mail.sent[0].text, /^New tour request on Cuna\n\nFrom: A renter on Cuna\nHome: 12 Elm St #3 \(2 bed, \$3,200\/mo\)/)
 })
 
-test('every email has a plain-text part that says what the HTML says, and reads like a note', async () => {
+test('every email has a plain-text part that says what the HTML says; the agent gets a lead card and one button, the sender a note', async () => {
   const runs = [
     await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow(FULL)] }) }),
     await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow({ kind: 'question', message: 'Is heat included?' })] }) }),
   ]
-  const words = (html) => html.replace(/<br\/>/g, '\n').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '')
+  const words = (html) => html.replace(/<br\/>/g, '\n').replace(/<\/(p|div|td)>/g, '\n').replace(/<[^>]+>/g, '')
     .replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
   for (const r of runs) {
     assert.equal(r.mail.sent.length, 2)
@@ -731,7 +757,7 @@ test('every email has a plain-text part that says what the HTML says, and reads 
       assert.doesNotMatch(m.html, /undefined|null|NaN/)
       // every sentence of the HTML is in the text
       for (const line of words(m.html).split('\n').map(l => l.trim()).filter(l => l.length > 12)) {
-        if (/^See (this lead|the listing) on Cuna$/.test(line)) continue // a link: the text spells out its address
+        if (/^See the listing on Cuna$/.test(line)) continue // a link: the text spells out its address
         assert.ok(m.text.replace(/\s+/g, ' ').includes(line.replace(/\s+/g, ' ')), 'missing from the text part: ' + line)
       }
       for (const part of [m.subject, m.html, m.text]) {
@@ -739,10 +765,14 @@ test('every email has a plain-text part that says what the HTML says, and reads 
         assert.ok(!part.includes('!'), 'no exclamation marks')
         assert.doesNotMatch(part, /Cuna(?:'s)? (?:is|as) (?:a|your|the) (?:broker|agent)/i)
       }
-      assert.doesNotMatch(m.html, /<h[1-6]|<img|<table|display:inline-block/, 'no banner, no heading, no button')
+      assert.doesNotMatch(m.html, /<h[1-6]|<img/, 'no banner, no heading, no picture')
+      // The agent's email: one card and ONE button. The sender's own copy: a plain note.
+      const toAgent = m === r.mail.sent[0]
+      assert.equal((m.html.match(/<table/g) || []).length, toAgent ? 2 : 0, 'the card and the one button')
+      assert.equal((m.html.match(/display:inline-block/g) || []).length, toAgent ? 1 : 0)
       assert.ok(m.text.endsWith('Cuna LLC, 433 Broadway, New York, NY 10013'), 'one quiet line at the foot')
     }
-    assert.ok(r.mail.sent[0].text.includes('Reply to this email'))
+    assert.ok(r.mail.sent[0].text.includes('Or just reply to this email. It goes straight to '))
     assert.equal(r.mail.sent[0].reply_to, 'rita@example.com')
   }
 })
@@ -762,8 +792,9 @@ test('the subject is made in one place, and the "Email" link in the Inbox uses t
   assert.match(leads, /tourSubject\(\{ address, name, times: lead\.preferred_times \}\)/)
   assert.doesNotMatch(src('src/lib/leadSubjects.js'), /^import /m, 'no imports: the browser and the server run the same file')
   const rules = src('api/_inquiry.js')
-  assert.match(rules, /subject: questionSubject\(\{ address, name \}\)/)
-  assert.match(rules, /subject: tourSubject\(\{ address, name, times: inquiry\.preferred_times \}\)/)
+  assert.match(rules, /const subject = questionSubject\(\{ address, name \}\)/)
+  assert.match(rules, /const subject = tourSubject\(\{ address, name, times: inquiry\.preferred_times \}\)/)
+  assert.equal((rules.match(/broker: \{ subject, html: brokerHtml, text: brokerText \}/g) || []).length, 2)
 })
 
 // ------------------------------------------------------------- failing closed
@@ -861,7 +892,7 @@ test('an address or a name with a line break in it stays one line in the body', 
     listing: { id: LISTING, address: '88 Franklin\r\nBcc: z@z.z', bedrooms: 1, price: 3000, listing_type: 'rental' },
     poster: { name: 'Paula\nPoster', email: 'p@example.com' }, renter: { name: 'Jane\u2028Roe', email: 'r@example.com' }, siteUrl: 'https://hellocuna.com',
   })
-  assert.equal(e.broker.text.split('\n')[0], 'Jane Roe would like to see 88 Franklin Bcc: z@z.z (1 bed, $3,000/mo) by video chat.')
+  assert.deepEqual(e.broker.text.split('\n').slice(2, 5), ['From: Jane Roe', 'Home: 88 Franklin Bcc: z@z.z (1 bed, $3,000/mo)', 'Tour: By video chat'])
   assert.equal(e.renter.text.split('\n')[0], 'Your tour request for 88 Franklin Bcc: z@z.z (1 bed, $3,000/mo) is with Paula Poster.')
 })
 

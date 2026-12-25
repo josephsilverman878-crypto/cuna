@@ -37,6 +37,7 @@ import { friendlyDbError } from '../lib/friendlyError'
 import { listingReview, loadRiskFacts, riskSqlReady, storePhotoHashes } from '../lib/listingRiskFacts'
 import { hashImages } from '../lib/photoHash'
 import RiskNotice, { RiskList } from '../components/post/RiskNotice'
+import { AUTHORIZED_LABEL, CLAIM_ON, POST_NOTE, attachListing, claimPrefill, claimStorage, finishClaim, forgetClaim, homeLine, pendingClaim } from '../lib/claim'
 import '../styles/pages/post.css'
 
 // The one sentence a poster reads when the listing was saved but is not live.
@@ -89,7 +90,28 @@ export default function PostListing() {
   // (src/lib/listingDraft.js: this person's own draft, on this device; the
   // photos are kept beside it, see photoStore below).
   const [draft0] = useState(() => loadDraft(browserStorage(), user?.id, EMPTY_FORM))
-  const [form, setForm] = useState(draft0 || EMPTY_FORM)
+  // "Add your photos" (src/lib/claim.js, behind VITE_OUTSIDE_CLAIM_ENABLED):
+  // the agent came from a lead email about a home on another site. A new
+  // form opens with ONLY what Cuna holds about that home (bedrooms, rent or
+  // sale; the area is a hint in the note, never a field). The address, the
+  // photos and the description are the agent's own. A draft already under
+  // way is left as it is. Every posting rule below applies unchanged, and
+  // one more: the agent ticks that they may advertise the home.
+  const [claim, setClaim] = useState(() => {
+    if (!CLAIM_ON) return null
+    const kept = pendingClaim(claimStorage())
+    // A listing was already posted for it: nothing to fill, and the
+    // Dashboard finishes the claim once that listing is live.
+    return kept && !kept.listingId ? kept : null
+  })
+  const [claimAuth, setClaimAuth] = useState(false)
+  // A draft that was already under way may be about another home, so the
+  // claim is never tied to it silently: the note asks, and the claim counts
+  // for this form only after "Use this for the lead". A new form is the
+  // lead's from the start.
+  const [claimUsed, setClaimUsed] = useState(!draft0)
+  const leadClaim = claim && claimUsed ? claim : null
+  const [form, setForm] = useState(draft0 || (claim ? { ...EMPTY_FORM, ...claimPrefill(claim.home) } : EMPTY_FORM))
   const [restored, setRestored] = useState(Boolean(draft0))
   const [askStartOver, setAskStartOver] = useState(false)
   // Once the listing row exists the draft is gone for good and is not written again.
@@ -337,6 +359,10 @@ export default function PostListing() {
       toast.error('Tick the fair housing box first.')
       return
     }
+    if (leadClaim && !claimAuth) {
+      toast.error(`Tick "${AUTHORIZED_LABEL}" first.`)
+      return
+    }
     if (!form.pets_policy) {
       toast.error('Choose a pets policy.')
       setTab(2)
@@ -426,6 +452,22 @@ export default function PostListing() {
     await publish(ctx)
   }
 
+  // The listing is live: ask the server to tie it to the lead's conversation
+  // (api/_claim.js). The server checks everything again (verified poster,
+  // own listing, live, link unused). The listing is posted whatever this
+  // answers, so a "no" is only logged; a claim that can still work is kept
+  // and tried again from the Dashboard.
+  async function tellClaim() {
+    if (!leadClaim) return
+    try {
+      const { data } = await supabase.auth.getSession()
+      const out = await finishClaim(claimStorage(), { accessToken: data?.session?.access_token || null })
+      if (!out.ok) console.error('Claim was not finished:', out.reason)
+    } catch (err) {
+      console.error('Claim was not finished:', err?.message)
+    }
+  }
+
   // Everything checked: save the row, upload the pictures, go live.
   async function publish(ctx) {
     setRiskAsk(null)
@@ -473,6 +515,9 @@ export default function PostListing() {
       draftDone.current = true
       clearDraft(browserStorage(), user.id)
       clearPhotoDraft(photoStore, user.id)
+      // The listing for the lead exists, and the box was ticked: remembered,
+      // so the claim is finished when (and only when) the listing is live.
+      if (leadClaim) attachListing(claimStorage(), listing.id)
 
       const photoUrls = await uploadPhotos(listing.id)
       const planUrls = await uploadFloorPlans(listing.id)
@@ -504,6 +549,8 @@ export default function PostListing() {
         return
       }
 
+      // Live: tell the renter's conversation that this home is on Cuna now.
+      await tellClaim()
       // The first listing gets a small celebration and a next step; after
       // that, the usual note and back to the dashboard.
       if (markFirst(user.id, 'first_listing')) {
@@ -522,6 +569,7 @@ export default function PostListing() {
         try { ({ data: row } = await supabase.from('listings').select('status, photos').eq('id', createdId).maybeSingle()) } catch { row = null }
         const hasPhotos = (row?.photos || []).length > 0
         if (row?.status === 'active' && hasPhotos) {
+          await tellClaim()
           toast.success('Posted. It is live.')
           navigate('/dashboard')
           return
@@ -662,7 +710,7 @@ export default function PostListing() {
           ) : (
             <>
               {todo && !submitting && <Button variant="text" onClick={() => jumpToSection(todo.id)}>Go to {todo.label}</Button>}
-              <Button onClick={handleSubmit} disabled={!fhAck || Boolean(preparing)} loading={submitting}>{submitting ? 'Posting...' : 'Post listing'}</Button>
+              <Button onClick={handleSubmit} disabled={!fhAck || (Boolean(leadClaim) && !claimAuth) || Boolean(preparing)} loading={submitting}>{submitting ? 'Posting...' : 'Post listing'}</Button>
             </>
           ),
         }}
@@ -703,6 +751,26 @@ export default function PostListing() {
           <Notice role="status" title="Draft restored">
             {photosLost ? 'Your text is back. Add the photos again.' : 'Your draft is back, photos too.'}
             <div className="pl-note-actions"><Button variant="text" size="sm" onClick={() => setAskStartOver(true)}>Start over</Button></div>
+          </Notice>
+        )}
+
+        {leadClaim && !savedId && !posted && (
+          <Notice tone="brand" role="status" title="From your lead on Cuna">
+            The lead was about: {homeLine(claim.home)}. {POST_NOTE}
+            <div className="pl-note-actions">
+              <Button variant="text" size="sm" onClick={() => { forgetClaim(claimStorage()); setClaim(null); setClaimAuth(false) }}>This is a different home</Button>
+            </div>
+          </Notice>
+        )}
+        {/* A draft was already here: ask before the lead is tied to it. "A
+            different home" only hides the note; the lead stays for a new form. */}
+        {claim && !claimUsed && !savedId && !posted && (
+          <Notice tone="brand" role="status" title="Is this draft the home from your lead?">
+            The lead was about: {homeLine(claim.home)}.
+            <div className="pl-note-actions">
+              <Button variant="secondary" size="sm" onClick={() => setClaimUsed(true)}>Use this for the lead</Button>
+              <Button variant="text" size="sm" onClick={() => setClaim(null)}>This is a different home</Button>
+            </div>
           </Notice>
         )}
 
@@ -761,6 +829,14 @@ export default function PostListing() {
           {gate
             ? <Notice icon={Clock} title="A draft for now">{DRAFT_COPY.review}</Notice>
             : <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="posting" />}
+          {!gate && leadClaim && (
+            <FormCard title="Your right to advertise this home">
+              <label className="pl-ack">
+                <input type="checkbox" required checked={claimAuth} onChange={e => setClaimAuth(e.target.checked)} />
+                <span>{AUTHORIZED_LABEL}</span>
+              </label>
+            </FormCard>
+          )}
           {!gate && saveError && !submitting && !savedId && (
             <Notice tone="danger" role="alert" title="Not posted">
               {saveError} What you typed is still here.

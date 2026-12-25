@@ -53,7 +53,7 @@ const MOUNTED = routes.has(PAGE.path)
 
 const ALL_ON = { AI_ENABLED: true, CHAT_ENABLED: true, MESSAGING_ON: true }
 // personApproves / licenseCheck: exactly one is true (agent verification off / on).
-const ALL_NEEDS = { maps: true, posterTools: true, webSearch: true, outsideMessaging: true, personApproves: true, licenseCheck: false }
+const ALL_NEEDS = { maps: true, posterTools: true, webSearch: true, outsideMessaging: true, outsideClaim: true, personApproves: true, licenseCheck: false }
 // '/feed?map=1' is the page '/feed'.
 const pathOf = (to) => to.split('?')[0]
 
@@ -217,6 +217,19 @@ test('every flag name is a real switch in src/lib/ai.js or src/lib/messaging.js'
   assert.match(supplied, /posterTools: CHAT_ENABLED \|\| aiFeature\('poster'\)/)
   assert.match(read('src/lib/mapbox.js'), /export function mapsEnabled\(/)
   assert.match(AI, /export function aiFeature\(/)
+})
+
+test('"Turn a lead into your listing" shows to posters only while "Add your photos" is switched on', () => {
+  const ids = (needs) => capabilityGroups('poster', ALL_ON, needs).flatMap(g => g.items.map(i => i.id))
+  assert.ok(ids(ALL_NEEDS).includes('lead-home'))
+  assert.ok(!ids({ ...ALL_NEEDS, outsideClaim: false }).includes('lead-home'))
+  const { outsideClaim, ...without } = ALL_NEEDS
+  assert.ok(!ids(without).includes('lead-home'), 'a need the page does not supply hides the card')
+  const item = items.find(i => i.id === 'lead-home')
+  assert.equal(item.needs, 'outsideClaim'); assert.equal(item.flag, undefined); assert.deepEqual(item.link, { to: '/post-listing', label: 'Post a listing' })
+  assert.doesNotMatch(item.title + ' ' + item.text, /free|\$|!|—/)
+  assert.match(PAGE_SRC, /import \{ CLAIM_ON \} from '\.\.\/lib\/claim'/)
+  assert.match(PAGE_SRC, /outsideClaim: OUTSIDE_ON === true && CLAIM_ON === true/)
 })
 
 test('an item whose switch is off is hidden, and an unknown switch hides it too', () => {
@@ -616,6 +629,9 @@ const STUBS = {
   'lib/mapbox': `export const mapsEnabled = () => globalThis.__wcd.flags.maps`,
   'lib/messaging': `export const MESSAGING_ON = globalThis.__wcd.flags.messaging`,
   'lib/outside': `export const OUTSIDE_ON = globalThis.__wcd.flags.outside`,
+  // The real file, with only its switch replaced ("Add your photos").
+  'lib/claim': `export * from ${JSON.stringify(fileURLToPath(new URL('../src/lib/claim.js', import.meta.url)))}
+    export const CLAIM_ON = globalThis.__wcd.flags.claim`,
   'lib/verify': `export const VERIFY_ON = globalThis.__wcd.flags.verify === true`,
   'lib/nav': `export * from ${JSON.stringify(fileURLToPath(new URL('../src/lib/nav.js', import.meta.url)))}
     export const WHAT_CUNA_DOES_READY = true`,
@@ -667,7 +683,7 @@ async function load({ auth = { user: null, profile: null }, chat = true, flags =
   if (!bundles) bundles = { dir: mkdtempSync(join(tmpdir(), 'wcd-')), files: {} }
   const key = noWeb ? 'noweb' : 'web'
   bundles.files[key] ||= await bundle(noWeb)
-  const f = { ai: true, chat: true, messaging: true, maps: true, posterFeature: true, web: true, outside: true, ...flags }
+  const f = { ai: true, chat: true, messaging: true, maps: true, posterFeature: true, web: true, outside: true, claim: true, ...flags }
   globalThis.__wcd = {
     auth, usage, flags: f,
     chat: chat ? { enabled: f.ai && f.chat, busy: false, chatId: null, messages: [], send() {}, setDraft() {}, newChat() {}, closePanel() {} } : null,

@@ -137,6 +137,7 @@ Vercel may ask for your authenticator code. That click is yours.
 | Emails for saved-search matches | `SAVED_SEARCH_EMAILS_ENABLED` | none | not checked |
 | "Is this still available?" check | `LISTING_FRESHNESS_ENABLED` | none | the notes say on since 2026-12-13; CLAUDE.md says off. Not checked. Look in Vercel and decide which you intend. |
 | Messaging agents of homes found on the web | `OUTSIDE_MESSAGING_ENABLED` | `VITE_OUTSIDE_MESSAGING_ENABLED` | off. Needs script 57 first. |
+| "Add your photos": the pitch line and button in the first email to an outside agent, the /claim page, "This home is now on Cuna" | `OUTSIDE_CLAIM_ENABLED` | `VITE_OUTSIDE_CLAIM_ENABLED` | off. Needs script 57, then script 69, then a lawyer's read of `docs/claim-listing-policy.md`. Does nothing unless messaging outside agents is on. Switching it off takes the pitch and the button out of new emails and makes links already sent answer "cannot be used". |
 | Delete my account | none (the database decides) | `VITE_ACCOUNT_DELETE_ENABLED` | off. Needs script 58 first. |
 | A verified phone before posting a new listing | none (checked in the browser, not by the database) | `VITE_POSTER_PHONE_REQUIRED`. Works only while `VITE_PHONE_VERIFY_ENABLED` is on. | off by default; not checked |
 | Installable app | none | `VITE_PWA_ENABLED` (on unless set to `false`) | on |
@@ -152,6 +153,7 @@ Settings that are not on/off switches but matter:
 | `VERIFY_ADMIN_EMAIL` | Where the "Cuna: someone is waiting for review" notice goes. hello@hellocuna.com when it is not set. Whether it is set: not checked. |
 | `CRON_SECRET` | The key Vercel shows the daily job. If it is missing in Production the job is turned away and writes no log line. Whether it is set: not checked. |
 | `PRERENDER` | Leave it unset. `PRERENDER=0` makes a build skip the neighborhood pages and the check in section 4 ("BUILD STOPPED") on purpose. |
+| Resend click tracking (a setting in the Resend dashboard, per sending domain, not a Vercel name) | Must stay OFF for hellocuna.com and leads.hellocuna.com. With click tracking on, Resend rewrites every link in an email to pass through its own address. The "Add your photos" link keeps its token after a `#`, which is never sent to any server; a rewritten link would hand that token to the tracking server and may drop it. The "Don't email me again" link must also reach Cuna as written. Open tracking should stay off too: no lead email carries a picture. Whether it is off today: not checked. |
 | `LINK_SIGNING_SECRET`, `VERIFY_HASH_SECRET` | Keys for the signed links in emails. Whether they are set: not checked. Never change one casually: links already in inboxes stop working. |
 
 ## 4. When something breaks
@@ -313,6 +315,7 @@ site does. That needs the smoke checklist after the deploy.
 | 65 | APPLIED 2026-12-18. Do not re-run. | A record of each daily job run (`job_runs`) |
 | 57 | WRITTEN, NOT APPLIED. Waiting for your Run click. | Messaging agents of homes found on the web. Keep its switches off until it is in. |
 | 58 | WRITTEN, NOT APPLIED. Waiting for your Run click. | Delete my account. Apply before switching `VITE_ACCOUNT_DELETE_ENABLED` on. |
+| 69 | WRITTEN 2026-12-25, NOT APPLIED, never run (there is no database on the machine that wrote it). Waiting for your Run click. | "Add your photos": one table (`outside_claims`) and six functions. Additive only. Apply AFTER 57. Order: `69-claim-listing-test.sql` in a new tab (ends in rollback, every line PASS), then `69-claim-listing.sql`, then `69-claim-listing-verify.sql`, and only then the two `OUTSIDE_CLAIM` switches. Undo: switches off, redeploy, then `69-claim-listing-rollback.sql`. |
 | 59 | WRITTEN, NOT RUN. Needs a fresh backup first. | Removes every test account but the admin (4 of 5 accounts, and the one test listing) |
 | 61 | WRITTEN, NOT APPLIED. Comes after the work-email flags and the license re-check. | Hardens agent verification; `61-verify-switch.sql` goes with it |
 | 62 | A read-only check, not a change | Confirms what signed-out visitors may read |

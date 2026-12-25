@@ -10,3 +10,6 @@ export { default as Neighborhood } from '../pages/Neighborhood'
 export { default as Building } from '../pages/Building'
 export { default as AgentPage } from '../pages/AgentPage'
 export { default as NeighborhoodGuide } from '../pages/NeighborhoodGuide'
+// "Add your photos": where the button in a lead email lands (off unless
+// VITE_OUTSIDE_CLAIM_ENABLED is on; then it is "Page not found").
+export { default as Claim } from '../pages/Claim'

@@ -148,14 +148,54 @@ export const ATTACHMENT_LINE = '[An attachment sent by email was not included.]'
 // ---------------------------------------------------------------- how an email reads
 // Every email one person gets about another (a tour request, a question, a
 // message, a message to an agent on another site) is built from these few
-// pieces, so they all look alike: plain paragraphs, the other person's words
-// set off by a rule, one quiet link, one small line at the foot. No banner,
-// no heading, no button. It should read like a note from a person.
+// pieces, so they all look alike and read as a lead at a glance: one small
+// label, a card that says who it is from, which home and what they wrote,
+// ONE button, and one small quiet block at the foot. No picture, no banner.
 // Every value that goes into the HTML passes through esc().
 const P_STYLE = 'margin:0 0 14px;line-height:1.5'
 export const mailP = (innerHtml) => `<p style="${P_STYLE}">${innerHtml}</p>`
 export const mailQuote = (text) => `<p style="white-space:pre-wrap;border-left:3px solid #E0D4C4;padding-left:12px;${P_STYLE}">${esc(text)}</p>`
 export const mailLink = (url, label) => `<a href="${esc(url)}" style="color:#B0603A">${esc(label)}</a>`
+// The small line above the card: "New lead through Cuna".
+export const mailLabel = (text) => `<p style="margin:0 0 10px;color:#6B5E57;font-size:12px;letter-spacing:0.06em;text-transform:uppercase">${esc(text)}</p>`
+// The card. rows: [label, innerHtml] where innerHtml is already escaped. A
+// row with nothing in it is left out, so there is never an empty row.
+// The cell names its own font, size and colour: Outlook does not hand a
+// table cell the styles of the block around it.
+const CELL_FONT = 'font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#2C2420'
+export function mailCard(rows) {
+  const inner = (rows || []).filter(r => r && r[1]).map(([label, html], i, all) => (
+    `<p style="margin:0 0 2px;color:#6B5E57;font-size:12px">${esc(label)}</p>`
+    + `<div style="margin:0 0 ${i === all.length - 1 ? '0' : '12px'};line-height:1.5">${html}</div>`)).join('')
+  return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border:1px solid #E0D4C4;border-radius:12px;background:#FBF8F3;margin:0 0 18px">'
+    + `<tr><td bgcolor="#FBF8F3" style="padding:16px 18px;${CELL_FONT}">${inner}</td></tr></table>`
+}
+// What a person wrote, inside the card: their own line breaks are kept.
+export const mailWords = (text) => `<span style="white-space:pre-wrap">${esc(text)}</span>`
+// A button is a one-cell table: the colour and the padding sit on the cell
+// (bgcolor and style), which is what Outlook draws. Padding on a link is
+// ignored there, and the button would shrink to its words.
+const buttonTable = (cell, cellStyle, url, label, linkStyle) => (
+  '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr>'
+  + `<td bgcolor="${cell}" style="${cellStyle}">`
+  + `<a href="${esc(url)}" style="display:inline-block;${linkStyle};font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;text-decoration:none">${esc(label)}</a>`
+  + '</td></tr></table>')
+// The ONE primary button of an email.
+export const mailButton = (url, label) => buttonTable('#C4714A', 'background:#C4714A;border-radius:10px;padding:12px 24px', url, label, 'color:#ffffff')
+// A second, quieter button (an outline), so the primary one stays the only
+// filled button.
+export const mailButtonQuiet = (url, label) => buttonTable('#ffffff', 'background:#ffffff;border:1px solid #C4714A;border-radius:10px;padding:10px 20px', url, label, 'color:#B0603A')
+// A link that opens a new email to `address` with the subject filled in.
+// The part before the @ is encoded (a "+" or a "%" in it must not be read
+// as a space or an escape); the domain is kept as it is. '' when the
+// address is not one.
+export function mailtoUrl(address, subject) {
+  const a = String(address || '').trim()
+  const at = a.lastIndexOf('@')
+  const local = a.slice(0, at); const domain = a.slice(at + 1).toLowerCase()
+  if (at < 1 || /[\s<>"]/.test(local) || !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,24}$/.test(domain)) return ''
+  return `mailto:${encodeURIComponent(local)}@${domain}?subject=${encodeURIComponent(String(subject || ''))}`
+}
 // footLines: pieces of HTML, already escaped, one small line each.
 export function mailFrame(bodyHtml, footLines) {
   const foot = (footLines || []).filter(Boolean).map((l, i) => `<p style="margin:${i ? '4px' : '0'} 0 0">${l}</p>`).join('')
@@ -186,19 +226,25 @@ export function homeFacts(listing) {
 
 // The subject of a message email. It is worked out the same way for every
 // email in one conversation to one person, so the emails thread:
-//   to the poster   Message about 2 bed at 123 Main St #4B from Jane Roe
+//   to the poster   New lead: 2 bed at 123 Main St #4B from Jane
 //   to the renter   Pat Poster replied about 2 bed at 123 Main St #4B
-// A listing with no bedrooms saved is named by its address alone, and a
-// sender with no name is "The agent" (the word the body uses too).
+// The poster's subject carries the sender's first name only. A listing with
+// no bedrooms saved is named by its address alone, and a sender with no name
+// is "The agent" (the word the body uses too).
 export function messageSubject({ to, listing, senderName }) {
   const address = listing?.address || 'your listing'
   const beds = bedsLabel(listing?.bedrooms)
   const name = plainName(senderName)
   if (to === 'poster') {
-    return oneLine(`Message about ${beds === 'Home' ? '' : beds.toLowerCase() + ' at '}${oneLine(address, 90)}${name ? ' from ' + name : ''}`)
+    const first = firstNameOf(senderName)
+    return oneLine(`New lead: ${beds === 'Home' ? '' : beds + ' at '}${oneLine(address, 90)}${first ? ' from ' + first : ''}`)
   }
   return oneLine(`${name || 'The agent'} replied about ${beds === 'Home' ? '' : beds + ' at '}${oneLine(address, 90)}`)
 }
+
+export const LEAD_LABEL = 'New lead on Cuna'
+export const REPLY_LABEL = 'New reply on Cuna'
+export const REPLY_BUTTON = 'Reply on Cuna'
 
 // to:   'poster' (a lead) or 'renter' (the poster answered)
 // messages: every unsent message, oldest first: [{ body, created_at }]
@@ -206,6 +252,8 @@ export function messageSubject({ to, listing, senderName }) {
 //            (a reply goes to the other person's own email address) or 'app'
 //            (there is no address a reply could go to, so the email does not
 //            offer one)
+// The layout is the lead card: a small label, who it is from, which home,
+// what they wrote, one button to answer, then the small print.
 export function renderMessageEmail({ to, listing, senderName, messages, threadUrl, unsubscribe, replyMode }) {
   const address = oneLine(listing?.address, 120) || 'your listing'
   const beds = bedsLabel(listing?.bedrooms)
@@ -218,10 +266,10 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
   const subject = messageSubject({ to, listing, senderName })
   const price = priceLabel(listing)
-  const home = (beds === 'Home' ? '' : `the ${beds.toLowerCase()} at `) + address
-  const intro = `${who} ${to === 'poster' ? 'wrote' : 'replied'} about ${home}${price ? ` (${price})` : ''}:`
+  const home = (beds === 'Home' ? '' : `${beds} at `) + address + (price ? ` (${price})` : '')
+  const label = to === 'poster' ? LEAD_LABEL : REPLY_LABEL
   const many = list.length > 1
-  const button = to === 'poster' ? 'Answer on Cuna' : 'View on Cuna'
+  const button = REPLY_BUTTON
   const replyLine = replyMode === 'app' ? '' : `Reply to this email to answer ${first || 'the ' + role}.`
   const replyNote = replyMode === 'thread'
     ? 'Your reply is added to the conversation on Cuna. Attachments are not passed on.'
@@ -235,22 +283,26 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
   const still = 'Messages still reach you on Cuna, in your Inbox.'
 
   // Several messages in one email each carry their time (New York time).
-  const htmlMessages = list.map(m => (many
-    ? `<p style="margin:0 0 2px;color:#6B5E57;font-size:12px">${esc(messageTime(m.created_at))}</p>` : '') + mailQuote(m.body)).join('')
+  const htmlMessages = list.map((m, i) => (many
+    ? `<span style="display:block;margin:${i ? '10px' : '0'} 0 2px;color:#6B5E57;font-size:12px">${esc(messageTime(m.created_at))}</span>` : '') + mailWords(m.body)).join('')
 
   const html = mailFrame(
-    mailP(esc(intro)) + htmlMessages
+    mailLabel(label)
+    + mailCard([['From', esc(who)], ['Home', esc(home)], ['Message', htmlMessages]])
+    + mailButton(threadUrl, button)
     + (replyLine ? mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyNote)}`) : '')
-    + mailP(mailLink(threadUrl, button))
     + (safety ? `<p style="${P_STYLE};color:#6B5E57;font-size:13px">${esc(safety)}</p>` : ''),
     [esc(COMPANY_FOOTER), `${esc(why)} <a href="${esc(unsubscribe)}" style="color:#6B5E57">Unsubscribe from message emails</a>. ${esc(still)}`],
   )
 
   const text = mailText([
-    intro, '',
+    label, '',
+    `From: ${who}`,
+    `Home: ${home}`, '',
+    'Message:',
     ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
-    replyLine ? `${replyLine} ${replyNote}` : null, replyLine ? '' : null,
-    `${button}: ${threadUrl}`, '',
+    `${button}: ${threadUrl}`,
+    replyLine ? `${replyLine} ${replyNote}` : null, '',
     safety || null, safety ? '' : null,
     COMPANY_FOOTER, `${why} Unsubscribe from message emails: ${unsubscribe}`, still,
   ])

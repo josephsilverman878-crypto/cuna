@@ -79,6 +79,7 @@ export const Neighborhood = page('guides', 'Neighborhood')
 export const Building = page('guides', 'Building')
 export const AgentPage = page('guides', 'AgentPage')
 export const NeighborhoodGuide = page('guides', 'NeighborhoodGuide')
+export const Claim = page('guides', 'Claim')
 
 export const AskCuna = page('chat', 'AskCuna')
 export const ChatView = page('chat', 'ChatView')

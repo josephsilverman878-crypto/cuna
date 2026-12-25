@@ -86,7 +86,8 @@ the card; it cannot send. Same rule as every other chat action.
 - From: `Cuna <leads@leads.hellocuna.com>`. Reply-To: a signed
   per-conversation address, exactly as stage 1.
 - Subject: `Question about [address or listing title]` — plain, no "lead",
-  no urgency, no marketing.
+  no urgency, no marketing. (This was the design. What is built is in
+  section 11: since Part 3 the subject is "New lead: ...".)
 - First lines say what this is: "[Renter first name] found your listing on
   [site] through Cuna, an apartment search service in New York, and asked us
   to pass this on." Then the message. Then "Reply to this email to answer
@@ -257,15 +258,50 @@ found: the card says so, keeps "View on [site]" and offers an alert for a
 similar home on Cuna through the usual saved-search card.
 
 **The email** (`renderOutsideLeadEmail()`). From "[Renter name] via Cuna" at
-the leads subdomain, subject "Question about your [beds] listing in [area]
-(seen on [Site])", who wrote about which listing and where it was seen, the
-message, a link to the listing, "Reply to this email to answer [first
-name]", one line saying Cuna passed this on at no cost to either side and is
-not that person's agent or broker, "Don't email me again", the postal
-address. No invitation to post on Cuna (changed 2026-12-17: to a stranger,
-"New lead" plus a sign-up line reads as vendor mail). A home the person typed
-in says "a home at [address]" and has no link. The renter's email address is
-never in it.
+the leads subdomain, subject "New lead: [beds] in [area] from [first name]",
+a small label "New lead through Cuna", a card (From, Home with where it was
+seen and a link to the listing, Message), ONE filled button "Reply to [first
+name]" that opens a new email to the agent's own relay address, "Or just
+reply to this email. It reaches [first name] through Cuna, without
+attachments.", then the small print: one line saying
+Cuna passed this on at no cost to either side and is not that person's agent
+or broker, "Don't email me again" as a plain underlined link, the postal
+address. A home the person typed in says "A home at [address]" and has no
+link. The renter's email address is never in it.
+
+History: on 2026-12-17 the invitation to post on Cuna and the word "lead"
+were taken OUT of this email (to a stranger, "New lead" plus a sign-up line
+reads as vendor mail). Part 3 (2026-12-25) puts a lead layout and, behind
+its own switch, one pitch line and one button back, on the owner's call. If
+bounces, spam complaints or the reply rate get worse after the switch goes
+on, this is the first thing to look at: `OUTSIDE_CLAIM_ENABLED=false` takes
+the pitch and the button out again without touching anything else.
+
+**"Add your photos" (Part 3, behind `OUTSIDE_CLAIM_ENABLED` and
+`VITE_OUTSIDE_CLAIM_ENABLED`, script `69-claim-listing.sql`).** The first
+email, and only the first, may carry "Want more leads like this? Post your
+listings free of charge. Cuna markets them, sends you the leads and keeps
+your pipeline organized in one Inbox." and an outlined button "Add your
+photos to this listing on Cuna". The button's link holds a signed token
+tied to that agent and that conversation, good for 14 days, usable once;
+the database keeps only its hash (`outside_claims`). The token is after a
+`#` in the link, so it reaches no server log; Resend click tracking must
+stay off. Only an account whose confirmed email address is the one the lead
+was sent to, or one at the same firm (never a shared free-mail domain), can
+finish it, and a link held by an agent who has asked not to be contacted
+stops working. It opens `/claim` (not indexed), which shows the
+bedrooms, the area and rent or sale, and one button to the ordinary agent
+sign-up. After the ordinary verification the post form opens with bedrooms
+and rent or sale filled in and the note "Add the address, your photos and
+your description."; the agent also ticks "I am authorized to advertise this
+home". When that listing is live the server records which conversation it
+was about (`claim_finish`, which refuses an unverified poster, a listing
+that is not the caller's own or not active, and a link that is used or too
+old), and the renter's conversation shows "This home is now on Cuna". Cuna
+copies nothing from the other site. The do-not-contact list and the pause
+work exactly as before: an agent who may not be emailed gets no email, so no
+button. /admin shows three counts. The rules are in CLAUDE.md, "Add your
+photos"; the policy draft is `docs/claim-listing-policy.md`.
 
 **Limits, all in the database** (`57-outside-messaging.sql`): one first
 message per renter per agent per listing link; 5 emails to outside agents
@@ -366,3 +402,28 @@ Joseph's steps are marked J.
 7. Run the dry-run test, then remove `OUTSIDE_DRY_RUN_TO` and redeploy.
 8. Smoke checks: "Ask if it's still available" shows on a web card (yes/no);
    /admin shows the Outside agents tab (yes/no); outside sends today (count).
+
+**"Add your photos" goes on later, by itself, after steps 1 to 8.** In this
+order (J marks Joseph's steps):
+
+1. J: the lawyer's read of `docs/claim-listing-policy.md` (the pitch and the
+   button in an email to someone who never signed up, and sections 5C).
+2. A fresh backup.
+3. In a NEW SQL tab, `69-claim-listing-test.sql` (ends in rollback). J
+   clicks Run. Every line PASS. It proves what each role can do under RLS
+   and grants and that the rules hold in the database, not what the live
+   app does through PostgREST.
+4. J applies `69-claim-listing.sql`, then runs `69-claim-listing-verify.sql`.
+5. In Vercel Production set `OUTSIDE_CLAIM_ENABLED=true` and
+   `VITE_OUTSIDE_CLAIM_ENABLED=true` with `OUTSIDE_DRY_RUN_TO=<J's inbox>`,
+   redeploy, send one first message from a test renter account, and read
+   the email in J's inbox: the pitch line and the button are there. Open
+   the button's link: the page shows the bedrooms and the area.
+6. Remove `OUTSIDE_DRY_RUN_TO`, redeploy, update "Last updated" on Privacy
+   and Terms.
+7. Smoke checks: /claim with no token says the link cannot be used
+   (yes/no); /admin, Outside agents shows "Add your photos" (yes/no);
+   links made (count).
+
+Also before step 5: J checks in the Resend dashboard that click tracking and
+open tracking are OFF for hellocuna.com and leads.hellocuna.com.

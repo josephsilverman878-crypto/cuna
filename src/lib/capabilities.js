@@ -82,7 +82,9 @@ export function pageCopy({ aiOn = false, chatOn = false } = {}) {
 //   licenseCheck    agent verification is on: the license is checked with
 //                New York State and a person is not always involved. Exactly
 //                one of these two is true, so one "Checked once" card shows.
-export const NEEDS = ['maps', 'posterTools', 'webSearch', 'outsideMessaging', 'personApproves', 'licenseCheck']
+//   outsideClaim    "Add your photos" is on: OUTSIDE_ON and CLAIM_ON
+//                (src/lib/claim.js). Off, the card about it is hidden.
+export const NEEDS = ['maps', 'posterTools', 'webSearch', 'outsideMessaging', 'outsideClaim', 'personApproves', 'licenseCheck']
 
 export const GROUPS = [
   {
@@ -256,6 +258,15 @@ export const GROUPS = [
         title: 'Requests in one place',
         text: 'Tour requests and questions reach you by email and sit in your Inbox.',
         link: { to: '/inbox?tab=requests', label: 'Open Inbox' },
+      },
+      {
+        // "Add your photos" (api/_claim.js, src/pages/Claim.jsx): the button in
+        // the first email to an agent who is not on Cuna. The way in is that
+        // email; after it, the post form opens with the lead's home started.
+        id: 'lead-home', needs: 'outsideClaim',
+        title: 'Turn a lead into your listing',
+        text: 'Got a lead from Cuna by email for a home you list elsewhere? Use the button in that email to add it here with your own photos.',
+        link: { to: '/post-listing', label: 'Post a listing' },
       },
       {
         // src/pages/Inbox.jsx.
