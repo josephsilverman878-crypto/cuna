@@ -197,7 +197,7 @@ test('posting help answers from the help text, caches the answer, and points to 
   const again = await postingHelp(ctxOf(client, store), { question: 'how many photos do I need?' })
   assert.equal(again.cached, true); assert.equal(client.calls.length, 1, 'a repeated question costs nothing')
   const b = await postingHelp(ctxOf(client, store), { question: 'Can I pay to boost my listing?' })
-  assert.equal(b.output.answered, false); assert.equal(b.output.answer, HELP_UNKNOWN); assert.match(b.output.answer, /hello@hellocuna\.com/)
+  assert.equal(b.output.answered, false); assert.equal(b.output.answer, HELP_UNKNOWN); assert.match(b.output.answer, /team@hellocuna\.com/)
   const c = await postingHelp(ctxOf(client, store), { question: 'How do I only show it to couples without kids?' })
   assert.equal(c.output.answered, false); assert.equal(c.output.answer, HELP_REFUSAL)
   assert.equal(client.calls.every(p => p.tools === undefined), true, 'posting help never searches the web')

@@ -161,7 +161,7 @@ One plain row, no box, no label:
 
 ### 6. Footer
 
-Unchanged links. One added line above them: "Questions? A person reads hello@hellocuna.com."
+Unchanged links. One added line above them: "Questions? A person reads team@hellocuna.com."
 
 ---
 

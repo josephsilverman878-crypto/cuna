@@ -68,15 +68,15 @@ enum LinkPolicyTests {
         expect("data:text/html,hi", main: false, .allow)
 
         // Mail, phone, messages, maps and the App Store go to iOS.
-        expect("mailto:hello@hellocuna.com", .openWithSystem)
-        expect("MAILTO:hello@hellocuna.com", .openWithSystem)
+        expect("mailto:team@hellocuna.com", .openWithSystem)
+        expect("MAILTO:team@hellocuna.com", .openWithSystem)
         expect("tel:+12125550100", .openWithSystem)
         expect("sms:+12125550100", .openWithSystem)
         expect("maps://?q=433+Broadway", .openWithSystem)
         expect("https://maps.apple.com/?q=433+Broadway", .openWithSystem)
         expect("https://maps.apple.com/?q=433+Broadway", newWindow: true, .openWithSystem)
         expect("itms-apps://apps.apple.com/app/id1", .openWithSystem)
-        expect("mailto:hello@hellocuna.com", main: false, .openWithSystem)
+        expect("mailto:team@hellocuna.com", main: false, .openWithSystem)
 
         // Anything odd is dropped.
         expect("about:blank", newWindow: true, .cancel)

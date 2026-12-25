@@ -277,7 +277,7 @@ export function makeStore(env = process.env) {
 export function makeMailer(env = process.env, { fetchImpl, timeoutMs = RESEND_TIMEOUT_MS } = {}) {
   if (!env.RESEND_API_KEY) return null
   return async (payload, { idempotencyKey } = {}) => {
-    const out = await resendEmail({ from: 'Cuna <hello@hellocuna.com>', ...payload }, {
+    const out = await resendEmail({ from: 'Cuna <team@hellocuna.com>', ...payload }, {
       apiKey: env.RESEND_API_KEY, idempotencyKey, timeoutMs, fetchImpl,
     })
     // The status and the provider's error name. Never its message.

@@ -197,7 +197,7 @@ export default function Admin() {
         <PageHeader title="Admin" />
         <div className="ad-gate">
           <EmptyState icon={Lock} tone="quiet" title="This page is for Cuna admins"
-            text="Your account does not have admin access. If you think it should, write to hello@hellocuna.com.">
+            text="Your account does not have admin access. If you think it should, write to team@hellocuna.com.">
             <Button onClick={() => navigate('/')}>Go home</Button>
           </EmptyState>
         </div>

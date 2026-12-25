@@ -152,7 +152,7 @@ export const COPY = {
     text: 'A person at Cuna is looking at your account. ' + ANSWER_TIME,
     ownerButton: 'Ask Cuna to check my account',
   },
-  refused: { tail: 'If this is wrong, write to hello@hellocuna.com and a person will look again.' },
+  refused: { tail: 'If this is wrong, write to team@hellocuna.com and a person will look again.' },
   verified: {
     title: 'You are verified.',
     text: 'Renters will see \'Licensed agent\' on your page and your listings.',

@@ -40,7 +40,7 @@ export function verifySettings(env = process.env) {
     maxWrong: whole(env.WORK_EMAIL_MAX_WRONG, 5, 1, 20),
     codeTtlSeconds: whole(env.WORK_EMAIL_CODE_TTL_SECONDS, 600, 60, 3600),
     resendWaitSeconds: whole(env.WORK_EMAIL_RESEND_WAIT_SECONDS, 60, 0, 3600),
-    adminEmail: String(env.VERIFY_ADMIN_EMAIL || '').trim() || 'hello@hellocuna.com',
+    adminEmail: String(env.VERIFY_ADMIN_EMAIL || '').trim() || 'team@hellocuna.com',
   }
 }
 
@@ -73,9 +73,9 @@ export const VERIFY_MESSAGES = {
   bad_number: 'That does not look like a New York license number. It is 8 to 12 letters and digits. Check the number on your license.',
   email_unconfirmed: 'Confirm your email address first. Open the email we sent you and tap the link.',
   not_poster: 'Only agent and owner accounts can be verified.',
-  refused: 'We could not verify this account. If this is wrong, write to hello@hellocuna.com and a person will look again.',
+  refused: 'We could not verify this account. If this is wrong, write to team@hellocuna.com and a person will look again.',
   limit: 'That is a lot of tries for one day. Please try again tomorrow.',
-  not_found: 'We could not find an active New York license with this number. Check the number on your license. A license issued or renewed in the last few days may not be listed yet. Try again in a few days, or write to hello@hellocuna.com.',
+  not_found: 'We could not find an active New York license with this number. Check the number on your license. A license issued or renewed in the last few days may not be listed yet. Try again in a few days, or write to team@hellocuna.com.',
   office: 'This number belongs to an office, not a person. Enter your own license number.',
   no_brokerage: 'New York State lists this license without a brokerage. Ask your broker to add you with the State, then try again.',
   state_down: "We cannot reach the State's records right now. Nothing was changed. Please try again in a few minutes.",

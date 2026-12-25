@@ -118,11 +118,11 @@ No change. "including deletion and other privacy-rights requests" is still true 
 
 **11.** Find:
 
-> You may stop using the Service at any time, and you may request deletion of your account and associated data by emailing **hello@hellocuna.com**.
+> You may stop using the Service at any time, and you may request deletion of your account and associated data by emailing **team@hellocuna.com**.
 
 Replace with:
 
-> You may stop using the Service at any time, and you may delete your account and the personal information tied to it yourself, at any time, in Profile (for a Renter, under More settings), "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email **hello@hellocuna.com** and we will delete the account for you.
+> You may stop using the Service at any time, and you may delete your account and the personal information tied to it yourself, at any time, in Profile (for a Renter, under More settings), "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email **team@hellocuna.com** and we will delete the account for you.
 
 ### Section 5A, "Messages"
 

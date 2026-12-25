@@ -456,7 +456,7 @@ export function serverRiskMessage(error) {
   const rule = WORDING_RULES.find(r => r.id === id)
   if (rule) return `Not saved: ${rule.title.charAt(0).toLowerCase() + rule.title.slice(1)}. ${rule.fix}`
   if (id === 'price_band') return 'Not saved: the price is outside the range Cuna accepts. Check it.'
-  if (id === 'refused') return 'Not saved: Cuna did not approve this listing. If that is wrong, write to hello@hellocuna.com.'
+  if (id === 'refused') return 'Not saved: Cuna did not approve this listing. If that is wrong, write to team@hellocuna.com.'
   return 'Not saved. Check the description and the price.'
 }
 

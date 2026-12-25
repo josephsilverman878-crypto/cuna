@@ -182,7 +182,7 @@ export async function runDigest({ store, send, env = process.env, now = Date.now
       const savedUrl = `${base}${ROUTES.saved}`
       const { subject, html, text } = renderDigest({ name: prof.name, groups, matches, base, savedUrl })
       const out = await send(
-        { from: 'Cuna <hello@hellocuna.com>', to: [testRecipient || prof.email], subject, html, text },
+        { from: 'Cuna <team@hellocuna.com>', to: [testRecipient || prof.email], subject, html, text },
         { idempotencyKey: digestEmailKey(userId, day, ids) },
       )
       if (out?.quota) { mail.quota = out.quota; held += 1; continue }
@@ -466,7 +466,7 @@ async function ownerAlert({ report, send, env, mail, now, hardEnd }) {
   const { subject, text } = renderOwnerAlert(report, { day })
   const timeoutMs = Math.max(1000, Math.min(OWNER_ALERT_TIMEOUT_MS, hardEnd - now()))
   const out = await isolated('owner email', now() + timeoutMs + 250, now, () => send(
-    { from: 'Cuna <hello@hellocuna.com>', to: [to], subject, text },
+    { from: 'Cuna <team@hellocuna.com>', to: [to], subject, text },
     { idempotencyKey: ownerAlertKey(day, report), timeoutMs, label: 'Owner email' },
   ))
   if (out?.quota) { mail.quota = out.quota; return 'held' }

@@ -114,7 +114,7 @@ function world({ env = ENV, cancelWorks = true, sendWorks = true } = {}) {
   )
   return w
 }
-const emailBody = async () => ({ text: 'Yes it is.\n\nOn Mon Cuna <hello@hellocuna.com> wrote:\n> Is it still available?', headers: {} })
+const emailBody = async () => ({ text: 'Yes it is.\n\nOn Mon Cuna <team@hellocuna.com> wrote:\n> Is it still available?', headers: {} })
 const order = (text, parts) => parts.map(p => text.indexOf(p))
 
 // ---------------------------------------------------------------- one email for a burst
@@ -461,7 +461,7 @@ test('a message to an agent on Cuna: a lead card (who, which home, the message),
   const mail = w.inbox()[0]
   assert.equal(mail.subject, 'New lead: 2 bed at 12 Example St #3 from Rae')
   assert.deepEqual(mail.to, [POSTER_EMAIL])
-  assert.equal(mail.from, 'Cuna <hello@hellocuna.com>')
+  assert.equal(mail.from, 'Cuna <team@hellocuna.com>')
   const unsubscribe = mail.headers['List-Unsubscribe'].slice(1, -1)
   // Replies by email off: Reply-To is the renter's own address, and the
   // email says that is where a reply goes.
@@ -575,7 +575,7 @@ test('no real email address appears in any relayed email', async () => {
     const everything = JSON.stringify(rest)
     assert.ok(!everything.includes(RENTER_EMAIL))
     assert.ok(!everything.includes(POSTER_EMAIL))
-    assert.ok(!everything.includes('hello@hellocuna.com'))
+    assert.ok(!everything.includes('team@hellocuna.com'))
     assert.match(mail.from, / via Cuna <messages@leads\.hellocuna\.com>$/)
     assert.ok(parseReplyAddress(mail.reply_to, ENV))
     assert.equal(to.length, 1)
@@ -735,8 +735,8 @@ test('unsubscribe links verify only for the user they were made for', () => {
 })
 
 test('quoted text and signatures are stripped from a reply', () => {
-  assert.equal(stripQuotedReply('Yes, Saturday at 2 works.\n\nOn Mon, Dec 7, 2026 at 10:01 AM Cuna <hello@hellocuna.com> wrote:\n> New lead from Cuna\n> text'), 'Yes, Saturday at 2 works.')
-  assert.equal(stripQuotedReply('Sure.\r\n\r\nOn Mon, Dec 7, 2026 at 10:01 AM Cuna\r\n<hello@hellocuna.com> wrote:\r\n> q'), 'Sure.')
+  assert.equal(stripQuotedReply('Yes, Saturday at 2 works.\n\nOn Mon, Dec 7, 2026 at 10:01 AM Cuna <team@hellocuna.com> wrote:\n> New lead from Cuna\n> text'), 'Yes, Saturday at 2 works.')
+  assert.equal(stripQuotedReply('Sure.\r\n\r\nOn Mon, Dec 7, 2026 at 10:01 AM Cuna\r\n<team@hellocuna.com> wrote:\r\n> q'), 'Sure.')
   assert.equal(stripQuotedReply('It is available.\n-- \nPat Poster\nLicensed salesperson'), 'It is available.')
   // "Sent from my iPhone" is cleanReply()'s job now (api/_reply-clean.js): cutting
   // here lost whatever the person wrote under that line.
@@ -747,7 +747,7 @@ test('quoted text and signatures are stripped from a reply', () => {
   assert.equal(stripQuotedReply('Oui.\n\nDe : Cuna <m@hellocuna.com>\nEnvoyé : lundi\nÀ : Pat\nObjet : Nouveau\n\nbonjour'), 'Oui.')
   assert.equal(stripQuotedReply('Yes.\n\n*From:* Cuna <m@hellocuna.com>\n*Sent:* Monday\n*To:* Pat\n*Subject:* New lead\n\nhi'), 'Yes.')
   assert.equal(stripQuotedReply('De: la oficina, sí puede.\nNos vemos.'), 'De: la oficina, sí puede.\nNos vemos.')
-  assert.equal(stripQuotedReply('Ok\n\n________________________________\nFrom: Cuna <hello@hellocuna.com>\nSent: Monday\nTo: Pat\nSubject: New lead'), 'Ok')
+  assert.equal(stripQuotedReply('Ok\n\n________________________________\nFrom: Cuna <team@hellocuna.com>\nSent: Monday\nTo: Pat\nSubject: New lead'), 'Ok')
   assert.equal(stripQuotedReply('From: the owner, yes you can.\nSee you then.'), 'From: the owner, yes you can.\nSee you then.')
   assert.equal(stripQuotedReply('On Saturday I am free.\nDoes 2 work?'), 'On Saturday I am free.\nDoes 2 work?')
   assert.equal(stripQuotedReply('> only quoted'), '')

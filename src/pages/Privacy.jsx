@@ -46,7 +46,7 @@ export default function Privacy() {
             Cuna LLC<br />
             433 Broadway<br />
             New York, NY 10013<br />
-            <strong>hello@hellocuna.com</strong>
+            <strong>team@hellocuna.com</strong>
           </P>
 
           <H>1. What we mean by "personal information"</H>
@@ -81,7 +81,7 @@ export default function Privacy() {
             <li><strong>Availability answers</strong>: if you are a Poster and the availability check is switched on: for each listing, when we last asked whether it is still available, when you last said yes, and when the listing was set to Off-market because nobody answered. Section 7.</li>
             <li><strong>Lead status</strong>: if you are a Poster, the status you set on each tour request or question in your Inbox (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
             <li><strong>Notifications</strong>: the alerts we create for you about listings you saved: which listing, what changed, when, whether you have read it, and whether it has been emailed to you. See "Alerts about listings you save" below.</li>
-            <li><strong>Emails you send us</strong>: anything you send to hello@hellocuna.com.</li>
+            <li><strong>Emails you send us</strong>: anything you send to team@hellocuna.com.</li>
           </UL>
           <P><strong>Information collected automatically</strong></P>
           <UL>
@@ -131,7 +131,7 @@ export default function Privacy() {
               <ul>
                 <li><strong>Supabase</strong>: our database, sign-in system and photo storage. It holds all account, listing and activity data and sends password-reset emails.</li>
                 <li><strong>Vercel</strong>: hosts the website, runs the small functions that send tour-request, question and message emails and that receive replies by email, and runs a scheduled job (once a day now, at most twice a day) that prepares and sends saved-listing summary emails and, where switched on, the availability check. It keeps short-lived request logs.</li>
-                <li><strong>Resend</strong>: delivers tour-request, question, message, availability-check, saved-listing and saved-search emails from hello@hellocuna.com or, for messages, from an address at leads.hellocuna.com. Where replies by email are routed through Cuna, Resend also receives the reply you send and passes it to us. It handles the contents of each email in order to deliver it.</li>
+                <li><strong>Resend</strong>: delivers tour-request, question, message, availability-check, saved-listing and saved-search emails from team@hellocuna.com or, for messages, from an address at leads.hellocuna.com. Where replies by email are routed through Cuna, Resend also receives the reply you send and passes it to us. It handles the contents of each email in order to deliver it.</li>
                 <li><strong>Mapbox</strong>: draws the maps and answers walking-time and commute requests. It receives your IP address, the map area you look at, and the addresses or coordinates your browser sends for those requests.</li>
                 <li><strong>NYC GeoSearch (NYC Planning Labs), NYC Open Data, New York State Open Data and the New York State Department of Health</strong>: public services your browser queries directly: an address to place it on the map, a licence number or a tax lot number for the verification checks an administrator runs, and the public school, hospital, subway, building and sales records behind the building, neighborhood and market pages. They receive the query and your IP address and nothing from your account.</li>
                 <li><strong>Anthropic</strong>: only if Ask Cuna or another AI feature is switched on and you use it: it runs the AI model that answers and, for some answers, a web search. It receives the words you type or paste, the earlier messages and answers in the same chat, and the listing and neighborhood facts the answer is built from. We do not add your name, email address, account or IP address to what we send (section 8F).</li>
@@ -155,7 +155,7 @@ export default function Privacy() {
           </P>
           <P>
             <strong>Tour requests.</strong> Before you send, the form shows you exactly what will be
-            shared. When you send, two emails go out from <strong>hello@hellocuna.com</strong>: one
+            shared. When you send, two emails go out from <strong>team@hellocuna.com</strong>: one
             to the Poster of that listing, and a confirmation copy to you at the email address on
             your account. The email to the Poster contains:
           </P>
@@ -182,7 +182,7 @@ export default function Privacy() {
           </P>
           <P>
             <strong>Questions</strong> work the same way with less in them: two emails from
-            hello@hellocuna.com, one to the Poster and a copy to you. A question carries only your
+            team@hellocuna.com, one to the Poster and a copy to you. A question carries only your
             name, the email address on your account, the listing, and the question you wrote. None
             of the sharing switches apply to questions, and nothing from your profile is attached.
           </P>
@@ -228,7 +228,7 @@ export default function Privacy() {
             <li><strong>Replies by email through Cuna.</strong> Where this is switched on, the email shows the sender as "[their name] via Cuna" at an address on leads.hellocuna.com, and its reply address is a private relay address on leads.hellocuna.com made for you in that one conversation. Each of the two people has their own relay address, and neither person's own email address appears anywhere in the email, so the Renter does not see the Poster's address and the Poster does not see the Renter's. When you reply, Resend receives the email and passes it to us. We check that the relay address has not been altered and that the reply came from the email address of the person it was made for, discard automatic replies, cut off the quoted earlier text and your signature as well as we can, and add what is left to the conversation; the other person is then told in the usual way. Attachments are not passed on: we keep the text, drop the attachment, and add a line to the conversation saying an attachment was not included. We keep the text we added and the email's identifier; we do not keep the rest of the email. Stripping is automatic and imperfect, so part of a signature can occasionally be kept.</li>
             <li><strong>Replies we do not accept.</strong> A reply sent from a different email address, to an altered relay address, in a blocked conversation, or about a listing that is no longer Active or In contract is not added. We record that a reply was refused and why, without its content, and send the sender a short note pointing them to Cuna. The note quotes nothing from the reply.</li>
             <li><strong>Who can read a conversation.</strong> Our database lets only the two people in a conversation read it. Administrators have no screen that shows message text. The people who operate the database could technically reach stored messages; they do so only when it is necessary to fix a fault, to act on a legal demand, or to protect someone's safety, not to moderate conversations.{DEL && ' If the other person deletes their account, you still see the conversation, with their messages shown as from "Deleted user", and you can no longer write in it.'}</li>
-            <li><strong>Blocking and reporting.</strong> Blocking a conversation stops both people sending in it; the other person is told only that the conversation is closed. If you report a conversation, administrators see your name and email address, the other person's name and email address, the listing, your reason and note, how many messages the conversation holds and how many open reports that person has. They do not see the messages. If you want us to consider what was written, send it to hello@hellocuna.com yourself.</li>
+            <li><strong>Blocking and reporting.</strong> Blocking a conversation stops both people sending in it; the other person is told only that the conversation is closed. If you report a conversation, administrators see your name and email address, the other person's name and email address, the listing, your reason and note, how many messages the conversation holds and how many open reports that person has. They do not see the messages. If you want us to consider what was written, send it to team@hellocuna.com yourself.</li>
             <li><strong>Limits.</strong> To stop floods, the database counts the messages you send: until the other person has answered, at most 10 in an hour and 3 a day about one listing, with an overall hourly limit.</li>
             <li><strong>Bounces and complaints.</strong> Where replies by email are routed through Cuna, Resend also tells us when an email about a message bounces or is marked as spam, and we then stop sending those emails to that address.</li>
           </UL>
@@ -271,13 +271,13 @@ export default function Privacy() {
               <strong>If you are an agent and Cuna emailed you.</strong> A renter asked Cuna to pass on
               a question about a home you advertise. Every email has a "Don't email me again" link.
               One click is enough, you do not need an account, and it is permanent. You can also write
-              to hello@hellocuna.com and ask us to stop for one address or for your whole firm. When
+              to team@hellocuna.com and ask us to stop for one address or for your whole firm. When
               you do, Cuna deletes your email address from its records and keeps a coded form of it
               (or of your firm's domain) that cannot be read back, so that it can keep honoring your
               request. Your name, your brokerage, your email domain and the link to the public page
               where the address was found stay with the conversation a renter started, so that the
               renter's inbox still makes sense. To have those removed as well, write to
-              hello@hellocuna.com.
+              team@hellocuna.com.
             </P>
             <P>
               <strong>Email providers.</strong> These emails are sent through Resend, the same
@@ -415,7 +415,7 @@ export default function Privacy() {
           </P>
           <P>
             <strong>Summary emails.</strong> Saving a listing also signs you up for its email
-            updates: we email you a summary from hello@hellocuna.com, grouped by listing, with a
+            updates: we email you a summary from team@hellocuna.com, grouped by listing, with a
             link to each listing on hellocuna.com. We send one only when
             something has changed since your last summary, and at most twice a day (currently once
             a day, in the morning New York time). Each summary covers everything since the previous
@@ -484,7 +484,7 @@ export default function Privacy() {
           </P>
           <P>
             <strong>Deleting it.</strong> While the application page is not offered, write to
-            hello@hellocuna.com and we will delete your application and its files. Copies already
+            team@hellocuna.com and we will delete your application and its files. Copies already
             shared with a Poster remain with those requests.
           </P>
 
@@ -668,7 +668,7 @@ export default function Privacy() {
             open Cuna. If you were signed in as a Renter and pressed "Save my results" before it was
             removed, those answers and the date you saved them stay on your account, where only you
             could read them, until your account is deleted or you ask us to delete them at
-            hello@hellocuna.com. Posters cannot see them and we do not use them.
+            team@hellocuna.com. Posters cannot see them and we do not use them.
           </P>
 
           <H>9A. Phone numbers, verification and sharing your contact details</H>
@@ -794,7 +794,7 @@ export default function Privacy() {
               : <li><strong>Delete it.</strong> Email us from the address on your account and ask. We will delete your account and the personal information tied to it, as described in Section 12, except where we must keep something for a legal reason, and we will tell you if so.</li>}
           </UL>
           <P>
-            To make any request, email <strong>hello@hellocuna.com</strong> or write to Cuna LLC,
+            To make any request, email <strong>team@hellocuna.com</strong> or write to Cuna LLC,
             433 Broadway, New York, NY 10013. We will confirm it is you by replying to the email
             address on your account, and we will respond within a reasonable time and tell you if
             we need longer. We will never treat you differently for making a request. Depending on
@@ -858,7 +858,7 @@ export default function Privacy() {
             Cuna LLC<br />
             433 Broadway<br />
             New York, NY 10013<br />
-            <strong>hello@hellocuna.com</strong>
+            <strong>team@hellocuna.com</strong>
           </P>
           </LegalPage>
   )

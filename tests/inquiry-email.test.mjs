@@ -394,7 +394,7 @@ test('a subject is one line of plain text and not an endless one', async () => {
   assert.ok(r.mail.sent[0].subject.startsWith('Tour request: 12 Elm St · Rita Renter x'))
   assert.ok(r.mail.sent[0].subject.endsWith(' · Sat, Dec 19, 2:00 PM (+1 more)'))
   assert.equal(r.mail.sent[1].subject, 'Sent: your tour request for 12 Elm St')
-  assert.ok(!/[\u0000-\u001f\u007f-\u009f"<>\r\n]/.test(r.mail.sent[0].from.replace(/ <hello@hellocuna\.com>$/, '')), 'the From name is one plain line too')
+  assert.ok(!/[\u0000-\u001f\u007f-\u009f"<>\r\n]/.test(r.mail.sent[0].from.replace(/ <team@hellocuna\.com>$/, '')), 'the From name is one plain line too')
 })
 
 // ------------------------------------------------------- the privacy snapshot
@@ -522,8 +522,8 @@ test('a hostile message, name and address are escaped everywhere', async () => {
       assert.ok(!m.html.includes(raw), raw + ' must be escaped')
     }
     assert.ok(!/[\r\n]/.test(m.subject), 'a subject is one line')
-    assert.ok(!/[\r\n"<>]/.test(m.from.replace(/ <hello@hellocuna\.com>$/, '')), 'the From name cannot carry a header or a second address')
-    assert.ok(m.from.endsWith(' <hello@hellocuna.com>'))
+    assert.ok(!/[\r\n"<>]/.test(m.from.replace(/ <team@hellocuna\.com>$/, '')), 'the From name cannot carry a header or a second address')
+    assert.ok(m.from.endsWith(' <team@hellocuna.com>'))
   }
   assert.ok(r.mail.sent[0].html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
   assert.ok(r.mail.sent[0].html.includes('&lt;b&gt;noon&lt;/b&gt;'))
@@ -605,7 +605,7 @@ const FULL = {
 test('a tour request with times: the whole email, word for word', async () => {
   const r = await call({ store: fakeStore({ profiles: PEOPLE, inquiries: [tourRow(FULL)] }) })
   const [broker, renter] = r.mail.sent
-  assert.equal(broker.from, 'Jane Roe via Cuna <hello@hellocuna.com>')
+  assert.equal(broker.from, 'Jane Roe via Cuna <team@hellocuna.com>')
   assert.equal(broker.reply_to, 'rita@example.com', 'a reply goes to the renter and nobody else')
   assert.equal(broker.subject, 'Tour request: 12 Elm St #3 · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
   assert.equal(broker.text, [
@@ -652,7 +652,7 @@ test('a tour request with times: the whole email, word for word', async () => {
   // because the row does not say which one they are in.
   assert.doesNotMatch(broker.html + broker.text + renter.html + renter.text, /New York time|\bE[SD]?T\b|GMT|UTC/)
 
-  assert.equal(renter.from, 'Cuna <hello@hellocuna.com>')
+  assert.equal(renter.from, 'Cuna <team@hellocuna.com>')
   assert.equal(renter.reply_to, 'paula@brokerage.example')
   assert.equal(renter.subject, 'Sent: your tour request for 12 Elm St #3')
   assert.equal(renter.text, [
@@ -728,7 +728,7 @@ test('a home for sale has a buyer: no "renter", no "/mo", in either email of a t
   assert.match(tour.mail.sent[0].text, /^New tour request on Cuna\n\nFrom: Jane Roe\nHome: 9 Oak Ave #2 \(3 bed, \$1,250,000\)\nTour: In person\n/)
   assert.match(tour.mail.sent[0].text, /Jane shared an application\. Read it in your Inbox\./)
   assert.match(question.mail.sent[0].text, /^New question on Cuna\n\nFrom: Jane Roe\nHome: 9 Oak Ave #2 \(3 bed, \$1,250,000\)\n/)
-  assert.equal(anonTour.mail.sent[0].from, 'Cuna <hello@hellocuna.com>')
+  assert.equal(anonTour.mail.sent[0].from, 'Cuna <team@hellocuna.com>')
   assert.equal(anonTour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Tue, Dec 22, 6:00 PM (+2 more)')
   assert.match(anonTour.mail.sent[0].text, /^New tour request on Cuna\n\nFrom: A buyer on Cuna\nHome: 9 Oak Ave #2/)
   assert.match(anonTour.mail.sent[0].text, /Times that work for the buyer:/)

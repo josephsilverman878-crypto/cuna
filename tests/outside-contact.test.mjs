@@ -69,7 +69,7 @@ test('emailsIn reads only addresses that are written out, never one spelled arou
 test('an address is refused when it is a portal relay, a shared mailbox, Cuna\'s own, or not a US-style domain', () => {
   assert.equal(addressProblem('reply-123@streeteasy.com'), 'portal_domain')
   assert.equal(addressProblem('agent@mail.zillow.com'), 'portal_domain')
-  assert.equal(addressProblem('hello@hellocuna.com'), 'cuna_address')
+  assert.equal(addressProblem('team@hellocuna.com'), 'cuna_address')
   for (const local of ['info', 'contact', 'leasing', 'sales', 'office', 'noreply', 'info2']) assert.equal(addressProblem(local + '@examplerealty.com'), 'role_mailbox', local)
   assert.equal(addressProblem('jane@agence.fr'), 'non_us')
   assert.equal(addressProblem('jane@firm.co.uk'), 'non_us')
@@ -485,14 +485,14 @@ test('with the feature on, a sentence of the chat answer that holds an email add
   const run = (noEmails) => {
     let outText = ''
     const gate = new SentenceGate({ emit: (d) => { outText += d }, known: new Set(), ...(noEmails === undefined ? {} : { noEmails }) })
-    gate.push('You can write to jane.roe@examplerealty.com today. The card has a Message agent button. For help, write to hello@hellocuna.com. ')
+    gate.push('You can write to jane.roe@examplerealty.com today. The card has a Message agent button. For help, write to team@hellocuna.com. ')
     gate.endBlock()
     return outText
   }
   const on = run(true)
   assert.ok(!on.includes('examplerealty'))
   assert.ok(on.includes('Message agent button'))
-  assert.ok(on.includes('hello@hellocuna.com'))        // Cuna's own address stays
+  assert.ok(on.includes('team@hellocuna.com'))        // Cuna's own address stays
   assert.ok(run(false).includes('jane.roe@examplerealty.com'))
   // Flag off (the default in tests): exactly as before.
   assert.ok(run(undefined).includes('jane.roe@examplerealty.com'))

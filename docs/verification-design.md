@@ -425,7 +425,7 @@ A checklist, never more than four lines, each with a state:
 - Passed: "You are verified. A person at Cuna takes a quick look at your first listing, usually within 1 business day. After that your listings go live right away."
 - Name differs, or the name is shared with another license: "Your ID passed. A person at Cuna needs to take one more look, usually within 1 business day. You do not need to do anything."
 - ID not readable: "The photo could not be read. Try again in good light, with the whole ID in frame." [Try again] (2 tries, then a person)
-- Failed: "We could not confirm your identity. A person at Cuna will look. You can also write to hello@hellocuna.com."
+- Failed: "We could not confirm your identity. A person at Cuna will look. You can also write to team@hellocuna.com."
 
 **Ask my brokerage.** "We asked [Manager first name] at [Firm] to confirm you. We will email you when they answer." After 3 days with no answer: "No answer yet. You can pick another way."
 
@@ -462,7 +462,7 @@ The existing form, plus the unit field, the "Rent-stabilized or income-restricte
 | Moved brokerage | Dashboard | "You moved to [New firm]. Do you still represent these homes? Confirm each one by [date]." |
 | Phone removed | Dashboard | "Verify a phone number to keep your listings live." |
 | Suspended | Dashboard and email | "Publishing is paused on this account until [date] because of [reason, with the Terms section]. Your listings are hidden, not deleted. Reply to this email to ask for a second look." |
-| Banned | Email | "This account has been closed under [Terms section]. You can ask for a review once, at hello@hellocuna.com." |
+| Banned | Email | "This account has been closed under [Terms section]. You can ask for a review once, at team@hellocuna.com." |
 
 A refusal always carries a reason from the fixed list and a way to ask a person. No pending account sits forever: anything in review for 2 business days is raised to the admin by email.
 

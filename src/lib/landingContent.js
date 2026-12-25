@@ -26,7 +26,7 @@
 import { ROUTES } from './nav.js'
 import { BEDS_OPTIONS } from './searchFilters.js'
 
-export const CONTACT_EMAIL = 'hello@hellocuna.com'
+export const CONTACT_EMAIL = 'team@hellocuna.com'
 
 // The front page's photographs. The owner's own or licensed photos only.
 // Files live in public/photos/. Never a link to another site, never a stock

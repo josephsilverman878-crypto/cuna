@@ -81,7 +81,7 @@ test('mailer: Resend, from Cuna, Idempotency-Key, and the status only on failure
   assert.equal(calls[0].url, 'https://api.resend.com/emails')
   assert.equal(calls[0].init.headers['Idempotency-Key'], 'verify-code-x')
   assert.equal(calls[0].init.headers.Authorization, 'Bearer re_test')
-  assert.deepEqual(JSON.parse(calls[0].init.body), { from: 'Cuna <hello@hellocuna.com>', to: ['jpublic@compass.com'], subject: 's', html: '<p>h</p>', text: 't' })
+  assert.deepEqual(JSON.parse(calls[0].init.body), { from: 'Cuna <team@hellocuna.com>', to: ['jpublic@compass.com'], subject: 's', html: '<p>h</p>', text: 't' })
 
   const logged = []
   const real = console.error

@@ -60,7 +60,7 @@ The goal is to do for a renter or buyer what a good tenant's broker does: find t
 - "Where you belong" on /ask and the repeated system sentence under it (your call, section E).
 - /new-to-ny becomes one thing with Ask Cuna. Keep the "New to New York?" greeting for the front page button. Decide whether the quiz stays.
 - Wording pass: "Welcome back", "Get started", "Ready when you are", "poster" in visible copy, "/register/pro" inside a Help answer, the tips that all start with a question.
-- One of your own photos of a New York block on the front page, train lines under neighborhood names ("Astoria · N W M R"), and a line saying a person reads hello@hellocuna.com.
+- One of your own photos of a New York block on the front page, train lines under neighborhood names ("Astoria · N W M R"), and a line saying a person reads team@hellocuna.com.
 - On a phone, hide "Your chats" for visitors and put Neighborhoods and Help under the chat box.
 - One rule for boxes: a card is a home, a message or a form. Plain text sits on the page.
 - Open Browse to visitors and split the big script file. Both wait for listings (Round 5).
@@ -218,7 +218,7 @@ These are proposals. The browser still sends only what the renter chose to share
 
 ### D1. Tour request, to the agent
 
-**From:** Jane Roe via Cuna (hello@hellocuna.com)
+**From:** Jane Roe via Cuna (team@hellocuna.com)
 **Subject, with times:** Tour request: 123 Main St #4B · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)
 **Subject, no times:** Tour request: 123 Main St #4B · Jane Roe
 

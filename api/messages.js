@@ -111,7 +111,7 @@ async function unsubscribe(req, res) {
 export async function outsideStop(req, res, { outside = makeOutsideStore(), mail = makeMailer(), env = process.env } = {}) {
   const agentId = String(req.query?.oa || '')
   const t = String(req.query?.t || '')
-  const contact = '<p style="line-height:1.6;color:#6B5E57">Write to hello@hellocuna.com and Cuna will stop emailing you.</p>'
+  const contact = '<p style="line-height:1.6;color:#6B5E57">Write to team@hellocuna.com and Cuna will stop emailing you.</p>'
   if (!checkOutsideStop(agentId, t, env)) return page(res, 400, 'This link did not work', contact)
   if (req.method === 'GET') {
     return page(res, 200, 'Stop emails from Cuna?', `

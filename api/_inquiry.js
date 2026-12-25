@@ -40,7 +40,7 @@ const CLOCK_SLACK_MS = 60 * 1000
 
 // The address both emails are sent from. The agent's email shows the renter's
 // name in front of it ("Jane Roe via Cuna"); the address itself never changes.
-export const INQUIRY_ADDRESS = 'hello@hellocuna.com'
+export const INQUIRY_ADDRESS = 'team@hellocuna.com'
 export const INQUIRY_FROM = `Cuna <${INQUIRY_ADDRESS}>`
 export function inquiryFrom(renterName) {
   const name = plainName(renterName)
