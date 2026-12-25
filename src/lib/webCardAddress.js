@@ -76,6 +76,16 @@ const BARE_UNIT = /^(?=[a-z0-9]*\d)(?=[a-z0-9]*[a-z])[a-z0-9]{2,6}$/i
 //   borough  the one borough the card's area or the address itself names
 //   zip      a ZIP code written after the street
 //   key      what a session's answers are remembered under
+// The word-only parts of a link's path, as a comma-separated list
+// ("nyc, park slope"). Parts with a digit (an address, an id) are left out.
+export function urlPlaceWords(url) {
+  try {
+    const path = new URL(String(url)).pathname
+    return path.split('/').map(p => decodeURIComponent(p).replace(/[-_+]+/g, ' ').trim().toLowerCase())
+      .filter(p => p.length >= 3 && p.length <= 40 && !/\d/.test(p)).slice(0, 6).join(', ')
+  } catch { return '' }
+}
+
 export function cardStreetAddress(card) {
   const address = typeof card?.address === 'string' ? card.address.replace(/\s+/g, ' ').trim() : ''
   if (!address || address.length > 120) return null
@@ -103,6 +113,10 @@ export function cardStreetAddress(card) {
   if (parts.length === 0 || !/[a-z]/.test(street)) return null
   if (parts.length === 1 && parts[0].length < 3 && !STREET_TYPES.has(parts[0])) return null
   const area = typeof card?.area === 'string' ? card.area.replace(/\s+/g, ' ').trim() : ''
+  // The link's own path often names the place (".../nyc/park-slope/209-seventh-avenue/...").
+  // Its word-only parts are a second place to look for the neighborhood's
+  // name; they never set the borough.
+  const urlArea = urlPlaceWords(card?.url)
   // The address may name a borough itself ("..., Brooklyn, NY 11201"). When
   // it and the area name two different ones, neither is trusted.
   const fromTail = boroughIn(tail), fromArea = boroughIn(area)
@@ -111,7 +125,7 @@ export function cardStreetAddress(card) {
   const zip = /\b(1[01]\d{3})\b/.exec(tail)?.[1] || ''
   if (clash) return null
   return {
-    line: `${number} ${streetText}`.trim(), number, street, borough, zip, area,
+    line: `${number} ${streetText}`.trim(), number, street, borough, zip, area, urlArea,
     key: [number.toLowerCase(), street, borough.toLowerCase(), zip, plain(area)].join('|'),
   }
 }
@@ -160,6 +174,6 @@ export function confidentMatch(parts, match, hood = null) {
   const where = boroughIn(match.borough)
   if (parts.borough && where !== parts.borough) return { ok: false, reason: 'borough' }
   if (parts.zip && String(match.zip ?? '').trim().slice(0, 5) !== parts.zip) return { ok: false, reason: 'zip' }
-  if (!parts.borough && !parts.zip && !areaNamesPlace(parts.area, hood)) return { ok: false, reason: 'place' }
+  if (!parts.borough && !parts.zip && !areaNamesPlace(parts.area, hood) && !areaNamesPlace(parts.urlArea, hood)) return { ok: false, reason: 'place' }
   return { ok: true }
 }

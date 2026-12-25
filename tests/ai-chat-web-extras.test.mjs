@@ -402,3 +402,18 @@ test('a saved chat never keeps the broker line or the bath count of a web card',
   const store = readFileSync(new URL('../src/lib/chatStore.js', import.meta.url), 'utf8')
   assert.equal((store.match(/cards: cardsForSaving\(m\.cards\)/g) || []).length, 2)
 })
+
+test('the link\'s own path can name the place; a year-old page is not shown', async () => {
+  const { cardStreetAddress, confidentMatch, urlPlaceWords } = await import('../src/lib/webCardAddress.js')
+  assert.equal(urlPlaceWords('https://www.example.com/nyc/park-slope/209-seventh-avenue/apartment-2A/abc123'), 'nyc, park slope')
+  assert.equal(urlPlaceWords('not a link'), '')
+  const parts = cardStreetAddress({ address: '209 Seventh Avenue, #2A', url: 'https://www.example.com/nyc/park-slope/209-seventh-avenue/apartment-2A/abc123' })
+  const match = { label: '209 SEVENTH AVENUE, Brooklyn, NY, USA', borough: 'Brooklyn', zip: '11215', lat: 40.67, lng: -73.97 }
+  assert.equal(confidentMatch(parts, match, { name: 'Park Slope' }).ok, true)
+  assert.equal(confidentMatch(parts, { ...match, label: '209 SEVENTH AVENUE, New York, NY, USA', borough: 'Manhattan' }, { name: 'Chelsea' }).ok, false, 'the same address in another neighborhood is refused')
+  const noHint = cardStreetAddress({ address: '209 Seventh Avenue, #2A', url: 'https://www.example.com/listing/12345' })
+  assert.equal(confidentMatch(noHint, match, { name: 'Park Slope' }).ok, false)
+  const src = readFileSync(new URL('../api/_chat-check.js', import.meta.url), 'utf8')
+  assert.match(src, /PAGE_TOO_OLD_DAYS = 365/)
+  assert.match(src, /ageOf\(pageDay\) > PAGE_TOO_OLD_DAYS\) \{ drop\('stale'\)/)
+})
