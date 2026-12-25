@@ -221,7 +221,7 @@ export default function PosterDashboard() {
       <div className="pd-page">
         {header}
         <div className="pd-body">
-          <EmptyState icon={AlertTriangle} tone="alert" title="This did not load" text="Your listings are safe. Check your connection and try again.">
+          <EmptyState icon={AlertTriangle} tone="alert" title="This did not load" text="Your Cunas are safe. Check your connection and try again.">
             <Button variant="secondary" icon={RefreshCw} onClick={fetchData}>Try again</Button>
           </EmptyState>
         </div>
@@ -256,7 +256,7 @@ export default function PosterDashboard() {
   const allKinds = leadKindCounts(inquiries)
 
   const statCards = [
-    { label: 'Active listings', value: activeCount, sub: listingsCut ? cutNote({ ...listingsCut, noun: 'listings' }) : listings.length > activeCount ? `${listings.length} in total` : null },
+    { label: 'Active Cunas', value: activeCount, sub: listingsCut ? cutNote({ ...listingsCut, noun: 'Cunas' }) : listings.length > activeCount ? `${listings.length} in total` : null },
     { label: 'Views, 7 days', value: views7d, sub: `${totalViews} all time` },
     { label: 'Saves', value: totalSaves },
     {
@@ -399,7 +399,7 @@ export default function PosterDashboard() {
             )}
 
             {listings.length === 0 && !draft && (
-              <EmptyState icon={HomeIcon} title={empty?.title || 'No listings yet'} text={empty?.text || 'Your listings show here, with views, saves and leads.'}>
+              <EmptyState icon={HomeIcon} title={empty?.title || 'No Cunas yet'} text={empty?.text || 'Your Cunas show here, with views, saves and leads.'}>
                 <Button variant="secondary" onClick={emptyGo}>{emptyButton(empty)}</Button>
               </EmptyState>
             )}
@@ -407,9 +407,9 @@ export default function PosterDashboard() {
             {CHAT_ENABLED ? (
               <AskCunaEntry
                 title="Ask Cuna"
-                text="Paste your notes and Cuna fills the listing form. It also drafts descriptions, checks listings and answers posting questions."
+                text="Paste your notes and Cuna fills the posting form. It also drafts descriptions, checks Cunas and answers posting questions."
                 placeholder="Ask a posting question, or paste your notes"
-                suggestions={['How many photos does a listing need?', 'Check one of my listings', 'Which fees do I have to disclose?']}
+                suggestions={['How many photos does a Cuna need?', 'Check one of my Cunas', 'Which fees do I have to disclose?']}
               />
             ) : <PostingHelp />}
 
@@ -418,7 +418,7 @@ export default function PosterDashboard() {
 
         {tab === 'listings' && (
           listings.length === 0 ? (
-            <EmptyState icon={HomeIcon} title={emptyListings?.title || 'No listings yet'} text={emptyListings?.text || 'Post one to hear from renters and buyers.'}>
+            <EmptyState icon={HomeIcon} title={emptyListings?.title || 'No Cunas yet'} text={emptyListings?.text || 'Post one to hear from renters and buyers.'}>
               <Button variant="secondary" onClick={emptyGo}>{emptyButton(emptyListings)}</Button>
             </EmptyState>
           ) : (
@@ -474,8 +474,8 @@ export default function PosterDashboard() {
 
         {tab === 'saves' && (
           totalSaves === 0 ? (
-            <EmptyState icon={Heart} title="No saves yet" text="Saves on your listings are counted here.">
-              <Button variant="secondary" onClick={() => setTab('listings')}>See your listings</Button>
+            <EmptyState icon={Heart} title="No saves yet" text="Saves on your Cunas are counted here.">
+              <Button variant="secondary" onClick={() => setTab('listings')}>See your Cunas</Button>
             </EmptyState>
           ) : (
             <>
@@ -508,7 +508,7 @@ export default function PosterDashboard() {
 
       <ConfirmDialog
         open={Boolean(asking)}
-        title="De-list this home?"
+        title="De-list this Cuna?"
         message={asking ? `${asking.listing.address} comes off Cuna. Its page stays up for people with the link, marked De-listed. You can change this later.` : ''}
         confirmLabel="De-list"
         loading={Boolean(asking) && changing === asking.listing.id}

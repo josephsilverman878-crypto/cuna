@@ -69,8 +69,8 @@ test('contact is about one live home: the newest Active one, else the newest in 
 })
 
 test('the track record leaves zeros out', () => {
-  assert.equal(trackRecordLine(AGENT), '2 homes listed now · 2 rented · 1 sold on Cuna')
-  assert.equal(trackRecordLine({ active_listings: [{}], past_listings: [] }), '1 home listed now on Cuna')
+  assert.equal(trackRecordLine(AGENT), '2 Cunas now · 2 rented · 1 sold')
+  assert.equal(trackRecordLine({ active_listings: [{}], past_listings: [] }), '1 Cuna now')
   assert.equal(trackRecordLine({ active_listings: [], past_listings: [] }), '')
   assert.equal(memberSince('2026-11-03T15:00:00Z'), 'November 2026')
   assert.equal(memberSince('2026-12-01T02:00:00Z'), 'November 2026', 'New York time')
@@ -102,7 +102,7 @@ test('the agent preview: facts only, the State brokerage only, never contact det
   const p = agentPreview(AGENT, BADGE)
   assert.equal(p.title, 'Dana Lee | Cuna')
   assert.equal(p.url, `${DEFAULT_SITE}/agent/${ID}`)
-  assert.equal(p.description, 'Licensed real estate salesperson at STATE REALTY LLC. 2 homes listed on Cuna now. On Cuna since November 2026. See their homes on Cuna.')
+  assert.equal(p.description, 'Licensed real estate salesperson at STATE REALTY LLC. 2 Cunas (apartments and homes) posted now. On Cuna since November 2026. See their Cunas.')
   assert.equal(p.image, 'https://photos.example/1.jpg')
   const html = renderAgentHtml(p)
   for (const s of ['212-555', '@typed', 'Typed Realty', '10401234567', '4567', 'Call me']) assert.ok(!html.includes(s), s)
@@ -111,14 +111,14 @@ test('the agent preview: facts only, the State brokerage only, never contact det
   // not; the role is neutral and search engines are told not to index it.
   const plain = agentPreview(AGENT, null)
   assert.ok(!plain.description.includes('Typed Realty'))
-  assert.match(plain.description, /^Lists homes on Cuna\. /)
+  assert.match(plain.description, /^Posts Cunas\. /)
   assert.ok(!/licensed|salesperson/i.test(plain.description))
   assert.equal(plain.licensed, false)
   assert.match(renderAgentHtml(plain), /<meta name="robots" content="noindex" \/>/)
   assert.equal(JSON.parse(agentJsonLd(plain))['@type'], 'Person')
   // An owner (never indexed), a photo of their own, and nothing to show.
   const owner = agentPreview({ ...AGENT, license_type: 'owner' }, null)
-  assert.match(owner.description, /^Lists homes on Cuna\./)
+  assert.match(owner.description, /^Posts Cunas\./)
   assert.match(renderAgentHtml(owner), /content="noindex"/)
   const own = agentPreview({ ...AGENT, avatar_url: 'https://cdn.example/me.jpg' }, null)
   assert.equal(own.image, 'https://cdn.example/me.jpg')

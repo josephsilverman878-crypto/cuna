@@ -236,7 +236,7 @@ test('"Show me" is asked of the member themself; "Hide me" only once shown', () 
   const ask = memberCard(state({ license: 'salesperson' }, mine({ shown: { [ME]: 'not_opted_in' } })), ME)
   assert.deepEqual(ask, {
     kind: 'ask', heading: `Show your name on ${FIRM}'s public page?`,
-    text: 'Your name and license type appear there with your homes.',
+    text: 'Your name and license type appear there with your Cunas.',
     action: { kind: 'show', label: 'Show me' }, link: null,
   })
   for (const reason of ['ok', 'other_firm', 'not_verified', 'expired', 'no_state_record']) {
@@ -396,5 +396,5 @@ test('wording: plain, no dashes, Cuna is never the broker, no price, no promise 
   }
   assert.ok(read('src/components/team/BrokerageStatus.jsx').includes('>Hide me</Button>'))
   // The help text is true before and after script 72.
-  assert.ok(read('src/lib/helpContent.js').includes('A brokerage’s broker invites verified agents, then sees and updates every team listing in Team (Dashboard, then More). Leads still go to the agent who posted.'))
+  assert.ok(read('src/lib/helpContent.js').includes('A brokerage’s broker invites verified agents, then sees and updates every team Cuna in Team (Dashboard, then More). Leads still go to the agent who posted.'))
 })

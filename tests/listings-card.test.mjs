@@ -279,8 +279,8 @@ test('src/lib/search.js still exports everything pages import from it', () => {
   for (const name of ['searchListings', 'searchListingPoints', 'countListings', 'loadSearchState', 'saveSearchState']) {
     assert.match(search, new RegExp(`export async function ${name}\\b`), name)
   }
-  assert.equal(describeFilters(EMPTY_FILTERS), 'All rentals')
-  assert.equal(describeFilters({ listing_type: 'sale' }), 'All homes for sale')
+  assert.equal(describeFilters(EMPTY_FILTERS), 'All Cunas for rent')
+  assert.equal(describeFilters({ listing_type: 'sale' }), 'All Cunas for sale')
 })
 
 // ---------- the card keeps its promises ----------

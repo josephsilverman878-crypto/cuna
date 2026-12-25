@@ -26,7 +26,7 @@ export default function NotFound() {
   return (
     <PublicPage title="Page not found" heading="hidden" back={false}>
       <EmptyState title="We could not find that page" text="The link may be mistyped, or the page may have moved.">
-        <Link to={ROUTES.browse} className="btn-primary">Browse homes</Link>
+        <Link to={ROUTES.browse} className="btn-primary">Browse Cunas</Link>
         {CHAT_ENABLED && <Link to={ROUTES.ask} className="btn-secondary">Ask Cuna</Link>}
         {/* A renter's home is Browse, the button above: no second one to the same place. */}
         {home !== ROUTES.browse && <Link to={home} className="btn-secondary">{user ? 'Go home' : 'Go to the front page'}</Link>}

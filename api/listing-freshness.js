@@ -30,12 +30,12 @@ const p = (text) => `<p style="line-height:1.6;color:#6B5E57">${text}</p>`
 const dashboard = () => `<p><a href="${esc(baseUrl())}/dashboard" style="display:inline-block;margin-top:8px;background:#C4714A;color:#fff;border-radius:10px;padding:12px 24px;font-weight:bold;text-decoration:none">Open my dashboard</a></p>`
 
 const RESULT = {
-  confirmed: ['Thanks, your listing stays up', 'We will ask again in 14 days.'],
-  reactivated: ['Your listing is back up', 'Renters can see it in search again. We will ask again in 14 days.'],
-  relist: ['This listing is not active', 'To show it to renters again, change its status from your dashboard.'],
-  taken_down: ['Your listing is now Off-market', 'Renters no longer see it in search. Nothing was deleted, and you can put it back from your dashboard.'],
-  already_down: ['This listing is already off the market', 'Nothing changed.'],
-  gone: ['This listing no longer exists', 'Nothing changed.'],
+  confirmed: ['Thanks, your Cuna stays up', 'We will ask again in 14 days.'],
+  reactivated: ['Your Cuna is back up', 'Renters can see it in search again. We will ask again in 14 days.'],
+  relist: ['This Cuna is not active', 'To show it to renters again, change its status from your dashboard.'],
+  taken_down: ['Your Cuna is now Off-market', 'Renters no longer see it in search. Nothing was deleted, and you can put it back from your dashboard.'],
+  already_down: ['This Cuna is already off the market', 'Nothing changed.'],
+  gone: ['This Cuna no longer exists', 'Nothing changed.'],
 }
 
 export default async function handler(req, res) {
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).end()
   const q = { l: String(req.query?.l || ''), a: String(req.query?.a || ''), d: String(req.query?.d || ''), t: String(req.query?.t || '') }
   if (!checkAnswer(q)) {
-    return page(res, 400, 'This link has expired', p('Sign in to Cuna and set the listing status from your dashboard.') + dashboard())
+    return page(res, 400, 'This link has expired', p('Sign in and set the status of your Cuna from your dashboard.') + dashboard())
   }
 
   if (req.method === 'GET') {
@@ -56,13 +56,13 @@ export default async function handler(req, res) {
   }
 
   const store = makeStore()
-  if (!store) return page(res, 503, 'Not available right now', p('Please try again later, or set the listing status from your dashboard.') + dashboard())
+  if (!store) return page(res, 503, 'Not available right now', p('Please try again later, or set the status of your Cuna from your dashboard.') + dashboard())
   try {
     const state = await answer({ listingId: q.l, answer: q.a }, { store })
     const [title, text] = RESULT[state] || RESULT.gone
     return page(res, 200, title, p(text) + dashboard())
   } catch (err) {
     console.error('Freshness answer failed:', err.message)
-    return page(res, 500, 'That did not work', p('Please try again, or set the listing status from your dashboard.') + dashboard())
+    return page(res, 500, 'That did not work', p('Please try again, or set the status of your Cuna from your dashboard.') + dashboard())
   }
 }

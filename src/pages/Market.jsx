@@ -94,7 +94,7 @@ export default function Market() {
           <dd>{dof === undefined ? <Bone width={72} height={24} /> : dof === null ? '–' : salesCounted.toLocaleString('en-US')}</dd>
         </div>
         <div className="pp-stat">
-          <dt>Live listings on Cuna, all boroughs</dt>
+          <dt>Live Cunas, all boroughs</dt>
           <dd>{cuna === undefined ? <Bone width={48} height={24} /> : cuna === null ? '–' : Number(cuna.total || 0).toLocaleString('en-US')}</dd>
         </div>
       </dl>
@@ -140,15 +140,15 @@ export default function Market() {
       <Card as="section" className="pp-card" aria-labelledby="market-cuna">
         <h2 className="pp-h2" id="market-cuna">On Cuna right now</h2>
         <p className="pp-muted">
-          Median asking price of live Cuna listings by neighborhood{cuna?.asOf ? `, as of ${cuna.asOf}` : ''}. Shown once a neighborhood has {MIN_RECORDS} or more live listings of a kind.
+          Median asking price of live Cunas by neighborhood{cuna?.asOf ? `, as of ${cuna.asOf}` : ''}. Shown once a neighborhood has {MIN_RECORDS} or more live Cunas of a kind.
         </p>
         {cuna === undefined ? (
           <LinesSkeleton lines={4} />
         ) : cuna === null ? (
-          <InlineError text="Cuna's listings did not load." onRetry={() => setCunaTry(n => n + 1)} />
+          <InlineError text="The Cunas did not load." onRetry={() => setCunaTry(n => n + 1)} />
         ) : cunaRows.length === 0 ? (
           <p className="pp-muted">
-            Not enough live listings yet for a median here ({cuna.total} live listing{cuna.total === 1 ? '' : 's'} on Cuna in all).
+            Not enough live Cunas yet for a median here ({cuna.total} live Cuna{cuna.total === 1 ? '' : 's'} in all).
           </p>
         ) : (
           <table className="pp-table pp-table-stack">
@@ -162,14 +162,14 @@ export default function Market() {
                   <td data-label="Kind" className="pp-td-left">{r.listing_type === 'sale' ? 'For sale' : 'For rent'}</td>
                   <td data-label="Median asking">
                     <span className="pp-cell-main">{money(r.median)}{r.listing_type === 'sale' ? '' : '/mo'}</span>
-                    <span className="pp-cell-sub">{r.n} listings</span>
+                    <span className="pp-cell-sub">{r.n} Cunas</span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-        <p className="pp-source">Source: Cuna listings marked Active, read live.</p>
+        <p className="pp-source">Source: Cunas marked Active, read live.</p>
       </Card>
     </PublicPage>
   )

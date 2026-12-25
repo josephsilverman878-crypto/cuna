@@ -24,7 +24,7 @@
 export const MAX_TIPS = 3
 export const TIPS = [
   { id: 'feed-heart', role: 'renter', route: '/feed',
-    text: 'Tap the heart to save a home. Saves are private.' },
+    text: 'Tap the heart to save a Cuna. Saves are private.' },
   { id: 'feed-save-search', role: 'renter', route: '/feed',
     text: 'Save this search to hear when a new match is posted.' },
   { id: 'profile-privacy', role: 'renter', route: '/profile',

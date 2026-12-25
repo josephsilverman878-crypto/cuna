@@ -217,7 +217,7 @@ export function toolsFor({ role, webSearch, outside = false }) {
 }
 
 export const STATUS_LINES = {
-  search_cuna_listings: 'Looking through Cuna listings',
+  search_cuna_listings: 'Looking through Cunas',
   neighborhood_facts: "Checking Cuna's neighborhood data",
   set_search: 'Setting up your search',
   propose_action: 'Preparing a confirmation',
@@ -227,7 +227,7 @@ export const STATUS_LINES = {
   posting_help: 'Reading the posting rules',
   fill_from_notes: 'Reading your notes',
   draft_description: 'Drafting a description',
-  listing_checkup: 'Checking the listing',
+  listing_checkup: 'Checking the Cuna',
 }
 
 // ---------------------------------------------------------------- helpers
@@ -407,7 +407,7 @@ async function setSearch(ctx, input) {
   if (Object.keys(c.filters).length === 0 && hoods.length === 0) return { text: 'No filter was given. Ask what to search for.', cards: [] }
   const sort = SORTS.includes(input.sort) ? input.sort : null
   return {
-    text: `A search card is shown: ${criteriaWords(c)}. The feed changes when the person taps "Show these homes". ${c.unmatched.length ? 'Not a Cuna neighborhood name, left out: ' + c.unmatched.join(', ') + '.' : ''}`,
+    text: `A search card is shown: ${criteriaWords(c)}. The feed changes when the person taps "Show these Cunas". ${c.unmatched.length ? 'Not a Cuna neighborhood name, left out: ' + c.unmatched.join(', ') + '.' : ''}`,
     cards: [{ type: 'search', filters: c.filters, neighborhoods: hoods.slice(0, 40), sort, lines: c.lines }],
   }
 }
@@ -641,7 +641,7 @@ async function fillFromNotes(ctx) {
   return {
     text: `Found ${count} form value${count === 1 ? '' : 's'} in the notes, shown on a card: ` +
       o.fields.map(f => `${f.field} = ${f.value}`).join('; ') + (o.amenities.length ? '; amenities: ' + o.amenities.map(a => a.key).join(', ') : '') +
-      `. ${(o.remarks || []).join(' ')} The card has a button that opens Post a listing with these filled in for review. Nothing is posted or saved. Fields the notes do not state stay empty.`,
+      `. ${(o.remarks || []).join(' ')} The card has a button that opens Post your Cuna with these filled in for review. Nothing is posted or saved. Fields the notes do not state stay empty.`,
     cards: [{ type: 'fill', fields: o.fields, amenities: o.amenities, other_fees: o.other_fees, remarks: o.remarks || [] }],
   }
 }
@@ -661,7 +661,7 @@ async function listingCheckup(ctx, input) {
   if (!db) return { text: 'Listing checkup needs a signed-in poster. Say so.', cards: [] }
   if (!UUID.test(String(input.listing_id || ''))) {
     const { data } = await db.from('listings').select('id, address, status, listing_type, price').eq('poster_id', ctx.actor.userId).order('created_at', { ascending: false }).limit(20)
-    if (!data?.length) return { text: 'This poster has no listings yet. The checkup also runs on the Review step of Post a listing.', cards: [] }
+    if (!data?.length) return { text: 'This poster has no listings yet. The checkup also runs on the Review step of Post your Cuna.', cards: [] }
     return { text: 'The poster\'s listings (ask which one to check, then call again with its id):\n' + data.map(l => `- ${l.address} | ${l.status} | ${l.listing_type} | ${money(l.price)} | id ${l.id}`).join('\n'), cards: [] }
   }
   const { data: l, error } = await db.from('listings').select('*').eq('id', input.listing_id).eq('poster_id', ctx.actor.userId).maybeSingle()

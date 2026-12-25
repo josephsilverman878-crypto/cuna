@@ -149,7 +149,7 @@ test('before script 70 the pages are the old ones', () => {
     assert.ok(team.lastIndexOf('{has70 &&', at) > 0 && at - team.lastIndexOf('{has70 &&', at) < 900, control + ' is not behind has70')
   }
   // The help text is true before and after scripts 70 and 72: the broker invites, nobody is "added".
-  assert.ok(read('src/lib/helpContent.js').includes("A brokerage’s broker invites verified agents, then sees and updates every team listing in Team (Dashboard, then More). Leads still go to the agent who posted."))
+  assert.ok(read('src/lib/helpContent.js').includes("A brokerage’s broker invites verified agents, then sees and updates every team Cuna in Team (Dashboard, then More). Leads still go to the agent who posted."))
   assert.ok(!read('src/lib/helpContent.js').includes('adds verified agents by email'))
   // The old lib file still calls the old function; nothing was taken out of it.
   assert.match(read('src/lib/teams.js'), /supabase\.rpc\('brokerage_add_member', \{ p_email: email\.trim\(\) \}\)/)
@@ -333,7 +333,7 @@ test('the listing page shows only ACCEPTED listing agents, never the poster twic
   const card = read('src/components/listing/detail/AgentCard.jsx')
   assert.match(card, /listingAgentsShown\(listingId, posterId\)\.then\(rows => \{ if \(!cancelled\) setOthers\(rows\) \}\)/)
   // One heading that never changes, so nothing shifts when the other names arrive.
-  assert.equal((card.match(/<h2 className="heading ld-h">Listed by<\/h2>/g) || []).length, 1)
+  assert.equal((card.match(/<h2 className="heading ld-h">Posted by<\/h2>/g) || []).length, 1)
   assert.ok(!/Listing agents/.test(card))
   assert.match(card, /<AgentRow posterId=\{posterId\} name=\{name\} \/>\s*\{others\.map\(a => <AgentRow key=\{a\.agent_id\} posterId=\{a\.agent_id\} name=\{a\.name\} \/>\)\}/)
   assert.equal((card.match(/<LicensedAgentPill /g) || []).length, 1, 'one place draws the pill, for the poster and the others alike')

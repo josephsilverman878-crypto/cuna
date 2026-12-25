@@ -83,7 +83,7 @@ export function checkDraft(out, f) {
   const text = String(out?.text || '')
   if (text.length < 60) return 'The description is too short. Write at least two sentences from the FACTS.'
   if (text.length > 1000) return 'The description is too long. Keep it under 110 words.'
-  if (/\bcuna\b|more (detail|information|info)|reach out|get in touch|contact (us|the)|schedule a|book a|listing record/i.test(text)) {
+  if (/\bcunas?\b|more (detail|information|info)|reach out|get in touch|contact (us|the)|schedule a|book a|listing record/i.test(text)) {
     return 'End when the facts end. Remove the closing line: nothing about Cuna, contacting anyone, or getting more information.'
   }
   const allowed = new Set()

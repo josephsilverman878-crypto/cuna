@@ -48,7 +48,7 @@ export default function Building() {
   if (!valid) {
     return (
       <PublicPage title="Building" heading="hidden">
-        <EmptyState icon={SearchX} tone="quiet" title="We could not find that building" text="The link may be wrong. Every listing on Cuna links to its building page.">
+        <EmptyState icon={SearchX} tone="quiet" title="We could not find that building" text="The link may be wrong. Every Cuna links to its building page.">
           <Link className="btn-primary" to={next.home.to}>{next.home.label}</Link>
         </EmptyState>
       </PublicPage>
@@ -70,7 +70,7 @@ export default function Building() {
   if (facts === FAILED && listings === FAILED) {
     return (
       <PublicPage title="Building" heading="hidden">
-        <PageError title="This building did not load" text="The city's records and Cuna's listings did not answer. Try again in a minute." onRetry={retry} />
+        <PageError title="This building did not load" text="The city's records and the Cunas here did not answer. Try again in a minute." onRetry={retry} />
       </PublicPage>
     )
   }
@@ -85,7 +85,7 @@ export default function Building() {
         <Card><InlineError text="The city's building record did not load. NYC Open Data may be busy." onRetry={retry} /></Card>
       ) : !known ? (
         <Card>
-          <EmptyState icon={Building2} tone="quiet" compact title="No building record" text={`The city has no record for this tax lot (BBL ${bbl}). Anything listed here on Cuna still shows below.`} />
+          <EmptyState icon={Building2} tone="quiet" compact title="No building record" text={`The city has no record for this tax lot (BBL ${bbl}). Any Cuna here still shows below.`} />
         </Card>
       ) : (
         <Card className="pp-card">
@@ -107,15 +107,15 @@ export default function Building() {
       <section className="pp-section" aria-labelledby="building-now">
         <div className="pp-section-head">
           <h2 className="pp-h2" id="building-now">On Cuna now</h2>
-          {count !== null && <span className="pp-count">{count} {count === 1 ? 'home' : 'homes'}</span>}
+          {count !== null && <span className="pp-count">{count} {count === 1 ? 'Cuna' : 'Cunas'}</span>}
         </div>
         {listings === undefined ? (
           <ListingListSkeleton count={3} size="compact" layout="grid" />
         ) : listings === FAILED ? (
-          <Card><InlineError text="Cuna's listings in this building did not load." onRetry={retry} /></Card>
+          <Card><InlineError text="The Cunas in this building did not load." onRetry={retry} /></Card>
         ) : listings.length === 0 ? (
           <Card>
-            <EmptyState icon={Home} tone="quiet" compact title="Nothing listed here right now" text="No home in this building is on Cuna at the moment. There are others to see.">
+            <EmptyState icon={Home} tone="quiet" compact title="No Cunas here right now" text="No Cuna is live in this building at the moment. There are others to see.">
               <Link className="btn-secondary" to={next.browse.to}>{next.browse.label}</Link>
             </EmptyState>
           </Card>
@@ -128,7 +128,7 @@ export default function Building() {
       <RecordedSales bbl={bbl} />
 
       <p className="pp-note">
-        Cuna shows public building facts and public sale records so you can judge a home by the building, never by who lives there.
+        Public building facts and public sale records are here so you can judge a Cuna by the building, never by who lives there.
       </p>
     </PublicPage>
   )

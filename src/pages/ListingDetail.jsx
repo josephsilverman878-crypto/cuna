@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { hasPosterContact } from '../lib/posterContacts'
@@ -10,7 +10,7 @@ import AskAboutListing from '../components/AskAboutListing'
 import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { useChat } from '../context/ChatContext'
 import { CHAT_ENABLED, WEB_SEARCH_ENABLED } from '../lib/ai'
-import { PageHeader } from '../components/shell'
+import { PageHeader, SignInLink } from '../components/shell'
 import { Badge, Button, Celebration, EmptyState, Bone } from '../components/ui'
 import { formatOpenHouse } from '../lib/openHouses'
 import FairHousingNotice from '../components/FairHousingNotice'
@@ -54,10 +54,10 @@ const IN_SUMMARY_LINE = ['type', 'beds', 'baths', 'sqft']
 
 // Why a visitor's tap went to sign-up, in Browse's words (Feed.jsx).
 const ACCOUNT_REASON = {
-  save: 'Sign up to save homes.',
+  save: 'Sign up to save Cunas.',
   tour: 'Sign up to request a tour.',
   question: 'Sign up to ask a question.',
-  report: 'Sign up to report a listing.',
+  report: 'Sign up to report a Cuna.',
 }
 // A signed-in account that posts listings tapped Save, tour or question.
 // The same words for a rental and a sale: the account type is "posts
@@ -84,7 +84,7 @@ function LoadingPage() {
   return (
     <div className="ld-page">
       <PageHeader title="Loading" />
-      <div className="ld-wrap" role="status" aria-label="Loading this home">
+      <div className="ld-wrap" role="status" aria-label="Loading this Cuna">
         <div className="skeleton ld-sk-photo" />
         <div className="ld-cols">
           <div className="ld-main ld-sk-main" aria-hidden="true">
@@ -222,7 +222,7 @@ export default function ListingDetail() {
 
   async function saveAfterSignUp() {
     const { error } = await setLiked(user.id, id, true)
-    if (error) { console.error('Save failed:', error); toast.error("Couldn't save this home. Try again."); return }
+    if (error) { console.error('Save failed:', error); toast.error("Couldn't save this Cuna. Try again."); return }
     setSaved(true)
     setJustSaved(true)
     markFirst(user.id, 'first_save')
@@ -236,7 +236,7 @@ export default function ListingDetail() {
   // means two fast taps cannot race into a UNIQUE(renter_id, listing_id) error.
   async function handleToggleSave() {
     if (!user) { requireAccount('save'); return }
-    if (profile?.role !== 'renter') { toast.error(POSTER_CANT('save homes')); return }
+    if (profile?.role !== 'renter') { toast.error(POSTER_CANT('save Cunas')); return }
     if (saving) return
     const next = !saved
     setSaving(true)
@@ -248,7 +248,7 @@ export default function ListingDetail() {
         setJustSaved(true)
         if (markFirst(user.id, 'first_save')) {
           setParty(true)
-          toast.success('First home saved. Find it under Saved.')
+          toast.success('First Cuna saved. Find it under Saved.')
         } else {
           toast.success('Saved. Find it under Saved.')
         }
@@ -258,7 +258,7 @@ export default function ListingDetail() {
       }
     } catch (err) {
       console.error('Save failed:', err)
-      toast.error(next ? "Couldn't save this home. Try again." : "Couldn't remove this home from Saved. Try again.")
+      toast.error(next ? "Couldn't save this Cuna. Try again." : "Couldn't remove this Cuna from Saved. Try again.")
     } finally {
       setSaving(false)
     }
@@ -273,7 +273,7 @@ export default function ListingDetail() {
   function handleRequestTour() {
     if (!user) { requireAccount('tour'); return }
     if (profile?.role !== 'renter') { toast.error(POSTER_CANT('request tours')); return }
-    if (!canRequestTour) { toast.error("The agent for this listing can't be reached right now"); return }
+    if (!canRequestTour) { toast.error("The agent for this Cuna can't be reached right now"); return }
     setShowTour(true)
   }
 
@@ -281,7 +281,7 @@ export default function ListingDetail() {
   function handleAskQuestion() {
     if (!user) { requireAccount('question'); return }
     if (profile?.role !== 'renter') { toast.error(POSTER_CANT('ask questions')); return }
-    if (!canRequestTour) { toast.error("The agent for this listing can't be reached right now"); return }
+    if (!canRequestTour) { toast.error("The agent for this Cuna can't be reached right now"); return }
     setShowQuestion(true)
   }
 
@@ -289,17 +289,17 @@ export default function ListingDetail() {
 
   if (!listing) return (
     <div className="ld-page">
-      <PageHeader title="Listing" />
+      <PageHeader title="Cuna" />
       <div className="ld-gone">
         {loadError ? (
-          <EmptyState icon={WifiOff} tone="alert" title="Couldn't load this home" text="Check your connection.">
+          <EmptyState icon={WifiOff} tone="alert" title="Couldn't load this Cuna" text="Check your connection.">
             <Button onClick={fetchListing}>Try again</Button>
             <Button variant="secondary" onClick={() => navigate(homePath(profile?.role, CHAT_ENABLED))}>Go home</Button>
           </EmptyState>
         ) : (
           <EmptyState icon={HomeIcon} tone="quiet" title="No longer available" text="Rented, sold or taken down.">
             {/* Browse is open to everyone, signed in or not, and comes first, as on the "page not found" screen. */}
-            <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+            <Button onClick={() => navigate(ROUTES.browse)}>Browse Cunas</Button>
             {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
           </EmptyState>
         )}
@@ -328,14 +328,14 @@ export default function ListingDetail() {
   return (
     <div className="ld-page">
       <PageHeader
-        title={listing.address || 'Home on Cuna'}
+        title={listing.address || 'A Cuna'}
         right={(
           <>
-            {!user && <Link className="btn-text btn-sm" to={loginHref}>Sign in</Link>}
+            {!user && <SignInLink to={loginHref} className="btn-sm" />}
             <ShareButton
               title={`${listing.address} on Cuna`}
               text={[priceText(listing), facts, listing.neighborhood || listing.city].filter(Boolean).join(' · ')}
-              label="Share this listing"
+              label="Share this Cuna"
             />
           </>
         )}
@@ -422,7 +422,7 @@ export default function ListingDetail() {
 
             {listing.description && (
               <section className="ld-section">
-                <h2 className="heading ld-h">About this home</h2>
+                <h2 className="heading ld-h">About this Cuna</h2>
                 <p className="ld-description">{listing.description}</p>
               </section>
             )}
@@ -437,8 +437,8 @@ export default function ListingDetail() {
               {CHAT_ENABLED ? (
                 <AskCunaEntry
                   plain
-                  title="Ask Cuna about this home"
-                  text={'Answers come from this listing and nearby subway stations.' + (WEB_SEARCH_ENABLED ? ' Cuna may also search the web and link its sources.' : '')}
+                  title="Ask about this Cuna"
+                  text={'Answers come from this Cuna and nearby subway stations.' + (WEB_SEARCH_ENABLED ? ' Cuna may also search the web and link its sources.' : '')}
                   placeholder="Are cats allowed? What are the fees?"
                   suggestions={['What does it cost to move in?', 'Which subway stations are nearby?']}
                   listingId={listing.id}

@@ -159,7 +159,7 @@ export default function NeighborhoodGuide() {
       return
     }
     setSavedOnce(true)
-    toast.success("Saved. You'll get a notification when a matching listing is posted.")
+    toast.success("Saved. You'll get a notification when a matching Cuna is posted.")
   }
 
   const chips = criteriaChips(result)
@@ -318,7 +318,7 @@ export default function NeighborhoodGuide() {
                   <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
                     <button className="btn btn-primary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm)' }}
                       onClick={() => navigate(`/feed?hood=${encodeURIComponent(p.id)}&type=${result.mode === 'buy' ? 'sale' : 'rent'}`)}>
-                      See homes{p.listings_count > 0 ? ` (${p.listings_count})` : ''}
+                      See Cunas{p.listings_count > 0 ? ` (${p.listings_count})` : ''}
                     </button>
                     <Link to={`/neighborhoods/${p.slug}`} className="btn btn-secondary" style={{ padding: '10px 16px', fontSize: 'var(--text-sm)' }}>
                       About {p.name}

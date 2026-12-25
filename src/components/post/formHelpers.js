@@ -200,7 +200,7 @@ export function reviewRows({ form, neighborhoodName, geo, photoCount = 0, planCo
   const money = (label, v, suffix = '') => (blank(v) ? none(label) : [label, dollars(v) + suffix])
   const typeName = propertyTypeLabel(form.property_type)
   const rows = [
-    ['Listing', isSale ? `For sale · ${typeName || 'property type not chosen'}` : 'For rent'],
+    ['Cuna', isSale ? `For sale · ${typeName || 'property type not chosen'}` : 'For rent'],
     blank(form.address) ? none('Address') : ['Address', form.address + (neighborhoodName ? ` · ${neighborhoodName}` : '')],
     blank(form.city) ? none('Borough', 'Not chosen') : ['Borough', `${form.city}, ${form.state} ${form.zip_code}`.trim()],
     geo ? ['Map', geo.label || 'Placed on the map'] : none('Map', 'Not on the map: address not found'),

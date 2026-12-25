@@ -65,8 +65,8 @@ export const DEST = {
   alerts: { key: 'alerts', label: 'Alerts', path: ROUTES.alerts, icon: 'alerts', count: 'alerts' },
   profile: { key: 'profile', label: 'Profile', path: ROUTES.profile, icon: 'profile' },
   dashboard: { key: 'dashboard', label: 'Dashboard', path: ROUTES.dashboard, icon: 'dashboard' },
-  listings: { key: 'listings', label: 'Listings', path: ROUTES.listings, icon: 'listings' },
-  post: { key: 'post', label: 'Post a listing', short: 'Post', path: ROUTES.post, icon: 'post' },
+  listings: { key: 'listings', label: 'Your Cunas', short: 'Cunas', path: ROUTES.listings, icon: 'listings' },
+  post: { key: 'post', label: 'Post your Cuna', short: 'Post', path: ROUTES.post, icon: 'post' },
   team: { key: 'team', label: 'Team', path: ROUTES.team, icon: 'team' },
   demand: { key: 'demand', label: 'Demand', path: ROUTES.demand, icon: 'demand' },
   bulk: { key: 'bulk', label: 'Bulk upload', path: ROUTES.bulk, icon: 'bulk' },
@@ -75,7 +75,7 @@ export const DEST = {
   whatCunaDoes: { key: 'whatCunaDoes', label: 'What can Cuna do?', path: ROUTES.whatCunaDoes, icon: 'info' },
   neighborhoods: { key: 'neighborhoods', label: 'Neighborhoods', path: ROUTES.neighborhoods, icon: 'neighborhoods' },
   market: { key: 'market', label: 'Market', path: ROUTES.market, icon: 'market' },
-  // The page that explains posting on Cuna, with its own "Post a listing" button.
+  // The page that explains posting on Cuna, with its own "Post your Cuna" button.
   listProperty: { key: 'listProperty', label: 'List a property', path: ROUTES.forBrokers, icon: 'listings' },
 }
 
@@ -86,7 +86,7 @@ const pick = (...keys) => keys.filter(Boolean).map(k => DEST[k])
 // it is a renter's home. Profile is not a renter's tab; it is the round
 // button at the top right (headerButton below).
 // A poster has the same five places on a phone and on a desktop:
-// Dashboard, Listings, Post, Inbox, Profile (POSTER_PLACES). Everything else
+// Dashboard, Your Cunas ("Cunas" on a phone tab), Post, Inbox, Profile (POSTER_PLACES). Everything else
 // a poster has is behind the Dashboard's "More" (posterMoreItems), and Ask
 // Cuna is the floating button.
 const POSTER_PLACES = ['dashboard', 'listings', 'post', 'inbox', 'profile']
@@ -126,6 +126,17 @@ export function topLinks() {
 export function topActions({ signedIn = false, chat = false } = {}) {
   if (signedIn) return pick('saved', 'inbox', chat && 'ask', 'profile')
   return pick(chat && 'ask', 'listProperty')
+}
+
+// Where the quick search is drawn (src/components/shell/QuickSearch.jsx).
+// The desktop top bar has the box ('bar'; under 1100px the component shows
+// its icon instead). The phone visitor header has the icon that opens the
+// sheet ('sheet'). A page's own header has none: null. A signed-in phone
+// has no logo header at all, so no quick search.
+export function quickSearchSpot({ bar } = {}) {
+  if (bar === 'top') return 'bar'
+  if (bar === 'public') return 'sheet'
+  return null
 }
 
 // Which link of the top bar is lit. isActive() lights Browse on its inner
@@ -246,7 +257,7 @@ export function newToNyShows({ chat = false, guide = false } = {}) {
 // device, with the Homes / Searches switch (saved searches are managed
 // there; alert emails link to it) and hidden homes behind one small link.
 // Tour requests and conversations live in the Inbox, not here.
-export const SAVED_SUBTITLE = 'Homes and searches you saved'
+export const SAVED_SUBTITLE = 'Cunas and searches you saved'
 
 // A signed-in person who opens a page made for the other kind of account
 // (a renter on /post-listing or /register/pro, a poster on /history) is
@@ -256,7 +267,7 @@ export function wrongAccount(pageRole) {
   if (pageRole === 'poster') {
     return {
       title: 'This page is for agent or owner accounts',
-      text: 'You are signed in with a renter account. To post listings, sign out and create an agent or owner account.',
+      text: 'You are signed in with a renter account. To post Cunas, sign out and create an agent or owner account.',
       action: { label: `Go to ${DEST.browse.label}`, path: homePath('renter') },
     }
   }

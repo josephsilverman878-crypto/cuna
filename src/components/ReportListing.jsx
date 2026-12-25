@@ -62,7 +62,7 @@ export default function ReportListing({ listing, userId, onClose, onDone }) {
 
   return (
     <Sheet
-      open onClose={onClose} title="Report this listing" dismissable={!busy}
+      open onClose={onClose} title="Report this Cuna" dismissable={!busy}
       footer={(
         <div className="ct-foot">
           {error && (

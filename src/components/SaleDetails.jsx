@@ -83,7 +83,7 @@ function MonthlyCost({ listing }) {
       )}
       <p className="ld-fine">
         An estimate from the numbers above, not a loan offer. The rate and down payment are starting values. Change them to yours.
-        {est && (est.charges == null || est.taxes == null) ? ' Charges or taxes the listing does not give are left out.' : ''}
+        {est && (est.charges == null || est.taxes == null) ? ' Charges or taxes the Cuna does not give are left out.' : ''}
         {' '}Insurance and closing costs are not included.
       </p>
     </section>

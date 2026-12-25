@@ -229,7 +229,7 @@ test('routes: a mistyped link gets its own page; Inbox is always routed; a rente
   assert.match(notFound, /title="We could not find that page" text="The link may be mistyped, or the page may have moved\."/)
   assert.match(notFound, /Go home/); assert.match(notFound, /Go to the front page/)
   // The homes are the first way on from a dead link, for everyone; Ask Cuna follows.
-  assert.match(notFound, /<Link to=\{ROUTES\.browse\} className="btn-primary">Browse homes<\/Link>/)
+  assert.match(notFound, /<Link to=\{ROUTES\.browse\} className="btn-primary">Browse Cunas<\/Link>/)
   assert.match(notFound, /\{CHAT_ENABLED && <Link to=\{ROUTES\.ask\} className="btn-secondary">Ask Cuna<\/Link>\}/)
   // Browse needs no account: /feed has no guard, and the pages that need one still do.
   assert.ok(main.includes('<Route path="/feed" element={<FeedRoute />} />'))

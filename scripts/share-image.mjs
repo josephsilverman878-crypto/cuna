@@ -26,7 +26,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const SHARE_FILE = 'share-card.png'
 export const SHARE_W = 1200
 export const SHARE_H = 630
-export const SHARE_LINE = 'Find your home in New York City'
+export const SHARE_LINE = 'Find your Cuna in New York City'
 const CHARCOAL = '#2C2420'
 
 export function shareSvg(font = 'Georgia') {

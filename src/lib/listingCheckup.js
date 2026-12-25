@@ -114,7 +114,7 @@ export function checkupItems({ form, photoCount = 0, neighborhoodName = '', vide
         [{ label: `Set it to ${money(rent)}`, set: { security_deposit: String(Math.round(rent)) } }, { label: 'Open Costs & Fees', tab: 1 }])
     }
   } else if (!form.property_type) {
-    add('property_type', 'must', 'Choose a property type', 'A sale listing needs one: co-op, condo, house, multi-family or townhouse.', [{ label: 'Open Details', tab: 0 }])
+    add('property_type', 'must', 'Choose a property type', 'A Cuna for sale needs one: co-op, condo, house, multi-family or townhouse.', [{ label: 'Open Details', tab: 0 }])
   }
 
   // Pets policy
@@ -128,7 +128,7 @@ export function checkupItems({ form, photoCount = 0, neighborhoodName = '', vide
   const scan = scanDescription(form.description || '')
   if (scan.blocked.length > 0) {
     add('wording_blocked', 'must', 'The description has wording that must be removed',
-      scan.blocked.map(h => `“${h.phrase}” (${h.label})`).join(', ') + '. A description is about the home, never about who may live there.',
+      scan.blocked.map(h => `“${h.phrase}” (${h.label})`).join(', ') + '. A description is about the Cuna, never about who may live there.',
       [{ label: 'Rewrite without it', reword: true }, { label: 'Edit it myself', tab: 0 }])
   } else if (scan.flagged.length > 0) {
     add('wording_flagged', 'should', 'The description has wording worth a second look',
@@ -139,7 +139,7 @@ export function checkupItems({ form, photoCount = 0, neighborhoodName = '', vide
   // Weak, not missing
   if (!filled(form.sqft)) add('sqft', 'should', 'Square footage is missing', 'Add it if you know it. Leave it out if you do not: never estimate.', [{ label: 'Open Details', tab: 0 }])
   if (!String(form.description || '').trim()) {
-    add('description', 'should', 'There is no description', 'A few plain sentences about the home. “Draft description” on the Details step writes one from the fields you entered.', [{ label: 'Open Details', tab: 0 }])
+    add('description', 'should', 'There is no description', 'A few plain sentences about the Cuna. “Draft description” on the Details step writes one from the fields you entered.', [{ label: 'Open Details', tab: 0 }])
   }
 
   return items

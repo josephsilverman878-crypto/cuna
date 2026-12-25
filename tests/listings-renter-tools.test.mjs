@@ -276,7 +276,7 @@ test('the listing page says the address once at the top', () => {
   const detail = read('src/pages/ListingDetail.jsx')
   assert.doesNotMatch(detail, /className="ld-address"/)
   assert.doesNotMatch(detail, /subtitle=\{locationLine/)
-  assert.match(detail, /title=\{listing\.address \|\| 'Home on Cuna'\}/)
+  assert.match(detail, /title=\{listing\.address \|\| 'A Cuna'\}/)
   assert.match(detail, /const where = locationLine\(listing\)/)
   // On a phone the title may wrap to two lines instead of being cut short.
   assert.match(read('src/styles/pages/listing.css'), /\.ld-page \.page-header-title \{/)

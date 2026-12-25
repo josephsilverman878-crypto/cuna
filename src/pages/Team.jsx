@@ -196,7 +196,7 @@ export default function Team() {
   async function removeMyName(row) {
     const { data, error } = await removeListingAgent(row.listing_id, user.id)
     if (error || !data) { if (error) console.error('Name not removed:', error.code || 'error'); toast.error(friendlyDbError(error, 'Not removed. Try again.')); return }
-    toast.success('Your name is off that listing')
+    toast.success('Your name is off that Cuna')
     waiting.reload()
   }
 
@@ -281,8 +281,8 @@ export default function Team() {
             <h2 className="pd-h2">Create your brokerage</h2>
             <p className="pd-text">
               {has70
-                ? 'Invite your agents by email, then see and update every team listing in one place.'
-                : 'Add your verified agents by email, then see and update every team listing in one place.'}
+                ? 'Invite your agents by email, then see and update every team Cuna in one place.'
+                : 'Add your verified agents by email, then see and update every team Cuna in one place.'}
             </p>
             <form className="pd-form-row" onSubmit={create} noValidate>
               <Field
@@ -359,13 +359,13 @@ export default function Team() {
                     label="Add an agent" type="email" placeholder="agent@example.com" value={email} autoComplete="off"
                     onChange={e => { setEmail(e.target.value); if (emailError) setEmailError('') }}
                     error={emailError}
-                    hint="The email they signed up with. Verified agents not on a team only. You see and update their listings. They post under their own name."
+                    hint="The email they signed up with. Verified agents not on a team only. You see and update their Cunas. They post under their own name."
                   />
                   <Button type="submit" icon={UserPlus} loading={busy}>Add</Button>
                 </form>
               ) : (
                 <p className="pd-note">
-                  Your {ownerWord(owner, { has70 })} can see and update your listings. Leads still come to you.
+                  Your {ownerWord(owner, { has70 })} can see and update your Cunas. Leads still come to you.
                 </p>
               )}
               {has70 && canLeave({ me }) && (
@@ -395,19 +395,19 @@ export default function Team() {
 
             {isOwner && (
               <section className="pd-stack-sm" aria-labelledby="pd-team-listings">
-                <h2 className="pd-h2" id="pd-team-listings">Team listings{listingsFailed ? '' : listingsCut ? ` (the newest ${listings.length.toLocaleString('en-US')})` : ` (${listings.length})`}</h2>
+                <h2 className="pd-h2" id="pd-team-listings">Team Cunas{listingsFailed ? '' : listingsCut ? ` (the newest ${listings.length.toLocaleString('en-US')})` : ` (${listings.length})`}</h2>
                 {listingsFailed ? (
-                  <EmptyState icon={AlertTriangle} tone="alert" title="Listings did not load" text="The listings are safe. Try again." padding="32px 0">
+                  <EmptyState icon={AlertTriangle} tone="alert" title="Cunas did not load" text="The Cunas are safe. Try again." padding="32px 0">
                     <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>
                   </EmptyState>
                 ) : listings.length === 0 ? (
-                  <EmptyState icon={HomeIcon} tone="quiet" title="No team listings yet" text="Listings your agents post show here." padding="32px 0" />
+                  <EmptyState icon={HomeIcon} tone="quiet" title="No team Cunas yet" text="Cunas your agents post show here." padding="32px 0" />
                 ) : (
                   <div className="pd-table-wrap">
                     <table className="pd-table">
                       <thead>
                         <tr>
-                          <th scope="col">Listing</th>
+                          <th scope="col">Cuna</th>
                           <th scope="col">Agent</th>
                           <th scope="col" className="pd-num">Price</th>
                           <th scope="col" className="pd-num">Views</th>
@@ -456,7 +456,7 @@ export default function Team() {
       <ConfirmDialog
         open={Boolean(removing)}
         title={removing ? `Remove ${removing.name} from the team?` : ''}
-        message="They keep their account and listings. You stop seeing those listings."
+        message="They keep their account and Cunas. You stop seeing those Cunas."
         confirmLabel="Remove agent"
         loading={removeBusy}
         onConfirm={remove}
@@ -465,7 +465,7 @@ export default function Team() {
       <ConfirmDialog
         open={Boolean(handing)}
         title={handing ? `Make ${handing.name} the principal broker?` : ''}
-        message="They must accept. Then they run this team: they invite and remove agents and see every team listing, and you become an agent of this brokerage. Your listings stay yours."
+        message="They must accept. Then they run this team: they invite and remove agents and see every team Cuna, and you become an agent of this brokerage. Your Cunas stay yours."
         confirmLabel="Ask them"
         loading={extBusy}
         onConfirm={handOver}
@@ -474,7 +474,7 @@ export default function Team() {
       <ConfirmDialog
         open={leaving}
         title="Leave this team?"
-        message="You keep your account and listings. Your name comes off teammates' listings, and theirs come off yours."
+        message="You keep your account and Cunas. Your name comes off teammates' Cunas, and theirs come off yours."
         confirmLabel="Leave team"
         loading={extBusy}
         onConfirm={leave}
@@ -482,7 +482,7 @@ export default function Team() {
       />
       <ConfirmDialog
         open={Boolean(delisting)}
-        title="De-list this home?"
+        title="De-list this Cuna?"
         message={delisting ? `${delisting.address} comes off Cuna. Its page stays up for people with the link, marked De-listed. You can change this later.` : ''}
         confirmLabel="De-list"
         loading={Boolean(delisting) && changing === delisting.id}

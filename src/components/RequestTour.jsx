@@ -264,7 +264,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     // it refuses here too rather than saving a request api/send-inquiry.js
     // cannot email (it finds no poster) after the renter has filled the form.
     if (!listing?.profiles?.email) {
-      setError({ text: 'This home is not taking tour requests.', retry: false })
+      setError({ text: 'This Cuna is not taking tour requests.', retry: false })
       return
     }
 

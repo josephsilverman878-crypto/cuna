@@ -19,8 +19,8 @@ import { ungroundedNumber } from './_ai-check.js'
 import { webSearchEnabled } from './_ai-config.js'
 
 const schema = z.object({ answered: z.boolean(), answer: z.string() })
-export const QA_REFUSAL = "That's not something I can advise on. I can answer from this listing's details: price, fees, size, amenities, pets, dates and nearby subway stations."
-export const QA_UNKNOWN = "I don't have that for this listing. The agent can tell you."
+export const QA_REFUSAL = "That's not something I can advise on. I can answer from the details of this Cuna: price, fees, size, amenities, pets, dates and nearby subway stations."
+export const QA_UNKNOWN = "I don't have that for this Cuna. The agent can tell you."
 const PETS = { allowed: 'Pets allowed', cats_only: 'Cats only', none: 'No pets' }
 const STATUS = { active: 'Active', in_contract: 'In contract', rented: 'Rented', sold: 'Sold', off_market: 'Off market', draft: 'Draft' }
 
@@ -200,12 +200,12 @@ export function checkAnswer(out, facts) {
 export async function listingQa(ctx, body) {
   const id = String(body.listing_id || '')
   const question = clean(body.question, 300)
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { ok: false, reason: 'not_found', message: 'That listing could not be found.' }
-  if (question.length < 3) return { ok: true, cached: false, output: { kind: 'message', message: 'Type a question about this listing.' } }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return { ok: false, reason: 'not_found', message: 'That Cuna could not be found.' }
+  if (question.length < 3) return { ok: true, cached: false, output: { kind: 'message', message: 'Type a question about this Cuna.' } }
   const db = ctx.db || publicClient(ctx.env)
   if (!db) return { ok: false, reason: 'error', message: "Cuna could not answer just now. Please try again in a moment." }
   const { data: l, error } = await db.rpc('get_listing_public', { p_id: id })
-  if (error || !l) return { ok: false, reason: 'not_found', message: 'That listing could not be found.' }
+  if (error || !l) return { ok: false, reason: 'not_found', message: 'That Cuna could not be found.' }
   let hood = null
   if (l.neighborhood_id) {
     const h = await db.from('neighborhoods').select('name, borough').eq('id', l.neighborhood_id).maybeSingle()

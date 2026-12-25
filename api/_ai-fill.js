@@ -228,7 +228,7 @@ export async function fillNotes(ctx, body) {
   if (posterSignedOut(ctx)) return FILL_SIGN_IN
   const notes = String(body.notes ?? '').replace(/\r/g, '').replace(/"""/g, "'''").slice(0, FILL_MAX)
   if (notes.trim().length < FILL_MIN) {
-    return { ok: true, cached: false, output: { kind: 'message', message: 'Paste a few lines of notes about the home first.' } }
+    return { ok: true, cached: false, output: { kind: 'message', message: 'Paste a few lines of notes about the Cuna first.' } }
   }
   const r = await runAi(ctx, {
     feature: 'fill_notes',
@@ -243,7 +243,7 @@ export async function fillNotes(ctx, body) {
   const remarks = []
   if (v.broker_fee || /broker(age)?('s)?\s+fee/i.test(notes)) remarks.push('Your notes mention a broker fee. Cuna has no tenant-paid broker fee, so it was not filled in.')
   if (scanDescription(notes).blocked.length > 0) {
-    remarks.push('Your notes include wording about who may apply. That cannot go in a listing, so it was left out.')
+    remarks.push('Your notes include wording about who may apply. That cannot go in a Cuna, so it was left out.')
   }
   return {
     ok: true, cached: false,

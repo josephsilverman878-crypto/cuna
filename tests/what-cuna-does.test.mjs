@@ -87,7 +87,7 @@ test('"your home-finder" is how the page describes Cuna: never "AI home-finder",
     }
     for (const w of [c.description, c.intro]) assert.match(w, /^Cuna is your home-finder for New York City\./, w)
   }
-  assert.equal(pageCopy({ aiOn: true, chatOn: true }).description, 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings.')
+  assert.equal(pageCopy({ aiOn: true, chatOn: true }).description, 'Cuna is your home-finder for New York City. Browse Cunas (apartments and homes), read up on neighborhoods, save searches, request tours, and post your own.')
   assert.equal(pageCopy({ aiOn: true, chatOn: true }).intro, 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words.')
   assert.equal(pageCopy({ aiOn: true, chatOn: false }).intro, 'Cuna is your home-finder for New York City. Here is what it does.')
   // Only the chat's intro offers to ask Cuna something.
@@ -153,7 +153,7 @@ test('the honest limits are all there', () => {
   assert.match(all, /A like is a private save/)
   assert.match(all, /not verified by Cuna/)
   assert.match(all, /discloses its fees/)
-  assert.match(all, /no tenant-paid broker fee on Cuna listings/)
+  assert.match(all, /no Cuna has a tenant-paid broker fee/)
 })
 
 test('every link target is a real route', () => {
@@ -219,14 +219,14 @@ test('every flag name is a real switch in src/lib/ai.js or src/lib/messaging.js'
   assert.match(AI, /export function aiFeature\(/)
 })
 
-test('"Turn a lead into your listing" shows to posters only while "Add your photos" is switched on', () => {
+test('"Turn a lead into your Cuna" shows to posters only while "Add your photos" is switched on', () => {
   const ids = (needs) => capabilityGroups('poster', ALL_ON, needs).flatMap(g => g.items.map(i => i.id))
   assert.ok(ids(ALL_NEEDS).includes('lead-home'))
   assert.ok(!ids({ ...ALL_NEEDS, outsideClaim: false }).includes('lead-home'))
   const { outsideClaim, ...without } = ALL_NEEDS
   assert.ok(!ids(without).includes('lead-home'), 'a need the page does not supply hides the card')
   const item = items.find(i => i.id === 'lead-home')
-  assert.equal(item.needs, 'outsideClaim'); assert.equal(item.flag, undefined); assert.deepEqual(item.link, { to: '/post-listing', label: 'Post a listing' })
+  assert.equal(item.needs, 'outsideClaim'); assert.equal(item.flag, undefined); assert.deepEqual(item.link, { to: '/post-listing', label: 'Post your Cuna' })
   assert.doesNotMatch(item.title + ' ' + item.text, /free|\$|!|—/)
   assert.match(PAGE_SRC, /import \{ CLAIM_ON \} from '\.\.\/lib\/claim'/)
   assert.match(PAGE_SRC, /outsideClaim: OUTSIDE_ON === true && CLAIM_ON === true/)
@@ -391,7 +391,7 @@ test('the closing call to action never points at the chat while it is off', () =
   }
   // Homes first: a visitor's and a renter's main button is Browse, chat on or off.
   for (const role of ['visitor', 'renter']) for (const chatOn of [true, false]) {
-    assert.deepEqual(closingFor(role, chatOn).primary, { to: '/feed', label: 'Browse homes' }, `${role} chat=${chatOn}`)
+    assert.deepEqual(closingFor(role, chatOn).primary, { to: '/feed', label: 'Browse Cunas' }, `${role} chat=${chatOn}`)
     assert.doesNotMatch(closingFor(role, chatOn).text, /tell cuna/i, role)
   }
   for (const chatOn of [true, false]) {
@@ -420,7 +420,7 @@ test('prompts are unique and under 80 characters', () => {
 })
 
 test('five groups for the empty chat, three or four prompts each, and no pictures: plain text to press', () => {
-  assert.deepEqual(PROMPT_GROUPS.map(g => g.label), ['Find a home', 'Explore neighborhoods', 'Moving to New York', 'Tours and alerts', 'For agents and owners'])
+  assert.deepEqual(PROMPT_GROUPS.map(g => g.label), ['Find a Cuna', 'Explore neighborhoods', 'Moving to New York', 'Tours and alerts', 'For agents and owners'])
   for (const g of PROMPT_GROUPS) assert.ok(g.prompts.length >= 3 && g.prompts.length <= 4, g.label)
   for (const role of ['poster', 'renter', 'visitor']) {
     for (const g of groupsFor(role)) assert.ok(g.prompts.length >= 3 && g.prompts.length <= 4, `${role}: ${g.label}`)
@@ -494,7 +494,7 @@ test('"Found a place somewhere else?" is the exact sentence, and shows only whil
   const prompt = all('renter', { outside: true }).find(p => p.label === LINE)
   assert.equal(prompt.text, FOUND_ELSEWHERE_STARTER)
   assert.equal(cardLabel(prompt), LINE)
-  assert.equal(cardLabel({ text: FILL_FROM_NOTES }), 'Fill a listing from my notes…')
+  assert.equal(cardLabel({ text: FILL_FROM_NOTES }), 'Fill a Cuna from my notes…')
   assert.equal(fillsOnly(prompt.text), false)
   // Every group still holds three or four, with the switch on or off.
   for (const role of ['poster', 'renter', 'visitor']) for (const outside of [true, false]) {
@@ -526,20 +526,20 @@ test('the prompts match what the chat really has', () => {
   assert.match(TOOLS, /role === 'poster'\s*\?\s*\[POSTING_HELP, FILL_FROM_NOTES, DRAFT_DESCRIPTION, LISTING_CHECKUP, NEIGHBORHOOD_FACTS, SEARCH_LISTINGS\]/)
   assert.match(TOOLS, /: \[SEARCH_LISTINGS, NEIGHBORHOOD_FACTS, SET_SEARCH, PROPOSE_ACTION\]/)
   // The fill-the-box prompt is the chat's own, letter for letter.
-  assert.match(CHAT, /export const POSTER_NOTES_STARTER = 'Fill a listing from my notes:\\n'/)
-  assert.equal(FILL_FROM_NOTES, 'Fill a listing from my notes:\n')
-  assert.equal(chipLabel(FILL_FROM_NOTES), 'Fill a listing from my notes…')
-  assert.equal(promptLabel(FILL_FROM_NOTES), 'Fill a listing from my notes…')
+  assert.match(CHAT, /export const POSTER_NOTES_STARTER = 'Fill a Cuna from my notes:\\n'/)
+  assert.equal(FILL_FROM_NOTES, 'Fill a Cuna from my notes:\n')
+  assert.equal(chipLabel(FILL_FROM_NOTES), 'Fill a Cuna from my notes…')
+  assert.equal(promptLabel(FILL_FROM_NOTES), 'Fill a Cuna from my notes…')
   assert.equal(fillsOnly(FILL_FROM_NOTES), true)
-  assert.equal(fillsOnly('Check one of my listings'), false)
+  assert.equal(fillsOnly('Check one of my Cunas'), false)
   // No prompt asks for a travel time (Cuna has none) or uses a word the chat refuses.
   for (const p of [...PROMPT_GROUPS.flatMap(g => g.prompts.map(x => x.text)), ...items.map(i => i.prompt).filter(Boolean)]) {
     assert.doesNotMatch(p, /\b(minutes?|safe|safest|crime|families|family|best schools?)\b/i, p)
   }
 })
 
-test('the starters in src/lib/chat.js: a renter\'s follow the example prompts (rentals first, one sale); a poster\'s and a listing\'s are untouched', () => {
-  for (const s of ["'2 bed with a doorman in Tribeca'", "'Compare the Upper West Side and the Upper East Side for renting a 2 bed'", "'How many photos does a listing need?'", "'I would like to tour this home'"]) {
+test('the starters in src/lib/chat.js: a renter\'s follow the example prompts (rentals first, one sale); a poster\'s and a listing\'s keep their order and say Cuna', () => {
+  for (const s of ["'2 bed with a doorman in Tribeca'", "'Compare the Upper West Side and the Upper East Side for renting a 2 bed'", "'How many photos does a Cuna need?'", "'I would like to tour this Cuna'"]) {
     assert.ok(CHAT.includes(s), s)
   }
   for (const key of ['home', 'neighborhoods', 'poster', 'listing']) assert.match(CHAT, new RegExp(`\\n  ${key}: \\[`))
@@ -710,11 +710,11 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   assert.match(html, /href="\/login\?next=%2Fwhat-cuna-does"/)
   // Agent verification is off here, so its "Checked once" card is not drawn.
   assert.equal(cards(html), items.length - 1)
-  assert.match(html, /a person approves the account before a listing can go live/)
-  assert.doesNotMatch(html, /license with New York State, and a person checks owners/)
+  assert.match(html, /a person approves the account before a Cuna can go live/)
+  assert.doesNotMatch(html, /checked with New York State, and a person checks owners/)
   const on = (await load({ flags: { verify: true } })).page(false)
   assert.equal(cards(on), items.length - 1)
-  assert.match(on, /Cuna checks an agent(&#x27;|')s license with New York State, and a person checks owners, before a listing can go live\./)
+  assert.match(on, /An agent(&#x27;|')s license is checked with New York State, and a person checks owners, before a Cuna can go live\./)
   assert.doesNotMatch(on, /a person approves the account/)
   // 9 renter prompts (the poster group's are not a visitor's to press).
   assert.equal(tries(html), GROUPS[0].items.filter(i => i.prompt).length)
@@ -722,7 +722,7 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   for (const to of ['/post-listing', '/leads', '/inbox?tab=requests', '/inbox?tab=messages', '/demand', '/dashboard?tab=listings']) assert.ok(!html.includes(`href="${to}"`), to)
   assert.match(html, /href="\/register\/pro"[^>]*>Create an agent or owner account/)
   assert.match(html, /href="\/for-brokers"/)
-  assert.match(html, /<a class="btn-primary" href="\/feed">Browse homes<\/a>/)
+  assert.match(html, /<a class="btn-primary" href="\/feed">Browse Cunas<\/a>/)
   assert.match(html, /No account needed to look around\./)
   assert.equal(count(html, /<section class="wcd-section[^"]*" aria-labelledby="wcd-/g), 4)
   for (const l of LIMITS) assert.ok(html.includes(l.text.replace(/'/g, '&#x27;')), l.id)
@@ -736,7 +736,7 @@ test('rendered inside the shell for a renter: the page header holds the one h1, 
   assert.doesNotMatch(html, /href="\/register/)
   assert.doesNotMatch(html, /Sign in/)
   assert.match(html, /href="\/for-brokers"/)
-  assert.match(html, /<a class="btn-primary" href="\/feed">Browse homes<\/a>/)
+  assert.match(html, /<a class="btn-primary" href="\/feed">Browse Cunas<\/a>/)
   assert.match(html, /<a class="btn-secondary" href="\/ask">Ask Cuna<\/a>/)
 })
 
@@ -744,7 +744,7 @@ test('rendered for a poster: their group comes first with its links and prompts;
   const html = (await load({ auth: POSTER })).page(true)
   assert.ok(html.indexOf('For agents and owners') < html.indexOf('For renters and buyers'))
   assert.equal(tries(html), GROUPS[1].items.filter(i => i.prompt).length)
-  assert.match(html, /Fill a listing from my notes…/)
+  assert.match(html, /Fill a Cuna from my notes…/)
   // Requests and messages are both in the agent's Inbox; nothing links to the old /leads.
   for (const to of ['/post-listing', '/inbox?tab=requests', '/demand', '/inbox?tab=messages', '/dashboard?tab=listings']) assert.ok(html.includes(`href="${to}"`), to)
   assert.ok(!html.includes('href="/leads"'))
@@ -753,14 +753,14 @@ test('rendered for a poster: their group comes first with its links and prompts;
   // Browse is open to everyone (read-only for a poster), so its links show.
   for (const to of ['/feed', '/feed?map=1']) assert.ok(html.includes(`href="${to}"`), to)
   assert.doesNotMatch(html, /Create an agent or owner account|How posting works/)
-  assert.match(html, /<a class="btn-primary" href="\/post-listing">Post a listing<\/a>/)
+  assert.match(html, /<a class="btn-primary" href="\/post-listing">Post your Cuna<\/a>/)
 })
 
 test('rendered with the chat off: no prompt button, no chat card, no link to /ask', async () => {
   const html = (await load({ flags: { chat: false } })).page(false)
   assert.equal(tries(html), 0)
   assert.doesNotMatch(html, /href="\/ask"/)
-  assert.doesNotMatch(html, /Tell it what you want|ask Cuna in plain words|Find a home by describing it|Look beyond Cuna|Ask about a listing/)
+  assert.doesNotMatch(html, /Tell it what you want|ask Cuna in plain words|Find a Cuna by describing it|Look beyond Cuna|Ask about a Cuna/)
   assert.match(html, /your home-finder/)
   assert.doesNotMatch(html, /AI home-finder/)
   // Every renter card left still opens something.
@@ -784,7 +784,7 @@ test('rendered: "Look beyond Cuna" shows only when src/lib/ai.js says the web se
   // edit that adds one): the card stays hidden, and nothing breaks.
   const html = (await load({ noWeb: true })).page(false)
   assert.doesNotMatch(html, /Look beyond Cuna/)
-  assert.match(html, /Find a home by describing it/)
+  assert.match(html, /Find a Cuna by describing it/)
   // The warning about web homes stays while the chat is on: it is true either way.
   assert.match(html, /not verified by Cuna/)
 })
@@ -799,7 +799,7 @@ test('rendered, signed in with no profile yet: one way forward, and no sign-up p
 
 test('rendered prompts: a renter and a visitor get four plain rows and no tabs; a poster gets a tab row', async () => {
   const m = await load()
-  // Nothing to learn: the "Find a home" prompts alone, no tab row, one quiet link to the rest.
+  // Nothing to learn: the "Find a Cuna" prompts alone, no tab row, one quiet link to the rest.
   for (const role of ['renter', 'visitor']) {
     const html = m.prompts({ role })
     assert.doesNotMatch(html, /role="tab(list|panel)?"|xp-tabs|xp-tab"/, role)
@@ -810,9 +810,9 @@ test('rendered prompts: a renter and a visitor get four plain rows and no tabs; 
     assert.match(html, /<a href="\/what-cuna-does">What can Cuna do\? /)
     assert.deepEqual(shownGroups(role).map(g => g.id), ['find'])
   }
-  assert.deepEqual(shownGroups('poster').map(g => g.label), ['For agents and owners', 'Find a home', 'Explore neighborhoods', 'Moving to New York'])
+  assert.deepEqual(shownGroups('poster').map(g => g.label), ['For agents and owners', 'Find a Cuna', 'Explore neighborhoods', 'Moving to New York'])
   for (const [role, first, labels] of [
-    ['poster', 'For agents and owners', ['For agents and owners', 'Find a home', 'Explore neighborhoods', 'Moving to New York']],
+    ['poster', 'For agents and owners', ['For agents and owners', 'Find a Cuna', 'Explore neighborhoods', 'Moving to New York']],
   ]) {
     const html = m.prompts({ role })
     assert.match(html, /<div class="xp-tabs" role="tablist" aria-label="Things to ask">/)
@@ -827,7 +827,7 @@ test('rendered prompts: a renter and a visitor get four plain rows and no tabs; 
     assert.equal(count(html, /<button type="button" class="xp-card">/g), n, role)
     assert.match(html, /<a href="\/what-cuna-does">What can Cuna do\? /)
   }
-  assert.match(m.prompts({ role: 'poster' }), /Fill a listing from my notes…/)
+  assert.match(m.prompts({ role: 'poster' }), /Fill a Cuna from my notes…/)
   // While an answer is being written every prompt is switched off; the link can be left out.
   const busy = m.prompts({ role: 'renter', disabled: true, moreLink: false })
   assert.equal(count(busy, /<button type="button" class="xp-card" disabled="">/g), 4)

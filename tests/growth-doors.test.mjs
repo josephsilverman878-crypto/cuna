@@ -167,7 +167,7 @@ test('/api/recorded-sales: a lot with no listing on Cuna costs one small read. T
   for (let i = 0; i < 50; i++) {
     const bbl = String(1000010001 + i)
     const res = await ask(recordedSales, { method: 'GET', query: { bbl }, url: '/api/recorded-sales?bbl=' + bbl }, { supabase: db, fetchImpl })
-    assert.deepEqual([res.code, res.body], [404, { error: 'No Cuna listing on this lot' }])
+    assert.deepEqual([res.code, res.body], [404, { error: 'No Cuna on this lot' }])
     assert.equal(res.headers['Cache-Control'], 'public, max-age=300')
   }
   assert.equal(calls.length, 0)
@@ -214,7 +214,7 @@ test('/api/recorded-sales: only a listing anyone can already find by lot counts,
     const db = fakeDb({ lots: { [LOT]: status } })
     const res = await ask(recordedSales, { method: 'GET', query: { bbl: LOT }, url: '/api/recorded-sales?bbl=' + LOT }, { supabase: db, fetchImpl })
     // Exactly what a lot with no listing at all answers.
-    assert.deepEqual([res.code, res.body, res.headers['Cache-Control']], [404, { error: 'No Cuna listing on this lot' }, 'public, max-age=300'], status)
+    assert.deepEqual([res.code, res.body, res.headers['Cache-Control']], [404, { error: 'No Cuna on this lot' }, 'public, max-age=300'], status)
     assert.deepEqual(db.writes, [])
   }
   assert.equal(calls.length, 0)
@@ -290,7 +290,7 @@ test('/api/recorded-sales: when the lot cannot be checked nothing is looked up',
     for (let i = 0; i < 20; i++) {
       const bbl = String(1000010001 + i)
       const res404 = await ask(recordedSales, { method: 'GET', query: { bbl } }, { supabase: null, visitor, fetchImpl, env: { VERCEL_ENV: 'preview' } })
-      assert.deepEqual([res404.code, res404.body], [404, { error: 'No Cuna listing on this lot' }])
+      assert.deepEqual([res404.code, res404.body], [404, { error: 'No Cuna on this lot' }])
     }
     assert.equal(calls.length, 0)
     // A listed lot is looked up there, and nothing is stored or read from the

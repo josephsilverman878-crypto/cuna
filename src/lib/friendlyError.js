@@ -8,6 +8,7 @@
 // caller's plain fallback, which should say what did not happen and what to
 // do next. The caller still logs the real error with console.error.
 import { serverRiskMessage } from './listingRisk.js'
+import { cunaWords } from './cunaWords.js'
 
 // The unique index listings_one_live_per_address_idx refuses a second
 // Active / In-contract listing at the same address line (unit included).
@@ -16,7 +17,7 @@ export function isDuplicateAddressError(error) {
 }
 
 export const DUPLICATE_ADDRESS_MESSAGE =
-  'A live listing already exists for this address and unit. If it is yours, edit that one.'
+  'A live Cuna already exists for this address and unit. If it is yours, edit that one.'
 
 export const SAVED_SEARCH_LIMIT_MESSAGE = 'You already have 20 saved searches. Remove one under Saved first.'
 
@@ -37,8 +38,10 @@ export function friendlyDbError(error, fallback) {
   if (isSavedSearchLimitError(error)) return SAVED_SEARCH_LIMIT_MESSAGE
   const risk = serverRiskMessage(error)
   if (risk) return risk
-  // A sentence Cuna's own SQL raised for people to read.
-  if (error.code === 'P0001' && error.message && !/^(STOP|ABORT)\b/.test(error.message)) return error.message
+  // A sentence Cuna's own SQL raised for people to read. The database still
+  // writes "listing"; cunaWords() shows it as "Cuna" and leaves quoted names
+  // (a saved search) and everything else as written.
+  if (error.code === 'P0001' && error.message && !/^(STOP|ABORT)\b/.test(error.message)) return cunaWords(error.message)
   // A sentence Cuna's own browser code threw (`throw new Error('...')`).
   // Supabase's errors carry a code or their own name (PostgrestError,
   // StorageError, AuthApiError), so they never pass here. A few places wrap

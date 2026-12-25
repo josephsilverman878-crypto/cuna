@@ -129,7 +129,7 @@ function Stage({ items, alt, noun = 'photo', start = 0, contain = true }) {
 }
 
 export default function Gallery({ listing }) {
-  const alt = listing?.address || 'this home'
+  const alt = listing?.address || 'this Cuna'
   const photos = useMemo(() => cardPhotos(listing, 60), [listing])
   const { plans, video, tour } = useMemo(
     () => mediaKinds({ floorPlans: listing?.floor_plans, videoUrl: listing?.video_url, tour3dUrl: listing?.tour_3d_url }),

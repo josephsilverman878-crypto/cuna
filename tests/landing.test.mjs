@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { LANDING, LANDING_PHOTOS, MAX_BAND_PHOTOS, BROKERS, PAGE_META, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, GRID_MAX, pickGrid, PRICE_CHOICES, priceChoices, priceChoiceLabel, BOROUGH_ORDER, hoodGroups, searchHref, AGENT_PITCH } from '../src/lib/landingContent.js'
+import { LANDING, LANDING_PHOTOS, MAX_BAND_PHOTOS, BROKERS, PAGE_META, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, GRID_MAX, pickGrid, PRICE_CHOICES, priceChoices, priceChoiceLabel, BOROUGH_ORDER, hoodGroups, searchHref, AGENT_PITCH, AGENT_PITCH_OUTSIDE } from '../src/lib/landingContent.js'
 import { pickFeatured, fetchFeatured, FEATURED_MAX, FEATURED_READ, FEATURED_COLUMNS } from '../src/lib/featured.js'
 import { WHAT_CUNA_DOES_READY, ROUTES } from '../src/lib/nav.js'
 import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
@@ -74,12 +74,12 @@ test('the voice: no exclamation marks, no apology for being new, and nothing abo
   // One line may say Cuna is new: the one shown when Cuna has no home to
   // show, where it is the plain fact. Its words are fixed, and nothing else
   // on either page may say it.
-  assert.equal(LANDING.featuredEmpty, 'Cuna is new. The first homes are being posted now.')
+  assert.equal(LANDING.featuredEmpty, 'Cuna is new. The first Cunas are being posted now.')
   assert.equal(COPY.filter(s => /cuna is new/i.test(s)).length, 1, 'only the empty featured line says Cuna is new')
   for (const s of COPY) {
     assert.ok(!s.includes('!'), `exclamation mark in: ${s}`)
     if (s !== LANDING.featuredEmpty) assert.ok(!/cuna is new/i.test(s), `apologises for being new: ${s}`)
-    assert.ok(!/still few|coming soon|no homes yet/i.test(s), `apologises for being new: ${s}`)
+    assert.ok(!/still few|coming soon|no (homes|cunas) yet/i.test(s), `apologises for being new: ${s}`)
     assert.ok(!/\b(exclusive|safe|family|families|young professionals?|perfect for|ideal for|luxury)\b/i.test(s), `not a fact about a home: ${s}`)
   }
 })
@@ -94,20 +94,26 @@ test('the copy passes the fair-housing scan, and the scan is live', () => {
   assert.ok(known.blocked.length + known.flagged.length > 0)
 })
 
-test('the message: no broker to hire. The tab, the description and the headline say "find your home", and none of them leads with AI', () => {
-  assert.equal(LANDING.title, 'Cuna | Find your home in New York City')
-  assert.equal(LANDING.description, 'Browse New York City rentals and homes for sale from screened agents and owners, read up on any neighborhood, and get an alert when a new match is posted.')
-  assert.equal(LANDING.headline, 'Find your home. No broker to hire.')
-  assert.equal(LANDING.sub, 'New York City rentals and homes for sale. Reach the agent and request a tour.')
+// The wording round: a place on Cuna is "a Cuna". The headline says "Find
+// your Cuna"; the line under it says what a Cuna is and carries "no broker to
+// hire"; descriptions say "(apartments and homes)" once for search engines.
+test('the message: find your Cuna, no broker to hire. The tab, the description and the headline say "find your Cuna", and none of them leads with AI', () => {
+  assert.equal(LANDING.title, 'Cuna | Find your Cuna in New York City')
+  assert.equal(LANDING.description, 'Browse Cunas (apartments and homes) for rent and for sale in New York City, from screened agents and owners. Read up on any neighborhood and get alerts.')
+  assert.equal(LANDING.headline, 'Find your Cuna in New York City')
+  assert.equal(LANDING.sub, 'A Cuna is a home for rent or for sale. Reach the agent yourself, with no broker to hire.')
+  // The one sentence that says what a Cuna is keeps the plain word, and "no broker to hire" is still said.
+  assert.match(LANDING.sub, /^A Cuna is a home /)
+  assert.match(LANDING.sub, /no broker to hire\.$/)
   assert.equal(LANDING.searchNote, 'No account needed.')
-  // Rentals first, sales second.
-  assert.ok(LANDING.sub.indexOf('rentals') < LANDING.sub.indexOf('for sale'))
-  assert.ok(LANDING.description.indexOf('rentals') < LANDING.description.indexOf('for sale'))
+  // For rent first, for sale second.
+  assert.ok(LANDING.sub.indexOf('for rent') > -1 && LANDING.sub.indexOf('for rent') < LANDING.sub.indexOf('for sale'))
+  assert.ok(LANDING.description.indexOf('for rent') > -1 && LANDING.description.indexOf('for rent') < LANDING.description.indexOf('for sale'))
   assert.deepEqual(heroCopy(true), { headline: LANDING.headline, sub: LANDING.sub })
   // The hero is the search bar: no pair of buttons under the headline any more.
   assert.deepEqual(Object.keys(heroCopy(true)), ['headline', 'sub'])
-  assert.equal(BROKERS.description, 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.')
-  assert.deepEqual(AGENT_PITCH, { headline: 'Post your listings free of charge.', text: 'Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.' })
+  assert.equal(BROKERS.description, 'Post Cunas (apartments and homes for rent and for sale) in New York City. Leads reach you by email, and you can see what people are searching for.')
+  assert.deepEqual(AGENT_PITCH, { headline: 'Post your Cunas free of charge.', text: 'Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.' })
   assert.equal(BROKERS.headline, AGENT_PITCH.headline)
   assert.equal(BROKERS.sub, AGENT_PITCH.text)
   // "AI home-finder" is gone from the words, the page, its search bar, the styles and the static page.
@@ -141,8 +147,10 @@ test('the cut: no "How Cuna helps" steps, no example searches and no chat box on
   // The page no longer holds a message box, a sheet or any icon.
   assert.doesNotMatch(jsx, /<textarea|<form|<Sheet|lucide-react|chat\.messages/)
   // Top to bottom: the hero with the search bar, the homes, one row of neighborhoods, the two lines, the footer.
-  inOrder(jsx, ['<section className={\'lp-hero\'', '<SearchBar hoods={allHoods} />', '<FeaturedHomes ', 'aria-labelledby="lp-hoods"', '<ul className="lp-hoods">', '<div className="lp-section lp-lines">', '<SiteFooter />'])
-  assert.equal((jsx.slice(jsx.indexOf('<main>'), jsx.indexOf('</main>')).match(/<section/g) || []).length, 2, 'the hero and the neighborhoods (the homes are their own component; the two lines are not a section)')
+  // (Changed on purpose: the two lines now sit at the foot of the neighborhoods box, so they are no longer a block of their own.)
+  inOrder(jsx, ['<section className={\'lp-hero\'', '<SearchBar hoods={allHoods} />', '<FeaturedHomes ', 'aria-labelledby="lp-hoods"', '<ul className="lp-hoods">', '<div className="lp-lines">', '</section>', '<SiteFooter />'])
+  assert.ok(!jsx.includes('lp-section lp-lines'), 'the two lines are a third block again')
+  assert.equal((jsx.slice(jsx.indexOf('<main>'), jsx.indexOf('</main>')).match(/<section/g) || []).length, 2, 'the hero and the neighborhoods (the homes are their own component; the two lines are inside the neighborhoods section)')
   // The static page has the same parts in the same order, and nothing else.
   const html = landingBody([{ slug: 'astoria', name: 'Astoria', borough: 'Queens' }], true, landingPhotos([]), [])
   inOrder(text(html), [LANDING.headline, LANDING.sub, LANDING.searchCta, LANDING.searchNote, LANDING.featuredTitle, LANDING.featuredLead, LANDING.hoodsTitle, LANDING.hoodsAll, 'Astoria', LANDING.askLine, LANDING.askCta, LANDING.brokersLine, LANDING.brokersCta, FOOTER_COPYRIGHT])
@@ -202,9 +210,13 @@ test('the first words claim no chat, no AI and no web search, whether Ask Cuna i
   assert.deepEqual(landingMeta(), landingMeta(false))
   const first = strings([heroCopy(true), landingMeta(true), brokersMeta(true), brokersSub(true), LANDING.searchNote, LANDING.featuredTitle, LANDING.featuredLead, LANDING.featuredAll, LANDING.featuredSales, LANDING.hoodsTitle, LANDING.hoodsAll])
   for (const s of first) assert.ok(!/\bAI\b|Ask Cuna|Tell Cuna|the web\b|web result|\bresult\b|other sites/i.test(s), `a chat-only claim in the first words: ${s}`)
-  // The search bar's own words too.
+  // The search bar's own words too. None says AI. None names the company
+  // either; the two that say what is searched for ("Search Cunas", the
+  // form's name and its button) use the word for a place, and only that.
   for (const k of ['searchLabel', 'typeLabel', 'hoodLabel', 'hoodAny', 'priceLabel', 'priceAny', 'bedroomsLabel', 'searchCta']) {
-    assert.ok(LANDING[k] && !/\bAI\b|Cuna/i.test(LANDING[k]), k)
+    assert.ok(LANDING[k] && !/\bAI\b/i.test(LANDING[k]), k)
+    if (k === 'searchLabel' || k === 'searchCta') assert.equal(LANDING[k], 'Search Cunas', k)
+    else assert.ok(!/Cuna/i.test(LANDING[k]), k)
   }
 })
 
@@ -292,7 +304,7 @@ test('the footer, everywhere it is drawn: Help, Terms, Privacy, Contact, For age
 test('the agents and owners line: one line, one link to /for-brokers, with the agent pitch and no other word about money', () => {
   const line = LANDING.brokersLine + ' ' + LANDING.brokersCta
   // The pitch is stated positively ("free of charge"); no competitor, no price, nothing else about money.
-  assert.equal(LANDING.brokersCta, 'Post your listings free of charge')
+  assert.equal(LANDING.brokersCta, 'Post your Cunas free of charge')
   assert.doesNotMatch(line.replace('free of charge', ''), /\bfree\b|no cost|\bcharges?\b|\$|\d/i)
   // A renter has an Inbox tab: this line must not read as addressed to them.
   assert.match(LANDING.brokersLine, /^Agent or owner/)
@@ -357,8 +369,13 @@ test('the photo slot: nothing is drawn for no photos, and a bad entry is left ou
   assert.ok(jsx.includes('const PHOTOS = landingPhotos()'))
   assert.ok(jsx.includes('{PHOTOS.hero && <img') && jsx.includes('PHOTOS.bands.map('))
   // One wide photo under the featured homes, the others under the neighborhoods.
-  inOrder(jsx.slice(jsx.indexOf('<main>')), ['<FeaturedHomes ', '{bands[0]}', 'LANDING.hoodsAll', '{bands.slice(1)}', 'lp-lines'])
-  inOrder(some, ['<h1', '<figure', LANDING.hoodsTitle, '<figure', '<figure', LANDING.brokersLine])
+  // (Changed on purpose: the two lines are inside the neighborhoods box now, so the other photos follow them.)
+  inOrder(jsx.slice(jsx.indexOf('<main>')), ['<FeaturedHomes ', '{bands[0]}', 'LANDING.hoodsAll', 'lp-lines', '{bands.slice(1)}'])
+  inOrder(some, ['<h1', '<figure', LANDING.hoodsTitle, LANDING.brokersLine, '<figure', '<figure'])
+  // The page as it ships: one picture, the hero's, and no wide photo.
+  const shipped = landingBody([], true)
+  assert.equal((shipped.match(/<img\b/g) || []).length, LANDING_PHOTOS.length ? 1 : 0)
+  assert.ok(!/<figure\b|placeholder/i.test(shipped))
   assert.ok(!/https?:\/\//.test(jsx), 'a link to another site in Landing.jsx')
   assert.equal((jsx.match(/<img\b/g) || []).length, 2)
 })
@@ -450,9 +467,9 @@ test('the featured section: a heading always, then homes, one honest line, or on
   assert.ok(/import HomesGrid from '..\/components\/public\/HomesGrid'/.test(jsx))
   assert.ok(!/ls-card|<article\b/.test(jsx))
   assert.equal((jsx.match(/<HomesGrid\b/g) || []).length, 1)
-  // The way into Browse: rentals as the button, sales as a link, through the search bar's own address.
-  assert.equal(LANDING.featuredAll, 'See all rentals')
-  assert.equal(LANDING.featuredSales, 'Homes for sale')
+  // The way into Browse: for rent as the button, for sale as a link, through the search bar's own address.
+  assert.equal(LANDING.featuredAll, 'See all Cunas for rent')
+  assert.equal(LANDING.featuredSales, 'Cunas for sale')
   assert.ok(fn.includes("<Link className=\"btn-secondary\" to={searchHref({ type: 'rent' })}>{LANDING.featuredAll}</Link>"))
   assert.ok(fn.includes("<Link className=\"lp-link\" to={searchHref({ type: 'sale' })}>{LANDING.featuredSales}</Link>"))
   assert.equal(searchHref({ type: 'rent' }), '/feed?type=rent')
@@ -462,8 +479,8 @@ test('the featured section: a heading always, then homes, one honest line, or on
   // like a home, no picture, no number, and never the "see all" buttons
   // (there is nothing to see).
   assert.ok(empty.includes('{LANDING.featuredEmpty}'))
-  assert.equal(LANDING.alertCta, 'Get an alert when homes are posted')
-  assert.equal(LANDING.postCta, 'Post a listing')
+  assert.equal(LANDING.alertCta, 'Get an alert when Cunas are posted')
+  assert.equal(LANDING.postCta, 'Post your Cuna')
   assert.ok(empty.includes("<Link className=\"btn-secondary\" to={signUpDoor('/feed')}>{LANDING.alertCta}</Link>"))
   assert.ok(empty.includes('<Link className="btn-secondary" to={ROUTES.registerPro}>{LANDING.postCta}</Link>'))
   assert.equal(signUpDoor('/feed'), '/register?next=%2Ffeed')
@@ -481,7 +498,7 @@ test('the featured section: a heading always, then homes, one honest line, or on
     const section = stat.slice(stat.lastIndexOf('<div', at), end)
     assert.equal(text(section).trim().replace(/\s+/g, ' '), [LANDING.featuredTitle, LANDING.featuredLead, LANDING.featuredAll, LANDING.featuredSales].join(' '))
     assert.deepEqual([...section.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/feed?type=rent', '/feed?type=sale'])
-    assert.ok(!/<img\b|<figure\b|<article\b|ls-card|\d+ homes?\b/.test(section))
+    assert.ok(!/<img\b|<figure\b|<article\b|ls-card|\d+ (homes?|Cunas?)\b/.test(section))
     for (const s of [LANDING.featuredEmpty, LANDING.alertCta]) assert.ok(!stat.includes(s), `"${s}" is in the static page`)
     assert.ok(!section.includes('/register'), 'a sign-up button in the static featured section')
     assert.equal((stat.match(new RegExp(LANDING.featuredTitle, 'g')) || []).length, 1)
@@ -548,7 +565,7 @@ test('the static search bar is a real form that opens /feed with the four agreed
   const html = landingBody([], true, landingPhotos([]), all)
   assert.equal((html.match(/<form\b/g) || []).length, 1)
   const form = html.slice(html.indexOf('<form'), html.indexOf('</form>'))
-  assert.match(form, /^<form action="\/feed" method="get" role="search" aria-label="Search homes"/)
+  assert.match(form, /^<form action="\/feed" method="get" role="search" aria-label="Search Cunas"/)
   // Every control with a name, in the order of the address.
   assert.deepEqual([...new Set([...form.matchAll(/ name="([^"]+)"/g)].map(m => m[1]))], ['type', 'hood', 'price_max', 'beds_min'])
   // Rent or Buy: a radio pair, Rent checked.
@@ -564,7 +581,7 @@ test('the static search bar is a real form that opens /feed with the four agreed
   assert.deepEqual(options('beds_min'), BEDS_OPTIONS.map(o => [o.value, o.label]))
   // Each picker has its visible label, and the button says Search.
   for (const label of ['Neighborhood', 'Max price', 'Bedrooms']) assert.ok(form.includes(`>${label}</span><select`), label)
-  assert.match(form, /<button type="submit"[^>]*>Search<\/button>/)
+  assert.match(form, /<button type="submit"[^>]*>Search Cunas<\/button>/)
   assert.ok(!/\/mo\b/.test(form))
   // With no neighborhoods read, the form is still whole.
   const bare = landingBody([], false)
@@ -617,7 +634,7 @@ test('Ask Cuna on the front page is one line with one link, after the neighborho
 test('the search bar: Rent or Buy, a neighborhood, a top price, bedrooms and Search, as a real form', () => {
   const bar = read('src/components/landing/SearchBar.jsx')
   assert.ok(bar.includes('<form className="lp-search" action="/feed" method="get" role="search" aria-label={LANDING.searchLabel} onSubmit={submit}>'))
-  assert.equal(LANDING.searchLabel, 'Search homes')
+  assert.equal(LANDING.searchLabel, 'Search Cunas')
   // The app takes the submit over and goes to the same address the plain form would.
   assert.ok(bar.includes('e.preventDefault()') && bar.includes('navigate(searchHref({ type, hood, priceMax, bedsMin }))'))
   // Rent or Buy: the shared Segmented, Rent first, with the value in a hidden field.
@@ -633,7 +650,7 @@ test('the search bar: Rent or Buy, a neighborhood, a top price, bedrooms and Sea
   assert.ok(bar.includes('<span className="sr-only" role="status">{cleared ? LANDING.priceCleared : \'\'}</span>'))
   // The three pickers: the shared Field as a select, the agreed names, visible labels.
   inOrder(bar, ['name="type"', '<Field as="select" className="lp-search-hood" name="hood" label={LANDING.hoodLabel}', '<option value="">{LANDING.hoodAny}</option>', '<optgroup key={g.borough} label={g.borough}>', '<option key={n.slug} value={n.slug}>{n.name}</option>', '<Field as="select" name="price_max" label={LANDING.priceLabel}', '<option value="">{LANDING.priceAny}</option>', 'priceChoices(type).map(n => <option key={n} value={n}>{priceChoiceLabel(n)}</option>)', '<Field as="select" name="beds_min" label={LANDING.bedroomsLabel}', 'BEDS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)', '<Button type="submit" className="lp-search-go">{LANDING.searchCta}</Button>'])
-  assert.deepEqual([LANDING.hoodLabel, LANDING.hoodAny, LANDING.priceLabel, LANDING.priceAny, LANDING.bedroomsLabel, LANDING.searchCta], ['Neighborhood', 'Any neighborhood', 'Max price', 'No max', 'Bedrooms', 'Search'])
+  assert.deepEqual([LANDING.hoodLabel, LANDING.hoodAny, LANDING.priceLabel, LANDING.priceAny, LANDING.bedroomsLabel, LANDING.searchCta], ['Neighborhood', 'Any neighborhood', 'Max price', 'No max', 'Bedrooms', 'Search Cunas'])
   assert.deepEqual([...bar.matchAll(/ name="([^"]+)"/g)].map(m => m[1]), ['type', 'hood', 'price_max', 'beds_min'])
   // It reads and writes nothing itself: the page hands it the list it already loaded.
   assert.ok(!/supabase|fetch\(|localStorage|sessionStorage|lucide-react/.test(bar))
@@ -775,7 +792,8 @@ test('the look: no uppercase, no letter-spacing, no icon tiles, no numbered circ
     assert.doesNotMatch(jsx, /from 'lucide-react'/, file)
     assert.ok(!/Sparkles?\b/.test(jsx))
   }
-  // Sections are separated by space: no rule between them.
+  // Sections are separated by space: no rule between them. (Each section's
+  // box on the front page is the shared Card inside it, not a border here.)
   assert.ok(!/\.lp-section[^{]*\{[^}]*border/.test(css))
   assert.ok(!/\.lp-footer[^{]*\{[^}]*border-top/.test(css))
 })
@@ -879,6 +897,8 @@ test('no dark band any more: Ask Cuna and the agents\' door are one plain line e
   assert.match(rule('.lp-line'), /font-size: var\(--text-md\)/)
   assert.match(rule('.lp-line'), /color: var\(--color-text-soft\)/)
   assert.match(rule('.lp-lines'), /flex-direction: column/)
+  // (Added on purpose: the two lines sit under a hairline at the foot of the neighborhoods box.)
+  assert.match(rule('.lp-lines'), /margin-top: var\(--space-5\); padding-top: var\(--space-4\); border-top: 1px solid var\(--color-border\)/)
   // The link in each line is a full tap target.
   assert.match(rule('.lp-link'), /min-height: var\(--control-h\)/)
 })
@@ -936,7 +956,7 @@ test('homes from other sites show only when someone asks: no line about them on 
 // People do not want to hear about what Cuna costs. Dollar amounts and fees
 // are for listings only; the one wording about Cuna's own price that may
 // stay are the plain "Sign up free" button label and the agent pitch ("Post
-// your listings free of charge", on three agent-facing surfaces only). The legal pages keep their
+// your Cunas free of charge", on three agent-facing surfaces only). The legal pages keep their
 // required wording (Privacy, Terms), and /admin may show dollars.
 test('no marketing line anywhere talks about Cuna being free or what it charges', () => {
   const files = [...sourceFiles('src'), ...sourceFiles('api'), ...['scripts/prerender-static.mjs', 'scripts/prerender-neighborhoods.mjs', 'scripts/prerender-sitemap.mjs'].filter(f => existsSync(resolve(ROOT, f)))]
@@ -956,31 +976,35 @@ test('no marketing line anywhere talks about Cuna being free or what it charges'
       const code = line.trim()
       if (/^(\/\/|\*|\/\*)/.test(code)) return
       // The agent pitch, on its three surfaces only (the two files their words live in).
-      const allowed = PITCH_FILES.includes(f) ? code.replace(/Post your listings free of charge/g, '') : code
+      const allowed = PITCH_FILES.includes(f) ? code.replace(/Post your Cunas free of charge/g, '') : code
       if (MONEY.test(allowed.replace(/Sign up free/g, ''))) hits.push(`${f}:${i + 1}: ${code.slice(0, 120)}`)
     })
   }
   assert.deepEqual(hits, [])
   // The exception is exact: the front page's agent link, the /for-brokers hero
-  // and Help's agent section say "Post your listings free of charge", and nowhere else does.
+  // and Help's agent section say "Post your Cunas free of charge", and nowhere else does.
   const said = files.filter(f => !skip.test(f) && read(f).split('\n').some(l => !/^\s*(\/\/|\*|\/\*)/.test(l) && /free of charge/i.test(l)))
   assert.deepEqual(said.sort(), [...PITCH_FILES].sort())
-  assert.equal(LANDING.brokersCta, 'Post your listings free of charge')
-  assert.equal(BROKERS.headline, 'Post your listings free of charge.')
+  assert.equal(LANDING.brokersCta, 'Post your Cunas free of charge')
+  assert.equal(BROKERS.headline, 'Post your Cunas free of charge.')
   // The allow-list for api/_outside.js is exact too: the policy line, and the
   // pitch built from AGENT_PITCH. The words "free of charge" are not typed
   // in that file, and nothing else there talks about what Cuna costs.
   const outside = read('api/_outside.js').split('\n').filter(l => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n')
-  assert.ok(outside.includes("import { AGENT_PITCH } from '../src/lib/landingContent.js'"))
+  assert.ok(outside.includes("import { AGENT_PITCH_OUTSIDE } from '../src/lib/landingContent.js'"))
   assert.ok(outside.includes("export const CLAIM_BRIDGE = 'Want more leads like this?'"))
-  assert.ok(outside.includes('export const CLAIM_PITCH = `${CLAIM_BRIDGE} ${AGENT_PITCH.headline} ${AGENT_PITCH.text}`'))
+  assert.ok(outside.includes('export const CLAIM_PITCH = `${CLAIM_BRIDGE} ${AGENT_PITCH_OUTSIDE.headline} ${AGENT_PITCH_OUTSIDE.text}`'))
+  // An agent who is not on Cuna reads "listings": a home on another site is
+  // never a Cuna. The pitch is derived from AGENT_PITCH, not typed again.
+  assert.deepEqual(AGENT_PITCH_OUTSIDE, { headline: 'Post your listings free of charge.', text: AGENT_PITCH.text })
+  assert.ok(read('src/lib/landingContent.js').includes("headline: AGENT_PITCH.headline.replace('Cunas', 'listings'),"))
   assert.doesNotMatch(outside, /free of charge/i)
   assert.deepEqual(outside.match(MONEY).slice(0, 1), ['at no cost'])
   assert.equal((outside.match(new RegExp(MONEY.source, 'gi')) || []).length, 1, 'one money phrase in that file: the policy line')
   // The page the button opens uses the same pitch object, and types no price words.
   assert.ok(read('src/pages/Claim.jsx').includes('subtitle={`${AGENT_PITCH.headline} ${AGENT_PITCH.text}`}'))
   const posters = read('src/lib/helpContent.js')
-  assert.ok(posters.indexOf("['Why post on Cuna?', 'Post your listings free of charge. Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.']") > posters.indexOf("id: 'posters'"))
+  assert.ok(posters.indexOf("['Why post on Cuna?', 'Post your Cunas free of charge. Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.']") > posters.indexOf("id: 'posters'"))
   // Stated positively: no competitor and no price of anyone's in the pitch.
   for (const s of [AGENT_PITCH.headline, AGENT_PITCH.text, LANDING.brokersCta]) assert.doesNotMatch(s, /\$|\d|StreetEasy|Zillow|per day|[—–]/i, s)
 })

@@ -81,7 +81,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
       // Only `liked` is written; a hide on the same listing is left alone.
       const { error } = await setLiked(user.id, l.id, true)
       setWorking(false)
-      if (error) { console.error('Assistant save failed:', error); toast.error('Could not save that listing'); return }
+      if (error) { console.error('Assistant save failed:', error); toast.error('Could not save that Cuna'); return }
       await logAiAction({ kind: 'save_listing', listingId: l.id, summary: `Saved ${l.address} to Saved.` })
       onSavedListing?.(l.id)
       setDone(d => ({ ...d, [l.id]: true })); setConfirm(null)
@@ -153,14 +153,14 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
                         )}
                       </div>
                       {confirm?.type === 'save_listing' && confirm.listing.id === l.id && (
-                        <div role="alertdialog" aria-label="Confirm saving this listing" style={{ marginTop: '10px', background: 'var(--color-bg)', borderRadius: 'var(--radius-sm)', padding: 'var(--space-3)' }}>
-                          <div style={{ fontSize: 'var(--text-sm)', fontWeight: 600, marginBottom: 'var(--space-1)' }}>Save this listing?</div>
+                        <div role="alertdialog" aria-label="Confirm saving this Cuna" style={{ marginTop: '10px', background: 'var(--color-bg)', borderRadius: 'var(--radius-sm)', padding: 'var(--space-3)' }}>
+                          <div style={{ fontSize: 'var(--text-sm)', fontWeight: 600, marginBottom: 'var(--space-1)' }}>Save this Cuna?</div>
                           <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '0 0 10px' }}>
                             <strong>What will happen:</strong> {l.address} is added to Saved.<br />
                             <strong>What is shared:</strong> nothing. Saves are private; the agent is not told.
                           </p>
                           <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
-                            <button type="button" className="btn btn-primary" style={small} disabled={working} onClick={confirmAction}>{working ? 'Saving…' : 'Confirm: save listing'}</button>
+                            <button type="button" className="btn btn-primary" style={small} disabled={working} onClick={confirmAction}>{working ? 'Saving…' : 'Confirm: save Cuna'}</button>
                             <button type="button" className="btn btn-secondary" style={small} onClick={() => setConfirm(null)}>Cancel</button>
                           </div>
                         </div>
@@ -183,7 +183,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
                 <div role="alertdialog" aria-label="Confirm saving this search" style={{ background: 'var(--color-bg)', borderRadius: 'var(--radius-sm)', padding: 'var(--space-3)' }}>
                   <div style={{ fontSize: 'var(--text-sm)', fontWeight: 600, marginBottom: 'var(--space-1)' }}>Save this search?</div>
                   <p style={{ fontSize: 'var(--text-sm)', lineHeight: 1.5, margin: '0 0 10px' }}>
-                    <strong>What will happen:</strong> a saved search is added to your profile with these filters: {criteriaSummary || 'none'}. Cuna notifies you in the app when a matching listing is posted.<br />
+                    <strong>What will happen:</strong> a saved search is added to your profile with these filters: {criteriaSummary || 'none'}. You hear in the app when a matching Cuna is posted.<br />
                     <strong>What is shared:</strong> nothing. Agents do not see saved searches.
                   </p>
                   <div style={{ display: 'flex', gap: 'var(--space-2)' }}>
@@ -199,7 +199,7 @@ export default function AssistantPanel({ user, onRequestTour, onSavedListing }) 
             </div>
           )}
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '12px 0 0' }}>
-            Suggestions are active listings on Cuna that match what you typed. Thumbs are used for this visit only.{canAct ? ' Cuna never saves or sends anything until you confirm.' : ''}
+            Suggestions are active Cunas that match what you typed. Thumbs are used for this visit only.{canAct ? ' Cuna never saves or sends anything until you confirm.' : ''}
           </p>
           <AiLabel style={{ marginTop: 'var(--space-2)' }} />
         </section>

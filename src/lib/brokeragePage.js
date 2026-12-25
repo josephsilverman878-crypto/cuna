@@ -21,7 +21,7 @@ export const BROKERAGE_PAGE = {
   notAvailable: 'This page is not available.',
   failedTitle: 'This page did not load',
   broker: 'Broker',
-  noHomes: 'No homes listed right now.',
+  noHomes: 'No Cunas right now.',
   newest: `Showing the newest ${HOMES_SHOWN}.`,
 }
 
@@ -94,7 +94,7 @@ export function homesOf(brokerage) {
   return {
     rows,
     count,
-    heading: `Homes (${count})`,
+    heading: `Cunas (${count})`,
     empty: rows.length === 0,
     emptyText: BROKERAGE_PAGE.noHomes,
     newestLine: count > HOMES_SHOWN ? BROKERAGE_PAGE.newest : '',

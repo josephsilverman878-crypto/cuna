@@ -45,8 +45,8 @@ export function renderVerified(env = process.env) {
   const subject = 'You are verified on Cuna'
   const url = baseUrl(env) + '/post-listing'
   const why = 'You get this email because you asked to be verified on Cuna.'
-  const html = shell(h('You are verified on Cuna') + p('You can publish now.') + button(url, 'Post a listing'), why)
-  return { subject, html, text: ['You are verified on Cuna. You can publish now.', '', 'Post a listing: ' + url, '', COMPANY_FOOTER].join('\n') }
+  const html = shell(h('You are verified on Cuna') + p('You can publish now.') + button(url, 'Post your Cuna'), why)
+  return { subject, html, text: ['You are verified on Cuna. You can publish now.', '', 'Post your Cuna: ' + url, '', COMPANY_FOOTER].join('\n') }
 }
 
 export function renderRefused({ reason }) {

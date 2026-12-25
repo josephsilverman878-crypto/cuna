@@ -59,10 +59,10 @@ export default function StickyActionBar({
   const concession = hasPrice && !sale && hasConcession(listing)
   // The stored figure when the row carries it, otherwise the same sum worked out here.
   const net = listing.net_effective_price ?? netEffective(listing.price, listing.months_free, listing.lease_term_months)
-  const unreachable = "The agent for this listing can't be reached right now"
+  const unreachable = "The agent for this Cuna can't be reached right now"
 
   return (
-    <div ref={bar} className={'ld-actions' + (viewer === 'other' && !isOwner ? ' ld-actions-none' : '')} role="region" aria-label="Actions for this home">
+    <div ref={bar} className={'ld-actions' + (viewer === 'other' && !isOwner ? ' ld-actions-none' : '')} role="region" aria-label="Actions for this Cuna">
       <div className="ld-actions-price">
         {hasPrice && <span className="ld-actions-amount">{priceText(listing)}</span>}
         {concession && <span className="ld-actions-net">{money(net)}/mo net effective</span>}
@@ -71,9 +71,9 @@ export default function StickyActionBar({
       {viewer === 'other' ? (
         <div className="ld-actions-other">
           <p className="ld-fine">
-            {isOwner ? `Your listing. ${listing.listing_type === 'sale' ? 'Buyers' : 'Renters'} see Save, Message and Request a tour here.` : "Posting accounts can't save, message or request tours."}
+            {isOwner ? `Your Cuna. ${listing.listing_type === 'sale' ? 'Buyers' : 'Renters'} see Save, Message and Request a tour here.` : "Posting accounts can't save, message or request tours."}
           </p>
-          {isOwner && <Link className="btn-secondary btn-neutral ld-actions-btn" to={'/edit-listing/' + listing.id}><Pencil size={17} aria-hidden="true" />Edit listing</Link>}
+          {isOwner && <Link className="btn-secondary btn-neutral ld-actions-btn" to={'/edit-listing/' + listing.id}><Pencil size={17} aria-hidden="true" />Edit Cuna</Link>}
         </div>
       ) : (
         <div className="ld-actions-row">
@@ -93,7 +93,7 @@ export default function StickyActionBar({
           <Button
             variant="text" icon={Heart} loading={saving}
             className={['ld-actions-btn ld-save', saved && 'is-saved', justSaved && 'is-pop'].filter(Boolean).join(' ')}
-            aria-pressed={saved ? 'true' : 'false'} aria-label="Save this home" title={saved ? 'Saved. Press to remove' : 'Save this home'}
+            aria-pressed={saved ? 'true' : 'false'} aria-label="Save this Cuna" title={saved ? 'Saved. Press to remove' : 'Save this Cuna'}
             onClick={onToggleSave}
           ><span className="ld-save-text">{saved ? 'Saved' : 'Save'}</span></Button>
         </div>

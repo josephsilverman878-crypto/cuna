@@ -223,7 +223,7 @@ export default function Thread({ conv, userId, onChanged }) {
             label="Conversation options" icon={MoreVertical} items={menuItems}
           />
         </div>
-        <Link to={'/listing/' + conv.listing_id} className="ms-listing" aria-label={'See the listing: ' + conv.address}>
+        <Link to={'/listing/' + conv.listing_id} className="ms-listing" aria-label={'See the Cuna: ' + conv.address}>
           <span className="ms-thumb ms-thumb-sm">
             <CardPhoto src={conv.photo} fallback={<Home size={16} aria-hidden="true" />} />
           </span>

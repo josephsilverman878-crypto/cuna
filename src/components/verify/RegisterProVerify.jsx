@@ -103,7 +103,7 @@ export default function RegisterProVerify() {
       footer={(
         <>
           <span>Already have an account? <Link to="/login" className="au-link">Sign in</Link></span>
-          <DoorLink to="/register" icon={Search} title="Looking for a home instead?" text="Create a renter account" />
+          <DoorLink to="/register" icon={Search} title="Looking for a Cuna instead?" text="Create a renter account" />
         </>
       )}
     >

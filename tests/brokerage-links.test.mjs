@@ -1,6 +1,6 @@
 // State-verified brokerages (72-verified-brokerages.sql): the link from a
 // person to their brokerage's public page, on the agent page and on a
-// listing's "Listed by" line. No row means exactly what was drawn before.
+// listing's "Posted by" line. No row means exactly what was drawn before.
 // No network, no database.  Run: npm run test:brokerage
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -91,7 +91,7 @@ test('agent page: a row makes the brokerage line a link; no row is the line as i
   assert.ok(!page.includes('BrokerageMark'), 'the mark belongs to the brokerage page')
 })
 
-// ---------------------------------------------------------------- the listing's "Listed by" line
+// ---------------------------------------------------------------- the listing's "Posted by" line
 test('listing line: the hook is inside AgentRow, a row gives a link, no row is the line as it was', () => {
   const card = read('src/components/listing/detail/AgentCard.jsx')
   assert.match(card, /import \{ useBrokerageOf \} from '\.\.\/\.\.\/\.\.\/lib\/brokerages'/)
@@ -118,7 +118,7 @@ test('listing line: the hook is inside AgentRow, a row gives a link, no row is t
 test('the AgentRow pin of the team tests still matches, and the rest of the card is untouched', () => {
   const card = read('src/components/listing/detail/AgentCard.jsx')
   assert.match(card, /<AgentRow posterId=\{posterId\} name=\{name\} \/>\s*\{others\.map\(a => <AgentRow key=\{a\.agent_id\} posterId=\{a\.agent_id\} name=\{a\.name\} \/>\)\}/)
-  assert.equal((card.match(/<h2 className="heading ld-h">Listed by<\/h2>/g) || []).length, 1)
+  assert.equal((card.match(/<h2 className="heading ld-h">Posted by<\/h2>/g) || []).length, 1)
   assert.equal((card.match(/<LicensedAgentPill /g) || []).length, 1)
   assert.match(card, /usePosterBadge\(VERIFY_ON && agent \? posterId : null\)/)
   assert.ok(card.includes("<Link className=\"ld-link ld-agent-link\" to={'/agent/' + posterId}>"))

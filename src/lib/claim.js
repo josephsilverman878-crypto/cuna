@@ -134,7 +134,7 @@ async function post(fetcher, payload, accessToken) {
 // What /claim shows. -> { ok: true, home } | { ok: false, reason, message }
 export async function checkClaim(token, { fetcher = globalThis.fetch } = {}) {
   if (!CLAIM_ON) return { ok: false, reason: 'off', message: 'This link cannot be used.' }
-  if (!TOKEN.test(String(token || ''))) return { ok: false, reason: 'bad', message: 'This link cannot be used. You can still create an agent account and post your listing.' }
+  if (!TOKEN.test(String(token || ''))) return { ok: false, reason: 'bad', message: 'This link cannot be used. You can still create an agent account and post your Cuna.' }
   const out = await post(fetcher, { action: 'claim_check', token })
   return out.ok ? { ok: true, home: cleanHome(out.home) } : out
 }

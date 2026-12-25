@@ -21,12 +21,12 @@ import { CONFIRM_WORD, DELETE_MESSAGES, cancelMessageEmails, confirmWordOk, dele
 function removedLines(role) {
   const lines = ['Your profile, your sign-in and your phone number']
   if (role === 'poster') {
-    lines.push('Your listings come off Cuna. Your name, contact details, descriptions, photos, floor plans and upcoming open houses are removed from them')
-    lines.push('A listing that nobody saved, asked about, wrote to you about, reported or flagged is removed completely')
+    lines.push('Your Cunas are taken down. Your name, contact details, descriptions, photos, floor plans and upcoming open houses are removed from them')
+    lines.push('A Cuna that nobody saved, asked about, wrote to you about, reported or flagged is removed completely')
     lines.push('Your public agent page and your team, if you own one')
     lines.push('Your notifications')
   } else {
-    lines.push('Your saved and hidden homes, saved searches, quiz answers and notifications')
+    lines.push('Your saved and hidden Cunas, saved searches, quiz answers and notifications')
     lines.push('Tour requests and questions you sent')
     lines.push('Your rental application and its documents')
   }
@@ -38,7 +38,7 @@ function removedLines(role) {
 function staysLines(role) {
   const lines = ['Messages you sent stay visible to the other person, shown as from Deleted user. The conversation is closed.']
   if (role === 'poster') {
-    lines.push('Any other listing stays at its own link, off the market (De-listed if it was still live), with its address and history and nothing about you.')
+    lines.push('Any other Cuna stays at its own link, off the market (De-listed if it was still live), with its address and history and nothing about you.')
     lines.push('Tour requests and questions renters sent you stay stored for those renters, no longer linked to you.')
   }
   lines.push('Emails Cuna already sent stay in the inboxes they went to. An email about a message you sent in the last few minutes may still arrive.')

@@ -54,7 +54,7 @@ export default function ReportConversation({ open, conv, onClose, onDone }) {
         </>
       )}
     >
-      <p className="ms-sub">Cuna sees who you reported, the listing and your reason. Cuna does not read the messages.</p>
+      <p className="ms-sub">Your report says who you reported, which Cuna it is about and your reason. Cuna does not read the messages.</p>
       <fieldset className="ms-options" aria-describedby={error ? 'ms-report-error' : undefined}>
         <legend className="field-label">Reason</legend>
         {REPORT_REASONS.map(r => (

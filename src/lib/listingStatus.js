@@ -40,7 +40,7 @@ export function isPublicStatus(status) {
 export function needsPhotosFirst(listing, newStatus) {
   return isPublicStatus(newStatus) && !(Array.isArray(listing?.photos) && listing.photos.length > 0)
 }
-export const NEEDS_PHOTOS_MESSAGE = 'Add photos first. A listing with no photos cannot be shown to renters.'
+export const NEEDS_PHOTOS_MESSAGE = 'Add photos first. A Cuna with no photos cannot be shown to renters.'
 
 // 4/7/2026
 export function formatShortDate(iso) {

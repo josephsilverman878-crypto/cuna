@@ -394,9 +394,9 @@ export default function Profile() {
             {isRenter && (
               <Card className="ac-card">
                 <div>
-                  <h2 className="ac-h">Updates on saved homes</h2>
+                  <h2 className="ac-h">Updates on saved Cunas</h2>
                   <p className="ac-sub">
-                    Changes to saved homes and new matches show in Updates. A summary email goes out at most twice a day.
+                    Changes to saved Cunas and new matches show in Updates. A summary email goes out at most twice a day.
                   </p>
                 </div>
                 <div className="ac-links-row">
@@ -453,7 +453,7 @@ export default function Profile() {
                   { label: 'Name', value: profile?.name },
                   { label: 'Email', value: profile?.email },
                   // The database role is 'renter' for anyone looking, to rent or to buy.
-                  { label: 'Account', value: isRenter ? 'Looking for a home' : 'Agent or owner' },
+                  { label: 'Account', value: isRenter ? 'Looking for a Cuna' : 'Agent or owner' },
                 ].map(({ label, value }) => (
                   <div key={label} className="ac-dl-row">
                     <dt>{label}</dt>
@@ -471,7 +471,7 @@ export default function Profile() {
                 <Card className="ac-card">
                   <div>
                     <h2 className="ac-h">Search preferences</h2>
-                    <p className="ac-sub">Where Browse starts for rentals. Agents and owners never see these.</p>
+                    <p className="ac-sub">Where Browse starts for Cunas for rent. Agents and owners never see these.</p>
                   </div>
                   {renterLoad === 'loading' ? renterSkeleton : renterLoad === 'error' ? renterError : (
                     <>
@@ -513,8 +513,8 @@ export default function Profile() {
                     </div>
                     <p className="ac-sub">
                       {profile.verified
-                        ? 'You are verified and can post listings.'
-                        : 'You can post listings once we have reviewed these details.'}
+                        ? 'You are verified and can post Cunas.'
+                        : 'You can post Cunas once we have reviewed these details.'}
                       {' '}To post, you must be registered with the New York Department of State,
                       Division of Licensing Services. Cuna may ask for official documents.
                     </p>
@@ -551,7 +551,7 @@ export default function Profile() {
                       )}
                     </div>
                     <p className="ac-sub">
-                      Once you're verified, renters reach this page from each of your listings: your name, brokerage, license and listings, plus the bio below.
+                      Once you're verified, renters reach this page from each of your Cunas: your name, brokerage, license and Cunas, plus the bio below.
                       Describe your service and experience, never the tenants you're looking for.
                     </p>
                   </div>

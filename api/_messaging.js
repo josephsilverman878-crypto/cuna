@@ -232,7 +232,7 @@ export function homeFacts(listing) {
 // no bedrooms saved is named by its address alone, and a sender with no name
 // is "The agent" (the word the body uses too).
 export function messageSubject({ to, listing, senderName }) {
-  const address = listing?.address || 'your listing'
+  const address = listing?.address || 'your Cuna'
   const beds = bedsLabel(listing?.bedrooms)
   const name = plainName(senderName)
   if (to === 'poster') {
@@ -255,7 +255,7 @@ export const REPLY_BUTTON = 'Reply on Cuna'
 // The layout is the lead card: a small label, who it is from, which home,
 // what they wrote, one button to answer, then the small print.
 export function renderMessageEmail({ to, listing, senderName, messages, threadUrl, unsubscribe, replyMode }) {
-  const address = oneLine(listing?.address, 120) || 'your listing'
+  const address = oneLine(listing?.address, 120) || 'your Cuna'
   const beds = bedsLabel(listing?.bedrooms)
   const sale = listing?.listing_type === 'sale'
   // The other person, as a word: a sale has a buyer, never a renter.
@@ -288,7 +288,7 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
 
   const html = mailFrame(
     mailLabel(label)
-    + mailCard([['From', esc(who)], ['Home', esc(home)], ['Message', htmlMessages]])
+    + mailCard([['From', esc(who)], ['Cuna', esc(home)], ['Message', htmlMessages]])
     + mailButton(threadUrl, button)
     + (replyLine ? mailP(`<strong>${esc(replyLine)}</strong> ${esc(replyNote)}`) : '')
     + (safety ? `<p style="${P_STYLE};color:#6B5E57;font-size:13px">${esc(safety)}</p>` : ''),
@@ -298,7 +298,7 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
   const text = mailText([
     label, '',
     `From: ${who}`,
-    `Home: ${home}`, '',
+    `Cuna: ${home}`, '',
     'Message:',
     ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
     `${button}: ${threadUrl}`,

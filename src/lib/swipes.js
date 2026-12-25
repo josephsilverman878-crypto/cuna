@@ -30,7 +30,7 @@ export async function getMySwipes(renterId, columns = '*', { orderBy, ascending 
       .eq('renter_id', renterId)
     if (orderBy) query = query.order(orderBy, { ascending })
     return query.order('listing_id', { ascending: true }).range(from, to)
-  }), 'saved and hidden homes')
+  }), 'saved and hidden Cunas')
   return { data, error }
 }
 

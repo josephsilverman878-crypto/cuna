@@ -97,8 +97,8 @@ test('nothing picked is dropped without a word', async () => {
   assert.deepEqual(pickImages(null, 3), { files: [], notImages: 0, extra: 0 })
 
   assert.deepEqual(addNotes({ added: 3, max: 10 }), [])
-  assert.deepEqual(addNotes({ extra: 2, added: 10, max: 10 }), ['Only the first 10 were added. A listing holds up to 10 photos.'])
-  assert.deepEqual(addNotes({ extra: 1, added: 1, max: 4, what: 'floor plans' }), ['Only the first 1 was added. A listing holds up to 4 floor plans.'])
+  assert.deepEqual(addNotes({ extra: 2, added: 10, max: 10 }), ['Only the first 10 were added. A Cuna holds up to 10 photos.'])
+  assert.deepEqual(addNotes({ extra: 1, added: 1, max: 4, what: 'floor plans' }), ['Only the first 1 was added. A Cuna holds up to 4 floor plans.'])
   assert.deepEqual(addNotes({ extra: 3, added: 0, max: 10 }), ['You can add up to 10 photos.'])
   assert.deepEqual(addNotes({ notImages: 1, max: 10 }), ['One file was not a picture, so it was not added.'])
   assert.deepEqual(addNotes({ unopened: [f('IMG_2.HEIC')], max: 10 }), ['We could not open IMG_2.HEIC. It was added as it is. If it looks broken, remove it and use a JPG or PNG.'])

@@ -75,12 +75,12 @@ function RegisterProClassic() {
   return (
     <AuthLayout
       wide
-      title="List your homes on Cuna"
-      promise="An agent or owner account, to post listings."
+      title="Post your Cunas"
+      promise="An agent or owner account, to post Cunas."
       footer={(
         <>
           <span>Already have an account? <Link to="/login" className="au-link">Sign in</Link></span>
-          <DoorLink to="/register" icon={Search} title="Looking for a home instead?" text="Create a renter account" />
+          <DoorLink to="/register" icon={Search} title="Looking for a Cuna instead?" text="Create a renter account" />
         </>
       )}
     >

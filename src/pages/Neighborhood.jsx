@@ -130,7 +130,7 @@ export default function Neighborhood() {
         </div>
         <Name className="pp-title">{hood.name}</Name>
         <p className="pp-lede">
-          Homes on Cuna, how to get around, nearby public schools and hospitals, and what has sold, all from public records and Cuna’s own listings.
+          Cunas here, how to get around, nearby public schools and hospitals, and what has sold, all from public records and the Cunas posted now.
         </p>
       </div>
 
@@ -139,12 +139,12 @@ export default function Neighborhood() {
       <section className="pp-section" aria-labelledby="hood-now">
         <div className="pp-section-head">
           <h2 className="pp-h2" id="hood-now"><Home size={19} aria-hidden="true" />On Cuna now</h2>
-          {ready(listings) && <span className="pp-count">{summary.count} {summary.count === 1 ? 'home' : 'homes'}</span>}
+          {ready(listings) && <span className="pp-count">{summary.count} {summary.count === 1 ? 'Cuna' : 'Cunas'}</span>}
         </div>
         {listings === null ? (
           <ListingListSkeleton count={4} size="compact" layout="grid" />
         ) : listings === FAILED ? (
-          <Card><InlineError text="Cuna's listings here did not load." onRetry={retry} /></Card>
+          <Card><InlineError text="The Cunas here did not load." onRetry={retry} /></Card>
         ) : rows.length === 0 ? (
           // A renter and a visitor can both save a search for this place:
           // Browse opens on it, and its Save button asks a visitor for an
@@ -164,7 +164,7 @@ export default function Neighborhood() {
           <>
             {(summary.rent_median || summary.sale_median) && (
               <dl className="pp-stats pp-stats-plain">
-                {summary.rent_median ? <div className="pp-stat"><dt>Median asking rent ({summary.rent} rentals)</dt><dd>{money(summary.rent_median)}/mo</dd></div> : null}
+                {summary.rent_median ? <div className="pp-stat"><dt>Median asking rent ({summary.rent} for rent)</dt><dd>{money(summary.rent_median)}/mo</dd></div> : null}
                 {summary.sale_median ? <div className="pp-stat"><dt>Median asking price ({summary.sale} for sale)</dt><dd>{money(summary.sale_median)}</dd></div> : null}
               </dl>
             )}
@@ -172,14 +172,14 @@ export default function Neighborhood() {
             {rows.length > SHOWN && <p><Link to={browseIn(hood.id)} className="btn-secondary">See all {rows.length} in Browse</Link></p>}
           </>
         )}
-        <p className="pp-source">Source: Cuna listings marked Active or In contract, read live.</p>
+        <p className="pp-source">Source: Cunas marked Active or In contract, read live.</p>
       </section>
 
       <div className="pp-cols">
         <Part icon={TrainFront} title="Subway" count={ready(stations) && stations.length ? stations.length : undefined}
           source="MTA subway stations (NYC Open Data 39hk-dx4f), stations inside the neighborhood boundary.">
           {stations === null ? <LinesSkeleton /> : stations === FAILED ? <InlineError text="The subway stations did not load." onRetry={retry} /> : stations.length === 0 ? (
-            <p className="pp-muted">No subway station inside {hood.name}. The nearest ones show on each listing page.</p>
+            <p className="pp-muted">No subway station inside {hood.name}. The nearest ones show on each Cuna page.</p>
           ) : (
             <ul className="pp-stations">
               {stations.map(s => (
@@ -245,7 +245,7 @@ export default function Neighborhood() {
       </div>
 
       <p className="pp-note">
-        Cuna describes neighborhoods by what is there, never by who lives there. Every home on Cuna is offered in line with federal, New York State and New York City fair housing law.
+        Cuna describes neighborhoods by what is there, never by who lives there. Every Cuna is offered in line with federal, New York State and New York City fair housing law.
       </p>
     </PublicPage>
   )

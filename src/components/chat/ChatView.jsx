@@ -73,7 +73,7 @@ function NextSteps({ onSignIn, paused }) {
   return (
     <div className="ck-actions">
       {!signedIn && !paused && <Button size="sm" onClick={onSignIn}>Sign up</Button>}
-      <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse homes</Link>
+      <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse Cunas</Link>
     </div>
   )
 }
@@ -200,11 +200,11 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
   }
 
   const list = starters || (context ? STARTERS.listing : role === 'poster' ? [POSTER_NOTES_STARTER, ...STARTERS.poster] : STARTERS.home)
-  const hello = greeting || (context ? 'Ask about this home' : role === 'poster' ? 'What are we posting today?' : 'Where would you like to live?')
+  const hello = greeting || (context ? 'Ask about this Cuna' : role === 'poster' ? 'What are we posting today?' : 'Where would you like to live?')
   const helloSub = sub || (context
     ? `${context.address}. Ask about price, fees, pets or the subway.`
     : role === 'poster'
-      ? 'Paste notes, draft a description, check a listing or ask a posting question.'
+      ? 'Paste notes, draft a description, check a Cuna or ask a posting question.'
       : 'Say it in your own words.')
   const empty = messages.length === 0 && !loadingChat
   // A card the person closed leaves nothing behind.
@@ -219,14 +219,14 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
     <form className="ck-composer" onSubmit={submit}>
       {usedUp && (
         <div className="ck-notice ck-notice-limit ck-rest" role="status">
-          <p>{CHAT_RESTING} {role === 'poster' ? 'Everything else on Cuna still works.' : signedIn ? 'You can still browse, save homes and request tours.' : 'You can still browse homes and neighborhoods.'}</p>
+          <p>{CHAT_RESTING} {role === 'poster' ? 'Everything else on Cuna still works.' : signedIn ? 'You can still browse, save Cunas and request tours.' : 'You can still browse Cunas and neighborhoods.'}</p>
           <NextSteps onSignIn={signIn} paused={Boolean(usage?.paused)} />
         </div>
       )}
       {context && (
         <div className="ck-context">
           <MapPin size={14} aria-hidden="true" /><span className="ck-clip">About {context.address}</span>
-          <button type="button" className="ck-context-x" onClick={() => setUseListing(false)} aria-label="Stop asking about this home" title="Stop asking about this home"><X size={14} aria-hidden="true" /></button>
+          <button type="button" className="ck-context-x" onClick={() => setUseListing(false)} aria-label="Stop asking about this Cuna" title="Stop asking about this Cuna"><X size={14} aria-hidden="true" /></button>
         </div>
       )}
       <div className="ck-input">
@@ -235,7 +235,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
           id={inputId} ref={input} rows={1} value={draft} maxLength={MAX_INPUT}
           onChange={e => setDraft(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() } }}
-          placeholder={context ? 'Ask about this home' : role === 'poster' ? 'Ask, or paste your notes' : 'What are you looking for?'}
+          placeholder={context ? 'Ask about this Cuna' : role === 'poster' ? 'Ask, or paste your notes' : 'What are you looking for?'}
           aria-describedby={inputId + '-print'}
         />
         {busy ? (

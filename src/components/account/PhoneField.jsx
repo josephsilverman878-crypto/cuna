@@ -59,7 +59,7 @@ export default function PhoneField({ user, profile, fetchProfile }) {
         error={error}
         hint={profile?.role === 'renter'
           ? 'An agent sees it only if you turn on "Share my phone number".'
-          : "Cuna doesn't show it on your listings or your agent page. Clear the box and save to remove it."}
+          : "Cuna doesn't show it on your Cunas or your agent page. Clear the box and save to remove it."}
       />
       <SaveRow label="Save phone" busy={busy} dirty={changed} saved={done && !changed} disabled={!changed} onSave={save} />
     </div>

@@ -158,7 +158,7 @@ export function addNotes({ notImages = 0, extra = 0, added = 0, unopened = [], w
   const notes = []
   if (notImages > 0) notes.push(notImages === 1 ? 'One file was not a picture, so it was not added.' : `${notImages} files were not pictures, so they were not added.`)
   if (extra > 0) notes.push(added > 0
-    ? `Only the first ${added} ${added === 1 ? 'was' : 'were'} added. A listing holds up to ${max} ${what}.`
+    ? `Only the first ${added} ${added === 1 ? 'was' : 'were'} added. A Cuna holds up to ${max} ${what}.`
     : `You can add up to ${max} ${what}.`)
   if (unopened.length > 0) {
     const names = unopened.slice(0, 2).map(f => f?.name || 'a file').join(' and ')

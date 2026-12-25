@@ -200,8 +200,8 @@ test('a web card: one home, one link to that home, what the source says about da
   assert.match(t, /Example Realty \$4,200\/mo as listed on Example Realty See all fees on Example Realty\. For rent Date not shown See photos on Example Realty/)
   assert.equal(count(html, /<div class="ck-web-date ck-web-nodate">Date not shown<\/div>/g), 1)
   assert.equal(count(html, /<div class="ck-web-date">/g), 1)
-  // Still nothing a Cuna home has: no photo, no Verified, no tour, no save.
-  assert.doesNotMatch(html, /<img|Verified<|Request a tour|Save this home/)
+  // Still nothing a Cuna has: no photo, no Verified, no tour, no save (the save card now says "Save this Cuna?").
+  assert.doesNotMatch(html, /<img|Verified<|Request a tour|Save this home|Save this Cuna/)
   // The same words and the same Badge as the inbox row (OutsideRowTag).
   assert.match(html, /Found on the web/)
 })
@@ -504,7 +504,8 @@ test('"Get an alert": what it covers in plain words, one Confirm, and nothing sa
   const html = await render(ALERT)
   const words = text(html)
   assert.match(html, /<span class="ck-confirm-name">Get an alert<\/span>/)
-  assert.match(words, /Cuna tells you when a home like this is posted on Cuna: .*Tribeca.*\. It does not cover other sites\. Agents do not see it\./)
+  // The company and the place are each said once (wording round: a place on Cuna is "a Cuna").
+  assert.match(words, /You hear when a Cuna like this is posted: .*Tribeca.*\. It does not cover other sites\. Agents do not see it\./)
   // Terms says "only after you tap Confirm on a card": the button keeps that word.
   assert.deepEqual([...html.matchAll(/<button[^>]*>(.*?)<\/button>/g)].map(m => text(m[1]).trim()), ['Confirm', 'Cancel'])
   assert.doesNotMatch(words, /What will happen|What is shared|saved search is added to your profile/)

@@ -137,7 +137,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     const subject = questionSubject({ address, name })
     const brokerHtml = mailFrame(
       mailLabel(QUESTION_LABEL)
-      + mailCard([['From', esc(who)], ['Home', homeHtml], ['Question', mailWords(message)]])
+      + mailCard([['From', esc(who)], ['Cuna', homeHtml], ['Question', mailWords(message)]])
       + mailButton(leadsUrl, leadButton)
       + mailP(esc(replyLine)),
       brokerFoot,
@@ -145,12 +145,12 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     const brokerText = mailText([
       QUESTION_LABEL, '',
       `From: ${who}`,
-      `Home: ${address}${factsPart}`, '',
+      `Cuna: ${address}${factsPart}`, '',
       'Question:',
       message, '',
       `${leadButton}: ${leadsUrl}`,
       replyLine, '',
-      `The listing: ${listingUrl}`, '',
+      `The Cuna: ${listingUrl}`, '',
       sentBy, COMPANY_FOOTER,
     ])
 
@@ -162,7 +162,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
       + mailP(esc(sees))
       + mailP(esc(next))
       + mailP(`<span style="color:#6B5E57;font-size:13px">${esc(STAY_ALERT)}</span>`)
-      + mailP(mailLink(listingUrl, 'See the listing on Cuna')),
+      + mailP(mailLink(listingUrl, 'See it on Cuna')),
       [esc(COMPANY_FOOTER)],
     )
     const renterText = mailText([
@@ -171,7 +171,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
       sees, '',
       next, '',
       STAY_ALERT, '',
-      `See the listing on Cuna: ${listingUrl}`, '',
+      `See it on Cuna: ${listingUrl}`, '',
       COMPANY_FOOTER,
     ])
 
@@ -208,7 +208,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     mailLabel(TOUR_LABEL)
     + mailCard([
       ['From', esc(who)],
-      ['Home', homeHtml],
+      ['Cuna', homeHtml],
       ['Tour', esc(cap(how))],
       times.length
         ? [`Times that work for ${them}`, times.map(t => `<strong>${esc(t)}</strong>`).join('<br/>')]
@@ -224,7 +224,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   const brokerText = mailText([
     TOUR_LABEL, '',
     `From: ${who}`,
-    `Home: ${address}${factsPart}`,
+    `Cuna: ${address}${factsPart}`,
     `Tour: ${cap(how)}`, '',
     ...(times.length ? [`Times that work for ${them}:`, ...times] : [noTimes]), '',
     ...(message ? [`${cap(theirs)} note:`, message, ''] : []),
@@ -232,7 +232,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     ...(applicationShared ? [applicationLine, ''] : []),
     `${leadButton}: ${leadsUrl}`,
     replyLine, '',
-    `The listing: ${listingUrl}`, '',
+    `The Cuna: ${listingUrl}`, '',
     sentBy, COMPANY_FOOTER,
   ])
 
@@ -257,7 +257,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     + mailP(esc(sees))
     + mailP(esc(next))
     + mailP(`<span style="color:#6B5E57;font-size:13px">${esc(STAY_ALERT)}</span>`)
-    + mailP(mailLink(listingUrl, 'See the listing on Cuna')),
+    + mailP(mailLink(listingUrl, 'See it on Cuna')),
     [esc(COMPANY_FOOTER)],
   )
   const renterText = mailText([
@@ -267,7 +267,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     sees, '',
     next, '',
     STAY_ALERT, '',
-    `See the listing on Cuna: ${listingUrl}`, '',
+    `See it on Cuna: ${listingUrl}`, '',
     COMPANY_FOOTER,
   ])
 
@@ -338,20 +338,20 @@ export async function sendInquiryEmails({ caller, body }, deps) {
 
 async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env = process.env }) {
   const listing = inquiry.listing_id ? await store.listing(inquiry.listing_id) : null
-  if (!listing || !listing.address) return no(422, 'no_listing', 'This listing can no longer be contacted')
+  if (!listing || !listing.address) return no(422, 'no_listing', 'This Cuna can no longer be contacted')
   // The agent is the listing's own poster, and the row must name the same
   // one (that is who sees it in their Inbox).
   if (!listing.poster_id || inquiry.poster_id !== listing.poster_id) {
-    return no(422, 'no_poster', 'This listing can no longer be contacted')
+    return no(422, 'no_poster', 'This Cuna can no longer be contacted')
   }
   const poster = await store.profile(listing.poster_id)
-  if (!poster?.email) return no(422, 'no_poster', 'This listing can no longer be contacted')
+  if (!poster?.email) return no(422, 'no_poster', 'This Cuna can no longer be contacted')
   // profiles.email is the address typed at sign-up. It gets mail only when
   // the poster's own sign-in record says that same address was confirmed, so
   // an account made with somebody else's address cannot be used to reach them.
   const posterSignIn = await store.signIn(listing.poster_id)
   if (!posterSignIn?.emailConfirmed || !sameAddress(posterSignIn.email, poster.email)) {
-    return no(422, 'no_poster', 'This listing can no longer be contacted')
+    return no(422, 'no_poster', 'This Cuna can no longer be contacted')
   }
   const me = await store.profile(caller.id)
 

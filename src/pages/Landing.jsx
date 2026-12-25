@@ -10,18 +10,23 @@ import { LANDING, landingMeta, landingPhotos, heroCopy, pickGrid, searchHref } f
 import { OTHER_SITES_EMPTY_LABEL, OTHER_SITES_BUSY, otherSitesAsk } from '../lib/searchFilters'
 import { WEB_SEARCH_ENABLED } from '../lib/ai'
 import { ROUTES } from '../lib/nav'
-import { PublicHeader } from '../components/shell'
-import { Button } from '../components/ui'
+import { PublicHeader, SignInLink } from '../components/shell'
+import { Button, Card } from '../components/ui'
 import HomesGrid from '../components/public/HomesGrid'
 import SearchBar from '../components/landing/SearchBar'
 import SiteFooter from '../components/landing/SiteFooter'
 
 // The front page: what a signed-out visitor sees at /. It is about homes,
 // and it is written for someone on their first visit, so it is short.
-// Top to bottom: the headline (no broker to hire) and a plain search bar
-// that opens Browse (/feed); Cuna's own homes (FeaturedHomes); ONE row of
-// neighborhoods; one line for Ask Cuna with one link (only while the chat
-// is switched on); one line for agents and owners with one link; the footer.
+// Top to bottom: the headline and a plain search bar that opens Browse
+// (/feed), over the skyline drawing; Cuna's own homes (FeaturedHomes); ONE
+// row of neighborhoods and, at the foot of the same box, one line for Ask
+// Cuna with one link (only while the chat is switched on) and one line for
+// agents and owners with one link; the footer.
+// The two sections under the picture are each ONE shared Card (lp-box), the
+// same box for both. The page's own words have the home page's own serif
+// (lp-home, in landing.css); the header, the search bar, the buttons and
+// the cards do not.
 // No made-up home anywhere: with no homes the featured section says so in
 // one line and draws no card.
 // The same words are written into static HTML at build time
@@ -30,8 +35,9 @@ import SiteFooter from '../components/landing/SiteFooter'
 // its web search on (webOn: WEB_SEARCH_ENABLED in src/lib/ai.js, the browser
 // twin of AI_WEB_SEARCH_ENABLED), an empty "On Cuna now" offers "Look on
 // other sites". Nothing else on this page names other sites.
-// Photographs come from LANDING_PHOTOS in landingContent.js, which is empty
-// until the owner adds his own; with none, the page is finished as it is.
+// Pictures come from LANDING_PHOTOS in landingContent.js: today the skyline
+// drawing behind the headline (HERO_SKYLINE there switches it off). With
+// none, the hero is a light band and the page is finished as it is.
 const PHOTOS = landingPhotos()
 
 export default function Landing() {
@@ -75,9 +81,9 @@ export default function Landing() {
   ))
 
   return (
-    <div className="lp">
+    <div className="lp lp-home">
       <PublicHeader>
-        <Link className="btn-text" to={ROUTES.login}>Sign in</Link>
+        <SignInLink to={ROUTES.login} />
         {/* Outlined: the one solid button on the first screen is Search, in the hero. */}
         <Link className="btn-secondary ck-top-cta" to={ROUTES.register}>{LANDING.signUp}</Link>
       </PublicHeader>
@@ -98,25 +104,26 @@ export default function Landing() {
         {bands[0]}
 
         <section className="lp-section" aria-labelledby="lp-hoods">
-          {/* "All neighborhoods" sits beside the heading, outside the row that scrolls, so it is never cut off. */}
-          <div className="lp-hoods-head">
-            <h2 id="lp-hoods" className="lp-h2">{LANDING.hoodsTitle}</h2>
-            <Link to="/neighborhoods" className="lp-link">{LANDING.hoodsAll}</Link>
-          </div>
-          <ul className="lp-hoods">
-            {hoods.map(n => (
-              <li key={n.slug}><Link to={'/neighborhoods/' + n.slug} className="lp-hood">{n.name}</Link></li>
-            ))}
-          </ul>
+          <Card className="lp-box">
+            {/* "All neighborhoods" sits beside the heading, outside the row that scrolls, so it is never cut off. */}
+            <div className="lp-hoods-head">
+              <h2 id="lp-hoods" className="lp-h2">{LANDING.hoodsTitle}</h2>
+              <Link to="/neighborhoods" className="lp-link">{LANDING.hoodsAll}</Link>
+            </div>
+            <ul className="lp-hoods">
+              {hoods.map(n => (
+                <li key={n.slug}><Link to={'/neighborhoods/' + n.slug} className="lp-hood">{n.name}</Link></li>
+              ))}
+            </ul>
+            {/* One line each, under a hairline at the foot of this box: Ask Cuna is a helper, and this page is for the person looking for a home. */}
+            <div className="lp-lines">
+              {chatOn && <p className="lp-line">{LANDING.askLine} <Link className="lp-link" to={ROUTES.ask}>{LANDING.askCta}</Link></p>}
+              <p className="lp-line">{LANDING.brokersLine} <Link className="lp-link" to={ROUTES.forBrokers}>{LANDING.brokersCta}</Link></p>
+            </div>
+          </Card>
         </section>
 
         {bands.slice(1)}
-
-        {/* One line each: Ask Cuna is a helper, and this page is for the person looking for a home. */}
-        <div className="lp-section lp-lines">
-          {chatOn && <p className="lp-line">{LANDING.askLine} <Link className="lp-link" to={ROUTES.ask}>{LANDING.askCta}</Link></p>}
-          <p className="lp-line">{LANDING.brokersLine} <Link className="lp-link" to={ROUTES.forBrokers}>{LANDING.brokersCta}</Link></p>
-        </div>
       </main>
 
       <SiteFooter />
@@ -146,16 +153,18 @@ function FeaturedHomes({ onOtherSites }) {
   const some = Array.isArray(rows) && rows.length > 0
   return (
     <section className="lp-section" aria-labelledby="lp-featured" aria-busy={reading ? 'true' : undefined}>
-      <h2 id="lp-featured" className="lp-h2">{LANDING.featuredTitle}</h2>
-      {some && <HomesGrid listings={rows} className="lp-homes" />}
-      {none && <FeaturedEmpty onOtherSites={onOtherSites} />}
-      {!some && !none && <p className="lp-lead">{LANDING.featuredLead}</p>}
-      {!none && (
-        <p className={'lp-cta-row' + (some ? ' lp-after-homes' : '')}>
-          <Link className="btn-secondary" to={searchHref({ type: 'rent' })}>{LANDING.featuredAll}</Link>
-          <Link className="lp-link" to={searchHref({ type: 'sale' })}>{LANDING.featuredSales}</Link>
-        </p>
-      )}
+      <Card className="lp-box">
+        <h2 id="lp-featured" className="lp-h2">{LANDING.featuredTitle}</h2>
+        {some && <HomesGrid listings={rows} className="lp-homes" />}
+        {none && <FeaturedEmpty onOtherSites={onOtherSites} />}
+        {!some && !none && <p className="lp-lead">{LANDING.featuredLead}</p>}
+        {!none && (
+          <p className={'lp-cta-row' + (some ? ' lp-after-homes' : '')}>
+            <Link className="btn-secondary" to={searchHref({ type: 'rent' })}>{LANDING.featuredAll}</Link>
+            <Link className="lp-link" to={searchHref({ type: 'sale' })}>{LANDING.featuredSales}</Link>
+          </p>
+        )}
+      </Card>
     </section>
   )
 }

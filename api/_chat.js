@@ -40,7 +40,7 @@
 //   { t: 'limit', message } the allowance is used up
 //   { t: 'done', context }  finished; `context` is the note kept for follow-ups
 import Anthropic from '@anthropic-ai/sdk'
-import { MODELS, FEATURES, LIMIT_MESSAGES, estimateCost, searchCost, webSearchEnabled } from './_ai-config.js'
+import { MODELS, FEATURES, LIMIT_MESSAGES, CUNA_WORD_RULE, estimateCost, searchCost, webSearchEnabled } from './_ai-config.js'
 import { nyDay } from './_ai-store.js'
 import { toolsFor, runTool, contextNote, lastResortCard, alertCard, ALERT_NOTE, STATUS_LINES } from './_chat-tools.js'
 import { normalizeMessages, trimHistory, toModelMessages, knownNumbers, SentenceGate, GateStop, urlKey, rememberResult, rememberCitation } from './_chat-check.js'
@@ -57,14 +57,14 @@ const LAST_ROUND_BY_MS = 38_000
 // Shown in place of the model's words when they fail the fair-housing check
 // twice, or the model declines. Friendly, and it offers what Cuna can do.
 export const CHAT_FALLBACK =
-  "I can't advise on that one, but I'd be glad to help you search. Tell me your budget, size, commute or must-have amenities and I'll suggest neighborhoods and homes that fit."
+  "I can't advise on that one, but I'd be glad to help you search. Tell me your budget, size, commute or must-have amenities and I'll suggest neighborhoods and Cunas that fit."
 // The same moment, when cards are already on the screen: no refusal on top of
 // results.
 export const CHAT_RESULTS_ONLY = "Here is what I found. Tell me if you'd like to change the price, size or area."
 // A request that mixed something Cuna does not advise on with a search, when
 // there is nothing to show and the model's own words could not be used. Not
 // a decline: the fixed line (ADVISORY_LINES) follows it.
-export const CHAT_NO_HOMES = "I didn't find homes to show for that. Tell me a price, size or area and I'll look again."
+export const CHAT_NO_HOMES = "I didn't find Cunas to show for that. Tell me a price, size or area and I'll look again."
 // On a mixed request the answer never opens with a refusal. This is what an
 // opening refusal looks like; such a first sentence is left out (the fixed
 // line under the answer already says it, once).
@@ -84,6 +84,7 @@ How to help
 - Work from what the person told you. If something essential is missing (rent or buy, a budget, an area), ask one short question, or make the reasonable reading and say what you assumed.
 - When the person wants homes, call search_cuna_listings. When they ask about neighborhoods or where to look, call neighborhood_facts. Use the tools rather than answering from memory: they hold Cuna's current data.
 - Cards carry the details. After a tool shows cards, add what a person standing next to them would say: how the results fit what they asked, what is missing, a sensible next step. Do not re-list the cards.
+- ${CUNA_WORD_RULE}
 
 Cuna's data first, then the web
 - Cuna's own data always comes first. Search the web only when Cuna's data does not cover the question, or when search_cuna_listings found no matching Cuna listing. At most three searches for one message.

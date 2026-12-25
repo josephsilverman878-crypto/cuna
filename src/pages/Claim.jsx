@@ -55,7 +55,7 @@ function ClaimPage() {
     return (
       <PublicPage title="Add your photos" heading="hidden" back={false} width="prose">
         <EmptyState title="This link cannot be used" text={state.message}>
-          <Link to={ROUTES.forBrokers} className="btn-primary">Post a listing on Cuna</Link>
+          <Link to={ROUTES.forBrokers} className="btn-primary">Post your Cuna</Link>
         </EmptyState>
       </PublicPage>
     )
@@ -68,7 +68,7 @@ function ClaimPage() {
       <Card className="pp-card">
         <p className="pp-muted">The lead was about</p>
         <p className="pp-lede"><strong>{homeLine(state.home)}</strong></p>
-        <p className="pp-muted">That is all Cuna holds about this home. You decide what the listing says.</p>
+        <p className="pp-muted">That is all Cuna holds about this address. You decide what gets posted.</p>
       </Card>
       <Card className="pp-card">
         <ol className="pp-steps">
@@ -79,7 +79,7 @@ function ClaimPage() {
         {renter ? (
           <p className="pp-muted">You are signed in with a renter account. Sign out, then open this link again to create an agent account.</p>
         ) : poster ? (
-          <div><Link to={ROUTES.post} className="btn-primary">Add your listing</Link></div>
+          <div><Link to={ROUTES.post} className="btn-primary">Add your Cuna</Link></div>
         ) : (
           <div><Link to={ROUTES.registerPro} className="btn-primary">Create your agent account</Link></div>
         )}

@@ -28,18 +28,21 @@ import { BEDS_OPTIONS } from './searchFilters.js'
 
 export const CONTACT_EMAIL = 'team@hellocuna.com'
 
-// The front page's photographs. The owner's own or licensed photos only.
-// Files live in public/photos/. Never a link to another site, never a stock
-// or generated image.
+// The front page's pictures. Either the owner's own or licensed
+// photographs, or a drawing made for Cuna in this repo (skyline.svg, drawn
+// by hand as shapes; set HERO_SKYLINE to false to switch it off). Never a
+// link to another site, never a stock image, never a picture made by an
+// image generator. Files live in public/photos/.
 // { src: '/photos/<file>', alt: '<what is in the picture>', slot: 'hero' | 'band', caption?: '<a fact about the place>' }
 // Empty: the hero is a light band with type only and no picture is drawn
-// anywhere. With a hero photo, white type sits over it under a dark layer,
+// anywhere. With a hero picture, white type sits over it under a dark layer,
 // so pick a hero picture that is mid-toned or dark behind the words; a
 // bright white wall there makes the small lines hard to read.
 // The first 'hero' photo covers the hero; up to three 'band' photos each
 // run the full width of the page: the first under the featured homes, the
 // rest under the neighborhoods.
-export const LANDING_PHOTOS = []
+export const HERO_SKYLINE = true
+export const LANDING_PHOTOS = HERO_SKYLINE ? [{ src: '/photos/skyline.svg', alt: 'A drawing of the New York City skyline at dawn', slot: 'hero' }] : []
 export const MAX_BAND_PHOTOS = 3
 export function landingPhotos(list = LANDING_PHOTOS) {
   const ok = (list || []).filter(p => p && typeof p.src === 'string' && p.src.startsWith('/photos/') && String(p.alt || '').trim())
@@ -49,15 +52,17 @@ export function landingPhotos(list = LANDING_PHOTOS) {
 export const LANDING = {
   // The browser tab, search engines, link previews. index.html carries the
   // same title.
-  title: 'Cuna | Find your home in New York City',
-  description: 'Browse New York City rentals and homes for sale from screened agents and owners, read up on any neighborhood, and get an alert when a new match is posted.',
-  // The headline says the one thing Cuna wants a first-time visitor to know:
-  // there is no broker to hire. It never says what Cuna is (never a broker or
-  // an agent), and never a word about money for Cuna itself.
-  headline: 'Find your home. No broker to hire.',
-  sub: 'New York City rentals and homes for sale. Reach the agent and request a tour.',
+  title: 'Cuna | Find your Cuna in New York City',
+  description: 'Browse Cunas (apartments and homes) for rent and for sale in New York City, from screened agents and owners. Read up on any neighborhood and get alerts.',
+  // The headline uses the word for a place on Cuna ("a Cuna"). The line
+  // under it is the ONE sentence that says what a Cuna is, so it keeps the
+  // word "home", and it carries "no broker to hire". Neither says what Cuna
+  // the company is (never a broker or an agent), and never a word about
+  // money for Cuna itself.
+  headline: 'Find your Cuna in New York City',
+  sub: 'A Cuna is a home for rent or for sale. Reach the agent yourself, with no broker to hire.',
   // The search bar under the headline. It sends people to Browse (/feed).
-  searchLabel: 'Search homes',
+  searchLabel: 'Search Cunas',
   typeLabel: 'Rent or buy',
   hoodLabel: 'Neighborhood',
   hoodAny: 'Any neighborhood',
@@ -66,7 +71,7 @@ export const LANDING = {
   // Read out (not shown) when switching Rent / Buy takes a chosen price away.
   priceCleared: 'Max price cleared',
   bedroomsLabel: 'Bedrooms',
-  searchCta: 'Search',
+  searchCta: 'Search Cunas',
   searchNote: 'No account needed.',
   // Ask Cuna, lower on the page, only while the chat is on: ONE line with
   // one link (askLine, then askCta). It is a helper, not the headline.
@@ -76,14 +81,14 @@ export const LANDING = {
   // Under the heading until the homes are read, and when the read cannot
   // say what Cuna has. True either way, and the pre-rendered page says it too.
   featuredLead: "See what's on Cuna today.",
-  featuredAll: 'See all rentals',
-  featuredSales: 'Homes for sale',
+  featuredAll: 'See all Cunas for rent',
+  featuredSales: 'Cunas for sale',
   // Shown only when the reads came back with no active home at all, for
   // rent or for sale. The one place the page says Cuna is new, because here
   // it is the plain fact.
-  featuredEmpty: 'Cuna is new. The first homes are being posted now.',
-  alertCta: 'Get an alert when homes are posted',
-  postCta: 'Post a listing',
+  featuredEmpty: 'Cuna is new. The first Cunas are being posted now.',
+  alertCta: 'Get an alert when Cunas are posted',
+  postCta: 'Post your Cuna',
   // One row of neighborhoods (pickGrid), then the link to all of them.
   hoodsTitle: 'Explore by neighborhood',
   hoodsAll: 'All neighborhoods',
@@ -91,7 +96,7 @@ export const LANDING = {
   // pitch is the ONE place (with the /for-brokers hero and Help's agent
   // section) that may say posting is free of charge: AGENT_PITCH below.
   brokersLine: 'Agent or owner?',
-  brokersCta: 'Post your listings free of charge',
+  brokersCta: 'Post your Cunas free of charge',
   signUp: 'Sign up free',
 }
 
@@ -105,19 +110,19 @@ export function landingMeta() {
 // Browse, Market and Help: the tab title and the description a search
 // engine reads. The build writes them into each page's own file
 // (scripts/prerender-static.mjs). The Browse title is the one Feed.jsx sets
-// for rentals, so the tab does not change when the app loads.
+// for rent, so the tab does not change when the app loads.
 export const PAGE_META = {
   '/feed': {
-    title: 'Browse rentals in New York City | Cuna',
-    description: 'Browse New York City rentals and homes for sale on Cuna. Filter by neighborhood, price and bedrooms, and see every fee on each listing.',
+    title: 'Cunas for rent in New York City | Cuna',
+    description: 'Browse Cunas (apartments and homes) for rent and for sale in New York City. Filter by neighborhood, price and bedrooms, and see every fee on each Cuna.',
   },
   '/market': {
     title: 'New York City prices by neighborhood | Cuna',
-    description: 'Median rents and sale prices by New York City neighborhood, from public sale records and the homes listed on Cuna.',
+    description: 'Median rents and sale prices by New York City neighborhood, from public sale records and the Cunas (apartments and homes) posted now.',
   },
   '/help': {
     title: 'Help | Cuna',
-    description: 'Answers about finding a rental or a home to buy in New York City on Cuna, and about posting a listing.',
+    description: 'Answers about finding a Cuna (an apartment or home) to rent or buy in New York City, and about posting your Cuna.',
   },
 }
 
@@ -212,28 +217,36 @@ export const FOOTER_CONTACT = 'Contact'
 // on the /for-brokers hero and in Help's agent section; the front page's
 // one line uses the first half. No competitor, no price of anyone's.
 export const AGENT_PITCH = {
-  headline: 'Post your listings free of charge.',
+  headline: 'Post your Cunas free of charge.',
   text: 'Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.',
+}
+// The same pitch in the email to an agent who is NOT on Cuna (CLAIM_PITCH in
+// api/_outside.js). That agent has never seen "Cuna" used for a place, and
+// a home on another site is never a Cuna, so the email keeps its old noun.
+// Derived, so the pitch is still typed once.
+export const AGENT_PITCH_OUTSIDE = {
+  headline: AGENT_PITCH.headline.replace('Cunas', 'listings'),
+  text: AGENT_PITCH.text,
 }
 
 export const BROKERS = {
-  title: 'For agents and owners | Post your listings on Cuna',
-  description: 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.',
+  title: 'For agents and owners | Post your Cuna',
+  description: 'Post Cunas (apartments and homes for rent and for sale) in New York City. Leads reach you by email, and you can see what people are searching for.',
   headline: AGENT_PITCH.headline,
   sub: AGENT_PITCH.text,
   cta: 'Create an account',
-  ctaPoster: 'Post a listing',
+  ctaPoster: 'Post your Cuna',
   ctaHelp: 'Posting help',
   pointsTitle: 'What you get',
   points: [
-    { title: 'Rentals and sales', text: 'One at a time, or many from a spreadsheet.' },
-    { title: 'Fees shown up front', text: 'Every listing shows all of its fees. No listing may charge a tenant a broker fee.' },
+    { title: 'For rent and for sale', text: 'One at a time, or many from a spreadsheet.' },
+    { title: 'Fees shown up front', text: 'Every Cuna shows all of its fees. No Cuna may charge a tenant a broker fee.' },
     { title: 'Leads by email', text: 'Tour requests and questions reach you by email and sit in your Inbox.' },
   ],
   stepsTitle: 'How posting works',
   steps: [
     { title: 'Create your account', text: 'Sign up with your license or property details. A person approves the account.' },
-    { title: 'Post your listing', text: 'Add photos, the price and every fee. Once approved, listings go live as you post.' },
+    { title: 'Post your Cuna', text: 'Add photos, the price and every fee. Once approved, Cunas go live as you post.' },
     { title: 'Hear from renters and buyers', text: 'Tour requests and questions come by email and show in your Inbox.' },
   ],
   demandTitle: 'What people want now',

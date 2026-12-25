@@ -55,7 +55,7 @@ export async function listingStatsFor(client, listingIds = null) {
   }
   const { data, error } = whole(await readAll((from, to) => client
     .rpc('listing_stats', { p_listing_ids: null }, { count: 'exact' })
-    .order('listing_id', { ascending: true }).range(from, to)), 'listing stats')
+    .order('listing_id', { ascending: true }).range(from, to)), 'Cuna stats')
   return { data, error }
 }
 
@@ -88,7 +88,7 @@ export async function activeListingPrices(client) {
     .order('id', { ascending: true })
     .range(from, to), { maxRows: MEDIAN_MAX_ROWS })
   if (out.error) return out
-  if (out.truncated) return { data: null, error: new Error('Too many live listings to summarise in the browser.'), truncated: true, count: out.count }
+  if (out.truncated) return { data: null, error: new Error('Too many live Cunas to summarise in the browser.'), truncated: true, count: out.count }
   return out
 }
 

@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { CHAT_ENABLED } from '../lib/ai'
 import { BROKERS, brokersMeta, brokersSub, demandSections } from '../lib/landingContent'
 import { DEST, ROUTES, wrongAccount } from '../lib/nav'
-import { PublicHeader } from '../components/shell'
+import { PublicHeader, SignInLink } from '../components/shell'
 import SiteFooter from '../components/landing/SiteFooter'
 
 // /for-brokers: the pitch to brokers, agents and owners, with live counts
@@ -50,9 +50,9 @@ export default function ForBrokers() {
           <Link className="btn-text" to={poster ? ROUTES.dashboard : ROUTES.browse}>{poster ? DEST.dashboard.label : DEST.browse.label}</Link>
         ) : (
           <>
-            <Link className="btn-text" to={ROUTES.login}>Sign in</Link>
+            <SignInLink to={ROUTES.login} />
             {/* Outlined: the hero's button is the one solid action on this screen. */}
-            <Link className="btn-secondary ck-top-cta" to={ROUTES.registerPro}>Post a listing</Link>
+            <Link className="btn-secondary ck-top-cta" to={ROUTES.registerPro}>Post your Cuna</Link>
           </>
         )}
       </PublicHeader>

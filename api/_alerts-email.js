@@ -7,6 +7,9 @@
 
 import { esc } from './_links.js' // the one HTML escaper
 import { ROUTES } from '../src/lib/nav.js'
+// A line the database wrote still says "listing"; cunaWords() puts it right
+// and never touches a saved search's name (it is inside quotation marks).
+import { cunaWords } from '../src/lib/cunaWords.js'
 
 const STATUS_LABEL = {
   active: 'Active', in_contract: 'In contract', rented: 'Rented',
@@ -30,7 +33,7 @@ export function linesForListing(rows) {
       for (const f of (r.detail_fields || [])) fields.add(f)
       continue
     }
-    lines.push(r.line || r.message)
+    lines.push(cunaWords(r.line || r.message))
   }
   if (fields.size) {
     const ordered = FIELD_ORDER.filter(f => fields.has(f)).concat([...fields].filter(f => !FIELD_ORDER.includes(f)))
@@ -53,13 +56,13 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
   const count = groups.length
   const mcount = matches.length
   const subject = count === 0 && mcount > 0
-    ? 'New homes for your saved searches'
-    : 'Updates on homes you saved'
+    ? 'New Cunas for your saved searches'
+    : 'Updates on Cunas you saved'
   const intro = count === 0 && mcount > 0
-    ? (mcount === 1 ? 'A new home matches one of your saved searches.' : `${mcount} new homes match your saved searches.`)
+    ? (mcount === 1 ? 'A new Cuna matches one of your saved searches.' : `${mcount} new Cunas match your saved searches.`)
     : count === 1
-      ? 'A home you saved has changed.'
-      : `${count} homes you saved have changed.`
+      ? 'A Cuna you saved has changed.'
+      : `${count} Cunas you saved have changed.`
 
   const blocksHtml = groups.map(({ listing, rows }) => {
     const link = `${base}/listing/${listing.id}`
@@ -72,12 +75,12 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
         <p style="margin:0 0 2px;font-size:16px;font-weight:700"><a href="${link}" style="color:#2C2420;text-decoration:none">${esc(listing.address)}</a></p>
         ${sub ? `<p style="margin:0 0 10px;font-size:13px;color:#9B8E88">${esc(sub)}</p>` : '<div style="height:8px"></div>'}
         <ul style="padding-left:18px;margin:0 0 12px">${items}</ul>
-        <a href="${link}" style="font-size:14px;color:#B44A36;font-weight:600">View home</a>
+        <a href="${link}" style="font-size:14px;color:#B44A36;font-weight:600">View Cuna</a>
       </div>`
   }).join('')
 
   const matchesHtml = mcount === 0 ? '' : `
-      ${count > 0 ? '<p style="margin:22px 0 10px;font-size:15px;font-weight:700">New homes for your saved searches</p>' : ''}
+      ${count > 0 ? '<p style="margin:22px 0 10px;font-size:15px;font-weight:700">New Cunas for your saved searches</p>' : ''}
       ${matches.map(({ listing, line }) => {
         const link = `${base}/listing/${listing.id}`
         const where = [listing.neighborhood, listing.city].filter(Boolean).join(', ')
@@ -85,14 +88,14 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
       <div style="border:1px solid #E8DED2;border-radius:12px;padding:16px 18px;margin:0 0 14px">
         <p style="margin:0 0 2px;font-size:16px;font-weight:700"><a href="${link}" style="color:#2C2420;text-decoration:none">${esc(listing.address)}</a></p>
         ${where ? `<p style="margin:0 0 10px;font-size:13px;color:#9B8E88">${esc(where)}</p>` : '<div style="height:8px"></div>'}
-        <p style="margin:0 0 12px;font-size:14px">${esc(line)}</p>
-        <a href="${link}" style="font-size:14px;color:#B44A36;font-weight:600">View home</a>
+        <p style="margin:0 0 12px;font-size:14px">${esc(cunaWords(line))}</p>
+        <a href="${link}" style="font-size:14px;color:#B44A36;font-weight:600">View Cuna</a>
       </div>`
       }).join('')}`
 
   const footerStop = mcount > 0 && count === 0
     ? `You get these because you saved a search on Cuna. To stop them, delete the saved search in <a href="${searchesUrl}" style="color:#9B8E88">Saved</a>, under Searches.`
-    : `You get these updates because you saved these homes on Cuna. To stop updates for a home, unsave it in <a href="${savedUrl}" style="color:#9B8E88">Saved</a>.${mcount > 0 ? ` To stop saved-search matches, delete the search in <a href="${searchesUrl}" style="color:#9B8E88">Saved</a>, under Searches.` : ''}`
+    : `You get these updates because you saved these Cunas. To stop updates for a Cuna, unsave it in <a href="${savedUrl}" style="color:#9B8E88">Saved</a>.${mcount > 0 ? ` To stop saved-search matches, delete the search in <a href="${searchesUrl}" style="color:#9B8E88">Saved</a>, under Searches.` : ''}`
 
   const html = `
     <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#2C2420;line-height:1.5">
@@ -124,16 +127,16 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
       ]
     }),
     ...(mcount > 0 ? [
-      count > 0 ? 'New homes for your saved searches:' : '',
+      count > 0 ? 'New Cunas for your saved searches:' : '',
       ...matches.flatMap(({ listing, line }) => {
         const where = [listing.neighborhood, listing.city].filter(Boolean).join(', ')
-        return [listing.address + (where ? ` (${where})` : ''), `  - ${line}`, `  ${base}/listing/${listing.id}`, '']
+        return [listing.address + (where ? ` (${where})` : ''), `  - ${cunaWords(line)}`, `  ${base}/listing/${listing.id}`, '']
       }),
     ].filter(l => l !== '') : []),
     `See everything you saved: ${savedUrl}`, '',
     ...(mcount > 0 && count === 0
       ? ['You get these because you saved a search on Cuna.', `To stop them, delete the saved search in Saved, under Searches: ${searchesUrl}`]
-      : ['You get these updates because you saved these homes on Cuna.', `To stop updates for a home, unsave it in Saved: ${savedUrl}`,
+      : ['You get these updates because you saved these Cunas.', `To stop updates for a Cuna, unsave it in Saved: ${savedUrl}`,
          ...(mcount > 0 ? [`To stop saved-search matches, delete the search in Saved, under Searches: ${searchesUrl}`] : [])]),
     'Cuna LLC · 433 Broadway, New York, NY 10013 · team@hellocuna.com',
   ].join('\n')

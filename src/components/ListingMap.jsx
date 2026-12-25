@@ -36,7 +36,7 @@ export default function ListingMap({ lat, lng, neighborhoodId, neighborhoodName,
         <div className="ld-map">
           <MapView
             center={[lng, lat]} zoom={14} interactive={false} onReady={onReady}
-            ariaLabel={`Map showing ${address || 'the listing'}`}
+            ariaLabel={`Map showing ${address || 'the Cuna'}`}
           />
         </div>
       ) : null}

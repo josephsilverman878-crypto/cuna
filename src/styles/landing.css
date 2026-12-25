@@ -3,16 +3,21 @@
    in tokens.css and the shared buttons in components.css. Imported by
    src/index.css after chat.css.
 
-   The look: homes first, quiet sans headings, a lot of space. The serif is
-   the front page headline (.lp-h1) and nothing else here.
-   The front page opens on a light band: the headline and one search bar
-   (a card on a phone, one rounded bar on a desktop). A section is a heading
-   on the left and plain text or a plain
-   list on the page background, separated from the next by space, never by
-   a border. One thing stands apart on purpose: the search card. The only
-   other cards are homes (ListingCard). Ask Cuna and the agents' door are
-   one plain line each (.lp-line). No uppercase, no letter-spacing, no small label above a
-   headline.
+   The look: homes first, a lot of space. On the front page (.lp-home) the
+   page's own words (the headline, the section headings, its sentences and
+   the neighborhood names) are set in Lora (--font-home). The logo, the
+   header, the search bar, the buttons, the home cards and the footer are
+   not, and /for-brokers keeps the display serif on .lp-h1 and the sans
+   everywhere else.
+   The front page opens on a picture band: the skyline drawing under a
+   scrim, with the headline in white and one search bar (a card on a phone,
+   one rounded bar on a desktop). With the picture switched off it is a
+   light band with the same words. Each section under it is ONE shared Card
+   (.lp-box): the same white box, corners and soft shadow for both, on the
+   page background, separated from the next by space, never by a border.
+   Ask Cuna and the agents' door are one plain line each (.lp-line), under
+   a hairline at the foot of the neighborhoods Card. The footer is plain.
+   No uppercase, no letter-spacing, no small label above a headline.
    ------------------------------------------------------------------ */
 .lp {
   --lp-gutter: var(--space-5);
@@ -31,11 +36,17 @@
 .lp-lead { font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text-soft); max-width: var(--measure); margin: calc(var(--space-3) * -1) 0 var(--space-6); }
 /* A plain text link beside or under a button. */
 .lp-link { display: inline-flex; align-items: center; min-height: var(--control-h); font-weight: 600; color: var(--color-primary-text); text-decoration: underline; text-underline-offset: var(--underline-offset); }
+/* The front page only: its own words in Lora, loaded at 400 and 500. */
+.lp-home .lp-h1, .lp-home .lp-h2, .lp-home .lp-sub, .lp-home .lp-lead, .lp-home .lp-line, .lp-home .lp-note, .lp-home .lp-hood { font-family: var(--font-home); }
+.lp-home .lp-h2 { font-weight: 500; }
+.lp-home .lp-line .lp-link, .lp-home .lp-note .lp-link { font-weight: 500; }
 
-/* ---------- Hero: a light band with type and the search card ----------
-   No minimum height, so the homes under it start on the first screen.
-   With the owner's photo (.lp-hero-photo) the picture sits behind, under a
-   scrim, and the type turns white; the search card stays white either way. */
+/* ---------- Hero: a band with type and the search card ----------
+   With a picture (.lp-hero-photo: the skyline drawing, or the owner's
+   photo) it has a set height, the picture sits behind under a scrim with
+   its ground line at the bottom edge, and the type turns white. With none
+   it is a light band with no minimum height. The search card stays white
+   either way. */
 .lp-hero { position: relative; background: var(--color-bg); }
 .lp-hero-in { position: relative; width: 100%; max-width: var(--page-max); margin: 0 auto; padding: var(--space-7) var(--lp-gutter) 0; }
 .lp-hero .lp-h1 { margin-bottom: var(--space-4); }
@@ -45,7 +56,7 @@
 .lp-hero + .lp-section { padding-top: var(--space-8); }
 
 .lp-hero-photo { display: flex; align-items: center; min-height: min(56dvh, 520px); color: var(--color-on-inverse); }
-.lp-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lp-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
 .lp-hero-photo::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--color-scrim); }
 .lp-hero-photo .lp-hero-in { z-index: 2; padding-bottom: var(--space-7); }
 .lp-hero-photo .lp-sub, .lp-hero-photo .lp-note { color: var(--color-on-inverse); }
@@ -95,8 +106,9 @@
   .lp-search-go { width: auto; min-height: var(--control-h-lg); padding-left: var(--space-6); padding-right: var(--space-6); border-radius: var(--radius-full); }
 }
 
-/* ---------- One line each: Ask Cuna, then agents and owners ---------- */
-.lp-lines { display: flex; flex-direction: column; gap: var(--space-1); }
+/* ---------- One line each: Ask Cuna, then agents and owners ----------
+   At the foot of the neighborhoods box, under a hairline. */
+.lp-lines { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
 .lp-line { font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text-soft); }
 
 /* A row of buttons, or a button and a link. */
@@ -124,7 +136,7 @@
 .lp-cols h3 { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); margin-bottom: var(--space-2); }
 .lp-cols p { font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text-soft); }
 
-/* ---------- Neighborhoods: ONE row of names, no boxes ----------
+/* ---------- Neighborhoods: ONE row of names inside the section's box ----------
    "All neighborhoods" sits beside the heading, never inside the row. On a
    phone the row does not wrap: it scrolls sideways under a finger. From
    860px (a mouse, no visible scrollbar to drag) the six names may wrap. */
@@ -169,4 +181,6 @@
   .lp-search { padding: var(--space-4); gap: var(--space-3); }
   .lp-search .seg { min-height: var(--control-h); }
   .lp-hero + .lp-section { padding-top: var(--space-7); }
+  /* The section boxes: the smaller padding on a phone. */
+  .lp-box { padding: var(--space-4); }
 }

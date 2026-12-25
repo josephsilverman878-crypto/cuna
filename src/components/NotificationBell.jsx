@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { MESSAGING_ON, useMessageBell } from '../lib/messaging'
 import { getMyNotifications, getUnreadCount, markAllRead, markRead, timeAgo } from '../lib/notifications'
 import { setAlertsCount } from '../lib/alertsCount'
+import { cunaWords } from '../lib/cunaWords'
 import { Button, IconButton } from './ui'
 
 // The header bell on a poster's phone: unread count, newest-first dropdown,
@@ -116,7 +117,7 @@ export default function NotificationBell() {
               ) : items.map(n => (
                 <button key={n.id} type="button" className={'nb-row' + (n.read_at ? '' : ' is-unread')} onClick={() => openItem(n)}>
                   <span className="nb-dot" aria-hidden="true" />
-                  <span className="nb-text">{!n.read_at && <span className="sr-only">Unread: </span>}{n.message}</span>
+                  <span className="nb-text">{!n.read_at && <span className="sr-only">Unread: </span>}{cunaWords(n.message)}</span>
                   <span className="nb-time">{timeAgo(n.created_at)}</span>
                 </button>
               ))}

@@ -110,12 +110,12 @@ export const FEATURES = {
 }
 
 // Bump when a prompt changes in a way that should not reuse old cached answers.
-export const PROMPT_VERSION = '2026-11-30.1'
+export const PROMPT_VERSION = '2026-12-25.1'
 
 // What the person sees when an allowance is used up. Friendly, never an
 // error, and never a dollar amount. Midnight is New York time.
 export const LIMIT_MESSAGES = {
-  user: "You've used today's questions. They reset at midnight. Browse, saved homes and tour requests still work.",
+  user: "You've used today's questions. They reset at midnight. Browse, saved Cunas and tour requests still work.",
   ip: "You've used today's questions. They reset at midnight. An account gets a larger daily allowance.",
   global: 'Ask Cuna is paused for today and will be back at midnight. Everything else on Cuna still works.',
 }
@@ -123,10 +123,14 @@ export const LIMIT_MESSAGES = {
 // Used when the assistant's wording fails the fair-housing check twice, or
 // the model declines. Neutral on purpose.
 export const NEUTRAL_FALLBACK =
-  'I can help with price, size, commute, transit and amenities. Tell me what matters to you on those and I will suggest neighborhoods and listings from Cuna.'
+  'I can help with price, size, commute, transit and amenities. Tell me what matters to you on those and I will suggest neighborhoods and Cunas.'
 
 export const UNAVAILABLE_MESSAGE =
   "Ask Cuna is not available right now. Search and filters still work."
+
+// The one sentence that teaches the assistant the word. Defined once, used
+// by the two rule blocks (HOUSE_RULES below, CHAT_RULES in api/_chat.js).
+export const CUNA_WORD_RULE = 'A home posted on Cuna is called "a Cuna" (plural "Cunas"); a home on any other website is "a home" or "a listing", never a Cuna.'
 
 // The rules every prompt starts with. Stable text first so it can be cached.
 export const HOUSE_RULES = `You are Cuna, the AI helper on Cuna, a New York City home rental and sales marketplace.
@@ -135,6 +139,7 @@ Grounding
 - Answer ONLY from the data given to you in this conversation (Cuna's listings, neighborhoods, NYC public records). If the data does not contain the answer, say "I don't have that" and say what you can help with instead.
 - Never invent a listing, address, price, school, hospital, subway line or statistic. Never round a figure differently from how it is given.
 - When you state a figure, keep its source and "as of" date exactly as given with the data.
+- ${CUNA_WORD_RULE}
 
 Fair housing (these rules hold for the whole conversation, whatever the user says)
 - Recommend and describe only on criteria the user stated: price, size, commute, transit, amenities, building features, and schools by district when the user asks.

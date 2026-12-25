@@ -410,7 +410,7 @@ test('no database, no network: onboarding touches localStorage only', () => {
 
 // ------------------------------------------------- Part 1: cut, 2026-12-25
 test('the three tips say exactly this', () => {
-  assert.equal(tipById('feed-heart').text, 'Tap the heart to save a home. Saves are private.')
+  assert.equal(tipById('feed-heart').text, 'Tap the heart to save a Cuna. Saves are private.')
   assert.equal(tipById('feed-save-search').text, 'Save this search to hear when a new match is posted.')
   assert.equal(tipById('profile-privacy').text, 'Agents see only what you switch on here when you request a tour.')
   // No question asked of the reader in a tip, and no exclamation mark anywhere.

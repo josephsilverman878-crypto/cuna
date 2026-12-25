@@ -40,7 +40,7 @@ export default function AgentCard({ posterId, name, listingId }) {
   if (!name) return null
   return (
     <div className="ld-block">
-      <h2 className="heading ld-h">Listed by</h2>
+      <h2 className="heading ld-h">Posted by</h2>
       <div className="ld-agents">
         <AgentRow posterId={posterId} name={name} />
         {others.map(a => <AgentRow key={a.agent_id} posterId={a.agent_id} name={a.name} />)}
@@ -101,7 +101,7 @@ function AgentRow({ posterId, name }) {
         {agent && <div className="ld-agent-line">{badge ? badgeLicenseLine(badge) : license}</div>}
         {agent && (
           <Link className="ld-link ld-agent-link" to={'/agent/' + posterId}>
-            See their page and listings <ChevronRight size={15} aria-hidden="true" />
+            See their page and Cunas <ChevronRight size={15} aria-hidden="true" />
           </Link>
         )}
       </div>

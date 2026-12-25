@@ -24,9 +24,9 @@ export const DEFAULT_SORT = 'newest'
 // map). Only a read that came back full means the map is not everything;
 // homes hidden under an earlier search say nothing about this one.
 export function mapPinNote(shown, limit, read = shown) {
-  if (shown === 0) return 'No homes on the map yet'
-  if (Math.max(shown, Number(read) || 0) >= limit) return `Showing ${shown.toLocaleString('en-US')} homes on the map. Narrow your search to see them all.`
-  return shown === 1 ? '1 home on the map' : `${shown} homes on the map`
+  if (shown === 0) return 'No Cunas on the map yet'
+  if (Math.max(shown, Number(read) || 0) >= limit) return `Showing ${shown.toLocaleString('en-US')} Cunas on the map. Narrow your search to see them all.`
+  return shown === 1 ? '1 Cuna on the map' : `${shown} Cunas on the map`
 }
 
 // Stored labels, exactly as PostListing/EditListing write them into
@@ -124,8 +124,8 @@ export function describeFilters(filters, neighborhoodNames = [], hasArea = false
     parts.push(neighborhoodNames.length <= 3 ? neighborhoodNames.join(', ') : `${neighborhoodNames.slice(0, 2).join(', ')} +${neighborhoodNames.length - 2} more`)
   }
   if (hasArea) parts.push('drawn area')
-  if (parts.length === 1 && f.listing_type === 'sale') return 'All homes for sale'
-  return parts.length ? parts.join(' · ') : 'All rentals'
+  if (parts.length === 1 && f.listing_type === 'sale') return 'All Cunas for sale'
+  return parts.length ? parts.join(' · ') : 'All Cunas for rent'
 }
 
 // The sorts on offer for rentals or for sales (net effective rent means

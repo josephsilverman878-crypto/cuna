@@ -40,11 +40,11 @@ export default function SimilarHomes({ listing, canBrowse = false }) {
 
   return (
     <section className="ld-similar" aria-labelledby="ld-similar-title">
-      <h2 id="ld-similar-title" className="heading ld-h">Similar homes</h2>
+      <h2 id="ld-similar-title" className="heading ld-h">Similar Cunas</h2>
       {state.status === 'ready' && state.rows.length > 0 && (
         <p className="ld-muted">
           {state.widened
-            ? `Other homes ${sale ? 'for sale' : 'for rent'}${hood ? ` in ${hood}` : ''}.`
+            ? `Other Cunas ${sale ? 'for sale' : 'for rent'}${hood ? ` in ${hood}` : ''}.`
             : `About the same size and price${hood ? `, in ${hood}` : ''}.`}
         </p>
       )}
@@ -53,16 +53,16 @@ export default function SimilarHomes({ listing, canBrowse = false }) {
 
       {state.status === 'error' && (
         <div className="ld-retry" role="alert">
-          <p className="ld-muted">Couldn't load similar homes.</p>
+          <p className="ld-muted">Couldn't load similar Cunas.</p>
           <Button variant="text" size="sm" onClick={() => setAttempt(a => a + 1)}>Try again</Button>
         </div>
       )}
 
       {state.status === 'ready' && state.rows.length === 0 && (
         <div className="ld-retry">
-          <p className="ld-muted">No similar homes on Cuna right now.</p>
+          <p className="ld-muted">No similar Cunas right now.</p>
           {canBrowse
-            ? <Link className="btn-secondary btn-neutral btn-sm" to={ROUTES.browse}>Browse homes</Link>
+            ? <Link className="btn-secondary btn-neutral btn-sm" to={ROUTES.browse}>Browse Cunas</Link>
             : <Link className="btn-secondary btn-neutral btn-sm" to="/">Go to Cuna</Link>}
         </div>
       )}

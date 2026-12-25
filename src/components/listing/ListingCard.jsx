@@ -90,7 +90,7 @@ function ListingCard({
   const canSave = show.save && typeof onToggleSave === 'function'
   const canHide = show.hide && typeof onHide === 'function'
   const canTour = show.tour && typeof onRequestTour === 'function'
-  const address = listing.address || 'Home on Cuna'
+  const address = listing.address || 'A Cuna'
   const facts = factsLine(listing)
   const where = locationLine(listing)
   const routes = extras?.subwayRoutes || []
@@ -104,7 +104,7 @@ function ListingCard({
   const Heading = `h${Math.min(6, Math.max(2, Number(headingLevel) || 3))}`
   const menu = [
     canTour && { key: 'tour', label: 'Request a tour', icon: CalendarCheck, onSelect: () => onRequestTour(listing) },
-    canHide && { key: 'hide', label: 'Hide this home', icon: EyeOff, onSelect: () => onHide(listing) },
+    canHide && { key: 'hide', label: 'Hide this Cuna', icon: EyeOff, onSelect: () => onHide(listing) },
     ...(menuItems || []),
   ].filter(Boolean)
 

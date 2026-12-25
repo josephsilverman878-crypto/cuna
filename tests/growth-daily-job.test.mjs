@@ -162,7 +162,7 @@ test('the links in the question still check out, and the "now Off-market" email 
     assert.equal(checkAnswer(q, ENV, NOW + 31 * DAY), false)
     assert.equal(checkAnswer({ ...q, l: L2 }, ENV, NOW), false)
   }
-  const gone = w.sent.find(m => m.payload.subject.startsWith('Your listing is now Off-market'))
+  const gone = w.sent.find(m => m.payload.subject.startsWith('Your Cuna is now Off-market'))
   assert.equal(gone.opts.idempotencyKey, freshnessEmailKey('expired', L2, '2026-12-17'))
   // An expiry still happens only after the listing was set Off-market.
   assert.deepEqual(w.events.filter(e => e !== 'send:ask' && !e.startsWith('setAsked')), ['expire:2', 'send:expired'])
@@ -277,7 +277,7 @@ test('the digest: one email per user, each with its own key, stamped only after 
   assert.deepEqual(out, { users: 2, sent: 2, suppressed: 0, failed: 0, savedSearchSuppressed: 0 })
   assert.deepEqual(w.events, ['unsent:' + DIGEST_ROWS, 'send:rae@example.com', 'mark:n1,n2', 'send:sam@example.com', 'mark:n3'])
   assert.equal(w.sent[0].payload.from, 'Cuna <team@hellocuna.com>')
-  assert.equal(w.sent[0].payload.subject, 'Updates on homes you saved')
+  assert.equal(w.sent[0].payload.subject, 'Updates on Cunas you saved')
   assert.equal(w.sent[0].opts.idempotencyKey, digestEmailKey(U1, '2026-12-17', ['n1', 'n2']))
   assert.notEqual(w.sent[0].opts.idempotencyKey, w.sent[1].opts.idempotencyKey)
   assert.ok(w.rows.every(r => r.emailed_at === new Date(NOW).toISOString()))
@@ -380,7 +380,7 @@ test('the digest keeps its older rules: no address, saved-search rows, the test 
     const on = digestWorld([note('n1', U1, L1, { kind: 'saved_search' })])
     const out = await runDigest({ store: on.store, send: on.mailer(), env: { ...ENV, SAVED_SEARCH_EMAILS_ENABLED: 'true' }, now: () => NOW })
     assert.equal(out.sent, 1)
-    assert.equal(on.sent[0].payload.subject, 'New homes for your saved searches')
+    assert.equal(on.sent[0].payload.subject, 'New Cunas for your saved searches')
     // With a test inbox set, every email goes there.
     const t = digestWorld([note('n1', U1, L1)])
     await runDigest({ store: t.store, send: t.mailer(), env: { ...ENV, INQUIRY_TEST_RECIPIENT: 'owner@example.com' }, now: () => NOW })

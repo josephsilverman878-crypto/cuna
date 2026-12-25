@@ -17,7 +17,7 @@ import { useShell } from '../components/shell/ShellContext'
 import { Button, Card, ConfirmDialog } from '../components/ui'
 import '../styles/pages/poster.css'
 
-const plural = (n) => `${n} listing${n === 1 ? '' : 's'}`
+const plural = (n) => `${n} Cuna${n === 1 ? '' : 's'}`
 
 // The listing risk check (src/lib/listingRisk.js) on one CSV row: a high
 // reason is a problem to fix in the file, a medium one is shown beside a
@@ -99,8 +99,8 @@ export default function BulkUpload() {
       refuseFile(`The file is missing these columns: ${missing.join(', ')}. Start from the template.`)
       return
     }
-    if (!records.length) { refuseFile('No listing rows in that file.'); return }
-    if (records.length > 200) { refuseFile('Up to 200 listings a file. Split it.'); return }
+    if (!records.length) { refuseFile('No Cuna rows in that file.'); return }
+    if (records.length > 200) { refuseFile('Up to 200 Cunas a file. Split it.'); return }
     setRows(records.map(rec => ({ rec, ...rowRisk(validateRow(rec)), state: 'pending' })))
   }
 
@@ -134,7 +134,7 @@ export default function BulkUpload() {
       try {
         geo = await geocodeAddress({ address: r.form.address, city: r.form.city, state: 'NY', zip_code: r.form.zip_code })
       } catch (err) {
-        warn = `Address not placed on the map (${err.message}). Open the listing and fix the address.`
+        warn = `Address not placed on the map (${err.message}). Open the Cuna and fix the address.`
       }
       const { data, error } = await supabase.from('listings').insert(rowToInsert(r, user.id, geo, null)).select('id, status').single()
       if (error) {
@@ -161,7 +161,7 @@ export default function BulkUpload() {
 
   return (
     <div className="pd-page">
-      <PageHeader title={DEST.bulk.label} subtitle="Many listings, one spreadsheet" back={!side} fallback={DEST.dashboard.path} />
+      <PageHeader title={DEST.bulk.label} subtitle="Many Cunas, one spreadsheet" back={!side} fallback={DEST.dashboard.path} />
 
       <div className="pd-body">
         {!profile?.verified && (
@@ -169,7 +169,7 @@ export default function BulkUpload() {
             <span className="pd-notice-icon"><Clock size={20} aria-hidden="true" /></span>
             <div className="pd-notice-text">
               <div className="pd-notice-title">We are still checking your license</div>
-              <div className="pd-notice-sub">Check a file now. Create the listings once you are verified.</div>
+              <div className="pd-notice-sub">Check a file now. Create the Cunas once you are verified.</div>
             </div>
             <Button variant="secondary" size="sm" onClick={() => navigate(DEST.profile.path)}>View status</Button>
           </div>
@@ -178,7 +178,7 @@ export default function BulkUpload() {
         <Card className="pd-step">
           <h2 className="pd-h2 pd-h2-icon"><span className="pd-step-num" aria-hidden="true">1</span> Download the template</h2>
           <p className="pd-text">
-            One row per listing. The second row explains each column and is ignored. Photos are links to images you host (at least 3). For a rental, fill in every fee column as a number: 3400, or 0 when there is none. A fee written in words, like "one month", is not accepted. Any other fee a renter pays goes in the other_fees column as name:amount, like Amenity fee:50, with | between fees. The FARE Act requires every cost to be disclosed.
+            One row per Cuna. The second row explains each column and is ignored. Photos are links to images you host (at least 3). For a Cuna for rent, fill in every fee column as a number: 3400, or 0 when there is none. A fee written in words, like "one month", is not accepted. Any other fee a renter pays goes in the other_fees column as name:amount, like Amenity fee:50, with | between fees. The FARE Act requires every cost to be disclosed.
           </p>
           <Button variant="secondary" icon={Download} onClick={downloadTemplate}>Download template</Button>
         </Card>
@@ -257,14 +257,14 @@ export default function BulkUpload() {
             {creating && progress && (
               <div className="pd-progress" role="status">
                 <span>Creating {progress.done + 1} of {progress.total}: {progress.address}</span>
-                <progress value={progress.done} max={progress.total} aria-label="Listings created so far" />
+                <progress value={progress.done} max={progress.total} aria-label="Cunas created so far" />
               </div>
             )}
             {!results && validCount === 0 && <p className="pd-note">No row is ready yet.</p>}
             {!results && validCount > 0 && (
               <>
                 <Button block loading={creating || checking} disabled={!profile?.verified} onClick={askCreate}>
-                  {creating ? 'Creating your listings' : `Create ${plural(validCount)}`}
+                  {creating ? 'Creating your Cunas' : `Create ${plural(validCount)}`}
                 </Button>
                 {!profile?.verified && <p className="pd-note">Create these once you are verified.</p>}
               </>
@@ -290,7 +290,7 @@ export default function BulkUpload() {
                 </li>
               ))}
             </ul>
-            <Button block onClick={() => navigate(DEST.listings.path)}>See my listings</Button>
+            <Button block onClick={() => navigate(DEST.listings.path)}>See my Cunas</Button>
           </Card>
         )}
       </div>
