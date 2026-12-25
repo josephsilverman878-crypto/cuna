@@ -16,12 +16,13 @@ import { WEB_LABEL, WEB_WARNING, stashSearch } from '../../lib/chat'
 import { FOUND_ELSEWHERE_OFF, STREETEASY_LABEL, WEB_AVAILABILITY } from '../../lib/chatNotes'
 import { OUTSIDE_ON } from '../../lib/outside'
 import { streetEasySearch } from '../../lib/streetEasyLink'
-import { isTypedUrl, safeHref, typedLines, webDateLine, webDateShown, webFacts, webFeeLines, webFeesNote, webPriceLine } from '../../lib/webCards'
+import { isTypedUrl, safeHref, typedLines, webBrokerLine, webDateLine, webDateShown, webFacts, webFeeLines, webFeesNote, webPriceLine, webSourceLabel } from '../../lib/webCards'
 import { Badge, Button, Celebration, IconButton } from '../ui'
 import ListingCard from '../listing/ListingCard'
 import { SubwayRoutes } from '../listing/ListingChips'
 import RequestTour from '../RequestTour'
 import AgentContact from './AgentContact'
+import { useWebCardExtras, WebCardFacts, WebCardMap } from './WebCardExtras'
 import { useSignIn } from './useSignIn'
 import { savedSearchError } from '../../lib/friendlyError'
 
@@ -152,56 +153,75 @@ function NeighborhoodCards({ card }) {
 // A link to ONE home on another site, and nothing more. It looks different
 // from a Cuna home on purpose (dashed edge, no photo, "Found on the web"), and
 // it NEVER gets the Verified badge or Request a tour: Cuna has not checked
-// it. The server only makes one of these from a page that is a single home,
-// with details that are on that same page (api/_chat-check.js).
+// it. Where a photo would be there is a map, when the card has a full street
+// address the city's lookup matched (WebCardExtras.jsx): never the other
+// site's photo or description. The server only makes one of these from a
+// page that is a single home, with details that are on that same page
+// (api/_chat-check.js).
 //
 // Each card says what its source states about dates, or "Date not shown"
 // (with how long ago, when the server could read the date as a day:
 // webDateLine in src/lib/webCards.js), and the line under the group says
 // Cuna cannot confirm any of them is still available.
+//
+// One card. It is its own component because what Cuna adds for the address
+// (useWebCardExtras) is worked out per card, when it comes near the screen.
+function WebCard({ w }) {
+  // A confirmed price ("$4,200/mo as listed on StreetEasy"), or "See the
+  // price on [site]" in its place. Under it, the fees the page's passages
+  // state and a note that the site has all of them, then the size, the
+  // address, the listing broker and the dates. All of it was read by the
+  // server from the page's cited passages.
+  const price = webPriceLine(w)
+  const fees = webFeeLines(w)
+  const feesNote = webFeesNote(w)
+  const broker = webBrokerLine(w)
+  // Cuna's own and public facts for the address (a map, the neighborhood,
+  // the subway, city records), only for a full street address the city's
+  // lookup matched with confidence. Read in the browser; never saved.
+  const extras = useWebCardExtras(w)
+  return (
+    <article ref={extras.ref} className="ck-web">
+      <WebCardMap extras={extras} />
+      <Badge icon={Globe} className="ck-web-badge">Found on the web</Badge>
+      <h3 className="ck-web-site">{w.source}</h3>
+      {price && (price.onSite
+        ? <div className="ck-web-onsite">{price.text}</div>
+        : <div className="ck-web-price">{price.text} <span className="ck-web-asof">as listed on {price.listedOn}</span></div>)}
+      {fees.length > 0 && (
+        <ul className="ck-web-fees" aria-label="Fees">
+          {fees.map(f => <li key={f}>{f}</li>)}
+        </ul>
+      )}
+      {feesNote && <div className="ck-web-feenote">{feesNote}</div>}
+      <div className="ck-meta">{webFacts(w)}</div>
+      {broker && <div className="ck-meta ck-web-broker">{broker}</div>}
+      <div className={'ck-web-date' + (webDateShown(w) ? '' : ' ck-web-nodate')}>{webDateLine(w)}</div>
+      <WebCardFacts extras={extras} />
+      {/* The one link to the source. The photos and the description stay
+          on the other site. */}
+      <a className="btn-secondary btn-sm ck-web-link" href={safeHref(w.url)} target="_blank" rel="noopener noreferrer nofollow">
+        {webSourceLabel(w)} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+      </a>
+      {/* "Ask if it's still available" for a home found on the web
+          (the person can write their own message instead on the
+          confirmation card): one flow, one way to send. It renders
+          nothing unless outside messaging is on, the card carries the
+          server's token and the person is not a poster; the empty
+          footer then takes no room (.ck-web-foot:empty in
+          src/styles/chat.css). */}
+      <div className="ck-web-foot"><AgentContact web={w} /></div>
+    </article>
+  )
+}
+
 function WebCards({ card }) {
   const items = (card.items || []).filter(w => safeHref(w.url))
   if (items.length === 0) return null
   return (
     <div>
       <div className="ls-row ck-row" role="group" aria-label="Homes found on the web">
-        {items.map(w => {
-          // A confirmed price ("$4,200/mo as listed on StreetEasy"), or "See
-          // the price on [site]" in its place. Under it, the fees the page's
-          // passages state and a note that the site has all of them. All of
-          // it was read by the server from the page's cited passages.
-          const price = webPriceLine(w)
-          const fees = webFeeLines(w)
-          const feesNote = webFeesNote(w)
-          return (
-          <article key={w.url} className="ck-web">
-            <Badge icon={Globe} className="ck-web-badge">Found on the web</Badge>
-            <h3 className="ck-web-site">{w.source}</h3>
-            {price && (price.onSite
-              ? <div className="ck-web-onsite">{price.text}</div>
-              : <div className="ck-web-price">{price.text} <span className="ck-web-asof">as listed on {price.listedOn}</span></div>)}
-            {fees.length > 0 && (
-              <ul className="ck-web-fees" aria-label="Fees">
-                {fees.map(f => <li key={f}>{f}</li>)}
-              </ul>
-            )}
-            {feesNote && <div className="ck-web-feenote">{feesNote}</div>}
-            <div className="ck-meta">{webFacts(w)}</div>
-            <div className={'ck-web-date' + (webDateShown(w) ? '' : ' ck-web-nodate')}>{webDateLine(w)}</div>
-            <a className="btn-secondary btn-sm ck-web-link" href={safeHref(w.url)} target="_blank" rel="noopener noreferrer nofollow">
-              View on {w.source} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            {/* "Ask if it's still available" for a home found on the web
-                (the person can write their own message instead on the
-                confirmation card): one flow, one way to send. It renders
-                nothing unless outside messaging is on, the card carries the
-                server's token and the person is not a poster; the empty
-                footer then takes no room (.ck-web-foot:empty in
-                src/styles/chat.css). */}
-            <div className="ck-web-foot"><AgentContact web={w} /></div>
-          </article>
-          )
-        })}
+        {items.map(w => <WebCard key={w.url} w={w} />)}
       </div>
       {/* One quiet line under every group of web cards (a chat saved before
           the server sent the first sentence included): the three fixed
