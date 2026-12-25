@@ -89,11 +89,11 @@ function renderPage(template, model) {
       <h1 style="font-family:'Cormorant Garamond',Georgia,serif;font-size:34px;margin:0">${esc(hood.name)}, ${esc(hood.borough)}</h1>
       <p>${esc(description)}</p>
       <h2>On Cuna now (${summary.count})</h2>
-      ${summary.count === 0 ? `<p>Nothing in ${esc(hood.name)} is listed on Cuna right now. <a href="/feed">Save a search</a> and you will hear first.</p>` : `<p>${summary.rent_median ? `Median asking rent ${money(summary.rent_median)}/mo (${summary.rent} rentals). ` : ''}${summary.sale_median ? `Median asking price ${money(summary.sale_median)} (${summary.sale} for sale).` : ''}</p>
+      ${summary.count === 0 ? `<p>Nothing in ${esc(hood.name)} is on Cuna right now. <a href="/feed">Save a search</a> and you will hear first.</p>` : `<p>${summary.rent_median ? `Median asking rent ${money(summary.rent_median)}/mo (${summary.rent} for rent). ` : ''}${summary.sale_median ? `Median asking price ${money(summary.sale_median)} (${summary.sale} for sale).` : ''}</p>
       <ul>${li(listings.slice(0, 12).map(l => `<a href="/listing/${l.id}">${esc(l.address)}</a> · ${l.listing_type === 'sale' ? money(l.price) : money(l.price) + '/mo'} · ${l.bedrooms} bed · ${l.bathrooms} bath`))}</ul>`}
-      <p style="font-size:12px;color:#6F625C">Source: Cuna listings marked Active or In contract.</p>
+      <p style="font-size:12px;color:#6F625C">Source: Cunas marked Active or In contract.</p>
       <h2>Subway</h2>
-      ${stations.length ? `<ul>${li(stations.map(s => `${esc(s.name)} (${s.routes.join(', ')})${s.ada ? ' · accessible' : ''}`))}</ul>` : `<p>No subway station inside ${esc(hood.name)}; the nearest ones show on each listing page.</p>`}
+      ${stations.length ? `<ul>${li(stations.map(s => `${esc(s.name)} (${s.routes.join(', ')})${s.ada ? ' · accessible' : ''}`))}</ul>` : `<p>No subway station inside ${esc(hood.name)}; the nearest ones show on each Cuna page.</p>`}
       <p style="font-size:12px;color:#6F625C">Source: MTA subway stations (NYC Open Data 39hk-dx4f), stations inside the neighborhood boundary.</p>
       <h2>Public schools</h2>
       ${schools.length ? `<ul>${li(schools.map(s => `${esc(s.name)}${s.grades ? ' · grades ' + esc(s.grades) : ''}${s.address ? ' · ' + esc(s.address) : ''}`))}</ul>` : '<p>No public school building inside this boundary.</p>'}
@@ -104,7 +104,7 @@ function renderPage(template, model) {
       <h2>Recorded sales, last 12 months</h2>
       ${dof.length ? `<ul>${li(dof.map(r => `${GROUP_LABELS[r.group]}: median ${money(r.median)} (${r.n} sales, ${esc(r.neighborhood)}, through ${r.latest})`))}</ul>` : `<p>Fewer than ${MIN_RECORDS} recorded sales matched this neighborhood's name; see the <a href="/market">Market page</a>.</p>`}
       <p style="font-size:12px;color:#6F625C">Source: NYC Department of Finance Rolling Sales (NYC Open Data usep-8jbt), by the Department's own neighborhood names; shown with 10 or more sales.</p>
-      <p style="font-size:12px;color:#6F625C">Cuna describes neighborhoods by what is there, never by who lives there. Every home on Cuna is offered in line with federal, New York State and New York City fair housing law.</p>
+      <p style="font-size:12px;color:#6F625C">Cuna describes neighborhoods by what is there, never by who lives there. Every Cuna is offered in line with federal, New York State and New York City fair housing law.</p>
     </main>`
   return template
     .replace(/<title>[^<]*<\/title>/, head)
@@ -115,7 +115,7 @@ function renderIndex(template, hoods) {
   const byBorough = {}
   hoods.forEach(h => (byBorough[h.borough] ||= []).push(h))
   const head = `<title>New York City neighborhoods | Cuna</title>
-    <meta name="description" content="Every New York City neighborhood on Cuna: homes for rent and sale, subway, schools, hospitals and recorded sales, from public records." />
+    <meta name="description" content="Every New York City neighborhood: Cunas (apartments and homes) for rent and for sale, subway, schools, hospitals and recorded sales, from public records." />
     <link rel="canonical" href="${SITE}/neighborhoods" />`
   const body = `<main style="max-width:760px;margin:0 auto;padding:24px;font-family:'DM Sans',system-ui,sans-serif;color:#2C2420">
       <h1 style="font-family:'Cormorant Garamond',Georgia,serif">New York City neighborhoods</h1>

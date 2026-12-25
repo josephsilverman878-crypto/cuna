@@ -195,7 +195,7 @@ export function ChatList({ onPick }) {
   if (!signedIn) {
     return (
       <div className="ck-side-note">
-        <p>Sign in to keep your chats. Signed out, a chat lives in this tab only.</p>
+        <p>Sign in to save your chats. Without an account, this chat is gone when you close the tab.</p>
         <Button variant="secondary" size="sm" icon={LogIn} onClick={signIn}>Sign in</Button>
       </div>
     )

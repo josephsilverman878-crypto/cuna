@@ -83,7 +83,7 @@ export function useNextStep() {
   return {
     renter,
     signedOut: !user,
-    browse: { to: ROUTES.browse, label: 'Browse homes' },
+    browse: { to: ROUTES.browse, label: 'Browse Cunas' },
     home: { to: '/', label: user ? 'Go home' : 'Go to the front page' },
   }
 }

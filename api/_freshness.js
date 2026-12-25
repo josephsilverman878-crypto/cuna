@@ -63,13 +63,13 @@ function shell(inner) {
   return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">${inner}
     <div style="border-top:1px solid #E0D4C4;margin-top:22px;padding-top:14px;color:#9B8E88;font-size:12px;line-height:1.6">
       <p style="margin:0">${COMPANY_FOOTER}</p>
-      <p style="margin:4px 0 0">You get this email because you have an active listing on Cuna. Cuna asks every ${ASK_EVERY_DAYS} days so renters only see homes that are still available.</p>
+      <p style="margin:4px 0 0">You get this email because you have an active Cuna. You are asked every ${ASK_EVERY_DAYS} days so renters only see Cunas that are still available.</p>
     </div></div>`
 }
 const button = (href, label, solid) => `<a href="${esc(href)}" style="display:inline-block;margin:0 8px 8px 0;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:bold;${solid ? 'background:#C4714A;color:#ffffff' : 'background:#ffffff;color:#C4714A;border:1px solid #C4714A'}">${label}</a>`
 
 export function renderAsk({ listing, yesUrl, noUrl }) {
-  const address = listing.address || 'your listing'
+  const address = listing.address || 'your Cuna'
   const subject = `Is this still available? ${address}`
   const html = shell(`
     <h2 style="color:#C4714A;margin:0 0 12px">Is this still available?</h2>
@@ -87,15 +87,15 @@ export function renderAsk({ listing, yesUrl, noUrl }) {
 }
 
 export function renderExpired({ listing, yesUrl, dashboardUrl }) {
-  const address = listing.address || 'your listing'
-  const subject = `Your listing is now Off-market: ${address}`
+  const address = listing.address || 'your Cuna'
+  const subject = `Your Cuna is now Off-market: ${address}`
   const html = shell(`
-    <h2 style="color:#C4714A;margin:0 0 12px">Your listing is now Off-market</h2>
+    <h2 style="color:#C4714A;margin:0 0 12px">Your Cuna is now Off-market</h2>
     <p style="margin:0 0 6px;font-size:16px;font-weight:bold">${esc(address)}</p>
     <p style="margin:0 0 18px;color:#6B5E57">We asked ${ANSWER_WITHIN_DAYS} days ago if it was still available and did not hear back, so it no longer shows in search. Nothing was deleted.</p>
     <p style="margin:0 0 10px">${yesUrl ? button(yesUrl, 'Put it back', true) : ''}${button(dashboardUrl, 'Open Dashboard', false)}</p>`)
   const text = [
-    'Your listing is now Off-market', address, '',
+    'Your Cuna is now Off-market', address, '',
     `We asked ${ANSWER_WITHIN_DAYS} days ago if it was still available and did not hear back, so it no longer shows in search. Nothing was deleted.`, '',
     yesUrl ? 'Put it back: ' + yesUrl : '', 'Open Dashboard: ' + dashboardUrl, '', COMPANY_FOOTER,
   ].filter(l => l !== '').join('\n')

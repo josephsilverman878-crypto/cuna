@@ -79,10 +79,12 @@ export function trackRecordLine(agent) {
   const rented = past.filter(l => l?.status === 'rented').length
   const sold = past.filter(l => l?.status === 'sold').length
   const parts = []
-  if (active) parts.push(`${active} ${active === 1 ? 'home' : 'homes'} listed now`)
+  if (active) parts.push(`${active} ${active === 1 ? 'Cuna' : 'Cunas'} now`)
   if (rented) parts.push(`${rented} rented`)
   if (sold) parts.push(`${sold} sold`)
-  return parts.length ? parts.join(' · ') + ' on Cuna' : ''
+  // "on Cuna" closes the line only when no part already says "Cuna", so the
+  // word never means the place and the company in one line.
+  return parts.length ? parts.join(' · ') + (active ? '' : ' on Cuna') : ''
 }
 
 // "Member since December 2026", from the account's creation date. '' when

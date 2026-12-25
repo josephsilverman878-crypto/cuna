@@ -5,17 +5,21 @@ import { CHAT_ENABLED } from '../../lib/ai'
 import { useUnreadMessages } from '../../lib/messaging'
 import { useOutsideUnread } from '../../lib/outside'
 import { useAlertsCount } from '../../lib/alertsCount'
-import { topLinks, topActions, topActiveKey, isActive, authLinks, inboxCount, homePath } from '../../lib/nav'
+import { topLinks, topActions, topActiveKey, isActive, authLinks, inboxCount, homePath, quickSearchSpot } from '../../lib/nav'
 import Badge from '../ui/Badge'
 import NavIcon from './NavIcon'
+import QuickSearch from './QuickSearch'
+import SignInLink from './SignInLink'
 
 // The desktop top bar, for a renter and for a signed-out visitor (a poster
-// and an admin keep the sidebar). The logo, the places to look as quiet
-// links, and on the right a renter's Saved, Inbox (with its one unread
-// number), Ask Cuna and Profile, or a visitor's Ask Cuna, "List a
-// property", Sign in and "Sign up free". It is the ONE logo header on a
-// desktop: PublicHeader draws nothing while it shows. The lists live in
-// src/lib/nav.js (topLinks, topActions, authLinks).
+// and an admin keep the sidebar). The logo on the far left with the quick
+// search beside it; everything else on the right: the places to look as
+// quiet links, then a renter's Saved, Inbox (with its one unread number),
+// Ask Cuna and Profile, or a visitor's Ask Cuna, "List a property", Sign in
+// and "Sign up free". Ask Cuna's round "c" always has its words beside it
+// (tb-act-keep), so it never reads as a second logo. It is the ONE logo
+// header on a desktop: PublicHeader draws nothing while it shows. The lists
+// live in src/lib/nav.js (topLinks, topActions, authLinks, quickSearchSpot).
 export default function TopBar() {
   const { user, profile } = useAuth()
   const { pathname, search } = useLocation()
@@ -30,10 +34,12 @@ export default function TopBar() {
   const counts = { inbox: inboxCount({ role: profile?.role, messages, outside, alerts }) }
   const lit = topActiveKey(links, pathname, search)
   const auth = authLinks(pathname, search)
+  const spot = quickSearchSpot({ bar: 'top' })
 
   return (
     <header className="tb">
       <Link to={homePath(profile?.role)} className="ck-logo" aria-label="Cuna, home">cuna</Link>
+      {spot && <QuickSearch variant={spot} />}
       <nav className="tb-links" aria-label="Main">
         {links.map(item => (
           <Link key={item.key} to={item.path} className="tb-link" aria-current={lit === item.key ? 'page' : undefined}>{item.label}</Link>
@@ -55,13 +61,13 @@ export default function TopBar() {
                 <NavIcon name={item.icon} size={20} />
                 {item.count && <Badge count={counts[item.count]} label="unread" />}
               </span>
-              <span className="tb-act-label">{item.label}</span>
+              <span className={item.key === 'ask' ? 'tb-act-label tb-act-keep' : 'tb-act-label'}>{item.label}</span>
             </Link>
           )
         })}
         {!signedIn && (
           <>
-            <Link className="btn-text" to={auth.login}>Sign in</Link>
+            <SignInLink to={auth.login} />
             <Link className="btn-secondary ck-top-cta" to={auth.register}>Sign up free</Link>
           </>
         )}

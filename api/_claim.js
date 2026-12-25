@@ -91,7 +91,7 @@ export function claimUrl(token, env = process.env) {
 }
 
 // ---------------------------------------------------------------- what people are told
-const STILL = 'You can still create an agent account and post your listing.'
+const STILL = 'You can still create an agent account and post your Cuna.'
 export const CLAIM_MESSAGES = {
   off: 'This link cannot be used.',
   bad: `This link cannot be used. ${STILL}`,
@@ -103,13 +103,13 @@ export const CLAIM_MESSAGES = {
   stopped: 'This link cannot be used.',
   sign_in: 'Sign in to your agent account first.',
   not_poster: 'This link is for an agent account.',
-  not_verified: 'Your account has to be verified before a listing can go live.',
+  not_verified: 'Your account has to be verified before a Cuna can go live.',
   // The signed-in account's confirmed address is not the one the lead was
   // emailed to (or one at the same firm), or the listing is someone else's.
-  not_yours: 'This link was sent to a different email address, or that listing is not yours. Sign in with the address the lead came to.',
-  not_live: 'The listing has to be live on Cuna first.',
+  not_yours: 'This link was sent to a different email address, or that Cuna is not yours. Sign in with the address the lead came to.',
+  not_live: 'The Cuna has to be live first.',
   not_authorized: 'Tick "I am authorized to advertise this home" first.',
-  too_old: 'That listing was posted before this lead came in, so it cannot be tied to it.',
+  too_old: 'That Cuna was posted before this lead came in, so it cannot be tied to it.',
   error: 'That did not work just now. Please try again.',
 }
 export const claimNo = (reason) => ({ ok: false, reason, message: CLAIM_MESSAGES[reason] || CLAIM_MESSAGES.error })

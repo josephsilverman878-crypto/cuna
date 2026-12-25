@@ -32,17 +32,17 @@ test('the front page is short: no steps, no example searches, no chat box; one l
   assert.equal(LANDING.askLine, 'Not sure where to start?')
   assert.equal(LANDING.askCta, 'Ask Cuna')
   assert.equal(LANDING.brokersLine, 'Agent or owner?')
-  assert.equal(LANDING.brokersCta, 'Post your listings free of charge')
+  assert.equal(LANDING.brokersCta, 'Post your Cunas free of charge')
 })
 
 test('the front page leads with finding a home, and the words for agents and owners name no AI', () => {
-  assert.equal(LANDING.headline, 'Find your home. No broker to hire.')
-  assert.equal(LANDING.sub, 'New York City rentals and homes for sale. Reach the agent and request a tour.')
+  assert.equal(LANDING.headline, 'Find your Cuna in New York City')
+  assert.equal(LANDING.sub, 'A Cuna is a home for rent or for sale. Reach the agent yourself, with no broker to hire.')
   assert.deepEqual(heroCopy(true), heroCopy(false))
   // The agent pitch, stated positively: the one place Cuna's own price is named.
-  assert.equal(BROKERS.headline, 'Post your listings free of charge.')
+  assert.equal(BROKERS.headline, 'Post your Cunas free of charge.')
   assert.equal(BROKERS.sub, 'Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.')
-  assert.equal(BROKERS.description, 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.')
+  assert.equal(BROKERS.description, 'Post Cunas (apartments and homes for rent and for sale) in New York City. Leads reach you by email, and you can see what people are searching for.')
   for (const on of [true, false]) {
     assert.equal(brokersSub(on), BROKERS.sub)
     assert.equal(brokersMeta(on).description, BROKERS.description)

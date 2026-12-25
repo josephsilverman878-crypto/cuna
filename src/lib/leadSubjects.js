@@ -37,11 +37,11 @@ export function timesOf(preferredTimes) {
 export function tourSubject({ address, name, times }) {
   const list = timesOf(times)
   const when = list.length ? oneLine(list[0], 40) + (list.length > 1 ? ` (+${list.length - 1} more)` : '') : ''
-  const home = oneLine(address, 80) || 'your listing'
+  const home = oneLine(address, 80) || 'your Cuna'
   return oneLine(['Tour request: ' + home, oneLine(name, 50), when].filter(Boolean).join(' · '))
 }
 
 export function questionSubject({ address, name }) {
   const who = oneLine(name, 60)
-  return oneLine('Question about ' + (oneLine(address, 90) || 'your listing') + (who ? ' from ' + who : ''))
+  return oneLine('Question about ' + (oneLine(address, 90) || 'your Cuna') + (who ? ' from ' + who : ''))
 }

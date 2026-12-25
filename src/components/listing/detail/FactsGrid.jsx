@@ -54,7 +54,7 @@ export function listingFacts(listing) {
 
   if (has(listing.days_on_market)) {
     const days = Number(listing.days_on_market)
-    if (Number.isFinite(days)) add('days', 'On Cuna', days === 0 ? 'Listed today' : `${days} ${days === 1 ? 'day' : 'days'}`, Clock)
+    if (Number.isFinite(days)) add('days', 'On Cuna', days === 0 ? 'Posted today' : `${days} ${days === 1 ? 'day' : 'days'}`, Clock)
   }
   const change = listing.last_price_change
   if (change && Number.isFinite(Number(change.amount)) && Number(change.amount) !== 0) {

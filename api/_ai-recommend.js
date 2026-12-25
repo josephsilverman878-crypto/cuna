@@ -22,7 +22,7 @@ import { readFilters, SEARCH_REFUSAL } from './_ai-search.js'
 const COLUMNS = 'id, address, neighborhood, neighborhood_id, listing_type, property_type, price, net_effective_price, bedrooms, bathrooms, sqft, amenities, pets_policy, available_date, months_free, lease_term_months, created_at'
 const PETS = { allowed: 'pets allowed', cats_only: 'cats only', none: 'no pets' }
 const MAX_ROWS = 30
-export const NO_MATCH = 'No active listings on Cuna match that right now. You can save this search and be notified when one is posted.'
+export const NO_MATCH = 'No active Cunas match that right now. You can save this search and be notified when one is posted.'
 
 const schema = z.object({
   intro: z.string(),
@@ -117,7 +117,7 @@ export function checkRecs(out, rows, criteriaText) {
 
 function factualRecs(rows) {
   return {
-    intro: 'These active listings match the filters from what you typed.',
+    intro: 'These active Cunas match the filters from what you typed.',
     picks: rows.slice(0, 3).map(r => ({ ref: r.ref, reasons: [r.line.split(' | ').slice(1, 6).join(', ') + '.'] })),
   }
 }
@@ -132,7 +132,7 @@ export async function recommend(ctx, body) {
   const criteria = { filters: p.filters, neighborhoods: p.matched, unmatched_neighborhoods: p.unmatched, sort: p.sort, unsupported: p.unsupported, note: p.offLimits ? SEARCH_REFUSAL : null }
   const actions = actionsEnabled(ctx.env)
   if (p.empty) {
-    return { ok: true, cached: false, output: { kind: 'message', message: p.offLimits ? SEARCH_REFUSAL : 'Tell me a price, a size, a neighborhood or an amenity and I will suggest listings.', criteria, actions } }
+    return { ok: true, cached: false, output: { kind: 'message', message: p.offLimits ? SEARCH_REFUSAL : 'Tell me a price, a size, a neighborhood or an amenity and I will suggest Cunas.', criteria, actions } }
   }
   const db = ctx.db || publicClient(ctx.env)
   if (!db) return { ok: false, reason: 'error', message: "Cuna could not answer just now. Please try again in a moment." }
@@ -164,7 +164,7 @@ export async function recommend(ctx, body) {
   })
   if (!answer.ok) return answer
   const byRef = new Map(rows.map(r => [r.ref, r]))
-  const items = (answer.output.picks || []).map(x => ({ id: byRef.get(x.ref)?.id, reasons: (x.reasons || []).map(s => String(s).replace(/\bL\d+\b/g, 'this listing').slice(0, 240)) })).filter(x => x.id)
+  const items = (answer.output.picks || []).map(x => ({ id: byRef.get(x.ref)?.id, reasons: (x.reasons || []).map(s => String(s).replace(/\bL\d+\b/g, 'this Cuna').slice(0, 240)) })).filter(x => x.id)
   return {
     ok: true, cached: answer.cached,
     output: { kind: 'listings', intro: String(answer.output.intro || '').slice(0, 400), items, criteria, actions, fallback: Boolean(answer.fallback) },

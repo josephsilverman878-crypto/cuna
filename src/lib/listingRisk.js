@@ -97,7 +97,7 @@ export const WORDING_RULES = [
     // who is away is a reason to look, never a refusal.
     id: 'owner_away', level: 'medium',
     title: 'It says the owner is away',
-    fix: 'Every home on Cuna can be shown, in person or by live video. If someone else shows it, say who.',
+    fix: 'Every Cuna can be shown, in person or by live video. If someone else shows it, say who.',
     patterns: [
       /\bout of the country\b/i,
       /\b(?:i am|i'm|we are|we're|owner is|landlord is|currently)\s+(?:overseas|abroad|out of town|out of state)\b/i,
@@ -105,8 +105,8 @@ export const WORDING_RULES = [
   },
   {
     id: 'cannot_show', level: 'high',
-    title: 'It says the home cannot be seen',
-    fix: 'Every home on Cuna can be shown, in person or by live video. Take out "keys by mail", "no viewings" or "drive by only", and offer a viewing.',
+    title: 'It says the Cuna cannot be seen',
+    fix: 'Every Cuna can be shown, in person or by live video. Take out "keys by mail", "no viewings" or "drive by only", and offer a viewing.',
     patterns: [
       /\b(?:mail|ship|send|post|fedex|courier)(?:ed|ing)?\s+you\s+(?:the\s+)?keys?\b/i,
       /\b(?:mail|ship|fedex|courier)(?:ed|ing)?\s+the\s+keys?\b/i,
@@ -283,8 +283,8 @@ export function priceReasons({ listingType, price, bedrooms, comparables }) {
   if (mid && p < mid * COMPARABLE_SHARE && !out.length) {
     out.push({
       id: 'price_comparables', level: 'medium',
-      title: 'The price is far below similar homes on Cuna',
-      fix: `Similar homes nearby on Cuna ask about ${money(mid)}. Check the price, or say in the description why it is lower.`,
+      title: 'The price is far below similar Cunas',
+      fix: `Similar Cunas nearby ask about ${money(mid)}. Check the price, or say in the description why it is lower.`,
     })
   }
   return out
@@ -368,8 +368,8 @@ export function photoReasons({ newHashes, known, address }) {
   if (!hit) return []
   return [{
     id: 'photo_match', level: 'medium',
-    title: 'A photo matches one of your other listings at another address',
-    fix: 'Use photos of this home only. If it is the same home, edit that listing.',
+    title: 'A photo matches one of your other Cunas at another address',
+    fix: 'Use photos of this place only. If it is the same place, edit the Cuna you already posted.',
   }]
 }
 
@@ -391,8 +391,8 @@ export function paceReasons({ own, adding = 1, now = Date.now() }) {
   if ((isNew && day > NEW_POSTER_PER_DAY) || day > ANY_POSTER_PER_DAY) {
     return [{
       id: 'posting_burst', level: 'medium',
-      title: 'Many new listings in one day',
-      fix: 'Cuna checks a burst of new listings first. Nothing to change if each is a real home you may advertise.',
+      title: 'Many new Cunas in one day',
+      fix: 'A burst of new Cunas is checked first. Nothing to change if each is a real place you may advertise.',
     }]
   }
   return []
@@ -408,7 +408,7 @@ export function duplicateReasons({ address, live, posterId }) {
   return [{
     id: 'duplicate_address', level: 'medium',
     title: 'Another account already has this address and unit live',
-    fix: 'If this is a different unit, add the unit to the address. One home, one live listing.',
+    fix: 'If this is a different unit, add the unit to the address. One live Cuna per address.',
   }]
 }
 
@@ -456,7 +456,7 @@ export function serverRiskMessage(error) {
   const rule = WORDING_RULES.find(r => r.id === id)
   if (rule) return `Not saved: ${rule.title.charAt(0).toLowerCase() + rule.title.slice(1)}. ${rule.fix}`
   if (id === 'price_band') return 'Not saved: the price is outside the range Cuna accepts. Check it.'
-  if (id === 'refused') return 'Not saved: Cuna did not approve this listing. If that is wrong, write to team@hellocuna.com.'
+  if (id === 'refused') return 'Not saved: this Cuna was not approved. If that is wrong, write to team@hellocuna.com.'
   return 'Not saved. Check the description and the price.'
 }
 

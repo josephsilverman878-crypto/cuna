@@ -84,7 +84,7 @@ export default function LocationCheck({
       </div>
 
       {status === 'idle' && (
-        <p className="pl-sub">Type the street address above to place this listing on the map.</p>
+        <p className="pl-sub">Type the street address above to place this Cuna on the map.</p>
       )}
 
       {status === 'looking' && <Notice busy role="status">Finding that address...</Notice>}
@@ -107,7 +107,7 @@ export default function LocationCheck({
                 zoom={14.5}
                 interactive={false}
                 style={MAP_FILL}
-                ariaLabel="Map showing the listing location"
+                ariaLabel="Map showing where this Cuna is"
                 onReady={(map, mapboxgl) => {
                   new mapboxgl.Marker({ color: MAP_COLORS.terracotta }).setLngLat([value.lng, value.lat]).addTo(map)
                 }}
@@ -124,7 +124,7 @@ export default function LocationCheck({
           </Notice>
           <Field label="Neighborhood" placeholder="Park Slope" value={manualNeighborhood || ''}
             onChange={e => onManualNeighborhood?.(e.target.value)}
-            hint="Type it here, since the map lookup failed. The listing will post without a map pin. Fix the address later and it will be placed automatically." />
+            hint="Type it here, since the map lookup failed. The Cuna will post without a map pin. Fix the address later and it will be placed automatically." />
         </>
       )}
     </div>

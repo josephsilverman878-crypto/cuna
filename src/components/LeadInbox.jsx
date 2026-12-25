@@ -166,8 +166,8 @@ export default function LeadInbox({ onCounts }) {
             ))}
           </div>
           {Object.keys(addresses).length > 1 && (
-            <Field as="select" label="Listing" className="pd-filter-listing" value={listingFilter} onChange={e => setListingFilter(e.target.value)}>
-              <option value="all">All listings</option>
+            <Field as="select" label="Cuna" className="pd-filter-listing" value={listingFilter} onChange={e => setListingFilter(e.target.value)}>
+              <option value="all">All Cunas</option>
               {Object.entries(addresses).map(([id, address]) => <option key={id} value={id}>{address}</option>)}
             </Field>
           )}
@@ -182,7 +182,7 @@ export default function LeadInbox({ onCounts }) {
             icon={Inbox} title="No leads yet" padding="44px 0"
             text="Tour requests and questions land here and in your email, with what each person chose to share."
           >
-            <Button variant="secondary" icon={HomeIcon} onClick={() => navigate(DEST.listings.path)}>See your listings</Button>
+            <Button variant="secondary" icon={HomeIcon} onClick={() => navigate(DEST.listings.path)}>See your Cunas</Button>
           </EmptyState>
         ) : (
           <EmptyState icon={SlidersHorizontal} tone="quiet" title="No matches" text="Try another status." padding="44px 0">
@@ -206,7 +206,7 @@ export default function LeadInbox({ onCounts }) {
                   <div className="pd-lead-who">
                     <h2 className="pd-lead-name">{who}</h2>
                     <Link to={'/listing/' + lead.listing_id} className="pd-lead-listing">
-                      <HomeIcon size={13} aria-hidden="true" /> {address || 'Listing'}
+                      <HomeIcon size={13} aria-hidden="true" /> {address || 'Cuna'}
                     </Link>
                     <div className="pd-lead-when">
                       <Clock size={11} aria-hidden="true" /> Received {whenText(lead.created_at)}

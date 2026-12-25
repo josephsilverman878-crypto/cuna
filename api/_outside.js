@@ -41,7 +41,7 @@ import {
   REPLY_BUTTON, REPLY_LABEL, firstNameOf, inboundDomain, mailButton, mailButtonQuiet, mailCard, mailFrame, mailLabel, mailLink, mailP, mailText,
   mailWords, mailtoUrl, messageTime, replyByEmailOn,
 } from './_messaging.js'
-import { AGENT_PITCH } from '../src/lib/landingContent.js'
+import { AGENT_PITCH_OUTSIDE } from '../src/lib/landingContent.js'
 import { chatEnabled, webSearchEnabled } from './_ai-config.js'
 import { siteName, urlKey, addressStands } from './_chat-check.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
@@ -501,11 +501,12 @@ export function checkOutsideStop(agentId, token, env = process.env) {
 export const REPLY_LINE = 'Or just reply to this email.'
 export const STOP_LABEL = "Don't email me again"
 export const OUTSIDE_LEAD_LABEL = 'New lead through Cuna'
-// The owner's pitch to agents, word for word as on /for-brokers
-// (AGENT_PITCH in src/lib/landingContent.js), and the button under it.
+// The owner's pitch to agents as on /for-brokers, except that this agent is
+// not on Cuna, so the email says "listings" where the site says its own word
+// (AGENT_PITCH_OUTSIDE in src/lib/landingContent.js), and the button under it.
 // One short sentence in front ties it to the lead the agent is reading.
 export const CLAIM_BRIDGE = 'Want more leads like this?'
-export const CLAIM_PITCH = `${CLAIM_BRIDGE} ${AGENT_PITCH.headline} ${AGENT_PITCH.text}`
+export const CLAIM_PITCH = `${CLAIM_BRIDGE} ${AGENT_PITCH_OUTSIDE.headline} ${AGENT_PITCH_OUTSIDE.text}`
 export const CLAIM_BUTTON = 'Add your photos to this listing on Cuna'
 // The one line about Cuna. `name` is the person's first name, or "them".
 export const passedOnLine = (name) => `Cuna, an AI home-finder for New York City, passed this on for ${name} at no cost to either of you. Cuna is not ${name === 'them' ? 'their' : name + "'s"} agent or broker.`

@@ -28,7 +28,7 @@ export default function VerifiedLicenseCard({ profile }) {
         </dl>
       )}
       {v?.license_tail && <p className="ac-sub">This is what New York State lists for your license. It can't be edited here.</p>}
-      {done && !v?.license_tail && <p className="ac-sub">A person at Cuna checked your account. You can post listings.</p>}
+      {done && !v?.license_tail && <p className="ac-sub">A person at Cuna checked your account. You can post Cunas.</p>}
       {/* One request for the card and its banner. */}
       <VerifyBanner banner={loaded || !profile?.verified ? bannerFor(profile, v) : null} />
     </Card>

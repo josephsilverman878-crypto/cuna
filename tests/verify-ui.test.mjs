@@ -175,7 +175,7 @@ test('the pill sheet is built from the badge row only', () => {
     'Confirmed through an email address at COMPASS.',
     'PUBLIC JANE Q, Licensed Real Estate Salesperson, COMPASS, license ending 4567',
   ])
-  assert.equal(s.caution, 'This is not a guarantee. See a home in person before you pay anything, and never send money to someone you have not met.')
+  assert.equal(s.caution, 'This is not a guarantee. See a Cuna in person before you pay anything, and never send money to someone you have not met.')
   assert.equal(pillSheet({ ...row, person_proof: 'admin' }).points[1], 'A person at Cuna checked this agent.')
   // No date known: the sentence stops before it instead of printing an empty one.
   assert.equal(pillSheet({ ...row, last_seen_on: null }).points[0], 'New York State\'s active list shows a real estate license in this name.')
@@ -208,9 +208,9 @@ const COPY_FILES = [
 
 test('the screens exist and the contract\'s sentences are word for word', () => {
   assert.equal(SRC_FILES.filter(f => f.startsWith('src/components/verify/')).length, 5)
-  assert.equal(COPY.signup.title, 'List your homes on Cuna.')
+  assert.equal(COPY.signup.title, 'Post your Cunas.')
   // While a person does every check, the sign-up page promises the same time as every later screen.
-  assert.equal(COPY.signup.promise, 'Cuna checks every agent with New York State before a listing goes live. A person at Cuna usually answers within 1 business day, and you can write your listing while you wait.')
+  assert.equal(COPY.signup.promise, 'Every agent is checked with New York State before a Cuna goes live. A person at Cuna usually answers within 1 business day, and you can write yours while you wait.')
   assert.equal(COPY.signup.emailHintPlain, 'Use your brokerage email if you have one.')
   assert.match(src('src/components/verify/RegisterProVerify.jsx'), /hint=\{WORK_EMAIL_ON \? COPY\.signup\.emailHint : COPY\.signup\.emailHintPlain\}/, 'the "fastest way" half only with the shortcut on')
   assert.equal(COPY.signup.emailHint, 'Use your brokerage email if you have one. It is the fastest way to be confirmed.')
@@ -224,7 +224,7 @@ test('the screens exist and the contract\'s sentences are word for word', () => 
   assert.equal(COPY.proof.personTitle, 'Have a person at Cuna check')
   assert.equal(COPY.review.text, 'A person at Cuna is looking at your account. We usually answer within 1 business day, and we email you either way.')
   assert.equal(COPY.verified.title, 'You are verified.')
-  assert.equal(COPY.verified.text, 'Renters will see \'Licensed agent\' on your page and your listings.')
+  assert.equal(COPY.verified.text, 'Renters will see \'Licensed agent\' on your page and your Cunas.')
   assert.equal(COPY.post.title, 'Get verified to publish')
   assert.equal(COPY.pill.label, 'Licensed agent')
 })
@@ -305,7 +305,7 @@ test('every changed page reads VERIFY_ON before its new branch, and keeps today\
   assert.match(reg, /return VERIFY_ON \? <RegisterProVerify \/> : <RegisterProClassic \/>/)
   // Today's form and today's sign-up call are still there.
   for (const keep of ['license_name: form.license_name.trim()', 'license_type: form.license_type', 'brokerage_name: form.brokerage_name.trim() || null',
-    'We are reviewing your license details', 'title="List your homes on Cuna"', '<option value="owner">Owner (not licensed)</option>']) {
+    'We are reviewing your license details', 'title="Post your Cunas"', '<option value="owner">Owner (not licensed)</option>']) {
     assert.ok(reg.includes(keep), 'RegisterPro.jsx lost: ' + keep)
   }
   assert.ok(reg.includes('<CheckEmail email={confirmEmail} onWrongAddress={() => setConfirmEmail(\'\')} />'), 'the classic form must not pass a note')
@@ -356,7 +356,7 @@ test('before approval: the form is open as a draft, and the page says what happe
 
   const start = draftGate(AGENT, null)
   assert.equal(start.closed, false)
-  assert.equal(start.title, 'Write your listing now. Post it when you are verified.')
+  assert.equal(start.title, 'Write your Cuna now. Post it when you are verified.')
   assert.deepEqual([start.button, start.to], ['Get verified', '/get-verified'])
   assert.equal(start.steps.length, 3)
   assert.match(start.steps[0], /about a minute/)
@@ -365,7 +365,7 @@ test('before approval: the form is open as a draft, and the page says what happe
   assert.equal(waiting.button, 'See status')
   assert.match(waiting.steps[0], /A person at Cuna is looking at your account now\./)
   assert.match(waiting.steps[1], /usually answer within 1 business day, and we email you either way/)
-  assert.match(waiting.steps[2], /press Post listing/)
+  assert.match(waiting.steps[2], /press Post Cuna/)
 
   // Every stage that waits says the same time, and ends with the same last step.
   for (const [p, v] of [[AGENT, null], [AGENT, V({ level: 0, name_match: false })], [AGENT, V()], [AGENT, V({ state: 'in_review' })], [OWNER, null]]) {
@@ -373,7 +373,7 @@ test('before approval: the form is open as a draft, and the page says what happe
     assert.equal(steps.length, 3, verifyStage(p, v))
     assert.match(steps[1], /usually answer within 1 business day/, verifyStage(p, v))
     // The promise names its two limits: this device, and 30 days or a sign-out.
-    assert.match(steps[2], /come back here on this device and press Post listing\. Your draft stays here for 30 days, or until you sign out\./)
+    assert.match(steps[2], /come back here on this device and press Post Cuna\. Your draft stays here for 30 days, or until you sign out\./)
   }
   assert.deepEqual(nextSteps(AGENT, V({ level: 2 })), [])
   // One wording of the promise on the banner, /get-verified and the Post page.
@@ -400,20 +400,20 @@ test('before approval: the words never say a draft is live, sent to Cuna, or pos
     assert.ok(!/[!—–]/.test(w), w)
     assert.doesNotMatch(w, /\bAI\b|is live|goes live (by itself|automatically)|saved to Cuna|we (will )?post it/i, w)
   }
-  for (const k of ['kept', 'keptNoPhotos']) assert.match(DRAFT_COPY[k], /nothing goes live until you are verified and press Post listing/)
+  for (const k of ['kept', 'keptNoPhotos']) assert.match(DRAFT_COPY[k], /nothing goes live until you are verified and press Post Cuna/)
   assert.match(DRAFT_COPY.kept, /kept on this device/)
   // A sign-out and 30 days both remove the draft, and the page says so before
   // anyone relies on it.
   for (const k of ['kept', 'keptNoPhotos', 'back']) assert.match(DRAFT_COPY[k], /30 days, or until you sign out/, k)
   assert.match(DRAFT_COPY.keptNoPhotos, /cannot keep photos/)
   assert.equal(DRAFT_COPY.dashTitle('12 Main St'), 'Draft: 12 Main St')
-  assert.equal(DRAFT_COPY.dashTitle(''), 'You have a draft listing')
+  assert.equal(DRAFT_COPY.dashTitle(''), 'You have a draft Cuna')
 
   // The page: no Post button and no write while the gate is up.
   const post = src('src/pages/PostListing.jsx')
   assert.match(post, /async function handleSubmit\(\) \{\n(\s*\/\/[^\n]*\n)*\s*if \(gate\) return\n/, 'Post does nothing for an account that cannot publish')
   const bar = post.slice(post.indexOf('children: gate ? ('), post.indexOf(') : savedId ? ('))
-  assert.ok(bar.includes('{DRAFT_COPY.save}') && !bar.includes('handleSubmit') && !bar.includes('Post listing'), 'the draft bar has Save draft only')
+  assert.ok(bar.includes('{DRAFT_COPY.save}') && !bar.includes('handleSubmit') && !bar.includes('Post Cuna') && !bar.includes('Post listing'), 'the draft bar has Save draft only')
   assert.match(post, /\{gate\s*\? <Notice icon=\{Clock\} title="A draft for now">/, 'the fair housing tick waits for posting')
   assert.match(post, /if \(gate\?\.closed\) \{/)
   // Still exactly one insert, and it is inside handleSubmit, after the gate.
@@ -440,7 +440,7 @@ test('before approval: the words never say a draft is live, sent to Cuna, or pos
   const prof = src('src/pages/Profile.jsx')
   assert.match(prof, /const leave = \(\) => \(draftSummary\(browserStorage\(\), user\?\.id\) \? setAskSignOut\(true\) : signOut\(\)\)/)
   assert.match(prof, /icon=\{LogOut\} onClick=\{leave\}>Sign out</)
-  assert.match(DRAFT_COPY.signOutText, /removes your draft listing and its photos from this device/)
+  assert.match(DRAFT_COPY.signOutText, /removes your draft Cuna and its photos from this device/)
   // Coming back to a draft: one short notice, not the long one plus "Draft restored".
   assert.match(post, /\{gate && !restored && \(/)
   assert.match(post, /\{gate && restored && \(/)

@@ -84,7 +84,7 @@ function ListingCards({ card }) {
   const tour = useCallback((l) => addLocalCard({ type: 'action', action: 'tour_request', listing: l, message: '' }), [addLocalCard])
   return (
     <div>
-      <div className="ls-row ck-row" role="group" aria-label="Homes on Cuna">
+      <div className="ls-row ck-row" role="group" aria-label="Cunas">
         {card.items.map(l => (
           <ListingCard
             key={l.id} listing={l} size="compact" photoMode="static" headingLevel={3}
@@ -96,7 +96,7 @@ function ListingCards({ card }) {
           />
         ))}
       </div>
-      {card.total > card.items.length && <p className="ck-fine ck-after">{card.total} homes on Cuna match. Showing the newest {card.items.length}.</p>}
+      {card.total > card.items.length && <p className="ck-fine ck-after">{card.total} Cunas match. Showing the newest {card.items.length}.</p>}
     </div>
   )
 }
@@ -139,7 +139,7 @@ function NeighborhoodCards({ card }) {
               </p>
             )}
             <div className="ck-actions">
-              {role !== 'poster' && <Button variant="secondary" size="sm" icon={Search} onClick={() => seeListings(n)}>See homes{n.listed ? ` (${n.listed})` : ''}</Button>}
+              {role !== 'poster' && <Button variant="secondary" size="sm" icon={Search} onClick={() => seeListings(n)}>See Cunas{n.listed ? ` (${n.listed})` : ''}</Button>}
               <Link to={`/neighborhoods/${n.slug}`} className="btn-text btn-sm" onClick={closePanel}>About {n.name}</Link>
             </div>
           </article>
@@ -338,7 +338,7 @@ function SearchCard({ card }) {
   return (
     <Panel icon={Search} title="Your search, ready to browse">
       <p>{searchSummary(card.filters, card.neighborhoods, card.lines)}</p>
-      <div className="ck-actions"><Button size="sm" onClick={apply}>Show these homes</Button></div>
+      <div className="ck-actions"><Button size="sm" onClick={apply}>Show these Cunas</Button></div>
     </Panel>
   )
 }
@@ -374,7 +374,7 @@ function ActionCard({ card, onChange }) {
       // Only `liked` is written; a hide on the same listing is left alone.
       const { error } = await setLiked(user.id, l.id, true)
       setWorking(false)
-      if (error) { console.error('Chat save failed:', error); toast.error('Could not save that home. Please try again.'); return }
+      if (error) { console.error('Chat save failed:', error); toast.error('Could not save that Cuna. Please try again.'); return }
       await logAiAction({ kind: 'save_listing', listingId: l.id, summary: `Saved ${l.address} to Saved.` })
       setFresh(true)
       if (markFirst(user.id, 'first_save')) setParty(true)
@@ -400,7 +400,7 @@ function ActionCard({ card, onChange }) {
     }
   }
 
-  const title = card.action === 'save_listing' ? 'Save this home?' : card.action === 'save_search' ? 'Get an alert' : 'Request a tour?'
+  const title = card.action === 'save_listing' ? 'Save this Cuna?' : card.action === 'save_search' ? 'Get an alert' : 'Request a tour?'
   const Icon = card.action === 'save_listing' ? Heart : card.action === 'save_search' ? BellPlus : CalendarCheck
   return (
     <Panel icon={Icon} title={title} pending>
@@ -408,7 +408,7 @@ function ActionCard({ card, onChange }) {
         <p>{l.address} goes into Saved. Saves are private.</p>
       )}
       {card.action === 'save_search' && (
-        <p>Cuna tells you when a home like this is posted on Cuna: {summary}. It does not cover other sites. Agents do not see it.</p>
+        <p>You hear when a Cuna like this is posted: {summary}. It does not cover other sites. Agents do not see it.</p>
       )}
       {card.action === 'tour_request' && (
         <p>The Request a tour form opens for {l.address} ({money(l.price)}{l.listing_type === 'sale' ? '' : '/mo'}). You pick times and see what the agent gets. Nothing is sent until you tap Send.{card.message ? <><br /><strong>Your note:</strong> {card.message}</> : null}</p>
@@ -493,7 +493,7 @@ function DraftCard({ card }) {
   return (
     <Panel icon={FileText} title="Draft description" right={<CopyButton text={card.text} label="Copy the draft" />}>
       <p className="ck-pre">{card.text}</p>
-      <p className="ck-fine">Paste it into Description on the listing form. The fair housing check runs there.</p>
+      <p className="ck-fine">Paste it into Description on the posting form. The fair housing check runs there.</p>
     </Panel>
   )
 }
@@ -507,7 +507,7 @@ function CheckupCard({ card }) {
           {card.items.map(i => <li key={i.title}><Badge tone={i.level === 'must' ? 'danger' : 'neutral'}>{i.level === 'must' ? 'Needed' : 'Suggested'}</Badge> <strong>{i.title}.</strong> {i.detail}</li>)}
         </ul>
       )}
-      <div className="ck-actions"><Link className="btn-secondary btn-sm" to={`/edit-listing/${card.listing.id}`} onClick={closePanel}>Open the listing</Link></div>
+      <div className="ck-actions"><Link className="btn-secondary btn-sm" to={`/edit-listing/${card.listing.id}`} onClick={closePanel}>Open the Cuna</Link></div>
     </Panel>
   )
 }

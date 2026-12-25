@@ -44,7 +44,7 @@
 //   - Facts only: the name, the license type and the brokerage ONLY from
 //     poster_badge() (State data, 60-verify-agents.sql; never the type or
 //     name a poster typed), how many homes are live, the member-since month.
-//     Without a badge the role is a neutral "Lists homes on Cuna", the
+//     Without a badge the role is a neutral "Posts Cunas", the
 //     schema.org type is Person, and the page says noindex: a search engine
 //     never indexes an owner's name or an unchecked license claim.
 //     Never an email address, a phone number, a license number or the bio.
@@ -69,7 +69,7 @@ export const SHARE_STATUSES = ['active', 'in_contract']
 export const DEFAULT_SITE = 'https://hellocuna.com'
 // The default share picture: public/share-card.png, made by
 // scripts/share-image.mjs from the wordmark. index.html names the same file.
-export const SHARE_IMAGE = { path: '/share-card.png', width: 1200, height: 630, alt: 'Cuna. Find your home in New York City.' }
+export const SHARE_IMAGE = { path: '/share-card.png', width: 1200, height: 630, alt: 'Cuna. Find your Cuna in New York City.' }
 
 // The fetchers that read a page's head to draw a preview, and the search
 // engines. Written with the capitals each one really sends, because the
@@ -126,7 +126,7 @@ export function shareRequest(req) {
 // not have a preview. Pure.
 export function listingPreview(listing, site = DEFAULT_SITE) {
   if (!listing || !SHARE_STATUSES.includes(listing.status)) return null
-  const address = String(listing.address || '').trim() || 'Home on Cuna'
+  const address = String(listing.address || '').trim() || 'A Cuna'
   const hasPrice = listing.price !== null && listing.price !== undefined && listing.price !== '' && Number.isFinite(Number(listing.price)) && Number(listing.price) > 0
   const price = hasPrice ? priceText(listing) : ''
   const where = locationLine(listing)
@@ -178,7 +178,7 @@ export function renderListingHtml(p, site = DEFAULT_SITE) {
 <p>${esc([p.price, p.facts, p.where].filter(Boolean).join(' · '))}</p>
 ${p.ownPhoto ? `<p><img src="${esc(p.image)}" alt="${esc(p.imageAlt)}" style="max-width:100%" /></p>` : ''}
 <p>${esc(p.description)}</p>
-<p><a href="${esc(site)}/feed">Browse homes on Cuna</a></p>
+<p><a href="${esc(site)}/feed">Browse Cunas</a></p>
 </body>
 </html>
 `
@@ -193,12 +193,12 @@ export function renderGoneHtml(site = DEFAULT_SITE) {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
-<title>This home is not listed on Cuna | Cuna</title>
+<title>This Cuna is not available | Cuna</title>
 </head>
 <body style="${PAGE_STYLE}">
-<h1>This home is not listed on Cuna</h1>
+<h1>This Cuna is not available</h1>
 <p>It may have been rented, sold or taken down.</p>
-<p><a href="${esc(site)}/feed">Browse homes on Cuna</a></p>
+<p><a href="${esc(site)}/feed">Browse Cunas</a></p>
 </body>
 </html>
 `
@@ -222,9 +222,11 @@ export function agentPreview(agent, badge, site = DEFAULT_SITE) {
   const firm = String(badge?.brokerage_name || '').trim()
   const active = Array.isArray(agent.active_listings) ? agent.active_listings : []
   const since = memberSince(agent.member_since)
-  const role = licensed ? `${label.charAt(0).toUpperCase()}${label.slice(1).toLowerCase()}${firm ? ' at ' + firm : ''}` : 'Lists homes on Cuna'
-  const homes = active.length ? `${active.length} ${active.length === 1 ? 'home' : 'homes'} listed on Cuna now.` : ''
-  const description = [role + '.', homes, since ? `On Cuna since ${since}.` : '', 'See their homes on Cuna.'].filter(Boolean).join(' ')
+  const role = licensed ? `${label.charAt(0).toUpperCase()}${label.slice(1).toLowerCase()}${firm ? ' at ' + firm : ''}` : 'Posts Cunas'
+  // A search engine reads this, so the plain words stand next to the new
+  // one, in brackets, once: in the count when there is one, else at the end.
+  const homes = active.length ? `${active.length} Cuna${active.length === 1 ? '' : 's'} (apartments and homes) posted now.` : ''
+  const description = [role + '.', homes, since ? `On Cuna since ${since}.` : '', homes ? 'See their Cunas.' : 'See their Cunas (apartments and homes).'].filter(Boolean).join(' ')
   const avatar = httpsUrl(agent.avatar_url)
   const homePhoto = active.map(l => httpsUrl(l?.photo)).find(Boolean) || ''
   const image = avatar || homePhoto
@@ -236,7 +238,7 @@ export function agentPreview(agent, badge, site = DEFAULT_SITE) {
     image: image || site + SHARE_IMAGE.path,
     ownPhoto: Boolean(image),
     portrait: Boolean(avatar),
-    imageAlt: avatar ? `Photo of ${name}` : homePhoto ? `A home listed by ${name}` : SHARE_IMAGE.alt,
+    imageAlt: avatar ? `Photo of ${name}` : homePhoto ? `A Cuna posted by ${name}` : SHARE_IMAGE.alt,
   }
 }
 
@@ -286,7 +288,7 @@ export function renderAgentHtml(p, site = DEFAULT_SITE) {
 <p>${esc(p.role)}</p>
 ${p.ownPhoto ? `<p><img src="${esc(p.image)}" alt="${esc(p.imageAlt)}" style="max-width:100%" /></p>` : ''}
 <p>${esc(p.description)}</p>
-<p><a href="${esc(site)}/feed">Browse homes on Cuna</a></p>
+<p><a href="${esc(site)}/feed">Browse Cunas</a></p>
 </body>
 </html>
 `
@@ -304,8 +306,8 @@ export function renderAgentGoneHtml(site = DEFAULT_SITE) {
 </head>
 <body style="${PAGE_STYLE}">
 <h1>This page is not available</h1>
-<p>The person may no longer be listing on Cuna, or the link may be wrong.</p>
-<p><a href="${esc(site)}/feed">Browse homes on Cuna</a></p>
+<p>The person may no longer be posting on Cuna, or the link may be wrong.</p>
+<p><a href="${esc(site)}/feed">Browse Cunas</a></p>
 </body>
 </html>
 `

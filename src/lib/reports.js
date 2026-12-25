@@ -10,7 +10,7 @@ export const REPORT_REASONS = [
   { value: 'not_available', label: 'No longer available' },
   { value: 'wrong_price', label: 'Price or fees are wrong' },
   { value: 'wrong_address', label: 'Address or location is wrong' },
-  { value: 'duplicate', label: 'Duplicate listing' },
+  { value: 'duplicate', label: 'Duplicate Cuna' },
   { value: 'scam', label: 'Looks like a scam' },
   { value: 'discriminatory', label: 'Discriminatory language' },
   { value: 'other', label: 'Something else' },

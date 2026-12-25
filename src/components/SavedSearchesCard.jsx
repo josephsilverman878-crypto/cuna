@@ -13,11 +13,11 @@ import '../styles/pages/browse.css'
 // The renter's saved searches (the Searches part of Saved): show, rename, delete.
 // Rows come from public.saved_searches (own rows only, by RLS).
 
-// "Rentals, Up to $3,500, 2+ beds, Astoria" in plain words.
+// "Cunas for rent, Up to $3,500, 2+ beds, Astoria" in plain words.
 function describe(row, nameOf) {
   const hoods = (row.neighborhood_ids || []).map(id => ({ id, name: nameOf.get(id) })).filter(h => h.name)
   const sale = normalizeFilters(row.filters).listing_type === 'sale'
-  return [sale ? 'Homes for sale' : 'Rentals', ...activeFilterChips(row.filters, hoods, row.area_geojson).map(c => c.label)].join(', ')
+  return [sale ? 'Cunas for sale' : 'Cunas for rent', ...activeFilterChips(row.filters, hoods, row.area_geojson).map(c => c.label)].join(', ')
 }
 
 export default function SavedSearchesCard({ userId }) {
@@ -107,7 +107,7 @@ export default function SavedSearchesCard({ userId }) {
       ) : rows.length === 0 ? (
         <div className="ss-state">
           <p>No saved searches yet. Set filters in Browse and tap Save search.</p>
-          <Button variant="secondary" size="sm" icon={Search} onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+          <Button variant="secondary" size="sm" icon={Search} onClick={() => navigate(ROUTES.browse)}>Browse Cunas</Button>
         </div>
       ) : (
         <ul className="ss-list" ref={listRef}>
@@ -139,7 +139,7 @@ export default function SavedSearchesCard({ userId }) {
                         <IconButton label={`Delete ${row.name}`} icon={Trash2} className="ss-delete" disabled={busy === row.id} onClick={() => setDeleting(row)} />
                       </div>
                     </div>
-                    <Button variant="secondary" size="sm" icon={Search} onClick={() => navigate('/feed?saved=' + row.id)}>Show homes</Button>
+                    <Button variant="secondary" size="sm" icon={Search} onClick={() => navigate('/feed?saved=' + row.id)}>Show Cunas</Button>
                   </>
                 )}
               </li>

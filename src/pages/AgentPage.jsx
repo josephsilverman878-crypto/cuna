@@ -114,7 +114,7 @@ export default function AgentPage() {
   if (agent === null) {
     return (
       <PublicPage title="Agent" heading="hidden">
-        <EmptyState icon={UserX} tone="quiet" title="This page is not available" text="The person may no longer be listing on Cuna, or the link may be wrong.">
+        <EmptyState icon={UserX} tone="quiet" title="This page is not available" text="The person may no longer be posting on Cuna, or the link may be wrong.">
           <Link className="btn-primary" to={next.home.to}>{next.home.label}</Link>
         </EmptyState>
       </PublicPage>
@@ -173,7 +173,7 @@ export default function AgentPage() {
                 {canMessage && <MessageButton listing={about} className="btn-secondary" iconSize={17} label={first ? `Message ${first}` : 'Message'} />}
               </div>
               <p className="pp-agent-about">
-                About {about.address}.{active.length > 1 ? ' To ask about another home, open it below.' : ''}
+                About {about.address}.{active.length > 1 ? ' To ask about another Cuna, open it below.' : ''}
               </p>
             </div>
           )}
@@ -202,12 +202,12 @@ export default function AgentPage() {
 
       <section className="pp-section" aria-labelledby="agent-current">
         <div className="pp-section-head">
-          <h2 className="pp-h2" id="agent-current">Current listings</h2>
-          <span className="pp-count">{active.length} {active.length === 1 ? 'home' : 'homes'}</span>
+          <h2 className="pp-h2" id="agent-current">Current Cunas</h2>
+          <span className="pp-count">{active.length} {active.length === 1 ? 'Cuna' : 'Cunas'}</span>
         </div>
         {active.length === 0 ? (
           <Card>
-            <EmptyState icon={Home} tone="quiet" compact title="No listings right now" text="Nothing from this person is live on Cuna at the moment. There are other homes to see.">
+            <EmptyState icon={Home} tone="quiet" compact title="No Cunas right now" text="Nothing from this person is live at the moment. There are other Cunas to see.">
               <Link className="btn-secondary" to={next.browse.to}>{next.browse.label}</Link>
             </EmptyState>
           </Card>
@@ -219,7 +219,7 @@ export default function AgentPage() {
       {past.length > 0 && (
         <section className="pp-section" aria-labelledby="agent-past">
           <div className="pp-section-head">
-            <h2 className="pp-h2" id="agent-past">Past listings on Cuna</h2>
+            <h2 className="pp-h2" id="agent-past">Past Cunas</h2>
             <span className="pp-count">{past.length}</span>
           </div>
           <HomesGrid listings={past} />
@@ -227,7 +227,7 @@ export default function AgentPage() {
       )}
 
       <p className="pp-note">
-        Cuna checks license details against the New York Department of State before verifying an agent. Every listing on Cuna follows fair housing law.
+        Cuna checks license details against the New York Department of State before verifying an agent. Every Cuna follows fair housing law.
       </p>
     </PublicPage>
   )

@@ -28,7 +28,7 @@ export function priceProblem(listingType, price) {
   const b = PRICE_BOUNDS[listingType === 'sale' ? 'sale' : 'rent']
   const n = Number(price)
   if (!Number.isFinite(n) || n <= 0) return 'Enter a price.'
-  if (n < b.min || n > b.max) return `The price looks wrong: a ${listingType === 'sale' ? 'sale' : 'rental'} on Cuna must be between ${b.label}.`
+  if (n < b.min || n > b.max) return `The price looks wrong: a Cuna for ${listingType === 'sale' ? 'sale' : 'rent'} must be between ${b.label}.`
   return null
 }
 

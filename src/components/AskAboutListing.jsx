@@ -31,13 +31,13 @@ export default function AskAboutListing({ listingId, onAskAgent }) {
   return (
     <section className="card" style={{ padding: '18px 20px' }}>
       <h2 style={{ fontFamily: 'var(--font-body)', fontSize: 'var(--text-lg)', fontWeight: 600, margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-        <MessageCircleQuestion size={18} color="var(--color-primary)" aria-hidden="true" /> Ask about this listing
+        <MessageCircleQuestion size={18} color="var(--color-primary)" aria-hidden="true" /> Ask about this Cuna
       </h2>
       <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 10px' }}>
-        Answers come from this listing's details and the subway stations near it. If those do not cover your question, Cuna may search the web and link its sources.
+        Answers come from the details of this Cuna and the subway stations near it. If those do not cover your question, Cuna may search the web and link its sources.
       </p>
       <form onSubmit={submit} style={{ display: 'flex', gap: 'var(--space-2)' }}>
-        <input value={q} onChange={e => setQ(e.target.value)} maxLength={300} aria-label="Your question about this listing"
+        <input value={q} onChange={e => setQ(e.target.value)} maxLength={300} aria-label="Your question about this Cuna"
           placeholder="Are cats allowed? What are the fees?"
           style={{ flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 'var(--text-sm)', fontFamily: 'var(--font-body)' }} />
         <button type="submit" className="btn btn-primary" disabled={q.trim().length < 3 || busy} style={{ padding: '0 16px', fontSize: 'var(--text-sm)' }}>

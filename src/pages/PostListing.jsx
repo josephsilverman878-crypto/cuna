@@ -43,16 +43,16 @@ import '../styles/pages/post.css'
 // The one sentence a poster reads when the listing was saved but is not live.
 const SAVED_NO_PHOTOS = 'Saved, but off market: the photos did not upload. Add them and it goes live.'
 const SAVED_DUPLICATE = 'Saved, but off market: this address and unit is already live. Yours? Edit that one. Another unit? Add the unit, then set it to Active.'
-const SAVED_NOT_LIVE = 'Saved, but still off market. Open the listing and set the status to Active.'
-const SAVED_UNCHECKED = 'Saved, but not finished. Open the listing to see what it needs.'
+const SAVED_NOT_LIVE = 'Saved, but still off market. Open the Cuna and set the status to Active.'
+const SAVED_UNCHECKED = 'Saved, but not finished. Open the Cuna to see what it needs.'
 // Why a saved listing is not live, and what the page says about it.
 const SAVED = {
   photos: { line: SAVED_NO_PHOTOS, strong: 'Saved off market.', bar: 'Add the photos and it goes live.', title: 'The photos did not upload', button: 'Add photos' },
-  duplicate: { line: SAVED_DUPLICATE, strong: 'Saved off market.', bar: 'A live listing already has this address and unit.', title: 'Saved off market', button: 'Open listing' },
-  status: { line: SAVED_NOT_LIVE, strong: 'Saved off market.', bar: 'Open the listing and set it to Active.', title: 'Saved off market', button: 'Open listing' },
-  unknown: { line: SAVED_UNCHECKED, strong: 'Saved.', bar: 'Open the listing to check it.', title: 'Saved, but not finished', button: 'Open listing' },
+  duplicate: { line: SAVED_DUPLICATE, strong: 'Saved off market.', bar: 'A live Cuna already has this address and unit.', title: 'Saved off market', button: 'Open Cuna' },
+  status: { line: SAVED_NOT_LIVE, strong: 'Saved off market.', bar: 'Open the Cuna and set it to Active.', title: 'Saved off market', button: 'Open Cuna' },
+  unknown: { line: SAVED_UNCHECKED, strong: 'Saved.', bar: 'Open the Cuna to check it.', title: 'Saved, but not finished', button: 'Open Cuna' },
   // 68-no-fake-listings.sql held it for a look by Cuna (a medium reason from a poster not yet established).
-  review: { line: REVIEW_MESSAGE, strong: 'Waiting for a check.', bar: 'Cuna looks at it before it goes live.', title: 'Waiting for a check', button: 'Open listing' },
+  review: { line: REVIEW_MESSAGE, strong: 'Waiting for a check.', bar: 'Cuna looks at it before it goes live.', title: 'Waiting for a check', button: 'Open Cuna' },
 }
 
 const EMPTY_FORM = {
@@ -374,7 +374,7 @@ export default function PostListing() {
       return
     }
     if (isSaleForm && !form.property_type) {
-      toast.error('Choose a property type for a sale listing.')
+      toast.error('Choose a property type for a Cuna for sale.')
       setTab(0)
       return
     }
@@ -533,7 +533,7 @@ export default function PostListing() {
       const duplicate = isDuplicateAddressError(updateError)
       if (duplicate) ({ data: attached, error: updateError } = await attach({ photos: photoUrls, floor_plans: planUrls }))
       if (updateError) throw updateError
-      if (!attached || attached.length === 0) throw new Error('The photos were not attached to the listing.')
+      if (!attached || attached.length === 0) throw new Error('The photos were not attached to the Cuna.')
       if (duplicate || photoUrls.length === 0) {
         setSavedWhy(duplicate ? 'duplicate' : 'photos')
         setSavedId(createdId)
@@ -623,7 +623,7 @@ export default function PostListing() {
       toast.success('Link copied.')
     } catch (err) {
       // Closing the share sheet is not an error.
-      if (err?.name !== 'AbortError') toast.error('Could not copy. Open the listing and copy its address.')
+      if (err?.name !== 'AbortError') toast.error('Could not copy. Open the Cuna and copy its address.')
     }
   }
 
@@ -647,7 +647,7 @@ export default function PostListing() {
   if (gate && VERIFY_ON && !verifyLoaded) {
     return (
       <div className="pl-page">
-        <PageHeader title="Post a listing" fallback="/dashboard" />
+        <PageHeader title="Post your Cuna" fallback="/dashboard" />
         <div className="pl-center" role="status" aria-label="Loading"><span className="spinner" aria-hidden="true" /></div>
       </div>
     )
@@ -655,7 +655,7 @@ export default function PostListing() {
   if (gate?.closed) {
     return (
       <div className="pl-page">
-        <PageHeader title="Post a listing" fallback="/dashboard" />
+        <PageHeader title="Post your Cuna" fallback="/dashboard" />
         <div className="pl-center">
           <EmptyState icon={Clock} tone="warm" title={gate.title} text={gate.text}>
             <Button onClick={() => navigate('/get-verified')}>{gate.button}</Button>
@@ -692,7 +692,7 @@ export default function PostListing() {
   return (
     <>
       <FormShell
-        title="Post a listing" subtitle={gate ? DRAFT_COPY.subtitle : 'Nothing goes live until you post'}
+        title="Post your Cuna" subtitle={gate ? DRAFT_COPY.subtitle : 'Nothing goes live until you post'}
         sections={sections}
         dirty={!savedId && !posted && !submitting && (isDirty(form, baseline.current) || (draftLost && isDirty(form, EMPTY_FORM)) || photosTouched || (photosLost && pictureCount > 0))}
         leaveMessage={draftLost
@@ -713,7 +713,7 @@ export default function PostListing() {
           ) : (
             <>
               {todo && !submitting && <Button variant="text" onClick={() => jumpToSection(todo.id)}>Go to {todo.label}</Button>}
-              <Button onClick={handleSubmit} disabled={!fhAck || (Boolean(leadClaim) && !claimAuth) || Boolean(preparing)} loading={submitting}>{submitting ? 'Posting...' : 'Post listing'}</Button>
+              <Button onClick={handleSubmit} disabled={!fhAck || (Boolean(leadClaim) && !claimAuth) || Boolean(preparing)} loading={submitting}>{submitting ? 'Posting...' : 'Post Cuna'}</Button>
             </>
           ),
         }}
@@ -781,7 +781,7 @@ export default function PostListing() {
           onUndo={(before) => { setForm(before); setFilled({}) }} onDone={() => setFilled({})} />
 
         <Group id="details" step={1} of={5} title="Details">
-          <FormCard title="What are you listing?">
+          <FormCard title="What are you posting?">
             <Segmented label="Rent or sale" block value={form.listing_type} onChange={v => update('listing_type', v)}
               className={filled.listing_type ? 'pl-filled-wrap' : ''}
               options={LISTING_TYPES.map(t => ({ value: t.id, label: t.verb }))} />
@@ -827,7 +827,7 @@ export default function PostListing() {
         <Group id="review" step={5} of={5} title={gate ? 'Review' : 'Review and post'}>
           <ListingCheckup form={form} photoCount={photos.length} neighborhoodName={neighborhoodName}
             videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} />
-          <ReviewCard title="Your listing at a glance"
+          <ReviewCard title="Your Cuna at a glance"
             rows={reviewRows({ form, neighborhoodName, geo, photoCount: photos.length, planCount: floorPlans.length, netPreview })} />
           {gate
             ? <Notice icon={Clock} title="A draft for now">{DRAFT_COPY.review}</Notice>
@@ -857,7 +857,7 @@ export default function PostListing() {
       <ConfirmDialog
         open={Boolean(riskAsk)} title="Before this goes live" danger={false}
         message={riskAsk?.ctx.reviewed
-          ? 'Worth a look. Change it, or post as is. Cuna checks a first listing before it goes live.'
+          ? 'Worth a look. Change it, or post as is. A first Cuna is checked before it goes live.'
           : 'Worth a look. Change it, or post as is.'}
         confirmLabel="Post as is" cancelLabel="Change it"
         onCancel={() => setRiskAsk(null)} onConfirm={() => publish(riskAsk.ctx)}
@@ -865,7 +865,7 @@ export default function PostListing() {
         <RiskList reasons={riskAsk?.risk.medium} />
       </ConfirmDialog>
       <Celebration active={party} onDone={() => setParty(false)} />
-      <Sheet open={Boolean(posted)} onClose={() => navigate('/dashboard')} title="Your listing is live"
+      <Sheet open={Boolean(posted)} onClose={() => navigate('/dashboard')} title="Your Cuna is live"
         footer={posted && (
           <>
             <Button variant="secondary" icon={Share2} onClick={shareListing}>Share</Button>

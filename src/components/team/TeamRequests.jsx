@@ -52,7 +52,7 @@ const ICON = { invite: Building2, principal: Crown, listing: HomeIcon }
 const DONE = {
   invite: ['You joined the team', 'Invitation declined'],
   principal: ['You are now the principal broker', 'Offer declined'],
-  listing: ['You are named on the listing', 'Request declined'],
+  listing: ['You are named on the Cuna', 'Request declined'],
 }
 
 function send(item, accept) {

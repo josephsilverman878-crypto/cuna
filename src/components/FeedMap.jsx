@@ -298,7 +298,7 @@ const FeedMap = forwardRef(function FeedMap(
   const hasSelection = (selectedIds && selectedIds.size > 0) || Boolean(area)
 
   return (
-    <MapView onReady={handleReady} className={('fm-map ' + className).trim()} ariaLabel="Map of homes and neighborhoods">
+    <MapView onReady={handleReady} className={('fm-map ' + className).trim()} ariaLabel="Map of Cunas and neighborhoods">
       <div className="fm-tools">
         {!drawing ? (
           <>

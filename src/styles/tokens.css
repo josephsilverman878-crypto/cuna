@@ -13,6 +13,8 @@
      included (600). The serif (--font-display, Cormorant Garamond) is for
      three brand moments only: the logo, the front page headline (.lp-h1)
      and the listing page's title.
+     The home page's own words (headline, section headings, the lines
+     between) use --font-home (Lora, 400 and 500 only).
    - Weights are 400, 500 and 600 (the ones index.html loads). Never 700:
      the browser would fake it.
    - Type sizes step in clear jumps: 12 / 14 / 16 / 18 / 22 / 28 / 36 / 48 / 64.
@@ -91,6 +93,7 @@
   /* Type */
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-home: 'Lora', Georgia, serif;
   /* 12: fine print, labels, counts. 14: small body, controls. 16: body. */
   --text-xs: 12px;
   --text-sm: 14px;

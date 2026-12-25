@@ -126,11 +126,11 @@ test('a broker on their own: no Agents section', () => {
 })
 
 // ------------------------------------------------------------ homes
-test('no homes: "No homes listed right now."', () => {
+test('no homes: "No Cunas right now."', () => {
   const h = homesOf(brokerage({ listing_count: 0, listings: [] }))
   assert.equal(h.empty, true)
-  assert.equal(h.heading, 'Homes (0)')
-  assert.equal(h.emptyText, 'No homes listed right now.')
+  assert.equal(h.heading, 'Cunas (0)')
+  assert.equal(h.emptyText, 'No Cunas right now.')
   assert.equal(h.newestLine, '')
   assert.equal(homesOf(brokerage({ listing_count: null, listings: null })).empty, true)
 })
@@ -138,7 +138,7 @@ test('no homes: "No homes listed right now."', () => {
 test('a few homes: the count, no "newest" line', () => {
   const h = homesOf(brokerage())
   assert.equal(h.empty, false)
-  assert.equal(h.heading, 'Homes (2)')
+  assert.equal(h.heading, 'Cunas (2)')
   assert.equal(h.rows.length, 2)
   assert.equal(h.newestLine, '')
   assert.equal(homesOf(brokerage({ listing_count: 60, listings: homes(60) })).newestLine, '', 'exactly 60 is all of them')
@@ -147,13 +147,13 @@ test('a few homes: the count, no "newest" line', () => {
 test('over 60 homes: the full count and "Showing the newest 60."', () => {
   assert.equal(HOMES_SHOWN, 60)
   const h = homesOf(brokerage({ listing_count: 75, listings: homes(60) }))
-  assert.equal(h.heading, 'Homes (75)')
+  assert.equal(h.heading, 'Cunas (75)')
   assert.equal(h.rows.length, 60)
   assert.equal(h.newestLine, 'Showing the newest 60.')
   // More rows than promised are cut, and a count that is too small never hides a row.
   assert.equal(homesOf(brokerage({ listing_count: 75, listings: homes(70) })).rows.length, 60)
-  assert.equal(homesOf(brokerage({ listing_count: 1, listings: homes(3) })).heading, 'Homes (3)')
-  assert.equal(homesOf(brokerage({ listing_count: 'many', listings: homes(3) })).heading, 'Homes (3)')
+  assert.equal(homesOf(brokerage({ listing_count: 1, listings: homes(3) })).heading, 'Cunas (3)')
+  assert.equal(homesOf(brokerage({ listing_count: 'many', listings: homes(3) })).heading, 'Cunas (3)')
 })
 
 test('a home reaches the shared card with the keys the card reads', () => {

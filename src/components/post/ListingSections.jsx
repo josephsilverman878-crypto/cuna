@@ -50,7 +50,7 @@ export function LocationCard({ form, update, filled, errors = {}, geo, setGeo })
 export function UnitCard({ form, update, filled, errors = {}, children }) {
   const isSale = form.listing_type === 'sale'
   return (
-    <FormCard title="The home">
+    <FormCard title="The Cuna">
       {children}
       <Field label={isSale ? 'Asking price ($)' : 'Monthly rent ($)'} required type="number" min="1" inputMode="numeric"
         placeholder={isSale ? '850000' : '3500'} value={form.price}
@@ -76,9 +76,9 @@ export function UnitCard({ form, update, filled, errors = {}, children }) {
 export function DescriptionCard({ form, update, fhScan }) {
   return (
     <FormCard title="Description">
-      <Field label="Describe the home" optional as="textarea" rows={5} placeholder="The light, the layout, the block."
+      <Field label="Describe the Cuna" optional as="textarea" rows={5} placeholder="The light, the layout, the block."
         value={form.description} onChange={e => update('description', e.target.value)}
-        hint="Describe the home, not the tenant. Do not say who may or may not apply: that includes vouchers or rental assistance, children, or any protected characteristic." />
+        hint="Describe the Cuna, not the tenant. Do not say who may or may not apply: that includes vouchers or rental assistance, children, or any protected characteristic." />
       {(fhScan.blocked.length > 0 || fhScan.flagged.length > 0) && (
         <div className="pl-stack" role="status">
           {fhScan.blocked.map(hit => <FhHit key={`b-${hit.phrase}`} hit={hit} blocking />)}

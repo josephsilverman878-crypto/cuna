@@ -190,14 +190,14 @@ export function sinceTwelveMonths() {
 export const GROUP_LABELS = { houses: '1–3 family houses', coops: 'co-ops', condos: 'condos' }
 
 export function pageTitle(hood) {
-  return `${hood.name}, ${hood.borough} apartments and homes | Cuna`
+  return `Cunas in ${hood.name}, ${hood.borough} | Cuna`
 }
 
 export function pageDescription(model) {
   const bits = []
   const { hood, listings, stations, schools, hospitals, dof } = model
   bits.push(`${hood.name} in ${hood.borough}, New York City.`)
-  if (listings.length) bits.push(`${listings.length} home${listings.length === 1 ? '' : 's'} on Cuna now.`)
+  if (listings.length) bits.push(`${listings.length} Cuna${listings.length === 1 ? '' : 's'} (apartments and homes) posted now.`)
   if (stations.length) bits.push(`Subway: ${stations.slice(0, 4).map(s => `${s.name} (${s.routes.join(' ')})`).join(', ')}.`)
   if (schools.length) bits.push(`${schools.length} public school${schools.length === 1 ? '' : 's'}.`)
   if (hospitals.length) bits.push(`${hospitals.length} hospital${hospitals.length === 1 ? '' : 's'}.`)

@@ -116,7 +116,7 @@ test('the section: in the renter\'s Inbox above the updates, read-only, Add to c
   // A failed homes read says nothing about the homes; "no longer listed"
   // only after a read that worked, and that row has no link.
   assert.match(act, /setHomesFailed\(true\)/)
-  assert.match(act, /Home details didn't load/)
+  assert.match(act, /Details of this Cuna didn't load/)
   assert.match(act, /const gone = !listing && !failed/)
   // A home that left the market still shows its address, with a status word.
   assert.match(act, /const missing = ids\.filter\(id => !found\.has\(String\(id\)\)\)\.slice\(0, 20\)/)

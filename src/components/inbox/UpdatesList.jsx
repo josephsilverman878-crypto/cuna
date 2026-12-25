@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { getMyNotifications, markAllRead, markRead, timeAgo } from '../../lib/notifications'
 import { refreshAlertsCount, setAlertsCount, useAlertsCount } from '../../lib/alertsCount'
 import { ROUTES } from '../../lib/nav'
+import { cunaWords } from '../../lib/cunaWords'
 import Button from '../ui/Button'
 import { EmptyState, RowListSkeleton } from '../ui'
 import '../../styles/pages/browse.css'
@@ -24,8 +25,8 @@ const WORDS = {
     label: 'Your updates',
     failed: 'Updates did not load',
     none: 'No updates yet',
-    noneText: 'Save a home to hear when its price, fees or dates change. Save a search for new matches.',
-    go: 'Browse homes', to: ROUTES.browse,
+    noneText: 'Save a Cuna to hear when its price, fees or dates change. Save a search for new matches.',
+    go: 'Browse Cunas', to: ROUTES.browse,
   },
   poster: {
     label: 'Your alerts',
@@ -108,7 +109,7 @@ export default function UpdatesList({ updates, renter = false }) {
             <li key={n.id}>
               <button type="button" className={'alerts-row' + (n.read_at ? '' : ' is-unread')} onClick={() => open(n)}>
                 <span className="alerts-dot" aria-hidden="true" />
-                <span className="alerts-msg">{!n.read_at && <span className="sr-only">Unread: </span>}{n.message}</span>
+                <span className="alerts-msg">{!n.read_at && <span className="sr-only">Unread: </span>}{cunaWords(n.message)}</span>
                 <span className="alerts-time">{timeAgo(n.created_at)}</span>
               </button>
             </li>

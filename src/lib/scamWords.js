@@ -126,14 +126,14 @@ export function scamLabel(code) {
 
 // The line on the listing page and in Request a tour.
 export const SAFETY_LINE =
-  "No one on Cuna should ask you to pay before a viewing. Never send money by wire, Zelle or gift card to someone you haven't met at the home."
+  "No one on Cuna should ask you to pay before a viewing. Never send money by wire, Zelle or gift card to someone you haven't met at the Cuna."
 
 // One calm sentence per rule, for the note under a message.
 export const MESSAGE_ADVICE = {
-  money_before_viewing: "Don't pay anything before you've seen the home in person.",
+  money_before_viewing: "Don't pay anything before you've seen the Cuna in person.",
   payment_method: 'Payments by wire, Zelle, gift card or crypto are hard to get back. Pay only after a viewing, and only to the brokerage or through your lease or contract.',
-  off_platform: "Keeping the conversation on Cuna until you've seen the home keeps a record of what was agreed.",
-  cannot_show: 'Only rent or buy a home you, or someone you trust, have been inside with the agent there.',
+  off_platform: "Keeping the conversation on Cuna until you've seen the place keeps a record of what was agreed.",
+  cannot_show: 'Only rent or buy a Cuna you, or someone you trust, have been inside with the agent there.',
   personal_data: "Don't share your Social Security number or a code sent to your phone in a message.",
 }
 

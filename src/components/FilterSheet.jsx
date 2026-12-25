@@ -37,9 +37,9 @@ function Section({ title, hint, children }) {
 }
 
 function applyLabel(count, sale) {
-  if (count === null || count === undefined) return sale ? 'Show homes for sale' : 'Show homes'
-  if (count === 1) return 'Show 1 home'
-  return `Show ${count.toLocaleString('en-US')} homes`
+  if (count === null || count === undefined) return sale ? 'Show Cunas for sale' : 'Show Cunas'
+  if (count === 1) return 'Show 1 Cuna'
+  return `Show ${count.toLocaleString('en-US')} Cunas`
 }
 
 export default function FilterSheet({ open, onClose, filters, neighborhoods, selectedIds, onApply, countFor }) {
@@ -128,7 +128,7 @@ export default function FilterSheet({ open, onClose, filters, neighborhoods, sel
       )}
     >
       <p className="sr-only" role="status" aria-live="polite">
-        {counting ? '' : count === null ? '' : count === 1 ? '1 home matches these filters' : `${count} homes match these filters`}
+        {counting ? '' : count === null ? '' : count === 1 ? '1 Cuna matches these filters' : `${count} Cunas match these filters`}
       </p>
 
       <Section title={sale ? 'Price' : 'Monthly rent'}>
@@ -174,7 +174,7 @@ export default function FilterSheet({ open, onClose, filters, neighborhoods, sel
         <Field
           label="Minimum square feet" type="number" inputMode="numeric" min="0" placeholder="Any size"
           value={draft.sqft_min} onChange={e => set('sqft_min', e.target.value)}
-          hint="Homes without a size still show."
+          hint="Cunas without a size still show."
         />
       </Section>
 

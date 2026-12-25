@@ -36,11 +36,11 @@
 
 import { FOUND_ELSEWHERE_LINE, FOUND_ELSEWHERE_STARTER } from './chatNotes.js'
 
-export const FILL_FROM_NOTES = 'Fill a listing from my notes:\n'
+export const FILL_FROM_NOTES = 'Fill a Cuna from my notes:\n'
 
 export const PROMPT_GROUPS = [
   {
-    id: 'find', label: 'Find a home',
+    id: 'find', label: 'Find a Cuna',
     prompts: [
       { text: '2 bed with a doorman in Tribeca' },
       { text: '3 bed in a full-service building on the Upper West Side' },
@@ -82,8 +82,8 @@ export const PROMPT_GROUPS = [
     id: 'posting', label: 'For agents and owners', poster: true,
     prompts: [
       { text: FILL_FROM_NOTES },
-      { text: 'Which fees do I have to disclose on a rental?' },
-      { text: 'Check one of my listings' },
+      { text: 'Which fees do I have to disclose on a Cuna for rent?' },
+      { text: 'Check one of my Cunas' },
       { text: 'Draft a description for a 2 bed, 1 bath rental in Astoria with a dishwasher' },
     ],
   },
@@ -131,7 +131,7 @@ export function tabForKey(key, index, count) {
   return null
 }
 
-// "Fill a listing from my notes:\n" reads "Fill a listing from my notes…".
+// "Fill a Cuna from my notes:\n" reads "Fill a Cuna from my notes…".
 export function promptLabel(text) {
   return String(text || '').replace(/:\n$/, '…')
 }

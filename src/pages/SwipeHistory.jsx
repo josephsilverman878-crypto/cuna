@@ -215,20 +215,20 @@ export default function SwipeHistory() {
         {loading ? (
           <ListingListSkeleton layout="grid" size="compact" count={3} />
         ) : failed ? (
-          <EmptyState icon={CloudOff} tone="alert" title="Saved homes didn't load" text="Check your connection.">
+          <EmptyState icon={CloudOff} tone="alert" title="Saved Cunas didn't load" text="Check your connection.">
             <Button variant="secondary" onClick={fetchSwipes}>Try again</Button>
           </EmptyState>
         ) : (
           <>
             {view === 'hidden' ? (
               <div className="page-back-row">
-                <Button variant="text" size="sm" icon={ChevronLeft} onClick={() => setView('homes')}>Saved homes</Button>
-                <h2>Homes you hid</h2>
+                <Button variant="text" size="sm" icon={ChevronLeft} onClick={() => setView('homes')}>Saved Cunas</Button>
+                <h2>Cunas you hid</h2>
               </div>
             ) : (
               <Segmented
-                label="Saved homes or saved searches" value={view} onChange={setView} className="br-saved-tabs"
-                options={[{ value: 'homes', label: 'Homes' }, { value: 'searches', label: 'Searches' }]}
+                label="Saved Cunas or saved searches" value={view} onChange={setView} className="br-saved-tabs"
+                options={[{ value: 'homes', label: 'Cunas' }, { value: 'searches', label: 'Searches' }]}
               />
             )}
 
@@ -236,13 +236,13 @@ export default function SwipeHistory() {
               <SavedSearchesCard userId={user.id} />
             ) : matching.length === 0 ? (
               tab === 'saved' ? (
-                <EmptyState title="Nothing saved yet" text="Tap the heart on a home.">
-                  <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+                <EmptyState title="Nothing saved yet" text="Tap the heart on a Cuna.">
+                  <Button onClick={() => navigate(ROUTES.browse)}>Browse Cunas</Button>
                   {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
                 </EmptyState>
               ) : (
-                <EmptyState title="Nothing hidden" text="Homes you hide from Browse wait here.">
-                  <Button variant="secondary" onClick={() => setView('homes')}>Saved homes</Button>
+                <EmptyState title="Nothing hidden" text="Cunas you hide from Browse wait here.">
+                  <Button variant="secondary" onClick={() => setView('homes')}>Saved Cunas</Button>
                 </EmptyState>
               )
             ) : (
@@ -259,7 +259,7 @@ export default function SwipeHistory() {
                         <h2 className="card-title">No longer available</h2>
                         <p className="br-gone-text">Rented, off the market or removed.</p>
                         <div className="br-card-foot">
-                          <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => navigate('/listing/' + swipe.listing_id)}>View home</Button>
+                          <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => navigate('/listing/' + swipe.listing_id)}>View Cuna</Button>
                           <Button variant="text" size="sm" onClick={() => setRemoving(swipe)}>Remove</Button>
                         </div>
                       </Card>
@@ -292,7 +292,7 @@ export default function SwipeHistory() {
             )}
 
             {view !== 'searches' && matching.length > 0 && homesFailed && (
-              <EmptyState icon={CloudOff} tone="alert" title="Some homes didn't load" text="Your list is safe. Try again.">
+              <EmptyState icon={CloudOff} tone="alert" title="Some Cunas didn't load" text="Your list is safe. Try again.">
                 <Button variant="secondary" onClick={() => setHomesTry(n => n + 1)}>Try again</Button>
               </EmptyState>
             )}
@@ -307,7 +307,7 @@ export default function SwipeHistory() {
             {view === 'homes' && passedCount > 0 && (
               <div className="page-quiet-row">
                 <button type="button" className="btn-text btn-sm" onClick={() => setView('hidden')}>
-                  Homes you hid ({passedCount})
+                  Cunas you hid ({passedCount})
                 </button>
               </div>
             )}
@@ -335,7 +335,7 @@ export default function SwipeHistory() {
 
       <ConfirmDialog
         open={Boolean(removing)}
-        title={removing?.liked ? 'Remove this home from Saved?' : 'Remove this home?'}
+        title={removing?.liked ? 'Remove this Cuna from Saved?' : 'Remove this Cuna?'}
         message={removeText}
         confirmLabel="Remove"
         loading={busy}

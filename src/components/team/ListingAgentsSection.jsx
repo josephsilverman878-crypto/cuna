@@ -10,7 +10,7 @@ import '../../styles/pages/post.css'
 
 const STATUS = {
   pending: { tone: 'neutral', label: 'Waiting for their yes' },
-  accepted: { tone: 'success', label: 'Shown on the listing' },
+  accepted: { tone: 'success', label: 'Shown on the Cuna' },
   declined: { tone: 'neutral', label: 'Declined' },
 }
 
@@ -79,7 +79,7 @@ export default function ListingAgentsSection({ listingId }) {
         </div>
       )}
       {full ? (
-        <p className="pl-small">That is the most a listing can have.</p>
+        <p className="pl-small">That is the most a Cuna can have.</p>
       ) : choices.length === 0 ? (
         <p className="pl-small">{agents.length ? 'Nobody else on your team to add.' : 'Nobody else is on your team yet. Invite agents on the Team page.'}</p>
       ) : (

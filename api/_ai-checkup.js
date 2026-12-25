@@ -40,6 +40,9 @@ export function checkRewrite(out, original) {
   const text = String(out?.text || '')
   if (text.length < Math.min(40, Math.floor(original.length / 3))) return 'The rewrite is too short. Keep every fact about the home.'
   if (text.length > original.length * 1.3 + 60) return 'The rewrite is longer than the original. Do not add anything.'
+  // The house rules teach the model the word "a Cuna". It never belongs in a
+  // description the poster did not write it into.
+  if (/\bcunas?\b/i.test(text) && !/\bcunas?\b/i.test(original)) return 'The rewrite uses the word "Cuna", which is not in the original. Call it the home or the apartment, as the original does.'
   const bad = ungroundedNumber(text, original)
   if (bad) return `The rewrite uses ${bad}, which is not in the original. Use only numbers from the original.`
   return null

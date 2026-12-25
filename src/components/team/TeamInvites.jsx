@@ -103,7 +103,7 @@ export default function TeamInvites({ invites = [], ownEmail, onChanged }) {
           label="Invite an agent" type="email" placeholder="agent@example.com" value={email} autoComplete="off"
           onChange={e => { setEmail(e.target.value); if (emailError) setEmailError('') }}
           error={emailError}
-          hint="They must accept. New to Cuna? They sign up and get verified first. You see and update their listings. They post under their own name. If someone with another email opens the link, you are asked to confirm them."
+          hint="They must accept. New to Cuna? They sign up and get verified first. You see and update their Cunas. They post under their own name. If someone with another email opens the link, you are asked to confirm them."
         />
         <Button type="submit" icon={UserPlus} loading={busy === 'invite'}>Invite</Button>
       </form>

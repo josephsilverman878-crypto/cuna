@@ -142,8 +142,8 @@ export default function Inbox() {
         className="ms-top"
         title={DEST.inbox.label}
         subtitle={tab === 'requests' ? 'Tour requests and questions'
-          : poster ? 'About your listings'
-            : tab === 'updates' ? 'Saved homes and new matches'
+          : poster ? 'About your Cunas'
+            : tab === 'updates' ? 'Saved Cunas and new matches'
               : 'Agents and owners'}
         back={false}
         sticky={false}
@@ -197,17 +197,17 @@ export default function Inbox() {
                 <EmptyState
                   icon={MessageCircle}
                   title="No messages yet"
-                  text="Messages about your live listings show here and in your email."
+                  text="Messages about your live Cunas show here and in your email."
                 >
-                  <Button variant="secondary" onClick={() => navigate(ROUTES.listings)}>See your listings</Button>
+                  <Button variant="secondary" onClick={() => navigate(ROUTES.listings)}>See your Cunas</Button>
                 </EmptyState>
               ) : (
                 <EmptyState
                   title="No messages yet"
-                  text="Message an agent from any home."
+                  text="Message an agent from any Cuna."
                 >
                   {/* Message is a button on a home, so the way on is Browse. */}
-                  <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
+                  <Button onClick={() => navigate(ROUTES.browse)}>Browse Cunas</Button>
                 </EmptyState>
               )}
             </div>

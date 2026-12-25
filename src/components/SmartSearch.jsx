@@ -111,7 +111,7 @@ export default function SmartSearch({ currentType, currentSort, onApply }) {
             </p>
           )}
           <div style={{ display: 'flex', gap: 'var(--space-2)', marginTop: 'var(--space-3)', flexWrap: 'wrap' }}>
-            {chips.length > 0 && <button type="button" className="btn btn-primary" style={{ padding: '9px 16px', fontSize: 'var(--text-sm)' }} onClick={apply}>Show homes</button>}
+            {chips.length > 0 && <button type="button" className="btn btn-primary" style={{ padding: '9px 16px', fontSize: 'var(--text-sm)' }} onClick={apply}>Show Cunas</button>}
             <button type="button" className="btn btn-secondary" style={{ padding: '9px 16px', fontSize: 'var(--text-sm)' }} onClick={() => setParsed(null)}>Cancel</button>
           </div>
           <AiLabel style={{ marginTop: '10px' }} />

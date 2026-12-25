@@ -16,8 +16,8 @@ import { FILL_SIGN_IN, posterSignedOut } from './_ai-fill.js'
 // src/pages/PostListing.jsx, src/pages/EditListing.jsx, src/lib/listingQuality.js
 // and src/lib/listingStatus.js: an answer is only as right as this list.
 export const POSTING_RULES = [
-  'Your account must be verified before you can publish. Until then the Post a listing page says verification is in progress. Verification is done by hand from your license details.',
-  'Post a listing has five steps: Details, Costs & Fees, Amenities, Photos, Review. Nothing is posted until you press Post listing on the Review step. What you type is kept on your device until you post, so you can close the page and come back; photos are not kept and are added again. Start over clears it.',
+  'Your account must be verified before you can publish. Until then the Post your Cuna page says verification is in progress. Verification is done by hand from your license details.',
+  'Post your Cuna has five steps: Details, Costs & Fees, Amenities, Photos, Review. Nothing is posted until you press Post Cuna on the Review step. What you type is kept on your device until you post, so you can close the page and come back; photos are not kept and are added again. Start over clears it.',
   'To move past Details you need the street address, the borough (Manhattan, Brooklyn, Queens, Bronx or Staten Island; the state is always NY), price, bedrooms and bathrooms. Square footage, available date and description are optional there.',
   'A listing is either for rent or for sale. A sale listing needs a property type: Co-op, Condo, House, Multi-family or Townhouse.',
   'The address is checked on a map. When it is found, the neighborhood comes from the map location and cannot be typed. The building number you type must be the one the map finds, in the borough you chose; a number that does not exist on that street is not found. When it is not found you can type the neighborhood.',
@@ -28,13 +28,13 @@ export const POSTING_RULES = [
   'For a sale, a co-op takes monthly maintenance; other property types take monthly common charges and monthly taxes. Tax deductible percent and financing allowed percent are optional.',
   'Pets policy is required: Pets allowed, Cats only (no dogs), or No pets. Assistance animals and emotional support animals are not pets and must be permitted whatever the setting.',
   'Amenities you can tick: Doorman, Elevator, Gym, Laundry in building, Dishwasher, Hardwood floors, Roof deck, Central air, Washer/dryer in unit, Parking, Storage.',
-  'Photos: at least 3 and at most 10. The first photo is the cover; press Make cover under another photo to change it. Large photos are made smaller on your device before they upload. A listing is never live without photos: if the photos do not upload, the listing is saved Off-market and goes Active when you add them on the Edit listing page. JPG, PNG or HEIC. Floor plans: up to 4 images, shown in their own section.',
+  'Photos: at least 3 and at most 10. The first photo is the cover; press Make cover under another photo to change it. Large photos are made smaller on your device before they upload. A listing is never live without photos: if the photos do not upload, the listing is saved Off-market and goes Active when you add them on the Edit Cuna page. JPG, PNG or HEIC. Floor plans: up to 4 images, shown in their own section.',
   'Video must be a YouTube or Vimeo link. A 3D tour must be a Matterport link. Cuna embeds the link; nothing is uploaded.',
   'The description must describe the home, not the tenant or buyer. It is scanned for fair-housing wording. Wording marked in red must be removed before you can post. Before posting you must tick the fair housing confirmation.',
   'A second live listing at the same address and unit is refused.',
   'After posting, open the listing from your dashboard to edit it. You can change its status at any time: Active, In contract, Rented (rentals), Sold (sales), Off-market or De-listed. Only Active and In contract listings appear in the feed and in search. A listing stays viewable at its own link in every status. A listing cannot be deleted.',
-  'Open houses are added, changed and cancelled on the Edit listing page. An open house cannot be added in the past.',
-  'The assistant tools for posters: Fill from notes (paste your notes on Post a listing and it fills the form for you to review), Draft description (writes a description from the fields you entered), and Listing checkup (on the Review step, lists what is missing or weak). They use your daily AI allowance, which resets at midnight New York time. Nothing they produce is saved until you post.',
+  'Open houses are added, changed and cancelled on the Edit Cuna page. An open house cannot be added in the past.',
+  'The assistant tools for posters: Fill from notes (paste your notes on Post your Cuna and it fills the form for you to review), Draft description (writes a description from the fields you entered), and Listing checkup (on the Review step, lists what is missing or weak). They use your daily AI allowance, which resets at midnight New York time. Nothing they produce is saved until you post.',
 ]
 
 function helpLines() {

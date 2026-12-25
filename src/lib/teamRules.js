@@ -197,12 +197,12 @@ export function stateBrokerageNote(member, brokerageName, { principal = false } 
 // most. `agents` are the rows already on the listing (pending or accepted).
 export function canBeListingAgent({ posterId, candidate, posterBrokerageId, agents = [] } = {}) {
   if (!candidate || !posterId) return { ok: false, reason: '' }
-  if (candidate.user_id === posterId) return { ok: false, reason: 'You are already on this listing.' }
+  if (candidate.user_id === posterId) return { ok: false, reason: 'You are already on this Cuna.' }
   if (!posterBrokerageId || candidate.brokerage_id !== posterBrokerageId) return { ok: false, reason: 'Listing agents must be in your brokerage.' }
   if (candidate.verified !== true) return { ok: false, reason: 'That person is not verified yet.' }
   const open = agents.filter(a => a.status === 'pending' || a.status === 'accepted')
   if (open.some(a => a.agent_id === candidate.user_id)) return { ok: false, reason: 'Already named.' }
-  if (open.length >= MAX_LISTING_AGENTS) return { ok: false, reason: `A listing can have up to ${MAX_LISTING_AGENTS} more listing agents.` }
+  if (open.length >= MAX_LISTING_AGENTS) return { ok: false, reason: `A Cuna can have up to ${MAX_LISTING_AGENTS} more listing agents.` }
   return { ok: true, reason: '' }
 }
 
@@ -271,7 +271,7 @@ export function attentionItems(requests, { profile } = {}) {
       kind: 'invite', key: 'invite:' + i.id, id: i.id,
       title: `${i.brokerage_name || 'A brokerage'} invited you. Join?`,
       sub: verdict.ok
-        ? `${i.invited_by ? i.invited_by + ' invited you. ' : ''}The team owner can see and update your listings. Leads still come to you.`
+        ? `${i.invited_by ? i.invited_by + ' invited you. ' : ''}The team owner can see and update your Cunas. Leads still come to you.`
         : verdict.reason,
       can: verdict.ok,
       needsVerify: i.blocker === 'unverified' || !isVerifiedPoster(profile),
@@ -281,15 +281,15 @@ export function attentionItems(requests, { profile } = {}) {
     items.push({
       kind: 'principal', key: 'principal:' + o.id, id: o.id,
       title: `Become the principal broker of ${o.brokerage_name || 'your brokerage'}?`,
-      sub: `${o.from_name || 'The team owner'} is handing the role to you. You will invite and remove agents and see every team listing. They become an agent.`,
+      sub: `${o.from_name || 'The team owner'} is handing the role to you. You will invite and remove agents and see every team Cuna. They become an agent.`,
       can: true, needsVerify: false,
     })
   }
   for (const l of r.listing_requests) {
     items.push({
       kind: 'listing', key: 'listing:' + l.listing_id, id: l.listing_id,
-      title: `Be named as a listing agent on ${l.address || 'a listing'}?`,
-      sub: `${l.poster_name || 'A teammate'} asked. Your name and license show on the listing. Requests still go to ${l.poster_name || 'the person who posted it'}.`,
+      title: `Be named as a listing agent on ${l.address || 'a Cuna'}?`,
+      sub: `${l.poster_name || 'A teammate'} asked. Your name and license show on the Cuna. Requests still go to ${l.poster_name || 'the person who posted it'}.`,
       can: true, needsVerify: false,
     })
   }

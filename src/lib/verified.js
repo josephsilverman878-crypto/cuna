@@ -61,13 +61,13 @@ export function useVerifiedListing(id) {
 }
 
 export const VERIFIED_EXPLANATION = {
-  title: 'Verified listing',
+  title: 'Verified Cuna',
   points: [
     'Cuna approved the person who posted it, after checking their license or ownership.',
     'The address matched city records.',
     'It has no open flag and no unresolved report.',
   ],
-  caution: 'Verified is not a guarantee. See a home in person before you pay anything, and never wire money to someone you have not met.',
+  caution: 'Verified is not a guarantee. See a Cuna in person before you pay anything, and never wire money to someone you have not met.',
 }
 
 export const VERIFIED_AGENT_EXPLANATION = {
@@ -76,5 +76,5 @@ export const VERIFIED_AGENT_EXPLANATION = {
     'Cuna checked this person before they could post: an agent\'s license against New York Department of State records, or an owner against the city\'s property records.',
     'A person at Cuna approved the account.',
   ],
-  caution: 'Verified is not a guarantee. See a home in person before you pay anything, and never wire money to someone you have not met.',
+  caution: 'Verified is not a guarantee. See a Cuna in person before you pay anything, and never wire money to someone you have not met.',
 }

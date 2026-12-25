@@ -264,7 +264,7 @@ test('a visitor\'s heart: remembered as "save" for this search, then Create acco
   const body = feed.slice(at, feed.indexOf('const askToTour = '))
   assert.match(body, /const here = feedAddress\(\)/)
   assert.match(body, /rememberTap\(browserStorage\(\), \{ path: here, action: 'save', id: String\(listing\.id\) \}\)/)
-  assert.match(body, /toast\('Sign up to save homes\.'\)/)
+  assert.match(body, /toast\('Sign up to save Cunas\.'\)/)
   assert.match(body, /navigate\(signUpDoor\(here\)\)/)
 })
 
@@ -340,8 +340,8 @@ test('agents\' contact details are read for a renter only, never for a visitor, 
   for (const f of ['src/components/listing/ListingCard.jsx', 'src/lib/listingChips.js', 'src/lib/listingExtras.js']) assert.doesNotMatch(read(f), /\.profiles\b|posterContacts/, f)
 })
 
-test('the tab says which page this is: Browse has its own title, rentals or homes for sale', () => {
-  assert.match(feed, /document\.title = sale \? 'Browse homes for sale in New York City \| Cuna' : 'Browse rentals in New York City \| Cuna'/)
+test('the tab says which page this is: Browse has its own title, Cunas for rent or Cunas for sale', () => {
+  assert.match(feed, /document\.title = sale \? 'Cunas for sale in New York City \| Cuna' : 'Cunas for rent in New York City \| Cuna'/)
   assert.doesNotMatch(feed, /document\.title[^\n]*(\/mo|AI\b)/)
 })
 
@@ -374,7 +374,7 @@ test('a visitor gets the public header with the way back; nobody gets a second b
 })
 
 test('an empty Browse with no filter on: one honest line, never a stand-in', () => {
-  assert.match(feed, /<EmptyState title="No homes here yet" text="Cuna is new\. The first homes are being posted now\.">/)
+  assert.match(feed, /<EmptyState title="No Cunas here yet" text="Cuna is new\. The first Cunas are being posted now\.">/)
   // With Ask Cuna on, "Look on other sites too" is the solid button and the alert steps down to outlined.
   assert.match(feed, /\{canSaveSearch && <Button variant=\{bridgeOn \? 'secondary' : 'primary'\} onClick=\{openSave\}>Get alerts<\/Button>\}/)
   // "Cuna is new" is said only when that is the reason: Rent is chosen and
@@ -384,10 +384,10 @@ test('an empty Browse with no filter on: one honest line, never a stand-in', () 
   assert.match(feed, /const heldBack = hiddenIds\.length > 0 \|\| sessionHidden\.size > 0\n  const cunaIsNew = !sale && !heldBack\n/)
   const empty = feed.slice(feed.indexOf(') : listings.length === 0 ? ('), feed.indexOf('<div ref={listRef}'))
   assert.match(empty, /activeCount > 0 \? \(/)
-  assert.match(empty, /\) : cunaIsNew \? \(\n[\s\S]*?<EmptyState title="No homes here yet"/)
+  assert.match(empty, /\) : cunaIsNew \? \(\n[\s\S]*?<EmptyState title="No Cunas here yet"/)
   assert.equal(count(feed, /"Cuna is new\./g), 1, 'on screen once, in the cunaIsNew branch only')
-  const neutral = empty.slice(empty.indexOf('<EmptyState title="No homes here yet"'))
-  assert.match(neutral, /title=\{sale \? 'No homes for sale right now' : 'No rentals right now'\}\n\s*text=\{heldBack \? 'Hidden homes are under Saved\.' : undefined\}/)
+  const neutral = empty.slice(empty.indexOf('<EmptyState title="No Cunas here yet"'))
+  assert.match(neutral, /title=\{sale \? 'No Cunas for sale right now' : 'No Cunas for rent right now'\}\n\s*text=\{heldBack \? 'Hidden Cunas are under Saved\.' : undefined\}/)
   assert.equal(count(empty, /<Button variant=\{bridgeOn \? 'secondary' : 'primary'\} onClick=\{openSave\}>Get alerts<\/Button>/g), 2)
   assert.equal(count(empty, /\{exploreLink\}/g), 3, 'every empty screen keeps the quiet way out')
   assert.match(feed, /title="No matches"/, 'with filters on, the older empty state stays')
@@ -400,12 +400,12 @@ test('an empty Browse with no filter on: one honest line, never a stand-in', () 
 test('the other doors into Browse are open to everyone', () => {
   const listing = read('src/pages/ListingDetail.jsx')
   // A listing that is gone: the homes first, Ask Cuna second, as on the "page not found" screen.
-  assert.match(listing, /<Button onClick=\{\(\) => navigate\(ROUTES\.browse\)\}>Browse homes<\/Button>\n\s*\{CHAT_ENABLED && <Button variant="secondary" onClick=\{\(\) => navigate\(ROUTES\.ask\)\}>Ask Cuna<\/Button>\}/)
+  assert.match(listing, /<Button onClick=\{\(\) => navigate\(ROUTES\.browse\)\}>Browse Cunas<\/Button>\n\s*\{CHAT_ENABLED && <Button variant="secondary" onClick=\{\(\) => navigate\(ROUTES\.ask\)\}>Ask Cuna<\/Button>\}/)
   assert.doesNotMatch(listing, /Explore neighborhoods/)
   assert.match(listing, /<SimilarHomes listing=\{listing\} canBrowse \/>/)
 
   const pub = read('src/components/public/PublicPage.jsx')
-  assert.match(pub, /browse: \{ to: ROUTES\.browse, label: 'Browse homes' \},/)
+  assert.match(pub, /browse: \{ to: ROUTES\.browse, label: 'Browse Cunas' \},/)
   assert.doesNotMatch(pub, /See neighborhoods/)
 
   const hood = read('src/pages/Neighborhood.jsx')
@@ -418,10 +418,10 @@ test('the other doors into Browse are open to everyone', () => {
   assert.doesNotMatch(hood, /\{next\.renter\n\s*\? <Link to=\{browseIn/)
 
   const notFound = read('src/pages/NotFound.jsx')
-  assert.match(notFound, /<Link to=\{ROUTES\.browse\} className="btn-primary">Browse homes<\/Link>/)
+  assert.match(notFound, /<Link to=\{ROUTES\.browse\} className="btn-primary">Browse Cunas<\/Link>/)
   assert.equal(count(notFound, /btn-primary/g), 1, 'one solid button')
   assert.match(notFound, /\{CHAT_ENABLED && <Link to=\{ROUTES\.ask\} className="btn-secondary">Ask Cuna<\/Link>\}/)
-  assert.ok(notFound.indexOf('Browse homes') < notFound.indexOf('Ask Cuna</Link>'), 'the homes come first')
+  assert.ok(notFound.indexOf('Browse Cunas') < notFound.indexOf('Ask Cuna</Link>'), 'the homes come first')
   // A renter's home IS Browse: no second button to the same place.
   assert.match(notFound, /\{home !== ROUTES\.browse && <Link to=\{home\} className="btn-secondary">\{user \? 'Go home' : 'Go to the front page'\}<\/Link>\}/)
 
@@ -429,7 +429,7 @@ test('the other doors into Browse are open to everyone', () => {
   const chat = read('src/components/chat/ChatView.jsx')
   const steps = chat.slice(chat.indexOf('function NextSteps('), chat.indexOf('function Answer('))
   assert.match(steps, /if \(signedIn && role === 'poster'\) return null/)
-  assert.match(steps, /\{!signedIn && !paused && <Button size="sm" onClick=\{onSignIn\}>Sign up<\/Button>\}\n\s*<Link className="btn-text btn-sm" to=\{ROUTES\.browse\} onClick=\{closePanel\}>Browse homes<\/Link>/)
+  assert.match(steps, /\{!signedIn && !paused && <Button size="sm" onClick=\{onSignIn\}>Sign up<\/Button>\}\n\s*<Link className="btn-text btn-sm" to=\{ROUTES\.browse\} onClick=\{closePanel\}>Browse Cunas<\/Link>/)
   assert.doesNotMatch(steps, /ROUTES\.neighborhoods|signedIn\n?\s*\?/)
 })
 

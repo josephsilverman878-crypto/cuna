@@ -59,7 +59,7 @@ export default function CommuteCalculator({ lat, lng }) {
     <div className="ld-block">
       <h3 className="ld-h3">Commute from here</h3>
       <form onSubmit={lookUp}>
-        <Field label="Work or school address" hint="Remembered in this browser, so every listing answers at once." error={error}>
+        <Field label="Work or school address" hint="Remembered in this browser, so every Cuna answers at once." error={error}>
           {(control) => (
             <div className="ld-commute-row">
               <input

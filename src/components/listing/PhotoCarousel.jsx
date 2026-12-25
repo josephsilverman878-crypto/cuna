@@ -47,7 +47,7 @@ function Fallback({ text }) {
   )
 }
 
-function PhotoCarousel({ photos, photo, alt = 'Home', mode = 'swipe', onActivate, onIndexChange, eager = false, small = false, className = '', children }) {
+function PhotoCarousel({ photos, photo, alt = 'A Cuna', mode = 'swipe', onActivate, onIndexChange, eager = false, small = false, className = '', children }) {
   const list = useMemo(() => clean(photos, photo), [photos, photo])
   const total = list.length
   const isStatic = mode === 'static'

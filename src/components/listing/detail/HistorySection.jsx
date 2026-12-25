@@ -46,7 +46,7 @@ export function listingHistory(listing) {
 
   const listed = time(listing.listed_at) ?? time(listing.created_at)
   if (listed !== null) {
-    out.push({ key: 'listed', when: listed, tone: 'plain', title: 'Listed on Cuna', detail: '' })
+    out.push({ key: 'listed', when: listed, tone: 'plain', title: 'Posted on Cuna', detail: '' })
   }
   return out.sort((a, b) => b.when - a.when)
 }
@@ -69,7 +69,7 @@ export default function HistorySection({ listing, bare = false }) {
           </li>
         ))}
       </ol>
-      <p className="ld-fine">Listing date, latest price change and latest status change.</p>
+      <p className="ld-fine">Date posted, latest price change and latest status change.</p>
     </div>
   )
 }

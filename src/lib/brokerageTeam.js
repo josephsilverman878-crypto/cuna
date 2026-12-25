@@ -218,7 +218,7 @@ export function memberCard(state, userId) {
   if (shownReason(s, userId) !== 'not_opted_in') return null
   return card('ask', {
     heading: `Show your name on ${s.mine.firmName || 'your brokerage'}'s public page?`,
-    text: 'Your name and license type appear there with your homes.',
+    text: 'Your name and license type appear there with your Cunas.',
     action: { kind: 'show', label: 'Show me' },
   })
 }

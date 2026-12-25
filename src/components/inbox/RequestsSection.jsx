@@ -88,7 +88,7 @@ export default function RequestsSection({ userId, title }) {
 }
 
 // A plain word for a home that is no longer live; nothing for a live one.
-const STATUS_WORDS = { off_market: 'Off the market', rented: 'Rented', sold: 'Sold', in_contract: 'In contract', delisted: 'No longer listed' }
+const STATUS_WORDS = { off_market: 'Off the market', rented: 'Rented', sold: 'Sold', in_contract: 'In contract', delisted: 'No longer on Cuna' }
 function statusWord(listing) {
   return listing && listing.status !== 'active' ? STATUS_WORDS[listing.status] || '' : ''
 }
@@ -103,7 +103,7 @@ function RequestRow({ row, listing, failed }) {
   const calendarOk = inNewYorkZone()
   const photo = Array.isArray(listing?.photos) ? listing.photos[0] : null
   const gone = !listing && !failed
-  const where = listing?.address || (failed ? "Home details didn't load" : 'A home that is no longer listed')
+  const where = listing?.address || (failed ? "Details of this Cuna didn't load" : 'A Cuna that was taken down')
   const inner = (
     <>
       <Thumb src={photo} />

@@ -14,7 +14,7 @@ import NavIcon from './NavIcon'
 
 // The desktop sidebar: the main places, then the chat list and folders
 // (with a small "New chat" button beside the heading), then Profile and
-// Help for a renter. A poster's list is five places (Dashboard, Listings,
+// Help for a renter. A poster's list is five places (Dashboard, Your Cunas,
 // Post, Inbox, Profile), plus Admin for an admin. It collapses to a rail of icons (each with its name as a
 // tooltip and for screen readers); the choice is remembered by AppShell.
 // The lists live in src/lib/nav.js.

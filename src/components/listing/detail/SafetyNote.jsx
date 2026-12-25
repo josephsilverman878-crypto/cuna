@@ -14,7 +14,7 @@ export default function SafetyNote({ onReport }) {
       <ShieldCheck size={14} aria-hidden="true" />
       <span>
         {SAFETY_LINE}{' '}
-        {onReport && <Button variant="text" size="sm" className="ld-report" onClick={onReport}>Report this listing</Button>}
+        {onReport && <Button variant="text" size="sm" className="ld-report" onClick={onReport}>Report this Cuna</Button>}
       </span>
     </p>
   )

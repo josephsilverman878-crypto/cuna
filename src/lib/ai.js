@@ -35,8 +35,8 @@ export const WEB_SEARCH_ENABLED = CHAT_ENABLED && String(import.meta.env.VITE_AI
 // Shown near every AI surface (src/components/AiLabel.jsx). The web part
 // is only true once Ask Cuna is on.
 export const AI_LABEL = CHAT_ENABLED
-  ? 'Cuna recommends neighborhoods in NYC, listings on Cuna, and homes it finds on the web, based on what you share.'
-  : 'Cuna recommends neighborhoods in NYC and listings from Cuna based on what you share.'
+  ? 'Cuna recommends neighborhoods in NYC, Cunas, and homes it finds on the web, based on what you share.'
+  : 'Cuna recommends neighborhoods in NYC and Cunas based on what you share.'
 
 export const AI_ACTIONS_ENABLED = AI_ENABLED && String(import.meta.env.VITE_AI_ACTIONS_ENABLED || '') === 'true'
 

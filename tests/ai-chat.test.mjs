@@ -238,7 +238,7 @@ test('neighborhood_facts gives each figure with its source, and schools only whe
   assert.equal(r.cards[0].type, 'neighborhoods')
   assert.equal(r.cards[0].items[0].name, 'Astoria')
   assert.deepEqual(r.cards[0].items[0].lines, ['N', 'W'])
-  assert.match(r.text, /Rentals on Cuna now: 2 listed, median \$3,150 a month\. Source: Cuna listings, 2026-11-30/)
+  assert.match(r.text, /Cunas for rent now: 2 posted, median \$3,150 a month\. Source: Cunas marked Active, 2026-11-30/)
   assert.match(r.text, /Cuna has no neighborhood named: Nowhere/)
   assert.equal(/school/i.test(r.text.replace(/schools by district/g, '')), false)
 })
@@ -270,7 +270,7 @@ test('a tool round: listings come back as cards, the model gets the rows, and a 
   ])
   const { events, text, cards } = await chat(ctxOf(client), say('2 bed under $4,000 in Astoria'))
   assert.equal(cards[0].type, 'listings'); assert.equal(cards[0].items.length, 2)
-  assert.equal(events.find(e => e.t === 'status').d, 'Looking through Cuna listings')
+  assert.equal(events.find(e => e.t === 'status').d, 'Looking through Cunas')
   assert.match(text, /\$3,100 a month/)
   const second = client.calls[1].messages
   assert.equal(second.at(-2).role, 'assistant')

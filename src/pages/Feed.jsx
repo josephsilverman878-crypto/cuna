@@ -672,7 +672,7 @@ export default function Feed() {
   const askToSave = useCallback((listing) => {
     const here = feedAddress()
     rememberTap(browserStorage(), { path: here, action: 'save', id: String(listing.id) })
-    toast('Sign up to save homes.')
+    toast('Sign up to save Cunas.')
     navigate(signUpDoor(here))
   }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   // The tour form is on the listing page, which opens it again once the
@@ -775,9 +775,9 @@ export default function Feed() {
   // The browser tab says which page this is (it is a public page now, and a
   // shared link or a second tab should not carry the front page's name).
   useEffect(() => {
-    document.title = sale ? 'Browse homes for sale in New York City | Cuna' : 'Browse rentals in New York City | Cuna'
+    document.title = sale ? 'Cunas for sale in New York City | Cuna' : 'Cunas for rent in New York City | Cuna'
   }, [sale])
-  const summary = [sale ? 'Homes for sale' : 'Rentals', ...chips.map(c => c.label)].join(', ')
+  const summary = [sale ? 'Cunas for sale' : 'Cunas for rent', ...chips.map(c => c.label)].join(', ')
   const selectedSet = useMemo(() => new Set(criteria.neighborhoodIds), [criteria.neighborhoodIds])
   const clearAll = () => applyCriteria(clearFiltersPatch(criteria.filters), { refit: true })
   const sideBySide = wide && mapsEnabled()
@@ -870,7 +870,7 @@ export default function Feed() {
       </div>
 
       <div className="br-split">
-        <section className="br-list" aria-label={sale ? 'Homes for sale' : 'Homes for rent'}>
+        <section className="br-list" aria-label={sale ? 'Cunas for sale' : 'Cunas for rent'}>
           {ready && !CHAT_ENABLED && isRenter && (
             <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next, { refit: true })} />
           )}
@@ -886,7 +886,7 @@ export default function Feed() {
             <ListingListSkeleton layout="grid" count={sideBySide ? 4 : 3} />
           ) : loadError ? (
             <>
-              <EmptyState icon={CloudOff} tone="alert" title="Homes didn't load" text="Check your connection. Your filters are kept.">
+              <EmptyState icon={CloudOff} tone="alert" title="Cunas didn't load" text="Check your connection. Your filters are kept.">
                 <Button variant="secondary" onClick={() => runSearch(criteriaRef.current, hiddenIds)}>Try again</Button>
               </EmptyState>
               {exploreLink}
@@ -911,7 +911,7 @@ export default function Feed() {
               // No filter is on, nothing is held back and there is still no
               // rental: say so plainly. Never a stand-in card, never a number.
               <>
-                <EmptyState title="No homes here yet" text="Cuna is new. The first homes are being posted now.">
+                <EmptyState title="No Cunas here yet" text="Cuna is new. The first Cunas are being posted now.">
                   {bridge()}
                   {canSaveSearch && <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={openSave}>Get alerts</Button>}
                 </EmptyState>
@@ -922,8 +922,8 @@ export default function Feed() {
               // new" would be a guess here, so the title only says what is so.
               <>
                 <EmptyState
-                  title={sale ? 'No homes for sale right now' : 'No rentals right now'}
-                  text={heldBack ? 'Hidden homes are under Saved.' : undefined}
+                  title={sale ? 'No Cunas for sale right now' : 'No Cunas for rent right now'}
+                  text={heldBack ? 'Hidden Cunas are under Saved.' : undefined}
                 >
                   {bridge()}
                   {canSaveSearch && <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={openSave}>Get alerts</Button>}
@@ -957,7 +957,7 @@ export default function Feed() {
 
               {moreError && !loadingMore && (
                 <div className="br-more" role="alert">
-                  <p>More homes didn't load.</p>
+                  <p>More Cunas didn't load.</p>
                   <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => loadMore({ retry: true })}>Try again</Button>
                 </div>
               )}
@@ -969,7 +969,7 @@ export default function Feed() {
                       ? (canSaveSearch
                         ? 'That is every match. Save this search for an alert.'
                         : 'That is every match.')
-                      : 'That is every home on Cuna for now.'}
+                      : 'That is every Cuna for now.'}
                   </p>
                   {bridge('secondary', 'sm', OTHER_SITES_LABEL)}
                 </div>
@@ -1000,8 +1000,8 @@ export default function Feed() {
               note={mapNote}
             >
               {peek && (
-                <div className={'br-peek' + (peek.full ? '' : ' br-peek-bare')} role="region" aria-label="The home at this pin">
-                  <IconButton label="Close this home" icon={X} size="sm" solid className="br-peek-close" onClick={closePeek} />
+                <div className={'br-peek' + (peek.full ? '' : ' br-peek-bare')} role="region" aria-label="The Cuna at this pin">
+                  <IconButton label="Close this Cuna" icon={X} size="sm" solid className="br-peek-close" onClick={closePeek} />
                   <ListingCard
                     listing={peek.row}
                     size="compact"
@@ -1048,7 +1048,7 @@ export default function Feed() {
           </>
         )}
       >
-        <p className="br-save-text">{summary}. Cuna alerts you when a new home matches.</p>
+        <p className="br-save-text">{summary}. You get an alert when a new Cuna matches.</p>
         <form onSubmit={e => { e.preventDefault(); saveSearch() }}>
           <Field
             label="Name" data-autofocus maxLength={80} placeholder="Two beds in Astoria"

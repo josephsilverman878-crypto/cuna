@@ -154,7 +154,7 @@ test('the picture: the first https photo, otherwise the brand card; a missing pr
   assert.equal(listingPreview({ ...RENTAL, photos: ['http://photos.example/1.jpg'] }).image, 'https://photos.example/1.jpg')
   assert.equal(listingPreview({ ...RENTAL, photos: ['http://localhost:5173/1.jpg'] }).ownPhoto, false)
   const bare = listingPreview({ id: ID, status: 'active', listing_type: 'rent', price: null })
-  assert.equal(bare.title, 'Home on Cuna | Cuna')
+  assert.equal(bare.title, 'A Cuna | Cuna')
   assert.ok(!/[—–]|\$|undefined|null|NaN/.test(bare.title + bare.description), bare.description)
   assert.ok(!/[—–]/.test(renderListingHtml(listingPreview(RENTAL)) + renderGoneHtml()), 'an em or en dash')
 })

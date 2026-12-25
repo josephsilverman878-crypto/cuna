@@ -16,7 +16,7 @@ function ListingChips({ listing, extras, size = 'full', max, className = '' }) {
   const chips = listingChips(listing, extras, { max: max ?? MAX_CHIPS[size] ?? MAX_CHIPS.full })
   if (chips.length === 0) return null
   return (
-    <ul className={('ls-chips ' + className).trim()} aria-label="About this home">
+    <ul className={('ls-chips ' + className).trim()} aria-label="About this Cuna">
       {chips.map(c => {
         const Icon = ICON[c.key]
         return (

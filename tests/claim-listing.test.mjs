@@ -179,7 +179,7 @@ test('token: expired after its last day, and the database says the same about it
   db.t = NOW + 15 * DAY
   const late = await claimCheck({ token }, deps(db))
   assert.deepEqual([late.status, late.json.ok, late.json.reason], [200, false, 'expired'])
-  assert.equal(late.json.message, 'This link is more than 14 days old, so it cannot be used. You can still create an agent account and post your listing.')
+  assert.equal(late.json.message, 'This link is more than 14 days old, so it cannot be used. You can still create an agent account and post your Cuna.')
   assert.equal((await claimFinish({ token, listingId: LIVE, userId: POSTER, authorized: true }, deps(db))).json.reason, 'expired')
   // the server's day check passes but the row has run out: still expired
   db.t = NOW; db.rows[0].expires_at = NOW - 1
@@ -201,7 +201,7 @@ test('token: altered in any part, signed with another key, or made up, it is ref
     assert.deepEqual(readClaimToken(bad, ENV, NOW), { ok: false, reason: 'bad' }, String(bad))
     const out = await claimCheck({ token: bad }, deps(watched))
     assert.deepEqual([out.json.ok, out.json.reason], [false, 'bad'])
-    assert.equal(out.json.message, 'This link cannot be used. You can still create an agent account and post your listing.')
+    assert.equal(out.json.message, 'This link cannot be used. You can still create an agent account and post your Cuna.')
     assert.equal((await claimFinish({ token: bad, listingId: LIVE, userId: POSTER, authorized: true }, deps(watched))).json.reason, 'bad')
   }
   assert.equal(asked, 0, 'a token Cuna did not sign never reaches the database')
@@ -296,7 +296,7 @@ test('degrades cleanly: with the switch off both actions are 404; before script 
     const real = makeClaimToken({ agentId: AGENT, conversationId: CONV }, ENV, NOW).token
     const out = await claimCheck({ token: real }, { claims, env: ENV, now: () => NOW })
     assert.deepEqual([out.status, out.json.ok, out.json.reason], [200, false, 'not_applied'])
-    assert.equal(out.json.message, 'This link cannot be used. You can still create an agent account and post your listing.')
+    assert.equal(out.json.message, 'This link cannot be used. You can still create an agent account and post your Cuna.')
     if (claims) assert.equal((await claimFinish({ token: real, listingId: LIVE, userId: POSTER, authorized: true }, { claims, env: ENV, now: () => NOW })).json.reason, 'not_applied')
   }
   // every "no" is one plain sentence, with no dash and no shouting
@@ -312,7 +312,7 @@ test('the claim NEVER bypasses verification: an unverified poster, a renter, som
   const tryIt = async (over) => (await claimFinish({ token, listingId: LIVE, userId: POSTER, authorized: true, ...over }, deps(db))).json
   assert.equal((await tryIt({ userId: UNVERIFIED, listingId: DRAFT })).reason, 'not_verified')
   assert.equal((await tryIt({ userId: UNVERIFIED, listingId: LIVE })).reason, 'not_verified')
-  assert.equal((await tryIt({ userId: UNVERIFIED })).message, 'Your account has to be verified before a listing can go live.')
+  assert.equal((await tryIt({ userId: UNVERIFIED })).message, 'Your account has to be verified before a Cuna can go live.')
   assert.equal((await tryIt({ userId: RENTER })).reason, 'not_poster')
   assert.equal((await tryIt({ userId: 'b0000000-0000-4000-8000-00000000ffff' })).reason, 'not_poster')
   assert.equal((await tryIt({ listingId: THEIRS })).reason, 'not_yours')
@@ -337,7 +337,7 @@ test('the link is tied to its agent: only an account whose confirmed address is 
   // A forwarded email is not enough: a verified poster at another firm, with their own live listing.
   const stranger = await tryIt(OTHER, THEIRS)
   assert.deepEqual([stranger.ok, stranger.reason], [false, 'not_yours'])
-  assert.equal(stranger.message, 'This link was sent to a different email address, or that listing is not yours. Sign in with the address the lead came to.')
+  assert.equal(stranger.message, 'This link was sent to a different email address, or that Cuna is not yours. Sign in with the address the lead came to.')
   // An address that was never confirmed proves nothing.
   assert.equal((await tryIt(UNCONFIRMED, ULIVE)).reason, 'not_yours')
   assert.equal(db.rows[0].used_at, null)

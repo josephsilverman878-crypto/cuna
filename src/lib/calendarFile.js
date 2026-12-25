@@ -140,9 +140,9 @@ export function openHouseEvent(listing, slot, origin = SITE_ORIGIN) {
     uid: `open-house-${slot.id || icsDate(slot.starts_at)}-${listing.id}@hellocuna.com`,
     start: slot.starts_at,
     end: slot.ends_at,
-    title: `Open house: ${listing.address || 'home on Cuna'}`,
+    title: `Open house: ${listing.address || 'a Cuna'}`,
     location: placeOf(listing),
-    description: 'Open house listed on Cuna. No appointment needed.',
+    description: 'Open house for a Cuna. No appointment needed.',
     url: listingUrl(listing, origin),
   }
 }
@@ -158,7 +158,7 @@ export function tourTimeEvent(listing, when, origin = SITE_ORIGIN, minutes = TOU
     uid: `tour-${listing.id}-${icsDate(start)}@hellocuna.com`,
     start,
     end: new Date(start.getTime() + minutes * 60000),
-    title: `Tour request (not confirmed): ${listing.address || 'home on Cuna'}`,
+    title: `Tour request (not confirmed): ${listing.address || 'a Cuna'}`,
     location: placeOf(listing),
     description: 'You asked for this time on Cuna. Nothing is booked until you and the agent agree on a time.',
     url: listingUrl(listing, origin),

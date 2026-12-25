@@ -28,7 +28,7 @@ test('the manifest parses and has every required field', () => {
 })
 
 test('the manifest wording follows the house rules', () => {
-  assert.equal(manifest.description, 'Cuna: New York City rentals and homes for sale, with every fee shown up front.')
+  assert.equal(manifest.description, 'Cunas (apartments and homes) for rent and for sale in New York City, with every fee shown up front.')
   assert.ok(!/\bAI\b/.test(manifest.description), 'homes first: the description does not say AI')
   const words = JSON.stringify(manifest)
   assert.ok(!/[—–]/.test(words), 'no em or en dashes')

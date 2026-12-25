@@ -82,8 +82,8 @@ export const STATUS_WORD = { done: 'Done', todo: 'To do', look: 'In progress' }
 export const COPY = {
   page: { title: 'Get verified', loading: 'Loading your verification', failedTitle: 'That did not load', failedText: 'Check your connection and try again.', retry: 'Try again' },
   signup: {
-    title: 'List your homes on Cuna.',
-    promise: 'Cuna checks every agent with New York State before a listing goes live. A person at Cuna usually answers within 1 business day, and you can write your listing while you wait.',
+    title: 'Post your Cunas.',
+    promise: 'Every agent is checked with New York State before a Cuna goes live. A person at Cuna usually answers within 1 business day, and you can write yours while you wait.',
     // The first is true with the work-email shortcut on; the second without it.
     emailHint: 'Use your brokerage email if you have one. It is the fastest way to be confirmed.',
     emailHintPlain: 'Use your brokerage email if you have one.',
@@ -155,9 +155,9 @@ export const COPY = {
   refused: { tail: 'If this is wrong, write to team@hellocuna.com and a person will look again.' },
   verified: {
     title: 'You are verified.',
-    text: 'Renters will see \'Licensed agent\' on your page and your listings.',
-    ownerText: 'You can publish your listings now.',
-    button: 'Post a listing',
+    text: 'Renters will see \'Licensed agent\' on your page and your Cunas.',
+    ownerText: 'You can publish your Cunas now.',
+    button: 'Post your Cuna',
     toast: 'You are verified',
   },
   banner: { button: 'Get verified' },
@@ -229,9 +229,9 @@ export function bannerFor(profile, v) {
 // can go live: the database refuses every listing from an account that is
 // not verified, and these words never say otherwise.
 export const DRAFT_COPY = {
-  title: 'Write your listing now. Post it when you are verified.',
-  kept: 'Your draft, photos too, is kept on this device for 30 days, or until you sign out. Nobody else sees it, and nothing goes live until you are verified and press Post listing.',
-  keptNoPhotos: 'Your text is kept on this device for 30 days, or until you sign out. This browser cannot keep photos, so add them when you post. Nobody else sees it, and nothing goes live until you are verified and press Post listing.',
+  title: 'Write your Cuna now. Post it when you are verified.',
+  kept: 'Your draft, photos too, is kept on this device for 30 days, or until you sign out. Nobody else sees it, and nothing goes live until you are verified and press Post Cuna.',
+  keptNoPhotos: 'Your text is kept on this device for 30 days, or until you sign out. This browser cannot keep photos, so add them when you post. Nobody else sees it, and nothing goes live until you are verified and press Post Cuna.',
   notKept: 'This browser does not keep drafts, so what you type is lost when you leave. Get verified first, then post.',
   subtitle: 'A draft until you are verified',
   save: 'Save draft',
@@ -239,32 +239,32 @@ export const DRAFT_COPY = {
   savedNoPhotos: 'Draft saved on this device. This browser could not keep the photos, so add them again when you post.',
   notSaved: 'This browser does not keep drafts. Stay on this page, or get verified first.',
   barReady: 'Post it once you are verified.',
-  review: 'Once verified, come back on this device, tick the fair housing box and press Post listing.',
+  review: 'Once verified, come back on this device, tick the fair housing box and press Post Cuna.',
   // The same notice on a later visit, when the draft came back: short.
   back: 'Your draft is back, photos too. It stays on this device for 30 days, or until you sign out.',
   backNoPhotos: 'Your text is back. This browser cannot keep photos, so add them when you post.',
   // Profile, in front of Sign out, when a draft is on this device.
   signOutTitle: 'Sign out and remove your draft?',
-  signOutText: 'Signing out removes your draft listing and its photos from this device. Stay signed in to keep it.',
+  signOutText: 'Signing out removes your draft Cuna and its photos from this device. Stay signed in to keep it.',
   signOutConfirm: 'Sign out',
   signOutCancel: 'Stay signed in',
   // /get-verified, while a person at Cuna is looking.
-  whileYouWait: 'Write your listing while you wait',
+  whileYouWait: 'Write your Cuna while you wait',
   whileYouWaitSub: 'Kept as a draft on this device. Post it once you are verified.',
   // The dashboard.
-  dashTitle: (address) => (address ? `Draft: ${address}` : 'You have a draft listing'),
+  dashTitle: (address) => (address ? `Draft: ${address}` : 'You have a draft Cuna'),
   dashWaiting: 'Kept on this device. Post it once you are verified.',
   dashReady: 'Kept on this device. Open it to finish and post.',
   dashOpen: 'Open draft',
   // A refused account: the form is shut, so no button to it and no "soon".
   dashRefused: 'Still on this device. It can be posted if your account is verified later.',
-  emptyTitle: 'Write your first listing now',
+  emptyTitle: 'Write your first Cuna now',
   emptyText: 'No need to wait. Write it as a draft and post it once you are verified.',
-  emptyButton: 'Write a listing',
+  emptyButton: 'Write a Cuna',
   closedTitle: 'This account cannot publish',
 }
 
-const THEN_POST = 'Then come back here on this device and press Post listing. Your draft stays here for 30 days, or until you sign out.'
+const THEN_POST = 'Then come back here on this device and press Post Cuna. Your draft stays here for 30 days, or until you sign out.'
 
 // What happens next and how long it takes, as short numbered steps, for the
 // stage a poster is on. verifyOn false: the account is checked by a person
@@ -324,7 +324,7 @@ export function pillSheet(row) {
       proofLine(row.person_proof, row.brokerage_name),
       who,
     ].filter(Boolean),
-    caution: 'This is not a guarantee. See a home in person before you pay anything, and never send money to someone you have not met.',
+    caution: 'This is not a guarantee. See a Cuna in person before you pay anything, and never send money to someone you have not met.',
   }
 }
 

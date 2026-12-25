@@ -20,7 +20,7 @@ export const WEB_LABEL = 'Found on the web, not verified by Cuna.'
 export const WEB_WARNING = "Confirm a home is real and available, and never send money before you've seen it."
 // The ONE line under the composer. The full wording (the three lines below)
 // is one tap away, behind "More".
-export const CHAT_SMALL_PRINT = 'Cuna is an AI and can be wrong. It recommends homes from Cuna and the web.'
+export const CHAT_SMALL_PRINT = 'Cuna is an AI and can be wrong. It recommends Cunas and homes from the web.'
 export const CHAT_FULL_PRINT = [CHAT_DISCLAIMER, CHAT_LABEL, `${WEB_LABEL} ${WEB_WARNING}`]
 // Shown while Cuna has not written anything yet and no tool is running.
 export const CHAT_WAITING = 'Cuna is thinking'
@@ -47,20 +47,20 @@ export const STARTERS = {
     'Which subway lines run through the West Village?',
   ],
   poster: [
-    'How many photos does a listing need?',
-    'Which fees do I have to disclose on a rental?',
-    'Check one of my listings',
+    'How many photos does a Cuna need?',
+    'Which fees do I have to disclose on a Cuna for rent?',
+    'Check one of my Cunas',
     'Draft a description for a 2 bed, 1 bath rental in Astoria with a dishwasher',
   ],
   listing: [
     'What does it cost to move in?',
     'Are pets allowed?',
     'Which subway stations are nearby?',
-    'I would like to tour this home',
+    'I would like to tour this Cuna',
   ],
 }
 // Starters that fill the box instead of sending, because the person has to add to them.
-export const POSTER_NOTES_STARTER = 'Fill a listing from my notes:\n'
+export const POSTER_NOTES_STARTER = 'Fill a Cuna from my notes:\n'
 
 async function authHeader() {
   try {

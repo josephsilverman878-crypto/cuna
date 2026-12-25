@@ -22,7 +22,7 @@ import { readAll } from '../src/lib/readAll.js'
 
 export const REFERENCE_PERIOD = 'Oct 2025–Sep 2026'
 export const BOUNDARY_NOTE =
-  "Neighborhoods, subway lines and Cuna listing counts use Cuna's neighborhood boundaries. Reference rent and sale ranges come from the named source's own area of the same name, which can be drawn differently."
+  "Neighborhoods, subway lines and counts of Cunas use Cuna's neighborhood boundaries. Reference rent and sale ranges come from the named source's own area of the same name, which can be drawn differently."
 
 const TTL_MS = 30 * 60 * 1000
 let memo = null
@@ -166,9 +166,9 @@ export function figuresFor(hood, mode, bedrooms, asOf) {
     if (hood.listings.rent.count > 0) {
       out.push({
         key: 'cuna_rent', min: hood.listings.rent.median, max: hood.listings.rent.median,
-        label: 'Rentals on Cuna now',
-        value: `${hood.listings.rent.count} listed, median ${money(hood.listings.rent.median)} a month`,
-        source: 'Cuna listings', as_of: asOf, boundary: "Cuna's neighborhood boundary",
+        label: 'Cunas for rent now',
+        value: `${hood.listings.rent.count} posted, median ${money(hood.listings.rent.median)} a month`,
+        source: 'Cunas marked Active', as_of: asOf, boundary: "Cuna's neighborhood boundary",
       })
     }
   } else {
@@ -187,9 +187,9 @@ export function figuresFor(hood, mode, bedrooms, asOf) {
     if (hood.listings.sale.count > 0) {
       out.push({
         key: 'cuna_sale', min: hood.listings.sale.median, max: hood.listings.sale.median,
-        label: 'For sale on Cuna now',
-        value: `${hood.listings.sale.count} listed, median ${money(hood.listings.sale.median)}`,
-        source: 'Cuna listings', as_of: asOf, boundary: "Cuna's neighborhood boundary",
+        label: 'Cunas for sale now',
+        value: `${hood.listings.sale.count} posted, median ${money(hood.listings.sale.median)}`,
+        source: 'Cunas marked Active', as_of: asOf, boundary: "Cuna's neighborhood boundary",
       })
     }
   }

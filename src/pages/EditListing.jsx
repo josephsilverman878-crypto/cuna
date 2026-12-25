@@ -120,7 +120,7 @@ export default function EditListing() {
     // and trying again cannot help. Anything else is a failed request: stay
     // here and offer to try again.
     if (error && error.code !== 'PGRST116' && error.code !== '22P02') { console.error('Listing fetch failed:', error); setLoadError(true); setLoading(false); return }
-    if (error || !data) { toast.error('Listing not found'); navigate('/dashboard'); return }
+    if (error || !data) { toast.error('Cuna not found'); navigate('/dashboard'); return }
     // The poster, or the owner of the poster's brokerage team (the update
     // policy "Brokerage owners update team listings" lets the save through;
     // the select above only returned the row because a policy allowed it).
@@ -128,7 +128,7 @@ export default function EditListing() {
       const { data: team } = await supabase.rpc('brokerage_team')
       const me = (team || []).find(m => m.user_id === user.id)
       const theirs = (team || []).some(m => m.user_id === data.poster_id)
-      if (!me?.is_owner || !theirs) { toast.error('Not your listing'); navigate('/dashboard'); return }
+      if (!me?.is_owner || !theirs) { toast.error('Not your Cuna'); navigate('/dashboard'); return }
     }
 
     const amenities = data.amenities || []
@@ -295,7 +295,7 @@ export default function EditListing() {
       return
     }
     if (isSaleForm && !form.property_type) {
-      toast.error('Choose a property type for a sale listing.')
+      toast.error('Choose a property type for a Cuna for sale.')
       setTab(1)
       return
     }
@@ -397,12 +397,12 @@ export default function EditListing() {
       // The database answers "no error" when it changed nothing (a listing
       // this person may no longer edit), so "updated" is said only for a row
       // that really came back.
-      if (!savedRows || savedRows.length === 0) throw new Error('Nothing was saved. This listing may no longer be yours to edit. Reload and try again.')
+      if (!savedRows || savedRows.length === 0) throw new Error('Nothing was saved. This Cuna may no longer be yours to edit. Reload and try again.')
       // Asked to go live, still off market: 68 held it for a look by Cuna.
       const waiting = goLive && !duplicate && savedRows[0].status && savedRows[0].status !== 'active'
       if (duplicate) toast.error('Saved, but still off market. ' + DUPLICATE_ADDRESS_MESSAGE)
       else if (waiting) toast((await listingReview(supabase, id))?.held ? REVIEW_MESSAGE : 'Saved, but still off market.', { duration: 8000 })
-      else toast.success(goLive ? 'Saved. It is live.' : 'Listing updated.')
+      else toast.success(goLive ? 'Saved. It is live.' : 'Cuna updated.')
       navigate('/dashboard')
     } catch (err) {
       console.error('Edit listing save failed:', err)
@@ -496,9 +496,9 @@ export default function EditListing() {
   if (loading) {
     return (
       <div className="pl-page">
-        <PageHeader title="Edit listing" fallback={ROUTES.listings} />
+        <PageHeader title="Edit Cuna" fallback={ROUTES.listings} />
         <div className="pl-center pl-stack" aria-busy="true">
-          <span className="sr-only" role="status">Loading the listing</span>
+          <span className="sr-only" role="status">Loading the Cuna</span>
           {[0, 1].map(n => (
             <Card key={n} className="pl-skeleton" aria-hidden="true">
               <div className="skeleton pl-sk-title" />
@@ -517,7 +517,7 @@ export default function EditListing() {
   if (loadError) {
     return (
       <div className="pl-page">
-        <PageHeader title="Edit listing" fallback={ROUTES.listings} />
+        <PageHeader title="Edit Cuna" fallback={ROUTES.listings} />
         <div className="pl-center">
           <EmptyState icon={CloudOff} tone="alert" title="This did not load"
             text="Check your connection and try again.">
@@ -578,7 +578,7 @@ export default function EditListing() {
   return (
     <>
       <FormShell
-        title="Edit listing" subtitle={form.address || undefined}
+        title="Edit Cuna" subtitle={form.address || undefined}
         sections={sections}
         dirty={dirty}
         leaveMessage="Your changes are not saved. Leave now and they are lost."
@@ -607,7 +607,7 @@ export default function EditListing() {
           <FormCard title="Status" aside={<Badge tone="success">Saves right away</Badge>}>
             <Field label="Status" as="select" value={status} disabled={statusSaving}
               onChange={e => changeStatus(e.target.value)}
-              hint="Only Active and In contract show in Browse. The listing keeps its own link in every status, and people can still request a tour.">
+              hint="Only Active and In contract show in Browse. The Cuna keeps its own link in every status, and people can still request a tour.">
               {statusesFor(form.listing_type).map(st => (
                 <option key={st.id} value={st.id}>{st.label}</option>
               ))}
@@ -616,7 +616,7 @@ export default function EditListing() {
           </FormCard>
 
           <FormCard title="Open houses" aside={<Badge tone="success">Saves right away</Badge>}
-            hint="Shown on the listing and in Browse. People who saved this listing are told of any change.">
+            hint="Shown on the Cuna and in Browse. People who saved this Cuna are told of any change.">
             {openHouses.filter(isUpcoming).length === 0 && <p className="pl-sub">No open houses yet.</p>}
             {comingOpenHouses.length > 0 && (
               <div className="pl-stack">
@@ -658,7 +658,7 @@ export default function EditListing() {
           <UnitCard form={form} update={update} errors={errors}>
             {isSaleForm && (
               <Notice>
-                <strong>For sale</strong>{propertyTypeLabel(form.property_type) ? ` · ${propertyTypeLabel(form.property_type)}` : ''}. A listing cannot switch between rent and sale.
+                <strong>For sale</strong>{propertyTypeLabel(form.property_type) ? ` · ${propertyTypeLabel(form.property_type)}` : ''}. A Cuna cannot switch between rent and sale.
               </Notice>
             )}
           </UnitCard>
@@ -686,7 +686,7 @@ export default function EditListing() {
         <Group id="review" step={6} of={6} title="Review and save">
           <ListingCheckup form={form} photoCount={totalPhotos} neighborhoodName={neighborhoodName}
             videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} />
-          <ReviewCard title="Your listing at a glance"
+          <ReviewCard title="Your Cuna at a glance"
             rows={reviewRows({ form, neighborhoodName, geo, photoCount: totalPhotos, planCount: totalPlans, netPreview })} />
           <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="saving" />
           {saveError && !submitting && (
@@ -700,7 +700,7 @@ export default function EditListing() {
 
       <ConfirmDialog
         open={Boolean(ohAsking)} title="Cancel this open house?"
-        message={ohAsking ? `${formatOpenHouse(ohAsking.starts_at, ohAsking.ends_at)}. People who saved this listing are told. This cannot be undone.` : ''}
+        message={ohAsking ? `${formatOpenHouse(ohAsking.starts_at, ohAsking.ends_at)}. People who saved this Cuna are told. This cannot be undone.` : ''}
         confirmLabel="Cancel open house" cancelLabel="Keep it" loading={ohCancelling}
         onCancel={() => setOhAsking(null)} onConfirm={() => handleCancelOpenHouse(ohAsking)}
       />

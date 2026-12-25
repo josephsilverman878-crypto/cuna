@@ -28,7 +28,7 @@ export default function PastListings({ bbl, address, excludeId }) {
 
   return (
     <div className="ld-block">
-      <h3 className="ld-h3"><History size={15} aria-hidden="true" /> Past listings on Cuna</h3>
+      <h3 className="ld-h3"><History size={15} aria-hidden="true" /> Past Cunas</h3>
       <ul className="ld-table">
         {rows.map(r => (
           <li key={r.id}>

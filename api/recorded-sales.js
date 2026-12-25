@@ -179,7 +179,7 @@ export default async function handler(req, res, deps = {}) {
   if (known === null) return res.status(503).json({ error: 'Not available right now' })
   if (!known) {
     res.setHeader('Cache-Control', `public, max-age=${UNKNOWN_LOT_SECONDS}`)
-    return res.status(404).json({ error: 'No Cuna listing on this lot' })
+    return res.status(404).json({ error: 'No Cuna on this lot' })
   }
   if (cached) {
     const empty = !(cached.dof?.length > 0) && !(cached.acris?.length > 0)

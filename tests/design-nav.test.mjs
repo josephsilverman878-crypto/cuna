@@ -30,10 +30,10 @@ test('renter phone tabs: Browse, Saved, Inbox, Ask Cuna (Browse is first; Profil
   assert.deepEqual(tabs.filter(t => t.count).map(t => t.count), ['inbox'])
 })
 
-test('poster phone tabs: Dashboard, Listings, Post, Inbox, Profile, with messaging on or off', () => {
+test('poster phone tabs: Dashboard, Cunas, Post, Inbox, Profile, with messaging on or off', () => {
   for (const messaging of [true, false]) for (const chat of [true, false]) {
     const tabs = tabItems({ role: 'poster', messaging, chat })
-    assert.deepEqual(labels(tabs), ['Dashboard', 'Listings', 'Post', 'Inbox', 'Profile'])
+    assert.deepEqual(labels(tabs), ['Dashboard', 'Cunas', 'Post', 'Inbox', 'Profile'])
     assert.deepEqual(paths(tabs), ['/dashboard', '/dashboard?tab=listings', '/post-listing', '/inbox', '/profile'])
   }
 })
@@ -43,7 +43,7 @@ test('messaging off: a renter keeps the same four tabs (the Inbox still holds up
   assert.deepEqual(
     sideItems({ role: 'renter', messaging: false, chat: true }).map(i => i.label),
     sideItems({ role: 'renter', messaging: true, chat: true }).map(i => i.label))
-  assert.deepEqual(labels(tabItems({ role: 'poster', messaging: false, chat: true })), ['Dashboard', 'Listings', 'Post', 'Inbox', 'Profile'])
+  assert.deepEqual(labels(tabItems({ role: 'poster', messaging: false, chat: true })), ['Dashboard', 'Cunas', 'Post', 'Inbox', 'Profile'])
   // "Messages" and "Leads" are nobody's nav item, whatever the flag: the place is "Inbox".
   for (const role of ['renter', 'poster']) for (const messaging of [true, false]) {
     const all = [...tabItems({ role, messaging, chat: true }), ...sideItems({ role, messaging, chat: true, isAdmin: true })]
@@ -92,7 +92,8 @@ test('an agent has the same five places on a phone and on a desktop; the rest is
     const side = sideItems({ role: 'poster', messaging, chat })
     assert.deepEqual(side.map(i => i.key), five)
     assert.deepEqual(tabItems({ role: 'poster', messaging, chat }).map(i => i.key), five)
-    assert.deepEqual(side.map(i => i.label), ['Dashboard', 'Listings', 'Post a listing', 'Inbox', 'Profile'])
+    // The sidebar shows the full names; the phone tab shows the short ones ("Cunas", "Post").
+    assert.deepEqual(side.map(i => i.label), ['Dashboard', 'Your Cunas', 'Post your Cuna', 'Inbox', 'Profile'])
     assert.deepEqual(paths(side), ['/dashboard', '/dashboard?tab=listings', '/post-listing', '/inbox', '/profile'])
     // One unread number, on Inbox.
     assert.deepEqual(side.filter(i => i.count).map(i => i.count), ['inbox'])
@@ -581,13 +582,13 @@ test('the shell draws what nav.js says: no sparkle, no small capitals, "Sign up 
 
 test('Saved is saved homes and recently viewed only, with the Homes / Searches switch and hidden homes behind one quiet link', () => {
   const src = readFileSync(new URL('../src/pages/SwipeHistory.jsx', import.meta.url), 'utf8')
-  assert.match(src, /options=\{\[\{ value: 'homes', label: 'Homes' \}, \{ value: 'searches', label: 'Searches' \}\]\}/)
+  assert.match(src, /options=\{\[\{ value: 'homes', label: 'Cunas' \}, \{ value: 'searches', label: 'Searches' \}\]\}/)
   assert.match(src, /<SavedSearchesCard userId=\{user\.id\} \/>/)
   assert.match(src, /className="btn-text btn-sm" onClick=\{\(\) => setView\('hidden'\)\}/)
-  assert.match(src, /Homes you hid \(\{passedCount\}\)/)
-  assert.match(src, />Saved homes</)
+  assert.match(src, /Cunas you hid \(\{passedCount\}\)/)
+  assert.match(src, />Saved Cunas</)
   assert.match(src, /subtitle=\{SAVED_SUBTITLE\}/)
-  assert.equal(SAVED_SUBTITLE, 'Homes and searches you saved')
+  assert.equal(SAVED_SUBTITLE, 'Cunas and searches you saved')
   assert.match(src, /Recently viewed/)
   // Gone from Saved: the tour-request and message sections (they live in the Inbox) and Compare.
   assert.doesNotMatch(src, /RequestsSection|MessagesSection|SearchActivity|savedSections|compare/i)

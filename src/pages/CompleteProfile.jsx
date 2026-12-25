@@ -9,7 +9,7 @@ import { Button, Field } from '../components/ui'
 import { afterCompleteProfile } from '../lib/nav'
 
 const ROLES = [
-  { value: 'renter', label: 'Renter', sub: 'Looking for a home', icon: Search },
+  { value: 'renter', label: 'Renter', sub: 'Looking for a Cuna', icon: Search },
   { value: 'poster', label: 'Agent or owner', sub: 'Listing a property', icon: Building2 },
 ]
 

@@ -11,7 +11,7 @@ const AMENITY_LABELS = {
 }
 const money = (v) => '$' + Number(v).toLocaleString('en-US')
 const FIELD_LABELS = {
-  listing_type: ['Listing', v => (v === 'sale' ? 'For sale' : 'For rent')],
+  listing_type: ['Cuna', v => (v === 'sale' ? 'For sale' : 'For rent')],
   property_type: ['Property type', v => propertyTypeLabel(v) || v],
   address: ['Street address', v => v],
   city: ['City', v => v],

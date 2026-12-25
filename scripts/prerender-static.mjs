@@ -62,6 +62,15 @@ const H1 = "font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-
 const H2 = "font-family:'DM Sans',system-ui,sans-serif;font-weight:600;font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 24px"
 const H3 = 'font-size:18px;font-weight:600;margin:16px 0 4px'
 const P = 'font-size:16px;line-height:1.5;color:#4A3F3A;max-width:560px'
+// The front page only: its own words are Lora, as in landing.css (.lp-home).
+// /for-brokers keeps H1, H2 and P.
+const HOME_FONT = "'Lora',Georgia,serif"
+const HOME_H1 = H1.replace("'Cormorant Garamond',Georgia,serif", HOME_FONT)
+const HOME_H2 = H2.replace("'DM Sans',system-ui,sans-serif", HOME_FONT).replace('font-weight:600', 'font-weight:500')
+const HOME_P = P + ';font-family:' + HOME_FONT
+// A section's box on the front page: the shared Card's values (white, 16px
+// corners, the soft shadow, 24px padding; 16px on a phone, in HERO_CSS).
+const BOX = 'background:#FFFFFF;border-radius:16px;box-shadow:0 2px 8px rgba(44,36,32,0.08);padding:24px'
 const A = 'color:#8A3B20'
 const COL = 'max-width:1120px;margin:0 auto;padding:72px 20px 0'
 const LIST = 'list-style:none;padding:0;margin:0;font-size:18px;line-height:1.5'
@@ -77,7 +86,7 @@ const SELECT = "width:100%;height:52px;padding:0 12px;font:inherit;font-size:16p
 // one is the white part); from 900px the hero is centred with more room
 // above it; and on a phone the hero and the card are a little tighter, so
 // the homes start on the first screen. All as in landing.css.
-const HERO_CSS = `<style>@media(min-width:900px){.cuna-hero{text-align:center;padding-top:72px!important}.cuna-hero h1,.cuna-hero>p{margin-left:auto!important;margin-right:auto!important}}@media(max-width:560px){.cuna-hero{padding-top:20px!important}.cuna-search{padding:16px!important;gap:12px!important}.cuna-seg{height:44px!important}.cuna-now{padding-top:32px!important}}.cuna-seg{display:flex;padding:3px;gap:2px;height:52px;box-sizing:border-box;border-radius:12px;background:#F3EFEA}.cuna-seg label{flex:1;display:flex;cursor:pointer}.cuna-seg input{position:absolute;opacity:0;width:1px;height:1px}.cuna-seg span{flex:1;display:flex;align-items:center;justify-content:center;padding:0 20px;border-radius:10px;font-size:16px;font-weight:600;color:#6F625C}.cuna-seg input:checked+span{background:#FFFFFF;color:#2C2420;box-shadow:0 2px 8px rgba(44,36,32,0.08)}.cuna-seg input:focus-visible+span{outline:2px solid #8A3B20;outline-offset:2px}</style>`
+const HERO_CSS = `<style>@media(min-width:900px){.cuna-hero{text-align:center;padding-top:72px!important}.cuna-hero h1,.cuna-hero>p{margin-left:auto!important;margin-right:auto!important}}@media(max-width:560px){.cuna-hero{padding-top:20px!important}.cuna-search{padding:16px!important;gap:12px!important}.cuna-seg{height:44px!important}.cuna-now{padding-top:32px!important}.cuna-box{padding:16px!important}}.cuna-seg{display:flex;padding:3px;gap:2px;height:52px;box-sizing:border-box;border-radius:12px;background:#F3EFEA}.cuna-seg label{flex:1;display:flex;cursor:pointer}.cuna-seg input{position:absolute;opacity:0;width:1px;height:1px}.cuna-seg span{flex:1;display:flex;align-items:center;justify-content:center;padding:0 20px;border-radius:10px;font-size:16px;font-weight:600;color:#6F625C}.cuna-seg input:checked+span{background:#FFFFFF;color:#2C2420;box-shadow:0 2px 8px rgba(44,36,32,0.08)}.cuna-seg input:focus-visible+span{outline:2px solid #8A3B20;outline-offset:2px}</style>`
 
 function head(page, path) {
   const url = SITE + path
@@ -127,11 +136,13 @@ function bandPhoto(p) {
   return `<figure style="margin:72px 0 0"><img src="${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy" style="display:block;width:100%;aspect-ratio:21/9;object-fit:cover" />${p.caption ? `<figcaption style="max-width:1120px;margin:0 auto;padding:12px 20px 0;font-size:12px;color:#6F625C">${esc(p.caption)}</figcaption>` : ''}</figure>`
 }
 
-// The same words in the same order as src/pages/Landing.jsx: the light
-// band with the headline and the search bar, the featured homes' first
-// look, ONE row of neighborhoods, one line for Ask Cuna with a link to /ask
-// (only when chatOn says the chat is switched on for this build), one line
-// for agents and owners. Nothing here names other sites.
+// The same words in the same order as src/pages/Landing.jsx: the band
+// with the headline and the search bar (over the skyline drawing while it
+// is switched on), the featured homes' first look in a white box, then a
+// second box with ONE row of neighborhoods and, under a hairline, one line
+// for Ask Cuna with a link to /ask (only when chatOn says the chat is
+// switched on for this build) and one line for agents and owners. Nothing
+// here names other sites. The page's own words are Lora, as in the app.
 // "On Cuna now": the heading, one plain line and the two links into Browse
 // are written here, exactly what the app shows until it has read the homes,
 // so nothing moves when it takes over. The homes themselves are live data
@@ -145,29 +156,33 @@ export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allH
   return `<div style="${WRAP}">${topBar()}
     <main>
       <div style="position:relative;${onPhoto}">
-        ${photos.hero ? `<img src="${esc(photos.hero.src)}" alt="${esc(photos.hero.alt)}" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover" /><div style="position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(44,36,32,0.55)"></div>` : ''}
+        ${photos.hero ? `<img src="${esc(photos.hero.src)}" alt="${esc(photos.hero.alt)}" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:center bottom" /><div style="position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(44,36,32,0.55)"></div>` : ''}
         <div class="cuna-hero" style="position:relative;max-width:1120px;margin:0 auto;padding:${photos.hero ? '32px 20px' : '32px 20px 0'}">
-          <h1 style="${H1.replace('margin:0 0 20px', 'margin:0 0 16px')}">${esc(hero.headline)}</h1>
-          <p style="font-size:18px;line-height:1.5;max-width:560px;margin:0 0 24px;${photos.hero ? '' : 'color:#4A3F3A'}">${esc(hero.sub)}</p>
+          <h1 style="${HOME_H1.replace('margin:0 0 20px', 'margin:0 0 16px')}">${esc(hero.headline)}</h1>
+          <p style="font-family:${HOME_FONT};font-size:18px;line-height:1.5;max-width:560px;margin:0 0 24px;${photos.hero ? '' : 'color:#4A3F3A'}">${esc(hero.sub)}</p>
           ${searchForm(allHoods)}
-          <p style="font-size:14px;line-height:1.5;margin:12px 0 0;${photos.hero ? '' : 'color:#6F625C'}">${esc(LANDING.searchNote)}</p>
+          <p style="font-family:${HOME_FONT};font-size:14px;line-height:1.5;margin:12px 0 0;${photos.hero ? '' : 'color:#6F625C'}">${esc(LANDING.searchNote)}</p>
         </div>
       </div>
       <div class="cuna-now" style="${COL.replace('padding:72px 20px 0', 'padding:48px 20px 0')}">
-        <h2 style="${H2}">${esc(LANDING.featuredTitle)}</h2>
-        <p style="${P};margin:-12px 0 24px">${esc(LANDING.featuredLead)}</p>
-        <p style="margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px"><a href="${searchHref({ type: 'rent' })}" style="${CTA_LINE}">${esc(LANDING.featuredAll)}</a> <a href="${searchHref({ type: 'sale' })}" style="${A};font-weight:600">${esc(LANDING.featuredSales)}</a></p>
+        <div class="cuna-box" style="${BOX}">
+          <h2 style="${HOME_H2}">${esc(LANDING.featuredTitle)}</h2>
+          <p style="${HOME_P};margin:-12px 0 24px">${esc(LANDING.featuredLead)}</p>
+          <p style="margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px"><a href="${searchHref({ type: 'rent' })}" style="${CTA_LINE}">${esc(LANDING.featuredAll)}</a> <a href="${searchHref({ type: 'sale' })}" style="${A};font-weight:600">${esc(LANDING.featuredSales)}</a></p>
+        </div>
       </div>
       ${photos.bands.slice(0, 1).map(bandPhoto).join('')}
       <div style="${COL}">
-        <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 20px;margin:0 0 16px"><h2 style="${H2.replace('margin:0 0 24px', 'margin:0')}">${esc(LANDING.hoodsTitle)}</h2><a href="/neighborhoods" style="${A};font-weight:600">${esc(LANDING.hoodsAll)}</a></div>
-        <ul style="${LIST};display:flex;flex-wrap:nowrap;gap:24px;overflow-x:auto">${hoods.map(n => `<li style="flex:none;padding:8px 0"><a href="/neighborhoods/${esc(n.slug)}" style="font-size:18px;font-weight:500;color:#2C2420;text-decoration:none;white-space:nowrap">${esc(n.name)}</a></li>`).join('')}</ul>
+        <div class="cuna-box" style="${BOX}">
+          <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 20px;margin:0 0 16px"><h2 style="${HOME_H2.replace('margin:0 0 24px', 'margin:0')}">${esc(LANDING.hoodsTitle)}</h2><a href="/neighborhoods" style="${A};font-weight:600">${esc(LANDING.hoodsAll)}</a></div>
+          <ul style="${LIST};display:flex;flex-wrap:nowrap;gap:24px;overflow-x:auto">${hoods.map(n => `<li style="flex:none;padding:8px 0"><a href="/neighborhoods/${esc(n.slug)}" style="font-family:${HOME_FONT};font-size:18px;font-weight:500;color:#2C2420;text-decoration:none;white-space:nowrap">${esc(n.name)}</a></li>`).join('')}</ul>
+          <div style="border-top:1px solid #E7E1DA;margin-top:20px;padding-top:16px">
+            ${chatOn ? `<p style="${HOME_P};margin:0 0 4px">${esc(LANDING.askLine)} <a href="/ask" style="${A};font-weight:500">${esc(LANDING.askCta)}</a></p>` : ''}
+            <p style="${HOME_P};margin:0">${esc(LANDING.brokersLine)} <a href="/for-brokers" style="${A};font-weight:500">${esc(LANDING.brokersCta)}</a></p>
+          </div>
+        </div>
       </div>
       ${photos.bands.slice(1).map(bandPhoto).join('')}
-      <div style="${COL}">
-        ${chatOn ? `<p style="${P};margin:0 0 4px">${esc(LANDING.askLine)} <a href="/ask" style="${A};font-weight:600">${esc(LANDING.askCta)}</a></p>` : ''}
-        <p style="${P};margin:0">${esc(LANDING.brokersLine)} <a href="/for-brokers" style="${A};font-weight:600">${esc(LANDING.brokersCta)}</a></p>
-      </div>
     </main>${footer()}</div>`
 }
 

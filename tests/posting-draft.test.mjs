@@ -170,11 +170,11 @@ test('a listing is never live with no photos', () => {
   assert.match(edit, /needsPhotosFirst\(\{ photos: new Array\(loaded\.current\.photoCount\) \}, newStatus\)/, 'the status menu cannot make an empty listing live')
 })
 
-test('"Listing updated" is said only when a row really came back', () => {
+test('"Cuna updated" is said only when a row really came back', () => {
   const edit = read('src/pages/EditListing.jsx')
   assert.match(edit, /\.eq\('id', id\)\.select\('id(, status)?'\)/)
   const check = edit.indexOf('savedRows.length === 0')
-  const said = edit.indexOf("'Listing updated.'")
+  const said = edit.indexOf("'Cuna updated.'")
   assert.ok(check > 0 && said > check, 'the check comes before the message')
 })
 

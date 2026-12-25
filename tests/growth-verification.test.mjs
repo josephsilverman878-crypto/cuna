@@ -67,7 +67,7 @@ test('the run asks, expires and leaves fresh listings alone', async () => {
   assert.deepEqual(ask.to, ['pat@brokerage.example'])
   assert.ok(ask.html.includes('a=yes') && ask.html.includes('a=no'))
   assert.ok(ask.html.includes(COMPANY_FOOTER) && ask.text.includes(COMPANY_FOOTER))
-  assert.ok(sent.some(m => m.subject.startsWith('Your listing is now Off-market')))
+  assert.ok(sent.some(m => m.subject.startsWith('Your Cuna is now Off-market')))
   // a second run the same day does nothing more
   const again = await run({ store, send, env: ENV, now: NOW })
   assert.equal(again.asked + again.expired, 0)
