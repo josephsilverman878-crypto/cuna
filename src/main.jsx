@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react'
+import React, { Suspense, useEffect } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
@@ -29,6 +29,7 @@ import {
 import { groupFor } from './lib/chunkLoad'
 import ChunkBoundary, { RouteFallback } from './components/ChunkBoundary'
 import { safeNextPath } from './lib/safeNext'
+import { takeInviteFromLocation } from './lib/inviteToken'
 import AppShell from './components/shell/AppShell'
 import OnboardingHost from './components/onboarding/OnboardingHost'
 import { needsCompleteProfile, newToNyShows, REDIRECTS, ROUTES } from './lib/nav'
@@ -97,6 +98,16 @@ function FeedRoute() {
 function AppRoutes() {
   const { user, profile, loading } = useAuth()
   const location = useLocation()
+  // A brokerage's invitation link (/register/pro#invite=...): the token is in
+  // the fragment, which is never sent to a server. It is kept in this browser
+  // until the person has an account to tie it to, and then taken out of the
+  // address bar. It joins nothing by itself.
+  useEffect(() => {
+    let store = null
+    try { store = window.localStorage } catch { /* private mode: nothing is kept */ }
+    const took = takeInviteFromLocation(store, location)
+    if (took.kept) window.history.replaceState(window.history.state, '', took.url)
+  }, [location.hash]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A visitor with no stored sign-in gets the landing page at once, without
   // a spinner first, so it takes over from the pre-rendered page smoothly.

@@ -581,6 +581,8 @@ under RLS and grants, not what the live app does through PostgREST.
 | `63-indexes.sql` | APPLIED 2026-12-18. Do not re-run | Six indexes. Test 41 checks, 0 FAIL; verify: all six usable, no duplicates. |
 | `64-admin-today.sql` | APPLIED 2026-12-18. Do not re-run | `admin_today()` for /admin Today. Test 42 checks, 0 FAIL; verify: definer, pinned, admins only, visitors refused. |
 | `65-job-runs.sql` | APPLIED 2026-12-18. Do not re-run | `job_runs` and `job_run_record()`, service role only. Test 41 checks, 0 FAIL; verify: RLS on, no policies, no client grants, 0 rows. |
+| `70-brokerage-invites-colisting.sql` | WRITTEN 2026-12-25, NOT APPLIED, never run | Additive: 3 tables, 26 functions, 1 trigger on `brokerage_members`, no policy. Test script has 223 role checks (untried). Rollback and verify scripts written. |
+| `71-close-add-member.sql` | WRITTEN 2026-12-25, NOT APPLIED, never run | NOT additive: revokes execute on `brokerage_add_member(text)` from signed-in people. 9 role checks (untried). Needs an explicit yes. Right after 70. |
 
 Backup taken 2026-12-18 before 63 to 65: `cuna-security/backups/2026-12-18/`
 (46 groups; 5 users, 5 profiles, 1 listing).
@@ -784,6 +786,124 @@ Smoke checklist (preview, Ask Cuna with web search on, signed out is fine):
 6. Every card ends with exactly one "See photos on [site]" link: yes/no.
 7. Swiping the row sideways over a map picture moves the row: yes/no.
 8. The word "Verified" appears on zero web cards: count.
+
+## Brokerage invitations and listing agents (2026-12-25, branch feature/brokerage-invites-colisting, not committed, not merged)
+
+Why: the 578 6th Avenue listing was posted from one agent account; the
+principal broker of the brokerage is not on Cuna yet. This round lets a
+brokerage invite people who must say yes, hand the team to the person who
+holds the broker license, and name more listing agents on a listing.
+
+What was built (details in CLAUDE.md, "Team, invitations and listing
+agents"):
+
+- Team: "Invite an agent" by email in place of "Add an agent". On Cuna
+  already: they see it on their Dashboard and accept or decline. Not on
+  Cuna: the page shows a link to copy and send. Cuna emails nobody.
+- The link is /register/pro#invite=... (the token is after the #, so it is
+  never sent to a server; the app keeps it and takes it out of the address
+  bar). The sign-up page says who invited. After sign-up and the normal
+  verification the Dashboard shows "[Brokerage] invited you. Join?" with
+  Accept and Decline. Before verification it shows the invitation with
+  "Get verified" and no Accept.
+- If the account that opens a link has a different email address from the
+  one that was typed, it cannot join until the inviter confirms on Team:
+  "Opened by NAME (different email). Confirm?".
+- The person who runs a team is shown as "Principal broker" only when the
+  State's record says they hold a broker license; otherwise "Team owner".
+  Before script 70 the page still says "Owner". The team can be handed to
+  a member with a broker license; it moves when that member accepts. The
+  owner removes agents; an agent can leave.
+- Listing agents: in Edit listing the poster names up to 3 teammates. Each
+  accepts. The listing page then shows the poster and those agents under
+  "Listed by", each with their license line and a link to their page, and
+  their page lists the home. Requests and messages still go to the poster
+  only.
+- Team shows each member's license type and, to the owner, whether the
+  State's record names this brokerage. Information only.
+- Privacy (8D and the two lists that point to it) and Terms describe all
+  of this, worded to be true before and after script 70, because the app
+  switches itself on the moment 70 is applied. "Last updated" already read
+  December 25, 2026.
+- No new flag, no new route (12), no email, nothing written to
+  `notifications`. Before script 70 is applied every screen is the old one.
+
+SQL (drafts in `cuna-security/`, NOT applied, never run on any database):
+
+- `70-brokerage-invites-colisting.sql`: 3 tables, 26 functions, 1 trigger,
+  no policy. Its `-test.sql` has 223 role checks and ends in rollback;
+  `-rollback.sql` and `-verify.sql` (read-only) are written.
+- `71-close-add-member.sql` with `71-close-add-member-test.sql` (9 checks):
+  takes away the permission to call the old `brokerage_add_member()`. NOT
+  additive, so it needs Joseph's explicit yes. Run right after 70.
+- Order: `docs/OPERATIONS.md`, section 6.
+
+Left as it was, on purpose:
+
+- Listing agents cannot read the listing's requests or messages. A renter
+  sends a request to the agent named on the page; showing it to more people
+  changes what the renter was told, so it needs a decision first.
+- The owner of a team can still edit a member's listing (the 46 policy).
+  Plan item 4.7 wants that narrowed to status only.
+- A broker license means the State's record only. A type someone typed at
+  sign-up never counts, because the database cannot tell whether agent
+  verification is switched on in the app. So an old-flow account with no
+  State check cannot be handed a team until it checks its license.
+- The typed address of an invitation nobody answered is cleared 30 days
+  after its link runs out, but there is no timer: it happens the next time
+  anyone makes, opens or answers an invitation. A daily-job step would make
+  it exact; not built.
+- An owner-track account (not licensed) can be invited and can be a listing
+  agent like any verified poster. It can never be the principal broker.
+- A brokerage name is still free text. Plan item 4.7 (a firm record checked
+  by a person) is not built.
+- A listing agent's name is not shown on a listing that was never shown
+  (off market, no photos) or on a de-listed one.
+
+Not checked: nothing was run against a database or opened in a browser.
+The screens were not looked at (375px or desktop). The SQL was read, not
+run: the 223 and 9 expected values are untried.
+
+Steps once 70 is applied (Joseph, then Samuel):
+
+1. Joseph: Dashboard, More, Team. If there is no brokerage yet, type
+   "Silver Line Realty Group" and Create.
+2. Joseph: "Invite an agent", Samuel's email, Invite. Copy the link and
+   send it to him (text or email, his choice).
+3. Samuel: opens the link, creates an agent account with his license
+   number, confirms his email, and finishes /get-verified. A person at Cuna
+   (Joseph, in /admin, Review) approves him if the work-email shortcut is
+   still off.
+4. Samuel: Dashboard shows "Silver Line Realty Group invited you. Join?".
+   Accept. (If he signed up with a different email from the one Joseph
+   typed, Joseph first sees "Opened by Samuel Silverman (different email).
+   Confirm?" on Team and presses Confirm.)
+5. Joseph: Team, beside Samuel, "Make principal broker", "Ask them".
+   (Shown only when Samuel's license on the State record is a broker
+   license and he is fully verified.)
+6. Samuel: Dashboard, "Become the principal broker of Silver Line Realty
+   Group?", Accept. Joseph is now an agent of the brokerage, and Team shows
+   Samuel as "Principal broker".
+7. Joseph: Listings, 578 6th Avenue, Edit. Under "Listing agents" choose
+   Samuel, "Ask them".
+8. Samuel: Dashboard, "Be named as a listing agent on 578 6th Avenue...?",
+   Accept. The listing page now shows both under "Listed by".
+
+Smoke checklist (after the code is merged and 70 is applied; steps 3 to 8
+need two signed-in accounts, so they need Joseph and a second person):
+1. Team shows "Invite an agent": yes/no.
+2. Inviting an address not on Cuna shows a link and "Cuna does not email
+   them": yes/no.
+3. Opening the link signed out shows the brokerage's name above the form,
+   and the address bar no longer shows "#invite": yes/no.
+4. The invited account, once verified, sees 1 invitation on its Dashboard:
+   count.
+5. After Accept, Team lists that person as Agent: yes/no.
+6. After "Make principal broker" and the other side's Accept, count of
+   people marked "Principal broker" on Team: 1.
+7. After a listing agent accepts, count of people under "Listed by" on
+   that listing page: 2.
+8. A tour request on that listing lands in the poster's Inbox only: yes/no.
 
 ## The prompt (copied word for word)
 

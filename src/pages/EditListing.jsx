@@ -19,6 +19,7 @@ import { Badge, Button, Card, ConfirmDialog, EmptyState, Field } from '../compon
 import { PageHeader } from '../components/shell'
 import FormShell, { jumpToSection } from '../components/post/FormShell'
 import { FormCard, Group, Notice } from '../components/post/FormBits'
+import ListingAgentsSection from '../components/team/ListingAgentsSection'
 import {
   AmenitiesCard, DescriptionCard, FairHousingCard, FloorPlansCard, LocationCard, MAX_FLOOR_PLANS, MAX_PHOTOS,
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
@@ -647,6 +648,9 @@ export default function EditListing() {
               )}
             </div>
           </FormCard>
+
+          {/* More listing agents from the poster's brokerage (script 70). Draws nothing for anyone else. */}
+          <ListingAgentsSection listingId={id} />
         </Group>
 
         <Group id="details" step={2} of={6} title="Details">

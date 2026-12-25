@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { devPreview } from '../lib/devRole'
 import { clearAllDrafts } from '../lib/listingDraft'
 import { browserPhotoStore, clearAllPhotoDrafts } from '../lib/listingDraftPhotos'
+import { forgetInvite } from '../lib/inviteToken'
 
 const AuthContext = createContext({})
 
@@ -132,6 +133,8 @@ export function AuthProvider({ children }) {
     // A half-filled Post listing form kept on this device goes with the sign-out.
     clearAllDrafts(browserStorage())
     clearAllPhotoDrafts(browserPhotoStore())
+    // A brokerage invitation link opened on this device is not carried to the next person.
+    forgetInvite(browserStorage())
     setProfile(null)
   }
 

@@ -599,6 +599,118 @@ are exactly the old ones, and nothing calls a table or function of 60.
   SOCRATA_APP_TOKEN (optional).
 - Tests: `npm run test:verify` (fake State, fake store, fake mailer).
 
+## Team, invitations and listing agents (script 70, no flag)
+/team is a brokerage's team (46-wave4-broker-tools.sql: brokerages,
+brokerage_members, brokerage_team(), brokerage_add_member()). Script 70
+(70-brokerage-invites-colisting.sql, a DRAFT in cuna-security/, NOT applied)
+adds invitations that need a yes, handing the team over, and more listing
+agents on a listing. 71-close-add-member.sql (a draft too) closes the old
+"add without asking" function and runs right after 70.
+
+- Words: the person who runs a team is `brokerages.owner_id` and role
+  'owner' in brokerage_members, as 46 made it. There is no 'principal'
+  value; don't add one. On screen (roleLabel in src/lib/teamRules.js) that
+  person is "Owner" until script 70 answers, then "Principal broker" ONLY
+  when the State's record says they hold a broker license, and "Team owner"
+  otherwise. Generic sentences and the SQL's own messages say "team owner".
+  Help text (helpContent.js) keeps the old sentence until 70 is applied.
+  Every existing policy keys on owner_id, so handing the team over moves
+  owner_id and nothing else.
+- No flag. The browser FEATURE-DETECTS: src/lib/teamInvites.js is the ONLY
+  file in src/ that names a function of script 70, through one caller
+  (createTeamCaller). "Missing" means PGRST202, or an answer that names the
+  CALLED function as not found; a 42883 from inside a function that exists
+  is a real failure and is shown as one (isMissingFunction(error, fn)).
+  "Missing" is remembered for the page load and ten minutes in the tab, and
+  every caller then draws the old screen or nothing: Team shows the old
+  roster, "Owner" and "Add an agent" (`has70` false); the Dashboard, Edit
+  listing, the listing page and the agent page show nothing new. Keep any
+  new control behind `has70` or in a component that returns null.
+- Because the app switches itself on when 70 lands, Privacy (8D and the two
+  lists above it) and Terms already describe it, worded to be true before
+  and after. Keep them in step with any change here.
+- Tables (70): brokerage_invites, brokerage_principal_offers,
+  listing_agents. No grant and no policy for anon, authenticated or
+  service_role. Every read and write is a definer function. Don't add a
+  `.from()` on any of them.
+- Inviting (Team, the owner only): brokerage_invite(email) makes a PENDING
+  invitation and returns a link token once. Someone already a verified
+  agent on Cuna sees it on their Dashboard; anyone else gets the link from
+  the inviter. Cuna sends NO email for any of this, and the screen says so
+  ("Copy this link and send it to them"). Don't add an email here without
+  the rules of the outside-agents section.
+- The link is /register/pro#invite=<64 hex>: the token is in the FRAGMENT,
+  never the query, so it is not sent to a server, a log or a Referer.
+  src/main.jsx reads location.hash on every page
+  (takeInviteFromLocation in src/lib/inviteToken.js, import-free), keeps
+  the token in localStorage (30 days; dropped at sign-out) and takes it out
+  of the address bar with history.replaceState. The first signed-in agent
+  or owner account ties it to itself (brokerage_invite_claim, called from
+  useTeamRequests). The database stores only the token's SHA-256. The
+  sign-up page shows one line from brokerage_invite_peek (the brokerage's
+  and the inviter's names only; open to visitors on purpose).
+- A link opened by the WRONG person joins nobody: when the account that
+  opens it does not have the typed address as its own confirmed sign-in
+  address, the invitation is marked needs_confirm and cannot be accepted
+  until the owner confirms on Team ("Opened by NAME (different email).
+  Confirm?", brokerage_invite_confirm). A new link unties whoever opened
+  the old one. An account whose confirmed address IS the typed one needs
+  no link at all.
+- The typed address is kept only while the invitation is open: every
+  answer, cancel and refusal sets it to null (a check constraint holds
+  that), and team_invites_sweep() closes an unanswered one 30 days after
+  its link ran out. There is NO timer: the sweep runs when anyone makes,
+  opens or answers an invitation. A daily-job step would make it exact.
+- An invitation NEVER verifies anyone and never lets anyone publish.
+  Accepting (brokerage_invite_respond) needs a verified poster on no team.
+  Nothing in script 70 writes profiles, listings, inquiries or
+  notifications. Keep it that way.
+- The team is handed over (brokerage_principal_offer) only to a verified
+  member who holds a broker license, and moves only when that member
+  accepts; the one who offered becomes an agent. "Broker license" is
+  team_broker_licence(): the State's record under the badge rule of script
+  60 (level 2, open, proof for the license on file; contains BROKER, not
+  ASSOCIATE, not SALES). A type typed at sign-up NEVER counts: nothing in
+  the database says whether verification is on in the app, so there is no
+  safe fallback. An associate broker cannot be the principal broker.
+- A member leaves with brokerage_leave(); the owner hands the team over
+  first. Removing an agent is still the old delete on brokerage_members.
+  Either way the trigger brokerage_members_cleanup takes their name off
+  teammates' listings and theirs off their own, and closes an open offer.
+- Listing agents: a listing keeps its ONE poster_id. Leads, messages, the
+  Verified chip and every existing rule stay with the poster. The poster
+  (nobody else, not even the owner) names up to 3 verified members of
+  their own brokerage in Edit listing
+  (src/components/team/ListingAgentsSection.jsx); each must accept; the
+  agent can take their name off in any state, the poster only a waiting or
+  accepted one (a "no" cannot be wiped to ask again; one re-ask a week).
+  Listing agents get NO access to the listing's requests or messages:
+  don't add it without a decision about what renters are told.
+- What renters see: AgentCard.jsx draws the poster and then the ACCEPTED
+  listing agents (listing_agents_public: verified, same brokerage as the
+  poster, checked on every read; nothing for a listing never shown, that
+  is off market with no photos, or de-listed), each with the same row and
+  badge rules, under the ONE heading "Listed by" (it never changes, so
+  nothing shifts). AgentPage.jsx adds the homes a person is an accepted
+  listing agent on (agent_colistings) after their own; its contact buttons
+  stay about their OWN homes. ListingCard and listings_verified() are not
+  touched.
+- What is waiting for a yes or no (invitation, offer of the team, listing
+  request) comes from my_team_requests() and shows in the Dashboard's
+  "Needs attention" and on Team (src/components/team/TeamRequests.jsx).
+  Nothing is inserted into `notifications`. Each Accept / Decline / New
+  link / Cancel button carries an aria-label that names its row.
+- New York, information only: Team shows each member's license type
+  (State record or "as entered") and tells the owner whether the State's
+  record names this brokerage (stateBrokerageCheck in teamRules.js;
+  company endings like LLC and NY aside). It blocks nothing; a test keeps
+  it out of every rule that allows or refuses.
+- Still open after 70 and 71: the owner can edit a member's listing
+  ("Brokerage owners update team listings", 46). Narrowing it to status
+  only is a later, non-additive script (docs/verification-plan.md 4.7).
+- The rules are pure, in src/lib/teamRules.js; the database decides, the
+  rules only choose what a screen offers. Tests: `npm run test:team`.
+
 ## Reads that can outgrow one request
 Supabase's API returns at most 1,000 rows per request and says nothing when
 it stops there. A bigger .limit() is not honoured. Every read that can grow

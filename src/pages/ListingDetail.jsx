@@ -424,7 +424,7 @@ export default function ListingDetail() {
 
             {listing.poster?.name && (
               <section className="ld-section">
-                <AgentCard posterId={listing.poster_id} name={listing.poster.name} />
+                <AgentCard posterId={listing.poster_id} name={listing.poster.name} listingId={listing.id} />
               </section>
             )}
 

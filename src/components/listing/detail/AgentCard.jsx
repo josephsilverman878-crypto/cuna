@@ -6,6 +6,7 @@ import { getAgentPublic, LICENSE_TYPE_LABELS } from '../../../lib/agents'
 import LicensedAgentPill from '../../verify/LicensedAgentPill'
 import { VERIFY_ON, usePosterBadge } from '../../../lib/verify'
 import { badgeLicenseLine } from '../../../lib/verifyCopy'
+import { listingAgentsShown } from '../../../lib/teamInvites'
 import '../../../styles/pages/listing.css'
 
 // "Listed by" on the listing page.
@@ -15,7 +16,38 @@ import '../../../styles/pages/listing.css'
 // ONLY when agent_public() returns that person, which it does for an
 // approved poster and nobody else. So the pill is never a guess, and the
 // card never links to an agent page that does not exist.
-export default function AgentCard({ posterId, name }) {
+//
+// Under the poster come the listing agents who ACCEPTED being named on this
+// listing (listing_agents_public, script 70: same brokerage as the poster,
+// verified, three at most). Each is drawn by the same row with the same
+// badge rules, under the one "Listed by" heading (the heading never changes,
+// so nothing above the names moves when they arrive). The poster stays the
+// one person requests and messages go to. Before script 70, and for a
+// listing with none, only the poster shows.
+export default function AgentCard({ posterId, name, listingId }) {
+  const [others, setOthers] = useState([])
+
+  useEffect(() => {
+    setOthers([])
+    if (!listingId || !posterId) return
+    let cancelled = false
+    listingAgentsShown(listingId, posterId).then(rows => { if (!cancelled) setOthers(rows) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [listingId, posterId])
+
+  if (!name) return null
+  return (
+    <div className="ld-block">
+      <h2 className="heading ld-h">Listed by</h2>
+      <div className="ld-agents">
+        <AgentRow posterId={posterId} name={name} />
+        {others.map(a => <AgentRow key={a.agent_id} posterId={a.agent_id} name={a.name} />)}
+      </div>
+    </div>
+  )
+}
+
+function AgentRow({ posterId, name }) {
   const [agent, setAgent] = useState(undefined)   // undefined: still asking; null: no public page
 
   useEffect(() => {
@@ -45,28 +77,25 @@ export default function AgentCard({ posterId, name }) {
     : ''
 
   return (
-    <div className="ld-block">
-      <h2 className="heading ld-h">Listed by</h2>
-      <div className="ld-agent">
-        <div className="ld-agent-photo" aria-hidden="true">
-          {agent?.avatar_url ? <img src={agent.avatar_url} alt="" loading="lazy" /> : initials}
+    <div className="ld-agent">
+      <div className="ld-agent-photo" aria-hidden="true">
+        {agent?.avatar_url ? <img src={agent.avatar_url} alt="" loading="lazy" /> : initials}
+      </div>
+      <div className="ld-agent-text">
+        <div className="ld-agent-name">
+          <span>{shown}</span>
+          {agent && (VERIFY_ON
+            ? <LicensedAgentPill posterId={posterId} size="sm" />
+            : <VerifiedPill kind="agent" label="Verified by Cuna" size="sm" />)}
         </div>
-        <div className="ld-agent-text">
-          <div className="ld-agent-name">
-            <span>{shown}</span>
-            {agent && (VERIFY_ON
-              ? <LicensedAgentPill posterId={posterId} size="sm" />
-              : <VerifiedPill kind="agent" label="Verified by Cuna" size="sm" />)}
-          </div>
-          {agent === undefined && <div className="skeleton ld-line-sk ld-agent-sk" role="status" aria-label="Loading" />}
-          {(badge?.brokerage_name || agent?.brokerage_name) && <div className="ld-agent-line">{badge?.brokerage_name || agent.brokerage_name}</div>}
-          {agent && <div className="ld-agent-line">{badge ? badgeLicenseLine(badge) : license}</div>}
-          {agent && (
-            <Link className="ld-link ld-agent-link" to={'/agent/' + posterId}>
-              See their page and listings <ChevronRight size={15} aria-hidden="true" />
-            </Link>
-          )}
-        </div>
+        {agent === undefined && <div className="skeleton ld-line-sk ld-agent-sk" role="status" aria-label="Loading" />}
+        {(badge?.brokerage_name || agent?.brokerage_name) && <div className="ld-agent-line">{badge?.brokerage_name || agent.brokerage_name}</div>}
+        {agent && <div className="ld-agent-line">{badge ? badgeLicenseLine(badge) : license}</div>}
+        {agent && (
+          <Link className="ld-link ld-agent-link" to={'/agent/' + posterId}>
+            See their page and listings <ChevronRight size={15} aria-hidden="true" />
+          </Link>
+        )}
       </div>
     </div>
   )

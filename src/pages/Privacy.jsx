@@ -75,7 +75,7 @@ export default function Privacy() {
             <li><strong>Blocks and conversation reports</strong>: whether you blocked a conversation, and, if you report one: the reason you pick, any note you write, and which account reported it. Section 5A.</li>
             <li><strong>Email choices</strong>: whether you have switched off "Email me new messages". Section 11.</li>
             <li><strong>Listing reports</strong>: if you report a listing: the reason you pick, any note you write, and which account reported it. Section 8C.</li>
-            <li><strong>Team accounts</strong>: if you are a Poster who creates a brokerage team or is added to one: the team's name and who belongs to it. Section 8D.</li>
+            <li><strong>Team accounts</strong>: if you are a Poster who creates a brokerage team, is invited to one or joins one: the team's name, who belongs to it and who runs it, invitations that are still open, and which listings name you as a listing agent. Section 8D.</li>
             <li><strong>"New to NY" quiz answers</strong>: if you saved results from the neighborhood quiz before it was removed. Section 9 covers where they are kept.</li>
             <li><strong>Listings</strong>: if you are a Poster: the address, neighborhood, rent or asking price, fees, lease terms and any free months, for a sale the common charges, maintenance, taxes and financing terms, bedrooms, bathrooms, size, description, amenities, availability date, photos, floor plans and links to a video or 3D tour of each listing you post; its status (Active, In contract, Rented, Sold, Off-market or De-listed) and a history of its status and price changes; and any open house times you schedule. When you type an address we look it up with the New York City GeoSearch service and store the map coordinates, the neighborhood the point falls in, and the building's tax lot and building numbers, so the listing can be placed on a map and matched with public building records. Listings, their status, their open houses and their photos are public. Do not put anything in a listing that you would not want anyone on the internet to see. Section 7 explains statuses, history and open houses.</li>
             <li><strong>Availability answers</strong>: if you are a Poster and the availability check is switched on: for each listing, when we last asked whether it is still available, when you last said yes, and when the listing was set to Off-market because nobody answered. Section 7.</li>
@@ -126,7 +126,7 @@ export default function Privacy() {
             <li><strong>With Renters, if you are a Poster.</strong> Your listings, their status, their open houses and their photos are public, and so is whether a listing currently carries the "Verified" badge (Section 7). A Renter who sends you a tour request or a question learns your name and your email address, because our email to them names you and is addressed so that a reply goes to you. Your licence details and brokerage are never included. Section 6 says what the listing page itself loads.</li>
             <li><strong>With Renters who saved your listing, if you are a Poster.</strong> They are told what changed (a new status, a price change, a fee or available-date change, an open house added, changed or cancelled, or that you updated the details (description, photos, amenities and so on)) in a plain sentence naming the listing. Nothing about you travels with it, and you are never told who was notified.</li>
             <li><strong>With the public.</strong> Listings, their status, open houses and photos can be seen by anyone, with or without an account, including on building and neighborhood pages, and in search engines. A verified Poster's agent page is public too: name, photo if any, bio, brokerage, licence type and licence number, and current and past listings on Cuna (Section 8D).</li>
-            <li><strong>With your team owner, if you are a Poster on a brokerage team.</strong> The owner of your team can see and update your listings and sees your name and email on the team page. Your leads still go to you. Section 8D.</li>
+            <li><strong>With your team, if you are a Poster on a brokerage team.</strong> The person who runs your team (its owner or principal broker) can see and update your listings and sees your name and email on the team page. Your teammates see your name and, where the team page shows it, your licence type. Your leads still go to you. Section 8D.</li>
             <li><strong>With the companies that run the Service for us.</strong> Each sees only what it needs to do its job:
               <ul>
                 <li><strong>Supabase</strong>: our database, sign-in system and photo storage. It holds all account, listing and activity data and sends password-reset emails.</li>
@@ -510,11 +510,40 @@ export default function Privacy() {
             before saving it.
           </P>
           <P>
-            A verified Poster can create a brokerage team and add other verified Posters by the email
-            they signed up with. Team members see each other's names on the team page; the owner also
-            sees members' email addresses and can see and update every team listing. Leads still go
-            to the Poster who posted the listing. Leaving a team, or removing a member, is done by
-            the owner on the team page.
+            A verified Poster can create a brokerage team and bring in other verified Posters by
+            email: by adding the email they signed up with or, where the team page offers
+            invitations, by inviting them, in which case they join only if they accept. Anyone who
+            is on a team is shown that team on their team page. The person who runs a team (its
+            owner, called the principal broker when New York State's record shows they hold a
+            broker licence) can remove a member. Where the team page offers it, a member can leave
+            a team themselves, and the person who runs it can hand that role to a member who holds
+            a broker licence, if that member accepts.
+          </P>
+          <P>
+            <strong>What teammates see.</strong> Team members see each other's names on the team
+            page and, where the page shows it, each member's licence type (from New York State's
+            record, or the type entered at sign-up). The person who runs the team also sees
+            members' email addresses, can see the brokerage name that New York State's record
+            gives for each member, and can see and update every team listing. Leads still go to the Poster who posted the listing.
+          </P>
+          <P>
+            <strong>Invitations.</strong> To invite someone, the person who runs a team types that
+            person's email address. Cuna sends no email to that address: the inviter is given a
+            link to send themselves. Anyone who holds an invitation link can see the name of the
+            brokerage and the name of the person who invited. We keep the typed address only while
+            the invitation is open: it is cleared when the invitation is answered or cancelled,
+            and for an invitation nobody answered, 30 days after its link stops working. If an
+            invitation link is opened by an account with a different
+            email address, the inviter is shown that account's name and asked to confirm it before
+            that account can join.
+          </P>
+          <P>
+            <strong>Listing agents.</strong> The Poster of a listing can ask up to three members of
+            their own team to be named on it. A person is named only after they accept, and either
+            side can take the name off. A listing agent's name, licence details and a link to their
+            public page are then shown to everyone on that listing, and the listing appears on their
+            public page. Requests and messages about the listing still go only to the Poster who
+            posted it.
           </P>
           <P>
             Verified Posters can see how many saved searches name a neighborhood, bedroom count or
