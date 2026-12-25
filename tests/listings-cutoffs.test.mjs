@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { PAGE_ROWS, MAX_ROWS, ID_CHUNK, readAll, readInChunks, newestFirstToOldest, cutNote, whole } from '../src/lib/readAll.js'
 import {
-  ADMIN_PAGE, DASHBOARD_MAX_LISTINGS, LEADS_MAX, MEDIAN_MAX_ROWS, QUIZ_MAX_ROWS,
-  activeListingPrices, adminPosters, adminRpcPage, moreAdminRows, listingStatsFor, listingsByIds, listingsOfPosters, newestOf, posterLeads, posterListings, quizListings,
+  ADMIN_PAGE, DASHBOARD_MAX_LISTINGS, LEADS_MAX, MEDIAN_MAX_ROWS,
+  activeListingPrices, adminPosters, adminRpcPage, moreAdminRows, listingStatsFor, listingsByIds, listingsOfPosters, newestOf, posterLeads, posterListings,
 } from '../src/lib/bigReads.js'
 import { mapPinNote } from '../src/lib/searchFilters.js'
 import { SERVER_MAX_ROWS, cappedDb, idOf, many, minute } from './cutoff-fakes.mjs'
@@ -186,24 +186,6 @@ test('market: past the ceiling there is an error, not a median of part of the ho
   assert.equal(out.truncated, true)
 })
 
-// ---------------------------------------------------------------- quiz results
-test('quiz: reads on until it has enough, and stops there', async () => {
-  // The newest 1,500 homes are all in one place; the wanted ones are older.
-  const rows = [...many(600, i => listing(i, { neighborhood: 'Ridgewood' })), ...many(1500, i => listing(600 + i, { neighborhood: 'Astoria' }))]
-  const db = cappedDb({ tables: { listings: rows } })
-  const enough = (all) => all.filter(l => l.neighborhood === 'Ridgewood').length >= 3
-  const plain = await db.from('listings').select('*').in('status', ['active']).eq('listing_type', 'rent').order('created_at', { ascending: false })
-  assert.equal(plain.data.filter(l => l.neighborhood === 'Ridgewood').length, 0, 'one request never reaches them')
-  const out = await quizListings(db, { statuses: ['active', 'in_contract'], listingType: 'rent', enough })
-  assert.equal(out.error, null)
-  assert.ok(out.data.filter(l => l.neighborhood === 'Ridgewood').length >= 3)
-  assert.equal(out.truncated, false)
-  assert.equal(db.calls.length, 3, 'the plain read plus two pages, not all of them')
-  // The caller's price and bedroom filters reach the database.
-  const narrowed = await quizListings(cappedDb({ tables: { listings: rows } }), { statuses: ['active'], listingType: 'rent', narrow: q => q.lte('price', 2010), enough: () => false })
-  assert.equal(narrowed.data.length, 10)
-  assert.ok(QUIZ_MAX_ROWS >= 5000)
-})
 
 // ---------------------------------------------------------------- conversations
 test('a long thread shows its newest messages, oldest first', async () => {
@@ -343,7 +325,7 @@ test('the "showing the first N" lines are plain and only appear when something w
 })
 
 // ---------------------------------------------------------------- the real library files, with a stand-in client
-// swipes.js, market.js and listingsForNeighborhood.js import the browser's
+// swipes.js and market.js import the browser's
 // Supabase client. They are bundled here with that one import swapped for
 // the capped stand-in, so the code under test is the code that ships.
 const STUBS = {
@@ -352,7 +334,6 @@ const STUBS = {
 const ENTRY = `
   export { getMySwipes, getSaveCounts } from './src/lib/swipes.js'
   export { cunaListingMedians } from './src/lib/market.js'
-  export { fetchListingsForNeighborhoods, groupByNeighborhood } from './src/lib/listingsForNeighborhood.js'
   export { listingStats } from './src/lib/stats.js'
   export { fetchLeads } from './src/lib/leads.js'
   export { teamListings } from './src/lib/teams.js'
@@ -471,29 +452,6 @@ test('market.js: medians come from every live listing, and the total is the real
   const bad = cappedDb({ tables: { listings: rows } })
   bad.failOn(2)
   await assert.rejects((await libs(bad)).cunaListingMedians())
-})
-
-test('listingsForNeighborhood.js: a neighborhood whose homes are older than the newest 1,000 still gets its previews', async () => {
-  const rows = [
-    ...many(5, i => listing(i, { neighborhood: 'Park Slope', zip_code: '11215' })),
-    ...many(1400, i => listing(100 + i, { neighborhood: 'Astoria', zip_code: '11102' })),
-  ]
-  const db = cappedDb({ tables: { listings: rows } })
-  const { fetchListingsForNeighborhoods, groupByNeighborhood } = await libs(db)
-  const grouped = await fetchListingsForNeighborhoods(['park-slope', 'astoria'], { tenure: 'rent' })
-  assert.equal(grouped['astoria'].length, 3)
-  assert.equal(grouped['park-slope'].length, 3, 'found on the second page')
-  assert.equal(grouped['astoria'][0].id, idOf(1500, 'l'), 'newest first, as before')
-  assert.equal(db.calls.length, 2)
-  // Everything filled on the first page: one request.
-  const quick = cappedDb({ tables: { listings: rows } })
-  await (await libs(quick)).fetchListingsForNeighborhoods(['astoria'], { tenure: 'rent' })
-  assert.equal(quick.calls.length, 1)
-  assert.deepEqual(await (await libs(quick)).fetchListingsForNeighborhoods([], {}), {})
-  assert.deepEqual(Object.keys(groupByNeighborhood([], new Set(['astoria']))), ['astoria'])
-  const bad = cappedDb({ tables: { listings: rows } })
-  bad.failOn(1)
-  await assert.rejects((await libs(bad)).fetchListingsForNeighborhoods(['astoria'], { tenure: 'rent' }))
 })
 
 test('stats.js, leads.js and teams.js hand the paged answers through', async () => {

@@ -31,8 +31,8 @@ const WORDS = {
     label: 'Your alerts',
     failed: 'Alerts did not load',
     none: 'No alerts yet',
-    noneText: 'Tour requests and questions arrive in Leads.',
-    go: 'See your leads', to: ROUTES.leads,
+    noneText: 'Tour requests and questions arrive in your Inbox.',
+    go: 'Open Inbox', to: ROUTES.requests,
   },
 }
 

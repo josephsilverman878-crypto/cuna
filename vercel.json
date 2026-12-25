@@ -6,7 +6,7 @@
     { "source": "/((?!assets/).*)", "destination": "/app.html" }
   ],
   "headers": [
-    { "source": "/(admin|dashboard|profile|inbox|history|alerts|application|leads|team|demand|bulk|post-listing|edit-listing|get-verified|matches|swipe|auth|reset-password|offline\\.html)(/.*)?", "headers": [
+    { "source": "/(admin|dashboard|profile|inbox|history|alerts|application|leads|messages|team|demand|bulk|post-listing|edit-listing|get-verified|matches|swipe|auth|reset-password|offline\\.html)(/.*)?", "headers": [
       { "key": "X-Robots-Tag", "value": "noindex" }
     ] },
     { "source": "/assets/(.*)", "headers": [

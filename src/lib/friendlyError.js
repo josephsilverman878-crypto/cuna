@@ -42,8 +42,8 @@ export function friendlyDbError(error, fallback) {
   // A sentence Cuna's own browser code threw (`throw new Error('...')`).
   // Supabase's errors carry a code or their own name (PostgrestError,
   // StorageError, AuthApiError), so they never pass here. A few places wrap
-  // raw database text in a plain Error (listingsForNeighborhood.js,
-  // RequestTour.jsx, AskQuestion.jsx): do not route those through here
+  // raw database text in a plain Error (RequestTour.jsx,
+  // AskQuestion.jsx): do not route those through here
   // without first changing them to throw a sentence written for people.
   if (error instanceof Error && error.name === 'Error' && !error.code && error.message) return error.message
   return fallback

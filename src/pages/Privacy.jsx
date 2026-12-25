@@ -23,7 +23,7 @@ import { OUTSIDE_ON } from '../lib/outside'
 
 export default function Privacy() {
   return (
-          <LegalPage title="Privacy Policy" updated="December 18, 2026">
+          <LegalPage title="Privacy Policy" updated="December 25, 2026">
           <P>
             This Privacy Policy explains what information Cuna collects when you use the Cuna
             website and services (the "Service"), why we collect it, who sees it, how long we keep
@@ -75,19 +75,19 @@ export default function Privacy() {
             <li><strong>Email choices</strong>: whether you have switched off "Email me new messages". Section 11.</li>
             <li><strong>Listing reports</strong>: if you report a listing: the reason you pick, any note you write, and which account reported it. Section 8C.</li>
             <li><strong>Team accounts</strong>: if you are a Poster who creates a brokerage team or is added to one: the team's name and who belongs to it. Section 8D.</li>
-            <li><strong>"New to NY" quiz answers</strong>: if you take the optional neighborhood quiz, your answers about what you want from a place to live. Section 9 covers where they are kept.</li>
+            <li><strong>"New to NY" quiz answers</strong>: if you saved results from the neighborhood quiz before it was removed. Section 9 covers where they are kept.</li>
             <li><strong>Listings</strong>: if you are a Poster: the address, neighborhood, rent or asking price, fees, lease terms and any free months, for a sale the common charges, maintenance, taxes and financing terms, bedrooms, bathrooms, size, description, amenities, availability date, photos, floor plans and links to a video or 3D tour of each listing you post; its status (Active, In contract, Rented, Sold, Off-market or De-listed) and a history of its status and price changes; and any open house times you schedule. When you type an address we look it up with the New York City GeoSearch service and store the map coordinates, the neighborhood the point falls in, and the building's tax lot and building numbers, so the listing can be placed on a map and matched with public building records. Listings, their status, their open houses and their photos are public. Do not put anything in a listing that you would not want anyone on the internet to see. Section 7 explains statuses, history and open houses.</li>
             <li><strong>Availability answers</strong>: if you are a Poster and the availability check is switched on: for each listing, when we last asked whether it is still available, when you last said yes, and when the listing was set to Off-market because nobody answered. Section 7.</li>
-            <li><strong>Lead status</strong>: if you are a Poster, the status you set on each tour request or question in Leads (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
+            <li><strong>Lead status</strong>: if you are a Poster, the status you set on each tour request or question in your Inbox (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
             <li><strong>Notifications</strong>: the alerts we create for you about listings you saved: which listing, what changed, when, whether you have read it, and whether it has been emailed to you. See "Alerts about listings you save" below.</li>
-            <li><strong>Emails you send us</strong>: anything you send to hello@hellocuna.com, including from the "Tell us what you're looking for" button on the quiz results page. That button opens your own email app with a draft addressed to us that includes the neighborhood and your budget, size, commute and pace answers. Nothing leaves your device until you press send in your email app, and you can edit the draft first.</li>
+            <li><strong>Emails you send us</strong>: anything you send to hello@hellocuna.com.</li>
           </UL>
           <P><strong>Information collected automatically</strong></P>
           <UL>
             <li><strong>Listing view counts</strong>: when a listing page is opened, we count one view per visitor per day so the Poster can see how much interest it is getting. To avoid counting the same visitor twice we keep a random string in your browser's storage and store it with the listing and the New York date; it is not tied to your account and we never record who viewed what. Posters see totals and a count per day, never visitors.</li>
             <li><strong>Map and address lookups</strong>: when a page shows a map, your browser loads it from Mapbox, which receives your IP address and the map area. When you type an address, or use the commute calculator or walking times, your browser sends that address or those coordinates to the New York City GeoSearch service or to Mapbox to get the answer. The destination you type into the commute calculator is kept only in your own browser.</li>
             <li><strong>Technical logs</strong>: the companies that host the Service keep ordinary server logs: the pages and functions requested, the time, the result, your IP address and your browser type. We use them only to keep the Service running and to investigate problems. The "Automatic information and browser storage" section says who keeps them and for how long.</li>
-            <li><strong>Browser storage</strong>: a small amount of information kept in your own browser so the Service works: your signed-in session, and your quiz answers while you are taking the quiz. The "Automatic information and browser storage" section explains it.</li>
+            <li><strong>Browser storage</strong>: a small amount of information kept in your own browser so the Service works: your signed-in session, for example. The "Automatic information and browser storage" section explains it.</li>
           </UL>
           <P>
             We do not collect precise location (we never read your device's location; map lookups
@@ -109,7 +109,6 @@ export default function Privacy() {
             <li>To email you when a saved search has new matches, and to show verified Posters how many saved searches name a neighborhood, bedroom count or price band (counts only, and only when at least three searches fall in a bucket);</li>
             <li>To refuse a second live listing at the same address and unit, and to flag for human review a listing priced far below comparable ones nearby or using photos from another Poster's listing;</li>
             <li>To show verified Posters' public agent pages, and to build the building, neighborhood and market pages from public records and the listings on Cuna;</li>
-            <li>To rank neighborhoods for you in the quiz, if you take it, and to save your results to your account if you ask;</li>
             <li>To answer your emails and act on your requests, including privacy requests;</li>
             <li>To keep the Service safe: investigating suspected fraud, fake listings, fair-housing violations, or breaches of our Terms;</li>
             <li>To meet legal obligations.</li>
@@ -125,7 +124,7 @@ export default function Privacy() {
             <li><strong>With the other person in a conversation, when you send a message.</strong> They see your name and what you wrote, in their Cuna inbox and in the email we send them about it. Until replies by email are routed through Cuna, that email is addressed so that a reply goes to your own email address, so the other person can see your email address. Section 5A.</li>
             <li><strong>With Renters, if you are a Poster.</strong> Your listings, their status, their open houses and their photos are public, and so is whether a listing currently carries the "Verified" badge (Section 7). A Renter who sends you a tour request or a question learns your name and your email address, because our email to them names you and is addressed so that a reply goes to you. Your licence details and brokerage are never included. Section 6 says what the listing page itself loads.</li>
             <li><strong>With Renters who saved your listing, if you are a Poster.</strong> They are told what changed (a new status, a price change, a fee or available-date change, an open house added, changed or cancelled, or that you updated the details (description, photos, amenities and so on)) in a plain sentence naming the listing. Nothing about you travels with it, and you are never told who was notified.</li>
-            <li><strong>With the public.</strong> Listings, their status, open houses and photos can be seen by anyone, with or without an account, including on the quiz results page, on building and neighborhood pages, and in search engines. A verified Poster's agent page is public too: name, photo if any, bio, brokerage, licence type and licence number, and current and past listings on Cuna (Section 8D).</li>
+            <li><strong>With the public.</strong> Listings, their status, open houses and photos can be seen by anyone, with or without an account, including on building and neighborhood pages, and in search engines. A verified Poster's agent page is public too: name, photo if any, bio, brokerage, licence type and licence number, and current and past listings on Cuna (Section 8D).</li>
             <li><strong>With your team owner, if you are a Poster on a brokerage team.</strong> The owner of your team can see and update your listings and sees your name and email on the team page. Your leads still go to you. Section 8D.</li>
             <li><strong>With the companies that run the Service for us.</strong> Each sees only what it needs to do its job:
               <ul>
@@ -167,18 +166,18 @@ export default function Privacy() {
           </UL>
           <P>
             Nothing else from your profile is sent: not your budget, not your saved listings, not
-            your preferred neighborhoods, not your quiz answers. If a switch is off, that line is
+            your preferred neighborhoods. If a switch is off, that line is
             left out of the email entirely rather than sent as "not provided." Remember that two
             switches start on (move-in date and pets); turn them off on your profile if you would
             rather not share them.
           </P>
           <P>
-            <strong>Your rental application</strong> is never sent by email. If you have filled one in
-            and tick "share my rental application" on a tour request, a copy of it as it stands at that
-            moment, and the list of documents you attached, is stored with that one request, and only
-            the Poster of that listing can read it and open those documents, in their Cuna inbox. The
-            email to the Poster says only that you shared an application. Leaving the box unticked
-            shares nothing. Section 8B has the details.
+            <strong>Your rental application</strong> is never sent by email. The rental application
+            is not offered at the moment (Section 8B), so nothing from one is shared with a new tour
+            request. Where a Renter shared one with a request in the past, a copy of it as it stood at
+            that moment, and the list of documents attached, is stored with that one request, and only
+            the Poster of that listing can read it and open those documents, in their Cuna inbox.
+            Section 8B has the details.
           </P>
           <P>
             <strong>Questions</strong> work the same way with less in them: two emails from
@@ -332,7 +331,7 @@ export default function Privacy() {
             Poster can move a listing between them at any time, including back to Active. {DEL
               ? 'Posters cannot delete a single listing: De-listed is the final state, and a listing remains viewable at its own link in every status, marked with its status and the date it changed. If the Poster deletes their account, a listing nobody else saved, asked about, wrote about, reported or flagged is deleted; any other listing stays viewable, off the market, without the Poster\'s name, contact details, description or photos.'
               : 'Posters cannot delete a listing: De-listed is the final state, and a listing remains viewable at its own link in every status, marked with its status and the date it changed.'} Only
-            Active and In-contract listings appear in the feed, in search and on quiz results.
+            Active and In-contract listings appear in the feed and in search.
           </P>
           <P>
             <strong>History.</strong> We record each change of status and each change of price, with
@@ -432,7 +431,12 @@ export default function Privacy() {
 
           <H>8B. Rental applications</H>
           <P>
-            If you are a Renter you can fill in one reusable rental application on your profile:
+            <strong>The rental application is not offered at the moment.</strong> You cannot fill
+            one in, change one or share one with a tour request. The rest of this section describes
+            what was collected and how it is kept, for anyone who saved one earlier.
+          </P>
+          <P>
+            A Renter could fill in one reusable rental application on their profile:
             employer, job title, annual income as an amount, target move-in date, current address, up
             to three references, notes, and up to five documents (PDF, JPEG or PNG, such as pay
             stubs, an employment letter or ID). It is optional, it is free, and Cuna never charges an
@@ -441,7 +445,7 @@ export default function Privacy() {
           <P>
             <strong>Only you can read it.</strong> Posters, administrators and other users cannot
             open your application or your documents. Documents are stored in a private folder that
-            only your account can read. A Poster can read a copy only when you tick "share my
+            only your account can read. A Poster can read a copy only where you ticked "share my
             rental application" on a tour request, and then only the Poster of that listing, only
             the copy taken at that moment, and only the documents attached at that moment. That copy
             stays with that request, as Section 5 describes for the other shared details, so the
@@ -455,9 +459,9 @@ export default function Privacy() {
             Cuna is not a tenant-screening company and does not pull credit or background reports.
           </P>
           <P>
-            <strong>Deleting it.</strong> The "Delete my application and documents" button on the
-            application page removes the application and the files straight away; you can also
-            delete single documents. Copies already shared with a Poster remain with those requests.
+            <strong>Deleting it.</strong> While the application page is not offered, write to
+            hello@hellocuna.com and we will delete your application and its files. Copies already
+            shared with a Poster remain with those requests.
           </P>
 
           <H>8C. Reports, duplicates and flags</H>
@@ -604,34 +608,14 @@ export default function Privacy() {
             questions about who lives in an area.
           </P>
 
-          <H>9. The "New to NY" quiz</H>
+          <H>9. The "New to NY" quiz (removed)</H>
           <P>
-            The neighborhood quiz is optional. You can take it without an account, and nothing else
-            on Cuna depends on it. It asks only about <strong>what you want from a place to
-            live</strong>: whether you are renting or buying, your budget range, how much space you
-            need, where you commute and how long you will travel, how busy you want the streets to
-            feel, which things matter to you (parks, transit, restaurants, nightlife,
-            walkability), whether you have a car, the home styles you like, and when you hope to
-            move. It deliberately does not ask who you are.
-          </P>
-          <P>Where your answers live depends on what you do with them:</P>
-          <UL>
-            <li><strong>While you take the quiz</strong>: your answers are kept in your own browser's storage so you can close the tab and pick up where you left off. They are not sent to us at this stage.</li>
-            <li><strong>If you are signed in as a Renter and press "Save my results"</strong>: your answers are stored on your Cuna account with the date you saved them, so you can return to them on another device. Only you can read them. Posters cannot see them, and we do not use them for anything except showing you your results.</li>
-            <li><strong>When you sign out</strong>: the copy in that browser is cleared. A saved set of answers is tied to the account that saved it, so someone else signing in on the same browser is not shown yours.</li>
-          </UL>
-          <P>
-            <strong>Results are suggestions, not decisions.</strong> The quiz ranks neighborhoods
-            from your stated preferences and public data. It does not make any decision about you,
-            it has no legal or similar effect, and nobody at Cuna reviews or acts on your answers
-            unless you email them to us yourself.
-          </P>
-          <P>
-            The school, school-district, hospital and price information on the results cards comes
-            from public datasets (the NYC Department of Education's school list as of the 2024 to 2025
-            school year, NYC Department of City Planning district boundaries, the New York State
-            Department of Health facility list, and recorded sales and asking rents). It describes
-            places, not people, and it is not personal information about you.
+            The neighborhood quiz is no longer part of the Service. Nothing new is collected through
+            it. Any in-progress answers the quiz kept in your browser are removed the next time you
+            open Cuna. If you were signed in as a Renter and pressed "Save my results" before it was
+            removed, those answers and the date you saved them stay on your account, where only you
+            could read them, until your account is deleted or you ask us to delete them at
+            hello@hellocuna.com. Posters cannot see them and we do not use them.
           </P>
 
           <H>9A. Phone numbers, verification and sharing your contact details</H>
@@ -653,15 +637,17 @@ export default function Privacy() {
           <P>
             <strong>We set no cookies of our own and use no analytics or advertising trackers.</strong>{' '}
             The Service keeps a few things in your browser's local storage because it cannot work
-            without them: the token that keeps you signed in, your in-progress quiz answers, for up
-            to an hour a note that you asked to save your quiz results before signing in, the random
+            without them: the token that keeps you signed in, the random
             string used to count one listing view per visitor per day, the destination you typed into
             the commute calculator, a cached copy of the neighborhood map shapes, a note that this
             browser has signed in to Cuna (no account details), for up to an hour a note of the page
             you were on when you went to sign in or sign up, and, for up to 24 hours after you create
             an account while a chat is open, a copy of your signed-out chat with the email address
-            you typed. Signing out
-            clears the quiz answers, that chat copy and the page note. Clearing your browser's site data removes all of them.
+            you typed. It also keeps three small notes that only decide what Cuna shows you: how many
+            times you have opened Cuna on this device and when the latest visit began (so the offer
+            to install the app waits for a second visit), when you last closed that offer, and which
+            one-time tips you have dismissed or switched off. Signing out
+            clears that chat copy and the page note. Clearing your browser's site data removes all of them.
           </P>
           <P>
             The companies that host the Service keep ordinary technical logs. Vercel logs requests
@@ -693,7 +679,8 @@ export default function Privacy() {
           <P>
             <strong>Emails about new messages</strong> are sent when someone writes to you in a
             conversation. Every one carries an unsubscribe link that works without signing in, and
-            Renters and Posters both have a switch on their profile, "Email me new messages", which
+            Renters and Posters both have a switch on their profile (for a Renter, under More settings),
+            "Email me new messages", which
             starts on. Switching it off stops the emails, including one already waiting to be
             sent; messages still arrive in your Cuna inbox. Several messages
             sent close together arrive as one email (Section 5A).
@@ -716,7 +703,7 @@ export default function Privacy() {
               ? <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, phone number, team membership, and (for Posters) your licence details, bio and owner address</strong>: for as long as your account exists. Deleting your account removes them at once. If you own a team, deleting your account closes the team for its members.</li>
               : <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, reports you sent, team membership, and (for Posters) your bio and owner address</strong>: for as long as your account exists. Deleting your account removes them.</li>}
             {DEL && <li><strong>Reports you sent</strong>: for as long as we need them to act on the report. If you delete your account, a report you sent stays as a count with its reason, without your name, your email address or your note.</li>}
-            <li><strong>Your rental application and its documents</strong>: until you delete them on the application page, or until your account is deleted. Copies shared on a tour request stay with that request as described below.</li>
+            <li><strong>Your rental application and its documents</strong>: until you ask us to delete them (Section 8B), or until your account is deleted. Copies shared on a tour request stay with that request as described below.</li>
             <li><strong>Listing view records</strong>: one row per listing, per anonymous browser string, per day, with no account identifier; kept with the listing.</li>
             {DEL
               ? <li><strong>Tour requests and questions</strong>, including the shared details and any shared application copy: for as long as both accounts exist, because the Poster needs the record of who asked about their listing. When a Renter deletes their account, the requests and questions they sent are deleted. When a Poster deletes their account, the requests and questions Renters sent them are no longer linked to the Poster and are no longer shown to anyone; they stay stored as part of each Renter's own record until that Renter deletes their account. The copy already in the Poster's email inbox is theirs and outside our control.</li>
@@ -747,10 +734,10 @@ export default function Privacy() {
           <P>These apply to everyone who uses Cuna, wherever you live:</P>
           <UL>
             <li><strong>See your information.</strong> Ask us and we will send you a copy of the personal information we hold about you, in a common file format.</li>
-            <li><strong>Correct it.</strong> You can edit your name, phone, preferences, sharing switches, saved searches, your rental application and (for Posters) licence details, bio and owner address on your profile. Email us for anything you cannot change yourself.</li>
-            <li><strong>Delete parts yourself.</strong> Saved searches, saved listings, your rental application and its documents can be deleted by you on the spot, without asking us.</li>
+            <li><strong>Correct it.</strong> You can edit your name, phone, preferences, sharing switches, saved searches and (for Posters) licence details, bio and owner address on your profile. Email us for anything you cannot change yourself.</li>
+            <li><strong>Delete parts yourself.</strong> Saved searches and saved listings can be deleted by you on the spot, without asking us.</li>
             {DEL
-              ? <li><strong>Delete your account.</strong> Open Profile and choose "Delete my account". You will see what is removed and what stays, and you confirm by typing DELETE. Your account and the personal information tied to it are deleted at once, as described in Section 12, and this cannot be undone. Messages you already sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, or you run an admin account, email us from the address on the account and we will delete it for you. Information that already left Cuna, such as an email delivered to someone's inbox, and any safekeeping copy of our database described in Section 12, are not changed by deleting your account.</li>
+              ? <li><strong>Delete your account.</strong> Open Profile (for a Renter, under More settings) and choose "Delete my account". You will see what is removed and what stays, and you confirm by typing DELETE. Your account and the personal information tied to it are deleted at once, as described in Section 12, and this cannot be undone. Messages you already sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, or you run an admin account, email us from the address on the account and we will delete it for you. Information that already left Cuna, such as an email delivered to someone's inbox, and any safekeeping copy of our database described in Section 12, are not changed by deleting your account.</li>
               : <li><strong>Delete it.</strong> Email us from the address on your account and ask. We will delete your account and the personal information tied to it, as described in Section 12, except where we must keep something for a legal reason, and we will tell you if so.</li>}
           </UL>
           <P>
@@ -778,8 +765,7 @@ export default function Privacy() {
 
           <H>16. Links to other sites</H>
           <P>
-            The quiz results link to the New York City Department of Education's school search, and
-            the "Tell us what you're looking for" button opens your own email app. Replies to
+            Some pages link to outside sites. Replies to
             tour-request and question emails happen in your and the Poster's own email services.
             Those sites and services have their own privacy practices, which we do not control.
           </P>

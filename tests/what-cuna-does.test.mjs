@@ -703,7 +703,7 @@ test('rendered, signed out, everything on: one h1, every renter card has somethi
   // 9 renter prompts (the poster group's are not a visitor's to press).
   assert.equal(tries(html), GROUPS[0].items.filter(i => i.prompt).length)
   for (const i of GROUPS[0].items.filter(x => x.link)) assert.ok(html.includes(`href="${i.link.to}"`), i.link.to)
-  for (const to of ['/post-listing', '/leads', '/demand', '/dashboard?tab=listings']) assert.ok(!html.includes(`href="${to}"`), to)
+  for (const to of ['/post-listing', '/leads', '/inbox?tab=requests', '/inbox?tab=messages', '/demand', '/dashboard?tab=listings']) assert.ok(!html.includes(`href="${to}"`), to)
   assert.match(html, /href="\/register\/pro"[^>]*>Create an agent or owner account/)
   assert.match(html, /href="\/for-brokers"/)
   assert.match(html, /<a class="btn-primary" href="\/feed">Browse homes<\/a>/)
@@ -729,7 +729,10 @@ test('rendered for a poster: their group comes first with its links and prompts;
   assert.ok(html.indexOf('For agents and owners') < html.indexOf('For renters and buyers'))
   assert.equal(tries(html), GROUPS[1].items.filter(i => i.prompt).length)
   assert.match(html, /Fill a listing from my notes…/)
-  for (const to of ['/post-listing', '/leads', '/demand', '/inbox', '/dashboard?tab=listings']) assert.ok(html.includes(`href="${to}"`), to)
+  // Requests and messages are both in the agent's Inbox; nothing links to the old /leads.
+  for (const to of ['/post-listing', '/inbox?tab=requests', '/demand', '/inbox?tab=messages', '/dashboard?tab=listings']) assert.ok(html.includes(`href="${to}"`), to)
+  assert.ok(!html.includes('href="/leads"'))
+  assert.doesNotMatch(html, /Open Leads|Open Messages|in Leads|in Messages\./)
   for (const to of ['/history', '/alerts', '/inbox?tab=updates']) assert.ok(!html.includes(`href="${to}"`), to)
   // Browse is open to everyone (read-only for a poster), so its links show.
   for (const to of ['/feed', '/feed?map=1']) assert.ok(html.includes(`href="${to}"`), to)

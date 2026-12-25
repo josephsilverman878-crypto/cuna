@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_ENABLED } from '../../lib/ai'
-import { MESSAGING_ON } from '../../lib/messaging'
 import { shellMode, pageBarHeight } from '../../lib/nav'
 import { ShellContext, useMediaQuery, DESKTOP_QUERY } from './ShellContext'
 import TabBar from './TabBar'
@@ -37,7 +36,7 @@ export default function AppShell({ children }) {
 
   const mode = shellMode({
     user, profile, loading, pathname, desktop,
-    chat: CHAT_ENABLED, messaging: MESSAGING_ON, inlineChat: Boolean(chat?.inline),
+    chat: CHAT_ENABLED, inlineChat: Boolean(chat?.inline),
   })
   const toggle = useCallback(() => {
     setCollapsed(c => {

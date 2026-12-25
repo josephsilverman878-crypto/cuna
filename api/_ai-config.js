@@ -126,7 +126,7 @@ export const NEUTRAL_FALLBACK =
   'I can help with price, size, commute, transit and amenities. Tell me what matters to you on those and I will suggest neighborhoods and listings from Cuna.'
 
 export const UNAVAILABLE_MESSAGE =
-  "Ask Cuna is not available right now. Search, filters and the neighborhood quiz still work."
+  "Ask Cuna is not available right now. Search and filters still work."
 
 // The rules every prompt starts with. Stable text first so it can be cached.
 export const HOUSE_RULES = `You are Cuna, the AI helper on Cuna, a New York City home rental and sales marketplace.

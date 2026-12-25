@@ -26,7 +26,9 @@ import Gallery from '../components/listing/detail/Gallery'
 import StickyActionBar from '../components/listing/detail/StickyActionBar'
 import FactsGrid from '../components/listing/detail/FactsGrid'
 import FeesSection from '../components/listing/detail/FeesSection'
-import HistorySection from '../components/listing/detail/HistorySection'
+import HistorySection, { listingHistory } from '../components/listing/detail/HistorySection'
+import Fold from '../components/listing/detail/Fold'
+import { isValidBbl } from '../lib/building'
 import AgentCard from '../components/listing/detail/AgentCard'
 import SafetyNote from '../components/listing/detail/SafetyNote'
 import BuildingSection from '../components/listing/detail/BuildingSection'
@@ -68,8 +70,10 @@ const POSTER_CANT = (what) => `Posting accounts can't ${what}`
 // Top to bottom: photos (and the full-screen gallery they open), the price
 // and actions (a bar along the bottom on a phone, a card that stays put on
 // the right on a desktop), facts, fees and total due at signing, amenities,
-// description, Ask Cuna, map, subway and commute, the building, price and
-// status history, the agent, the fair housing notice, similar homes.
+// description, the agent, Ask Cuna, then three sections that start closed
+// (Fold.jsx; nothing inside loads until one is opened): getting around
+// (map, subway, commute), the building, price history. Then the fair
+// housing notice and similar homes.
 //
 // The page owns the work; the pieces under src/components/listing/detail
 // only draw. Saving goes through src/lib/swipes.js, and the ONE RequestTour
@@ -418,6 +422,12 @@ export default function ListingDetail() {
               </section>
             )}
 
+            {listing.poster?.name && (
+              <section className="ld-section">
+                <AgentCard posterId={listing.poster_id} name={listing.poster.name} />
+              </section>
+            )}
+
             <section className="ld-section ld-ask">
               {CHAT_ENABLED ? (
                 <AskCunaEntry
@@ -434,25 +444,34 @@ export default function ListingDetail() {
             </section>
 
             {Number.isFinite(listing.lat) && Number.isFinite(listing.lng) && (
-              <section className="ld-section">
-                <h2 className="heading ld-h">Getting around</h2>
-                <ListingMap lat={listing.lat} lng={listing.lng} neighborhoodId={listing.neighborhood_id} neighborhoodName={listing.neighborhood_id ? listing.neighborhood : null} address={listing.address} />
-                <NearbySubway lat={listing.lat} lng={listing.lng} />
-                <CommuteCalculator lat={listing.lat} lng={listing.lng} />
+              <section className="ld-section ld-section-fold">
+                <Fold title="Getting around">
+                  <ListingMap lat={listing.lat} lng={listing.lng} neighborhoodId={listing.neighborhood_id} neighborhoodName={listing.neighborhood_id ? listing.neighborhood : null} address={listing.address} />
+                  <NearbySubway lat={listing.lat} lng={listing.lng} />
+                  <CommuteCalculator lat={listing.lat} lng={listing.lng} />
+                </Fold>
               </section>
             )}
 
-            <section className="ld-section ld-section-quiet">
-              <BuildingSection bbl={listing.bbl} address={listing.address} listingId={listing.id} sale={sale} propertyType={listing.property_type} />
-            </section>
+            {/* A home with no tax lot on record has no building facts: only
+                its past listings by address, which draw nothing when there are none. */}
+            {isValidBbl(listing.bbl) ? (
+              <section className="ld-section ld-section-fold">
+                <Fold title="The building">
+                  <BuildingSection bare bbl={listing.bbl} address={listing.address} listingId={listing.id} sale={sale} propertyType={listing.property_type} />
+                </Fold>
+              </section>
+            ) : (
+              <section className="ld-section ld-section-quiet">
+                <BuildingSection bbl={listing.bbl} address={listing.address} listingId={listing.id} sale={sale} propertyType={listing.property_type} />
+              </section>
+            )}
 
-            <section className="ld-section ld-section-quiet">
-              <HistorySection listing={listing} />
-            </section>
-
-            {listing.poster?.name && (
-              <section className="ld-section">
-                <AgentCard posterId={listing.poster_id} name={listing.poster.name} />
+            {listingHistory(listing).length > 0 && (
+              <section className="ld-section ld-section-fold">
+                <Fold title="Price history">
+                  <HistorySection bare listing={listing} />
+                </Fold>
               </section>
             )}
 

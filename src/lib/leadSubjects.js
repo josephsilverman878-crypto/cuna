@@ -1,6 +1,6 @@
 // The subject lines of the two lead emails an agent on Cuna gets: a tour
 // request and a question. One definition, used by the server when it sends
-// the email (api/_inquiry.js) and by the "Email" link under Leads
+// the email (api/_inquiry.js) and by the "Email" link in the Inbox
 // (src/lib/leads.js), so a reply started from Cuna carries the same subject
 // as the email it answers.
 //

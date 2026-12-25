@@ -44,9 +44,9 @@ import { savedSearchError } from '../lib/friendlyError'
 const PAGE = 10
 
 // Anchors for the one-time tips (src/lib/tips.js). The first card in the
-// list carries the heart and menu tips; module scope, so the card's memo
+// list carries the heart tip; module scope, so the card's memo
 // sees the same object on every render.
-const FIRST_CARD_TIPS = { heart: 'feed-heart', menu: 'feed-hide' }
+const FIRST_CARD_TIPS = { heart: 'feed-heart' }
 const SAVE_SEARCH_TIP = { 'data-tip': 'feed-save-search' }
 // From this width up the list and the map sit side by side.
 const WIDE_QUERY = '(min-width: 1024px)'
@@ -523,8 +523,7 @@ export default function Feed() {
     setSearchParams({}, { replace: true })
   }, [applyKey, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // /feed?filters=1 (the last button of a renter's welcome, RENTER_FILTERS_PATH
-  // in src/lib/tourContent.js) opens the filters once, so beds, area and
+  // /feed?filters=1 opens the filters once, so beds, area and
   // budget come first. The param is then taken out of the address.
   const wantsFilters = searchParams.get('filters') === '1'
   useEffect(() => {
@@ -834,7 +833,6 @@ export default function Feed() {
           right={(
             <Segmented
               label="Rent or buy" size="sm" value={criteria.filters.listing_type} onChange={setListingType}
-              tip="feed-rent-buy"
               options={LISTING_TYPES.map(t => ({ value: t.id, label: t.label }))}
             />
           )}

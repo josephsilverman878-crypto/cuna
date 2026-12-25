@@ -20,6 +20,10 @@ export const CACHE_PREFIX = 'cuna-'
 export const DISMISS_KEY = 'cuna_install_dismissed'
 export const IOS_GUIDE_KEY = 'cuna_ios_guide_seen'
 export const DISMISS_DAYS = 30
+export const VISITS_KEY = 'cuna_visits'
+export const VISITS_BEFORE_PROMPT = 2
+export const VISIT_GAP_MINUTES = 30
+export const VISIT_SESSION_KEY = 'cuna_visit_counted' // sessionStorage: this tab's visit is already counted
 const DAY = 24 * 60 * 60 * 1000
 const UPDATE_CHECK_EVERY = 5 * 60 * 1000
 
@@ -31,6 +35,45 @@ export function dismissedRecently(stored, now = Date.now()) {
   const at = Number(stored)
   if (!stored || !Number.isFinite(at) || at <= 0) return false
   return now - at < DISMISS_DAYS * DAY
+}
+
+// Visits, so the install banner and the iPhone guide wait for a SECOND
+// visit: a first-time visitor is never asked to install anything.
+// `stored` is what localStorage holds under VISITS_KEY:
+// '{"count":1,"day":"2026-12-25","at":1798200000000}' (`at`: when the
+// visit last counted began). A visit is a new SESSION: a tab opened on a
+// later calendar day, or at least VISIT_GAP_MINUTES after the last counted
+// visit began. Reloads and page changes in the same tab are the same visit
+// (`newSession` false: start() marks the tab in sessionStorage), and so is
+// a second tab opened minutes later. Anything unreadable starts again at
+// the first visit.
+export function dayKey(now = Date.now()) {
+  const d = new Date(now)
+  const two = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+}
+export function readVisits(stored) {
+  try {
+    const v = JSON.parse(stored || 'null')
+    const count = Math.floor(Number(v?.count))
+    if (v && Number.isFinite(count) && count > 0 && typeof v.day === 'string') {
+      const at = Number(v.at)
+      return { count, day: v.day, at: Number.isFinite(at) && at > 0 ? at : 0 }
+    }
+  } catch { /* not ours: start again */ }
+  return { count: 0, day: '', at: 0 }
+}
+export function nextVisit(stored, { now = Date.now(), newSession = true } = {}) {
+  const v = readVisits(stored)
+  if (v.count > 0 && !newSession) return v
+  const today = dayKey(now)
+  const later = v.day !== today || now - v.at >= VISIT_GAP_MINUTES * 60 * 1000
+  return v.count > 0 && !later ? v : { count: v.count + 1, day: today, at: now }
+}
+// True from the second visit on. Nothing stored (a first visit, or a
+// browser that cannot remember) is false: no banner.
+export function isReturnVisit(stored) {
+  return readVisits(stored).count >= VISITS_BEFORE_PROMPT
 }
 
 // iPhone, iPod, iPad. An iPad says it is a Mac, so touch points decide.
@@ -110,6 +153,9 @@ export function writeFlag(key, value) { try { window.localStorage.setItem(key, S
 
 export function reloadForUpdate() { window.location.reload() }
 
+// Is this at least the second visit on this device? (Counted once per tab session in start().)
+export function returnVisit() { return isReturnVisit(readFlag(VISITS_KEY)) }
+
 // ---- wiring (browser only) -----------------------------------------------
 
 let lastCheck = 0
@@ -149,6 +195,12 @@ async function removeWorker() {
 }
 
 function start() {
+  // One visit per tab session; without sessionStorage every load is taken
+  // as the same session, so the banner can only come later, never sooner.
+  let newSession = false
+  try { newSession = !window.sessionStorage.getItem(VISIT_SESSION_KEY); window.sessionStorage.setItem(VISIT_SESSION_KEY, '1') } catch { /* blocked */ }
+  writeFlag(VISITS_KEY, JSON.stringify(nextVisit(readFlag(VISITS_KEY), { newSession })))
+
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault() // no browser mini-bar; Cuna shows its own banner
     deferredPrompt = event

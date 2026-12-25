@@ -30,7 +30,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { LANDING, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, landingSteps, brokersSub, pickGrid, hoodGroups, priceChoices, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
+import { LANDING, BROKERS, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, pickGrid, hoodGroups, priceChoices, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
 import { LISTING_TYPES } from '../src/lib/listingTypes.js'
 import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
 import { writePagesSitemap } from './prerender-sitemap.mjs'
@@ -93,9 +93,9 @@ function topBar() {
 }
 
 function footer() {
+  const link = ([to, label]) => `<a href="${to}" style="color:#6F625C">${esc(label)}</a>`
   return `<footer style="max-width:1120px;margin:0 auto;padding:72px 20px 28px;font-size:14px;color:#6F625C">
-      <p style="font-size:16px;color:#4A3F3A;margin:0 0 12px">${esc(FOOTER_QUESTIONS)} <a href="mailto:${CONTACT_EMAIL}" style="${A}">${CONTACT_EMAIL}</a>.</p>
-      ${esc(FOOTER_COPYRIGHT)} · ${FOOTER_LINKS.map(([to, label]) => `<a href="${to}" style="color:#6F625C">${esc(label)}</a>`).join(' · ')} · <a href="mailto:${CONTACT_EMAIL}" style="color:#6F625C">${esc(FOOTER_CONTACT)}</a>
+      ${esc(FOOTER_COPYRIGHT)} · ${FOOTER_LINKS.map(link).join(' · ')} · <a href="mailto:${CONTACT_EMAIL}" style="color:#6F625C">${esc(FOOTER_CONTACT)}</a> · ${FOOTER_MORE_LINKS.map(link).join(' · ')}
     </footer>`
 }
 
@@ -124,27 +124,19 @@ function bandPhoto(p) {
   return `<figure style="margin:72px 0 0"><img src="${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy" style="display:block;width:100%;aspect-ratio:21/9;object-fit:cover" />${p.caption ? `<figcaption style="max-width:1120px;margin:0 auto;padding:12px 20px 0;font-size:12px;color:#6F625C">${esc(p.caption)}</figcaption>` : ''}</figure>`
 }
 
-// The build cannot know whether Cuna may message agents on other sites
-// (OUTSIDE_ON is read in the browser), so the Ask Cuna sentence here is
-// always the neutral LANDING.askText (askCopy(false)), which promises
-// nothing about agents. The quiet line the app draws under the search bar
-// with the chat on (bridgeLine) is left out here: the static hero stays the
-// same whatever the switches say, and nothing above the rules names the chat.
 // The same words in the same order as src/pages/Landing.jsx: the light
-// band with the headline and the search bar, "How Cuna helps" (the four
-// steps, as numbered text with their links; the app adds the icons), the
-// featured homes' first look, the neighborhoods,
-// Ask Cuna (a dark band with a link to /ask, only when chatOn says the chat
-// is switched on for this build), the row for agents and owners.
+// band with the headline and the search bar, the featured homes' first
+// look, ONE row of neighborhoods, one line for Ask Cuna with a link to /ask
+// (only when chatOn says the chat is switched on for this build), one line
+// for agents and owners. Nothing here names other sites.
 // "On Cuna now": the heading, one plain line and the two links into Browse
 // are written here, exactly what the app shows until it has read the homes,
 // so nothing moves when it takes over. The homes themselves are live data
 // and are drawn by the app only; so is the line that says Cuna is new.
-// `hoods` is the neighborhood grid; `allHoods` is every neighborhood, for
+// `hoods` is the neighborhood row; `allHoods` is every neighborhood, for
 // the search bar's picker. `photos` is landingPhotos(): nothing is drawn
-// for none. `messagingOn` is the build's VITE_MESSAGING_ENABLED, the same
-// switch the app reads (MESSAGING_ON), so the second step says the same.
-export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allHoods = hoods, messagingOn = false) {
+// for none.
+export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allHoods = hoods) {
   const hero = heroCopy(chatOn)
   const onPhoto = photos.hero ? 'color:#FFFFFF' : ''
   return `<div style="${WRAP}">${topBar()}
@@ -159,34 +151,19 @@ export function landingBody(hoods, chatOn = true, photos = landingPhotos(), allH
         </div>
       </div>
       <div class="cuna-now" style="${COL.replace('padding:72px 20px 0', 'padding:48px 20px 0')}">
-        <h2 style="${H2}">${esc(LANDING.stepsTitle)}</h2>
-        <ol style="list-style:none;padding:0;margin:0;display:grid;gap:32px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">${landingSteps({ messagingOn }).map(st => `<li style="max-width:560px"><h3 style="font-size:22px;font-weight:600;line-height:1.2;margin:0 0 8px">${esc(st.title)}</h3><p style="font-size:18px;line-height:1.5;color:#4A3F3A;margin:0 0 8px">${esc(st.text)}</p><a href="${esc(st.to)}" style="${A};font-size:18px;font-weight:600">${esc(st.cta)}</a></li>`).join('')}</ol>
-      </div>
-      <div style="${COL}">
         <h2 style="${H2}">${esc(LANDING.featuredTitle)}</h2>
         <p style="${P};margin:-12px 0 24px">${esc(LANDING.featuredLead)}</p>
         <p style="margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px"><a href="${searchHref({ type: 'rent' })}" style="${CTA_LINE}">${esc(LANDING.featuredAll)}</a> <a href="${searchHref({ type: 'sale' })}" style="${A};font-weight:600">${esc(LANDING.featuredSales)}</a></p>
       </div>
       ${photos.bands.slice(0, 1).map(bandPhoto).join('')}
       <div style="${COL}">
-        <h2 style="${H2}">${esc(LANDING.hoodsTitle)}</h2>
-        <p style="${P};margin:-12px 0 24px">${esc(LANDING.hoodsText)}</p>
-        <ul style="${LIST};columns:2 220px">${hoods.map(n => `<li style="padding:8px 0"><a href="/neighborhoods/${esc(n.slug)}" style="font-size:18px;font-weight:500;color:#2C2420;text-decoration:none">${esc(n.name)}</a> <small style="font-size:14px;color:#6F625C">${esc(n.borough)}</small></li>`).join('')}<li style="padding:8px 0"><a href="/neighborhoods" style="font-size:18px;font-weight:500;${A};text-decoration:none">${esc(LANDING.hoodsAll)}</a></li></ul>
+        <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 20px;margin:0 0 16px"><h2 style="${H2.replace('margin:0 0 24px', 'margin:0')}">${esc(LANDING.hoodsTitle)}</h2><a href="/neighborhoods" style="${A};font-weight:600">${esc(LANDING.hoodsAll)}</a></div>
+        <ul style="${LIST};display:flex;flex-wrap:nowrap;gap:24px;overflow-x:auto">${hoods.map(n => `<li style="flex:none;padding:8px 0"><a href="/neighborhoods/${esc(n.slug)}" style="font-size:18px;font-weight:500;color:#2C2420;text-decoration:none;white-space:nowrap">${esc(n.name)}</a></li>`).join('')}</ul>
       </div>
       ${photos.bands.slice(1).map(bandPhoto).join('')}
-      ${chatOn ? `<div style="margin:72px 0 0;background:#2C2420;color:#FFFFFF">
-        <div style="max-width:1120px;margin:0 auto;padding:72px 20px">
-          <h2 style="${H2}">${esc(LANDING.askTitle)}</h2>
-          <p style="font-size:16px;line-height:1.5;max-width:560px;margin:-12px 0 24px;color:#C5BBB7">${esc(LANDING.askText)}</p>
-          <p style="margin:0"><a href="/ask" style="${CTA}">${esc(LANDING.askCta)}</a></p>
-          <p style="font-size:14px;line-height:1.5;margin:12px 0 0;color:#C5BBB7">${esc(LANDING.askPrint)}</p>
-          <ul aria-label="${esc(LANDING.examplesLabel)}" style="list-style:none;padding:0;margin:24px 0 0;font-size:16px;line-height:2">${LANDING.examples.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
-        </div>
-      </div>` : ''}
       <div style="${COL}">
-        <h2 style="${H3};margin:0 0 8px">${esc(LANDING.brokersHeadline)}</h2>
-        <p style="${P};margin:0 0 24px">${esc(LANDING.brokersText)}</p>
-        <p style="margin:0"><a href="/for-brokers" style="${CTA_LINE}">${esc(LANDING.brokersCta)}</a></p>
+        ${chatOn ? `<p style="${P};margin:0 0 4px">${esc(LANDING.askLine)} <a href="/ask" style="${A};font-weight:600">${esc(LANDING.askCta)}</a></p>` : ''}
+        <p style="${P};margin:0">${esc(LANDING.brokersLine)} <a href="/for-brokers" style="${A};font-weight:600">${esc(LANDING.brokersCta)}</a></p>
       </div>
     </main>${footer()}</div>`
 }
@@ -246,7 +223,6 @@ async function main() {
   // The same rule as CHAT_ENABLED in src/lib/ai.js.
   const chatOn = String(process.env.VITE_AI_ENABLED || '') === 'true' && String(process.env.VITE_CHAT_ENABLED || '') === 'true'
   // The same rule as MESSAGING_ON in src/lib/messaging.js.
-  const messagingOn = String(process.env.VITE_MESSAGING_ENABLED || '') === 'true'
   const template = shellFor(existsSync(shellPath) ? readFileSync(shellPath, 'utf8') : readFileSync(templatePath, 'utf8'), chatOn)
   writeFileSync(shellPath, template)
   // The committed /sitemap.xml names this file, so it is there on every
@@ -269,7 +245,7 @@ async function main() {
   } else console.warn('[prerender-static] no Supabase env: pages written without the neighborhoods or demand counts')
 
   try {
-    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(hoods, chatOn, landingPhotos(), allHoods, messagingOn), HIDE_FOR_SIGNED_IN))
+    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(hoods, chatOn, landingPhotos(), allHoods), HIDE_FOR_SIGNED_IN))
     mkdirSync(resolve(DIST, 'for-brokers'), { recursive: true })
     writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(brokersMeta(chatOn), '/for-brokers'), brokersBody(demandSections(demand), chatOn)))
     console.log(`[prerender-static] landing and /for-brokers written (grid ${hoods.length}, demand ${demand ? 'read' : 'not read'})`)

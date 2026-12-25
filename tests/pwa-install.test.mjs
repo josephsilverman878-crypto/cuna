@@ -6,7 +6,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { dismissedRecently, isIosDevice, isIosSafari, inWrapperApp, isQuietPath, isNewBuild, DISMISS_DAYS, getState, promptInstall } from '../src/lib/pwa.js'
+import {
+  dismissedRecently, isIosDevice, isIosSafari, inWrapperApp, isQuietPath, isNewBuild, DISMISS_DAYS, getState, promptInstall,
+  dayKey, readVisits, nextVisit, isReturnVisit, returnVisit, VISITS_KEY, VISITS_BEFORE_PROMPT, VISIT_GAP_MINUTES,
+} from '../src/lib/pwa.js'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p) => readFileSync(resolve(ROOT, p), 'utf8')
@@ -117,4 +120,65 @@ test('the words people read follow the house rules', () => {
   assert.ok(!/[—–]/.test(strings), 'no em or en dashes')
   assert.ok(!/Cuna's assistant/.test(strings))
   assert.ok(!/src\/index\.css/.test(strings) && /import '\.\.\/styles\/pwa\.css'/.test(ui), 'its styles live in src/styles/pwa.css')
+})
+
+// ------------------------------------------------- Part 1: cut (2026-12-25)
+test('the install banner waits for a second visit: a new session 30 minutes on, or a later day', () => {
+  assert.equal(VISITS_BEFORE_PROMPT, 2)
+  assert.equal(VISIT_GAP_MINUTES, 30)
+  assert.equal(VISITS_KEY, 'cuna_visits')
+  const MIN = 60 * 1000
+  const t0 = new Date(2026, 11, 25, 10, 0).getTime()
+  const str = JSON.stringify
+  // A first visit: nothing stored, so no banner.
+  for (const none of [null, '', undefined]) assert.equal(isReturnVisit(none), false)
+  const first = nextVisit(null, { now: t0 })
+  assert.deepEqual(first, { count: 1, day: '2026-12-25', at: t0 })
+  assert.equal(isReturnVisit(str(first)), false, 'not on the first visit')
+  // Reloads and page changes in the same tab are the same visit, however long it lasts.
+  assert.deepEqual(nextVisit(str(first), { now: t0 + 5 * MIN, newSession: false }), first)
+  assert.deepEqual(nextVisit(str(first), { now: t0 + 300 * MIN, newSession: false }), first)
+  // A second tab opened a few minutes later is still the first visit.
+  assert.deepEqual(nextVisit(str(first), { now: t0 + 29 * MIN }), first)
+  // A new session 30 minutes after the first began is the second visit: the banner may show.
+  const second = nextVisit(str(first), { now: t0 + 30 * MIN })
+  assert.deepEqual(second, { count: 2, day: '2026-12-25', at: t0 + 30 * MIN })
+  assert.equal(isReturnVisit(str(second)), true)
+  // So is a new session on a later day, even minutes after the first began (just past midnight).
+  const late = new Date(2026, 11, 25, 23, 55).getTime()
+  const night = nextVisit(null, { now: late })
+  assert.equal(nextVisit(str(night), { now: late + 10 * MIN }).count, 2)
+  assert.equal(nextVisit(str(night), { now: late + 10 * MIN }).day, '2026-12-26')
+  // It stays true afterwards.
+  assert.equal(isReturnVisit(str(nextVisit(str(second), { now: t0 + 9 * 24 * 60 * MIN }))), true)
+  // An entry written before `at` existed counts its next new session.
+  assert.equal(nextVisit('{"count":1,"day":"2026-12-25"}', { now: t0 + MIN }).count, 2)
+  // Rubbish in storage starts again at the first visit, never at "returning".
+  for (const bad of ['not json', '[]', '{"count":"x","day":"2026-12-25"}', '{"count":-4,"day":"2026-12-25"}', '{"count":5}', '7', 'null']) {
+    assert.deepEqual(readVisits(bad), { count: 0, day: '', at: 0 }, bad)
+    assert.equal(isReturnVisit(bad), false, bad)
+    assert.deepEqual(nextVisit(bad, { now: t0, newSession: false }), { count: 1, day: '2026-12-25', at: t0 }, bad)
+  }
+  // The day is the device's own calendar day.
+  assert.equal(dayKey(new Date(2026, 11, 5, 23, 59).getTime()), '2026-12-05')
+  assert.equal(dayKey(new Date(2027, 0, 1, 0, 1).getTime()), '2027-01-01')
+  // Outside a browser there is no storage: not a return visit, and nothing throws.
+  assert.equal(returnVisit(), false)
+})
+
+test('the banner and the iPhone guide read the visit rule; the update notice and the Profile button do not', () => {
+  const lib = read('src/lib/pwa.js')
+  // Counted once per tab session, where the module starts (browser only).
+  assert.match(lib, /newSession = !window\.sessionStorage\.getItem\(VISIT_SESSION_KEY\); window\.sessionStorage\.setItem\(VISIT_SESSION_KEY, '1'\)/)
+  assert.match(lib, /writeFlag\(VISITS_KEY, JSON\.stringify\(nextVisit\(readFlag\(VISITS_KEY\), \{ newSession \}\)\)\)/)
+  assert.equal((lib.match(/writeFlag\(VISITS_KEY/g) || []).length, 1)
+  const ui = read('src/components/InstallPrompt.jsx')
+  assert.match(ui, /const returning = useMemo\(returnVisit, \[\]\)/)
+  assert.match(ui, /const showInstall = !showUpdate && returning && pwa\.canInstall && !dismissed && !installedHere && !quiet/)
+  assert.match(ui, /if \(!returning \|\| installedHere \|\| quiet \|\| !device\.iosSafari \|\| readFlag\(IOS_GUIDE_KEY\)\) return/)
+  // "New version available" never waits for a second visit.
+  assert.match(ui, /const showUpdate = pwa\.updateReady && !updateClosed && !quiet/)
+  // Nor does the button on Profile: a person who asks may install on day one.
+  const button = ui.slice(ui.indexOf('export function InstallButton('))
+  assert.doesNotMatch(button, /returning|returnVisit/)
 })

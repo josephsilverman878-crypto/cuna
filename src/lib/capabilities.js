@@ -156,8 +156,10 @@ export const GROUPS = [
         link: { to: '/market', label: 'See the market', open: true },
       },
       {
-        // /new-to-ny: the chat when it is on, the quiz otherwise (src/main.jsx).
-        id: 'new',
+        // /new-to-ny is the chat's neighborhoods mode. With the chat off the
+        // address only goes to the neighborhoods page (newToNyShows in
+        // nav.js), so the card needs the chat.
+        id: 'new', flag: 'CHAT_ENABLED',
         title: 'New to New York?',
         text: 'Share your budget and where you need to get to. Get a short list of neighborhoods.',
         prompt: "I'm new to New York, where should I look?",
@@ -249,18 +251,18 @@ export const GROUPS = [
         prompt: 'Which fees do I have to disclose on a rental?',
       },
       {
-        // src/pages/Leads.jsx; api/send-inquiry.js sends the email.
+        // The Requests section of the Inbox (src/components/LeadInbox.jsx); api/send-inquiry.js sends the email.
         id: 'leads',
-        title: 'Leads in one place',
-        text: 'Tour requests and questions reach you by email and sit in Leads.',
-        link: { to: '/leads', label: 'Open Leads' },
+        title: 'Requests in one place',
+        text: 'Tour requests and questions reach you by email and sit in your Inbox.',
+        link: { to: '/inbox?tab=requests', label: 'Open Inbox' },
       },
       {
         // src/pages/Inbox.jsx.
         id: 'reply', flag: 'MESSAGING_ON',
         title: 'Reply to messages',
-        text: 'Conversations about your listings are in Messages.',
-        link: { to: '/inbox', label: 'Open Messages' },
+        text: 'Conversations about your listings are in your Inbox.',
+        link: { to: '/inbox?tab=messages', label: 'Open Inbox' },
       },
       {
         // src/pages/Demand.jsx: verified posters only.

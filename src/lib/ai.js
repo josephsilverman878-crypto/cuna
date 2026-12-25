@@ -6,8 +6,8 @@ import { supabase } from './supabase'
 //
 // Flags (Vercel env, baked in at build time):
 //   VITE_AI_ENABLED          'true' shows AI surfaces. Anything else hides
-//                            every one of them; the classic quiz, search and
-//                            filters keep working untouched.
+//                            every one of them; search and filters keep
+//                            working untouched.
 //   VITE_AI_FEATURES         optional comma list (guide, writeup, draft,
 //                            search, listing_qa, recommend, poster, admin).
 //                            Unset = every feature. Lets one phase be
@@ -28,8 +28,6 @@ export function aiFeature(name) {
   return AI_ENABLED && (ALLOW.length === 0 || ALLOW.includes(name))
 }
 
-// Where "take the quiz" links point: the classic quiz moves to
-// /new-to-ny/classic only while the assistant's guide holds /new-to-ny.
 export const CHAT_ENABLED = AI_ENABLED && String(import.meta.env.VITE_CHAT_ENABLED || '') === 'true'
 // True only when the server's AI_WEB_SEARCH_ENABLED is also true. Set both together.
 export const WEB_SEARCH_ENABLED = CHAT_ENABLED && String(import.meta.env.VITE_AI_WEB_SEARCH_ENABLED || '') === 'true'
@@ -39,8 +37,6 @@ export const WEB_SEARCH_ENABLED = CHAT_ENABLED && String(import.meta.env.VITE_AI
 export const AI_LABEL = CHAT_ENABLED
   ? 'Cuna recommends neighborhoods in NYC, listings on Cuna, and homes it finds on the web, based on what you share.'
   : 'Cuna recommends neighborhoods in NYC and listings from Cuna based on what you share.'
-
-export const QUIZ_PATH = CHAT_ENABLED || aiFeature('guide') ? '/new-to-ny/classic' : '/new-to-ny'
 
 export const AI_ACTIONS_ENABLED = AI_ENABLED && String(import.meta.env.VITE_AI_ACTIONS_ENABLED || '') === 'true'
 

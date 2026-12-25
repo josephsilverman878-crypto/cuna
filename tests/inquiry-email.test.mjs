@@ -420,7 +420,7 @@ test('each shared_* field appears only when the row has it', async () => {
     [{ shared_has_pets: true, shared_pet_details: 'One calm cat' }, ['Pets: One calm cat'], ['Move-in', 'Credit score', 'Pets: none'], 'pets'],
     [{ shared_has_pets: true }, ['Pets: yes'], ['One calm cat'], 'pets'],
     [{ shared_credit_score_range: '700_749' }, ['Credit score: 700 to 749'], ['Move-in', 'Pets', '700_749'], 'credit score range'],
-    [{ shared_application: { income: 1 } }, ['shared a rental application. Read it in Leads.'], ['income', 'chose to share'], 'your application'],
+    [{ shared_application: { income: 1 } }, ['shared a rental application. Read it in your Inbox.'], ['income', 'chose to share'], 'your application'],
   ]
   for (const [over, present, absent, named] of cases) {
     const r = await call({ store: fakeStore({ inquiries: [tourRow(over)] }) })
@@ -547,7 +547,7 @@ test('a question: its own wording, the message, and none of the tour details', a
     '',
     'Reply to this email to answer Rita directly, or write to rita@example.com.',
     '',
-    'See this lead on Cuna: https://hellocuna.com/leads',
+    'See this lead on Cuna: https://hellocuna.com/inbox?tab=requests',
     'The listing: https://hellocuna.com/listing/' + LISTING,
     '',
     'Sent by Cuna for Rita Renter.',
@@ -618,7 +618,7 @@ test('a tour request with times: the whole email, word for word', async () => {
     '',
     'Reply to this email to reach Jane directly, or write to rita@example.com. If the home is gone, a one-line reply saves you both time.',
     '',
-    'See this lead on Cuna: https://hellocuna.com/leads',
+    'See this lead on Cuna: https://hellocuna.com/inbox?tab=requests',
     'The listing: https://hellocuna.com/listing/' + LISTING,
     '',
     'Sent by Cuna for Jane Roe.',
@@ -669,7 +669,7 @@ test('a tour request without times asks the agent to offer some', async () => {
     '',
     'Reply to this email to reach Jane directly, or write to rita@example.com. If the home is gone, a one-line reply saves you both time.',
     '',
-    'See this lead on Cuna: https://hellocuna.com/leads',
+    'See this lead on Cuna: https://hellocuna.com/inbox?tab=requests',
     'The listing: https://hellocuna.com/listing/' + LISTING,
     '',
     'Sent by Cuna for Jane Roe.',
@@ -700,7 +700,7 @@ test('a home for sale has a buyer: no "renter", no "/mo", in either email of a t
   }
   assert.equal(tour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
   assert.match(tour.mail.sent[0].text, /^Jane Roe would like to see 9 Oak Ave #2 \(3 bed, \$1,250,000\) in person\./)
-  assert.match(tour.mail.sent[0].text, /Jane shared an application\. Read it in Leads\./)
+  assert.match(tour.mail.sent[0].text, /Jane shared an application\. Read it in your Inbox\./)
   assert.match(question.mail.sent[0].text, /^Jane Roe asked about 9 Oak Ave #2 \(3 bed, \$1,250,000\):/)
   assert.equal(anonTour.mail.sent[0].from, 'Cuna <hello@hellocuna.com>')
   assert.equal(anonTour.mail.sent[0].subject, 'Tour request: 9 Oak Ave #2 · Tue, Dec 22, 6:00 PM (+2 more)')
@@ -747,7 +747,7 @@ test('every email has a plain-text part that says what the HTML says, and reads 
   }
 })
 
-test('the subject is made in one place, and the "Email" link under Leads uses the same one', () => {
+test('the subject is made in one place, and the "Email" link in the Inbox uses the same one', () => {
   assert.equal(tourSubject({ address: '123 Main St #4B', name: 'Jane Roe', times: ['Tue, Dec 22, 6:00 PM', 'Wed, Dec 23, 12:30 PM', 'Sat, Dec 26, 11:00 AM'] }), 'Tour request: 123 Main St #4B · Jane Roe · Tue, Dec 22, 6:00 PM (+2 more)')
   assert.equal(tourSubject({ address: '123 Main St #4B', name: 'Jane Roe', times: ['Tue, Dec 22, 6:00 PM'] }), 'Tour request: 123 Main St #4B · Jane Roe · Tue, Dec 22, 6:00 PM')
   assert.equal(tourSubject({ address: '123 Main St #4B', name: 'Jane Roe', times: [] }), 'Tour request: 123 Main St #4B · Jane Roe')

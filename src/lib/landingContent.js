@@ -6,27 +6,25 @@
 // Rules for this copy: plain and short, facts about homes only (doorman,
 // outdoor space, a full-service building), nothing about who lives anywhere
 // or who a home suits, no promise of a feature Cuna does not have. Cuna is
-// a place to find a home in New York City (never a broker or an agent). The
+// a place to find a home in New York City (never a broker or an agent).
+// Nothing says what Cuna costs, with one exception: the agent pitch
+// (AGENT_PITCH) says posting is free of charge. The
 // page leads with homes and a plain search; the chat, "Ask Cuna", is a
 // helper further down and is drawn only while it is switched on (chatOn).
 // The title, the description, the hero and the /for-brokers words are the
-// same whatever that switch says, and none of them mentions the chat. The
-// one exception sits UNDER the search bar: a quiet line (bridgeLine) that
-// is drawn only while the chat is on, so the homes still come first.
+// same whatever that switch says, and none of them mentions the chat.
 // tests/landing.test.mjs checks these rules.
 //
-// Web search: the words that say Cuna searches other sites (askText,
-// bridgeLine, and "Look on other sites" in Browse, otherSitesAsk in
-// searchFilters.js) are true only while the server's AI_WEB_SEARCH_ENABLED
-// is on. Its browser twin is WEB_SEARCH_ENABLED in src/lib/ai.js
-// (VITE_AI_WEB_SEARCH_ENABLED); the pages pass it in, and with it off the
-// bridge is not drawn and askCopy() gives askTextHere. Set both together.
+// Homes from other sites show only when someone asks: "Look on other sites"
+// under an empty "On Cuna now" and in Browse (otherSitesAsk in
+// searchFilters.js), true only while the server's AI_WEB_SEARCH_ENABLED is
+// on. Its browser twin is WEB_SEARCH_ENABLED in src/lib/ai.js
+// (VITE_AI_WEB_SEARCH_ENABLED). Set both together.
 //
 // Runs under plain Node (the pre-render script imports it), so it imports
 // only ./nav.js and ./searchFilters.js, both pure, with the .js ending.
-import { ROUTES, DEST, WHAT_CUNA_DOES_READY } from './nav.js'
+import { ROUTES } from './nav.js'
 import { BEDS_OPTIONS } from './searchFilters.js'
-import { signUpDoor } from './keepPlace.js'
 
 export const CONTACT_EMAIL = 'hello@hellocuna.com'
 
@@ -70,40 +68,10 @@ export const LANDING = {
   bedroomsLabel: 'Bedrooms',
   searchCta: 'Search',
   searchNote: 'No account needed.',
-  // The Ask Cuna section, lower on the page, only while the chat is on.
-  askTitle: 'Not sure where to start? Ask Cuna.',
-  // Two versions, chosen by askCopy(): "reach the agent" only while
-  // messaging agents on other sites is on (OUTSIDE_ON in src/lib/outside.js).
-  // askText is the neutral one, and the one the pre-rendered page uses.
-  askText: 'Cuna searches homes here and on other sites. No account needed.',
-  askTextReach: 'Cuna searches homes here and on other sites, and helps you reach the agent. No account needed.',
-  // Web search off: Cuna's own homes only.
-  askTextHere: 'Cuna searches the homes on Cuna and helps you narrow them down. No account needed.',
-  // The quiet line under the search bar, only while the chat is on, then a
-  // text link to Ask Cuna (askCta). Chosen by bridgeLine() the same way.
-  bridgeText: 'Cuna can also look on other sites.',
-  bridgeTextReach: 'Cuna can also look on other sites and try to reach the agent.',
+  // Ask Cuna, lower on the page, only while the chat is on: ONE line with
+  // one link (askLine, then askCta). It is a helper, not the headline.
+  askLine: 'Not sure where to start?',
   askCta: 'Ask Cuna',
-  // The honest line under the Ask Cuna box. The React page shows the chat's
-  // own CHAT_SMALL_PRINT (src/lib/chat.js); this copy is for the build
-  // script, which cannot import that file. A test keeps the two the same.
-  askPrint: 'Cuna is an AI and can be wrong. It recommends homes from Cuna and the web.',
-  placeholder: 'What are you looking for?',
-  // Rentals first, and at most one sale.
-  examplesLabel: 'Example searches',
-  examples: [
-    '2 bed with a doorman in Tribeca',
-    '3 bed in a full-service building on the Upper West Side',
-    '1 bed with outdoor space in the West Village under $7,000',
-    '2 bed condo for sale in Brooklyn Heights',
-  ],
-  continueChat: 'Continue your chat',
-  // Shown behind "More" under the box, after the chat's own full wording.
-  aboutTitle: "About Cuna's answers",
-  aboutMore: 'More',
-  aboutMoreLabel: "More about Cuna's answers",
-  aboutLast: 'Nothing is saved, sent or booked until you confirm it.',
-  aboutClose: 'Got it',
   featuredTitle: 'On Cuna now',
   // Under the heading until the homes are read, and when the read cannot
   // say what Cuna has. True either way, and the pre-rendered page says it too.
@@ -116,14 +84,14 @@ export const LANDING = {
   featuredEmpty: 'Cuna is new. The first homes are being posted now.',
   alertCta: 'Get an alert when homes are posted',
   postCta: 'Post a listing',
-  // The four steps under the search bar (landingSteps() below).
-  stepsTitle: 'How Cuna helps',
+  // One row of neighborhoods (pickGrid), then the link to all of them.
   hoodsTitle: 'Explore by neighborhood',
-  hoodsText: 'Subway lines, public schools and recorded sales, from city records.',
   hoodsAll: 'All neighborhoods',
-  brokersHeadline: 'Agents and owners: post your listings here.',
-  brokersText: 'Tour requests and questions reach you by email. Every fee is shown up front.',
-  brokersCta: 'See what people are looking for',
+  // Agents and owners: one line with one link to /for-brokers. The agent
+  // pitch is the ONE place (with the /for-brokers hero and Help's agent
+  // section) that may say posting is free of charge: AGENT_PITCH below.
+  brokersLine: 'Agent or owner?',
+  brokersCta: 'Post your listings free of charge',
   signUp: 'Sign up free',
 }
 
@@ -136,20 +104,6 @@ export function landingMeta() {
 
 export function heroCopy() {
   return { headline: LANDING.headline, sub: LANDING.sub }
-}
-
-// The Ask Cuna sentence and the line under the search bar, for the one
-// switch the page can read: whether Cuna can pass a message to an agent on
-// another site (OUTSIDE_ON). Off, neither says anything about agents: a
-// promise the page cannot keep reads as less trustworthy than no promise.
-// webOn: whether the chat can search other sites at all; false gives the
-// Cuna-only sentence whatever OUTSIDE_ON says.
-export function askCopy(outsideOn = false, webOn = true) {
-  if (webOn === false) return LANDING.askTextHere
-  return outsideOn === true ? LANDING.askTextReach : LANDING.askText
-}
-export function bridgeLine(outsideOn = false) {
-  return outsideOn === true ? LANDING.bridgeTextReach : LANDING.bridgeText
 }
 
 // ---------------------------------------------------------------- the search bar
@@ -201,57 +155,9 @@ export function searchHref({ type, hood, priceMax, bedsMin } = {}) {
   return href
 }
 
-// "How Cuna helps": four big steps under the search bar, each with an
-// icon (a key; Landing.jsx turns it into a picture, the static page draws
-// none) and a link to where that step happens. Plain words, nothing
-// technical, no AI, nothing about money for Cuna itself.
-// messagingOn is MESSAGING_ON (src/lib/messaging.js; the build reads
-// VITE_MESSAGING_ENABLED). Off, the second step is the question path that
-// exists without messaging ("Ask a question" on a home, by email) and the
-// fourth step names no conversation. "Keep track" is Saved (/history), the
-// renter's hub (savedSections() in src/lib/nav.js, src/lib/mySearch.js):
-// homes saved and viewed, requests with their times, conversations with
-// messaging on. If that hub changes, change these words. No step promises that an
-// agent answers, and the tour step says "request", because the agent
-// confirms the time.
-export function landingSteps({ messagingOn = false } = {}) {
-  const browse = searchHref({ type: 'rent' })
-  return [
-    {
-      key: 'find', icon: 'search', title: 'Find a home',
-      text: 'Every fee is on the page, and no tenant pays a broker fee on Cuna.',
-      to: browse, cta: 'Start looking',
-    },
-    messagingOn ? {
-      key: 'message', icon: 'message', title: 'Message the agent',
-      text: 'Tap "Message" on any home. Every conversation stays in one inbox.',
-      to: browse, cta: 'Browse homes',
-    } : {
-      key: 'message', icon: 'question', title: 'Ask the agent a question',
-      text: 'Tap "Ask a question" on any home. The agent gets it by email.',
-      to: browse, cta: 'Browse homes',
-    },
-    {
-      key: 'tour', icon: 'calendar', title: 'Request a tour',
-      text: 'Tap "Request a tour" and pick your times. Saved keeps each request.',
-      to: browse, cta: 'Browse homes',
-    },
-    {
-      key: 'track', icon: 'heart', title: 'Keep track',
-      text: messagingOn
-        ? 'Saved keeps your homes and tour requests. Conversations with agents are in your Inbox.'
-        : 'Saved keeps your homes and the tour requests and questions you sent.',
-      // The front page is for signed-out visitors: Saved needs an account,
-      // so the link is the sign-up door that comes back to Saved.
-      to: signUpDoor(ROUTES.saved), cta: 'Sign up',
-    },
-  ]
-}
-
-// The neighborhood grid: these slugs, in this order, as far as they exist
-// in the neighborhoods table, twelve at most. It leads with the places the
-// example searches name, then spreads across the boroughs; the
-// "All neighborhoods" link covers the rest. A slug the table does not have
+// The neighborhood row: these slugs, in this order, as far as they exist
+// in the neighborhoods table, six at most (ONE row; it scrolls sideways on
+// a phone). The "All neighborhoods" link covers the rest. A slug the table does not have
 // is skipped without an error, so a place is listed under each spelling the
 // table may use (city tabulation areas join names, as in
 // "tribeca-civic-center"). Check the list on the preview after a change.
@@ -263,29 +169,39 @@ export const GRID_SLUGS = [
   'carroll-gardens', 'fort-greene', 'east-village', 'astoria', 'harlem', 'bushwick-west',
   'crown-heights-north', 'sunnyside', 'washington-heights-south', 'jackson-heights', 'mott-haven-port-morris',
 ]
-export function pickGrid(all, max = 12) {
+export const GRID_MAX = 6
+export function pickGrid(all, max = GRID_MAX) {
   const bySlug = new Map((all || []).map(n => [n.slug, n]))
   const picked = GRID_SLUGS.map(s => bySlug.get(s)).filter(Boolean)
   return picked.slice(0, max)
 }
 
-// "What can Cuna do?" joins the footer when its page exists
-// (WHAT_CUNA_DOES_READY in src/lib/nav.js); nothing else needs changing.
+// The public footer, the same everywhere it is drawn (the front page,
+// /for-brokers, the static pages): Help, Terms, Privacy, Contact (the
+// mailto link, FOOTER_CONTACT), For agents and owners, then Market and
+// Neighborhoods as plain links.
 export const FOOTER_LINKS = [
-  ...(WHAT_CUNA_DOES_READY ? [[ROUTES.whatCunaDoes, DEST.whatCunaDoes.label]] : []),
-  ['/neighborhoods', 'Neighborhoods'], ['/market', 'Market'], ['/for-brokers', 'For agents and owners'],
-  ['/help', 'Help'], ['/terms', 'Terms'], ['/privacy', 'Privacy'],
+  [ROUTES.help, 'Help'], [ROUTES.terms, 'Terms'], [ROUTES.privacy, 'Privacy'],
+]
+export const FOOTER_MORE_LINKS = [
+  [ROUTES.forBrokers, 'For agents and owners'], [ROUTES.market, 'Market'], [ROUTES.neighborhoods, 'Neighborhoods'],
 ]
 export const FOOTER_COPYRIGHT = '© 2026 Cuna LLC'
 export const FOOTER_CONTACT = 'Contact'
-// One line above the footer links; the address is CONTACT_EMAIL.
-export const FOOTER_QUESTIONS = 'Questions? Email'
+
+// The agent pitch, stated positively, in two sentences. Used word for word
+// on the /for-brokers hero and in Help's agent section; the front page's
+// one line uses the first half. No competitor, no price of anyone's.
+export const AGENT_PITCH = {
+  headline: 'Post your listings free of charge.',
+  text: 'Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.',
+}
 
 export const BROKERS = {
   title: 'For agents and owners | Post your listings on Cuna',
   description: 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.',
-  headline: 'Post your listings. Leads reach you by email.',
-  sub: 'Renters and buyers search Cuna. When your listing fits, you get the lead.',
+  headline: AGENT_PITCH.headline,
+  sub: AGENT_PITCH.text,
   cta: 'Create an account',
   ctaPoster: 'Post a listing',
   ctaHelp: 'Posting help',
@@ -293,13 +209,13 @@ export const BROKERS = {
   points: [
     { title: 'Rentals and sales', text: 'One at a time, or many from a spreadsheet.' },
     { title: 'Fees shown up front', text: 'Every listing shows all of its fees. No listing may charge a tenant a broker fee.' },
-    { title: 'Leads by email', text: 'Tour requests and questions reach you by email and sit in Leads.' },
+    { title: 'Leads by email', text: 'Tour requests and questions reach you by email and sit in your Inbox.' },
   ],
   stepsTitle: 'How posting works',
   steps: [
     { title: 'Create your account', text: 'Sign up with your license or property details. A person approves the account.' },
     { title: 'Post your listing', text: 'Add photos, the price and every fee. Once approved, listings go live as you post.' },
-    { title: 'Hear from renters and buyers', text: 'Tour requests and questions come by email and show in Leads.' },
+    { title: 'Hear from renters and buyers', text: 'Tour requests and questions come by email and show in your Inbox.' },
   ],
   demandTitle: 'What people want now',
   demandNote: 'Saved-search counts, shown at 3 or more. Never who is searching.',

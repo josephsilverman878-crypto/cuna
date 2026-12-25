@@ -7,7 +7,7 @@
 //     that fall inside each Cuna boundary.
 //   - Live listings: public.listings, active only, counted per neighborhood.
 //   - Reference price ranges: src/lib/neighborhoods.js, the same reviewed
-//     table the classic quiz shows (rent ranges from published median asking
+//     table the classic quiz used to show (rent ranges from published median asking
 //     rents, sale ranges from NYC Department of Finance recorded sales). It
 //     covers 30 named areas; every other neighborhood has no price figure
 //     and the assistant must say so.

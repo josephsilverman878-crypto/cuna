@@ -1,17 +1,17 @@
 import { useState, useEffect, useRef } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { AlertCircle, CalendarCheck, Check, CheckCircle2, EyeOff, Mail, MessageCircle } from 'lucide-react'
-import { APPLICATIONS_ENABLED, getMyApplication, snapshotOf } from '../lib/applications'
+import { APPLICATION_RENTER_ENTRY, getMyApplication, snapshotOf } from '../lib/applications'
 import { PHONE_ON, myPhone } from '../lib/phone'
 import { tourPhone } from '../lib/phoneShare'
 import { inquiryEmailRequest, newInquiryId } from '../lib/inquiryEmail'
-import { ROUTES } from '../lib/nav'
 import { Button, Chip, Field, IconBadge, Segmented, Sheet, Toggle } from './ui'
 import AddToCalendar from './AddToCalendar'
 import { icsFileName, tourTimeEvent } from '../lib/calendarFile'
 import { SAFETY_LINE } from '../lib/scamWords'
+import { ROUTES } from '../lib/nav'
 import '../styles/pages/contact.css'
 
 const MAX_TIMES = 3
@@ -49,7 +49,6 @@ function timeLabel(t) {
 export default function RequestTour({ listing, onClose, onSent, initialMessage = '' }) {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
   const [sending, setSending] = useState(false)
   // false: the form. 'sent': saved and emailed. 'saved': the request is saved
   // for the agent but the email did not go out (said plainly, never as a
@@ -100,7 +99,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   const [shareApplication, setShareApplication] = useState(false)
 
   useEffect(() => {
-    if (!APPLICATIONS_ENABLED) return
+    if (!APPLICATION_RENTER_ENTRY) return
     let cancelled = false
     getMyApplication(user.id).then(({ data }) => { if (!cancelled) setApplication(data || null) })
     return () => { cancelled = true }
@@ -289,7 +288,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
         // The application travels only on this request, as a copy, and only
         // when the renter ticked the box. The poster then sees it in their
         // inbox and may open the listed documents; nothing else is shared.
-        ...(APPLICATIONS_ENABLED && shareApplication && application ? {
+        ...(APPLICATION_RENTER_ENTRY && shareApplication && application ? {
           shared_application: snapshotOf(application),
           shared_documents: application.documents || [],
         } : {}),
@@ -327,7 +326,6 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   const sale = listing.listing_type === 'sale'
   const priceText = listing.price ? `$${Number(listing.price).toLocaleString()}${sale ? '' : '/mo'}` : ''
   const docCount = (application?.documents || []).length
-  const onSavedPage = location.pathname === ROUTES.saved
   const checking = loadingProfile || phoneRow === undefined
 
   if (sent) {
@@ -339,9 +337,8 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
           footer={(
             <div className="ct-foot">
               <div className="ct-foot-row">
-                {!onSavedPage && (
-                  <Button variant="secondary" onClick={() => { onClose?.(); navigate(ROUTES.saved) }}>Open Saved</Button>
-                )}
+                {/* The request is listed in the Inbox, above the updates. */}
+                <Button variant="secondary" onClick={() => { onClose?.(); navigate(ROUTES.updates) }}>Open Inbox</Button>
                 <Button data-autofocus onClick={onClose}>Done</Button>
               </div>
             </div>
@@ -496,7 +493,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
           value={message} onChange={e => setMessage(e.target.value)}
         />
 
-        {APPLICATIONS_ENABLED && application && (
+        {APPLICATION_RENTER_ENTRY && application && (
           <Toggle
             checked={shareApplication} onChange={setShareApplication}
             label="Share my rental application"

@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { CHAT_ENABLED } from '../../lib/ai'
-import { MESSAGING_ON, useUnreadMessages } from '../../lib/messaging'
+import { useUnreadMessages } from '../../lib/messaging'
 import { useOutsideUnread } from '../../lib/outside'
 import { useAlertsCount } from '../../lib/alertsCount'
 import { tabItems, isActive, inboxCount } from '../../lib/nav'
@@ -9,19 +9,20 @@ import Badge from '../ui/Badge'
 import NavIcon from './NavIcon'
 
 // The phone tab bar: labelled tabs along the bottom for a signed-in person.
-// The lists live in src/lib/nav.js. A poster's Messages shows how many
-// conversations have something new; a renter's Inbox shows ONE number, new
-// conversations and unread updates together (9+ past nine).
+// The lists live in src/lib/nav.js. The Inbox tab shows ONE number: for a
+// renter, new conversations and unread updates together; for a poster,
+// conversations with something new (9+ past nine).
 export default function TabBar() {
   const { user, profile } = useAuth()
   const { pathname, search } = useLocation()
   // Conversations with agents who are not on Cuna count too (0 unless outside messaging is on).
   const messages = useUnreadMessages(user?.id)
   const outside = useOutsideUnread(user?.id)
-  const items = tabItems({ role: profile?.role, messaging: MESSAGING_ON, chat: CHAT_ENABLED })
-  // Unread updates are asked for only when the bar has an Inbox tab.
-  const alerts = useAlertsCount(items.some(i => i.count === 'inbox') ? user?.id : null)
-  const counts = { messages: messages + outside, inbox: inboxCount({ messages, outside, alerts }) }
+  const role = profile?.role
+  const items = tabItems({ role, chat: CHAT_ENABLED })
+  // Unread updates are asked for only for a renter's Inbox tab.
+  const alerts = useAlertsCount(role !== 'poster' && items.some(i => i.count === 'inbox') ? user?.id : null)
+  const counts = { inbox: inboxCount({ role, messages, outside, alerts }) }
 
   return (
     <nav className="tabbar" aria-label="Main">

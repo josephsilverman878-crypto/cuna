@@ -92,6 +92,6 @@ body {
 .pw-update { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
 .pw-update .pw-title { flex: 1; font-size: var(--text-md); }
 
-/* A dialog is open (the welcome tour, a tour request, a filter sheet): the
+/* A dialog is open (a tour request, a filter sheet): the
    install banner waits underneath instead of competing with it. */
 body:has(.sheet-scrim) .pw-card:not(.pw-ios) { display: none; }

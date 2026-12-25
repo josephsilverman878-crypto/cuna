@@ -3,6 +3,7 @@
 // Fake database. No network.  Run: npm run test:growth
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { redirectFor } from '../src/lib/nav.js'
 import { readFileSync, existsSync, readdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -345,7 +346,7 @@ test('signed-in pages answer noindex; public pages and the listing page do not',
   const rule = vercel.headers.find(h => h.headers.some(x => x.key === 'X-Robots-Tag'))
   assert.deepEqual(rule.headers, [{ key: 'X-Robots-Tag', value: 'noindex' }])
   const re = new RegExp('^' + rule.source + '$')
-  for (const p of ['/admin', '/dashboard', '/profile', '/inbox', '/inbox/abc', '/history', '/alerts', '/application', '/leads', '/team', '/demand', '/bulk', '/post-listing', '/edit-listing/abc', '/get-verified', '/auth/callback', '/auth/confirm', '/reset-password', '/offline.html']) assert.ok(re.test(p), p)
+  for (const p of ['/admin', '/dashboard', '/profile', '/inbox', '/inbox/abc', '/history', '/alerts', '/application', '/leads', '/messages', '/team', '/demand', '/bulk', '/post-listing', '/edit-listing/abc', '/get-verified', '/auth/callback', '/auth/confirm', '/reset-password', '/offline.html']) assert.ok(re.test(p), p)
   // /app.html is what every public page without a file of its own is rewritten
   // to (/feed, /market, a listing). If a header rule followed the rewrite, a
   // noindex on it would take all of them out of search, so it carries none.
@@ -353,9 +354,15 @@ test('signed-in pages answer noindex; public pages and the listing page do not',
   for (const p of ['/', '/feed', `/listing/${ID}`, '/neighborhoods', '/neighborhoods/astoria', '/market', '/help', '/for-brokers', '/what-cuna-does', '/login', '/register', '/register/pro', '/terms', '/privacy', '/ask', '/agent/abc', '/building/3010110023', '/sitemap.xml', '/sitemap-listings.xml', '/robots.txt', '/share-card.png', '/administrator', '/teams', '/api/recorded-sales']) assert.ok(!re.test(p), p)
   // Every signed-in page the app has is covered.
   const main = read('src/main.jsx')
-  for (const p of ['/history', '/application', '/profile', '/alerts', '/admin', '/dashboard', '/edit-listing/:id', '/post-listing', '/leads', '/team', '/demand', '/bulk', '/get-verified', '/inbox']) {
+  for (const p of ['/history', '/profile', '/alerts', '/admin', '/dashboard', '/edit-listing/:id', '/post-listing', '/team', '/demand', '/bulk', '/get-verified', '/inbox']) {
     assert.ok(main.includes(`path="${p}"`), `${p} is no longer a route; take it out of the noindex rule`)
     assert.ok(re.test(p.replace(':id', 'x')), p)
+  }
+  // Old signed-in addresses that only redirect now (REDIRECTS in nav.js) stay out of search too.
+  for (const p of ['/application', '/leads', '/messages']) {
+    assert.ok(main.includes('{REDIRECTS.map('))
+    assert.ok(redirectFor(p), `${p} no longer redirects; take it out of the noindex rule`)
+    assert.ok(re.test(p), p)
   }
 })
 

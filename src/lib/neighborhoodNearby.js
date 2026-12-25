@@ -65,7 +65,6 @@
 // School assignment depends on the exact address, which is why the UI links
 // to the city's own school search rather than implying any zoning here.
 
-export const NYC_SCHOOL_SEARCH_URL = 'https://schoolsearch.schools.nyc/'
 
 // The school year the school list reflects; shown on the card next to the list.
 export const SCHOOL_LIST_SCHOOL_YEAR = '2024–25'

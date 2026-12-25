@@ -25,12 +25,12 @@ export function useBack(fallback) {
 }
 
 // The header of an inner page: back arrow top left, the title, and room on
-// the right for one or two actions. On a phone a signed-in person also gets
-// one round button at the far right (the rule is headerButton() in
-// src/lib/nav.js): a renter gets Profile, which is not one of their tabs; a
-// poster gets the alerts bell with its unread count (there is no Alerts
-// tab). Pass bell={false} to leave it out, as the Alerts page itself does.
-//   <PageHeader title="Leads" subtitle="Tour requests and questions" />
+// the right for one or two actions. A signed-in person also gets one round
+// button at the far right (the rule is headerButton() in src/lib/nav.js):
+// on a phone a renter gets Profile, which is not one of their tabs; a
+// poster gets the alerts bell with its unread count, on a phone and on a
+// desktop (Alerts is not in their menu). Pass bell={false} to leave it out, as the Alerts page itself does.
+//   <PageHeader title="Inbox" subtitle="Tour requests and questions" />
 //   <PageHeader title="Alerts" right={<Button variant="text" size="sm">Mark all read</Button>} />
 //   <PageHeader title="Profile" back={false} large />     (a tab's own top page)
 export default function PageHeader({ title, subtitle, back = true, fallback, onBack, right, bell, sticky = true, large = false, className = '' }) {

@@ -10,6 +10,7 @@ import {
   inboxCount, inboxSections, inboxOpensOn, homePath, isActive, countLabel,
   isQuietPath, isPublicPath, needsCompleteProfile, pageBarHeight, hidesTabBar, fabHiddenOn, shellMode,
   topLinks, topActions, topActiveKey, authLinks, usesSidebar, pageRoleFor, afterCompleteProfile,
+  posterMoreItems, redirectFor, newToNyShows, REDIRECTS, INBOX_SECTION_LABELS, SAVED_SUBTITLE,
 } from '../src/lib/nav.js'
 import { FIRST_KEYS, markFirst, hasFirst } from '../src/lib/firsts.js'
 
@@ -29,23 +30,28 @@ test('renter phone tabs: Browse, Saved, Inbox, Ask Cuna (Browse is first; Profil
   assert.deepEqual(tabs.filter(t => t.count).map(t => t.count), ['inbox'])
 })
 
-test('poster phone tabs: Dashboard, Listings, Messages, Post, Profile', () => {
-  const tabs = tabItems({ role: 'poster', messaging: true, chat: true })
-  assert.deepEqual(labels(tabs), ['Dashboard', 'Listings', 'Messages', 'Post', 'Profile'])
-  assert.deepEqual(paths(tabs), ['/dashboard', '/dashboard?tab=listings', '/inbox', '/post-listing', '/profile'])
+test('poster phone tabs: Dashboard, Listings, Post, Inbox, Profile, with messaging on or off', () => {
+  for (const messaging of [true, false]) for (const chat of [true, false]) {
+    const tabs = tabItems({ role: 'poster', messaging, chat })
+    assert.deepEqual(labels(tabs), ['Dashboard', 'Listings', 'Post', 'Inbox', 'Profile'])
+    assert.deepEqual(paths(tabs), ['/dashboard', '/dashboard?tab=listings', '/post-listing', '/inbox', '/profile'])
+  }
 })
 
-test('messaging off: a renter keeps the same four tabs (the Inbox still holds updates); a poster loses Messages', () => {
+test('messaging off: a renter keeps the same four tabs (the Inbox still holds updates); a poster keeps the Inbox (it holds requests)', () => {
   assert.deepEqual(labels(tabItems({ role: 'renter', messaging: false, chat: true })), ['Browse', 'Saved', 'Inbox', 'Ask Cuna'])
   assert.deepEqual(
     sideItems({ role: 'renter', messaging: false, chat: true }).map(i => i.label),
     sideItems({ role: 'renter', messaging: true, chat: true }).map(i => i.label))
-  assert.deepEqual(labels(tabItems({ role: 'poster', messaging: false, chat: true })), ['Dashboard', 'Listings', 'Post', 'Profile'])
-  assert.equal(sideItems({ role: 'poster', messaging: false, chat: true }).some(i => i.key === 'messages'), false)
-  // The word "Messages" is never a renter's nav item, whatever the flag.
-  for (const messaging of [true, false]) {
-    assert.equal([...tabItems({ role: 'renter', messaging, chat: true }), ...sideItems({ role: 'renter', messaging, chat: true })].some(i => i.label === 'Messages'), false)
+  assert.deepEqual(labels(tabItems({ role: 'poster', messaging: false, chat: true })), ['Dashboard', 'Listings', 'Post', 'Inbox', 'Profile'])
+  // "Messages" and "Leads" are nobody's nav item, whatever the flag: the place is "Inbox".
+  for (const role of ['renter', 'poster']) for (const messaging of [true, false]) {
+    const all = [...tabItems({ role, messaging, chat: true }), ...sideItems({ role, messaging, chat: true, isAdmin: true })]
+    assert.equal(all.some(i => ['Messages', 'Leads'].includes(i.label)), false, role)
   }
+  assert.equal(DEST.messages, undefined)
+  assert.equal(DEST.leads, undefined)
+  assert.equal(ROUTES.leads, undefined)
 })
 
 test('chat off: Browse, Saved, Inbox, and no Ask Cuna item anywhere (the /ask page does not exist then)', () => {
@@ -80,15 +86,30 @@ test('renter sidebar, in order: Browse, Saved, Inbox, Ask Cuna, and no item is h
   assert.equal(DEST.newChat.action, 'newChat')
 })
 
-test('poster sidebar, in order, with Alerts and a plain Ask Cuna link', () => {
-  const items = sideItems({ role: 'poster', messaging: true, chat: true })
-  assert.deepEqual(items.map(i => i.label),
-    ['Dashboard', 'Listings', 'Post a listing', 'Leads', 'Messages', 'Alerts', 'Team', 'Demand', 'Bulk upload', 'Profile', 'Ask Cuna'])
-  assert.deepEqual(paths(items),
-    ['/dashboard', '/dashboard?tab=listings', '/post-listing', '/leads', '/inbox', '/alerts', '/team', '/demand', '/bulk', '/profile', '/ask'])
-  assert.equal(items.at(-1).action, undefined)
-  assert.equal(items.at(-1), DEST.ask)
-  assert.deepEqual(items.filter(i => i.count).map(i => i.count), ['messages', 'alerts'])
+test('an agent has the same five places on a phone and on a desktop; the rest is behind the Dashboard\'s More', () => {
+  const five = ['dashboard', 'listings', 'post', 'inbox', 'profile']
+  for (const messaging of [true, false]) for (const chat of [true, false]) {
+    const side = sideItems({ role: 'poster', messaging, chat })
+    assert.deepEqual(side.map(i => i.key), five)
+    assert.deepEqual(tabItems({ role: 'poster', messaging, chat }).map(i => i.key), five)
+    assert.deepEqual(side.map(i => i.label), ['Dashboard', 'Listings', 'Post a listing', 'Inbox', 'Profile'])
+    assert.deepEqual(paths(side), ['/dashboard', '/dashboard?tab=listings', '/post-listing', '/inbox', '/profile'])
+    // One unread number, on Inbox.
+    assert.deepEqual(side.filter(i => i.count).map(i => i.count), ['inbox'])
+    // Gone from the agent's menu: they are under More, and Ask Cuna is the floating button.
+    for (const gone of ['leads', 'messages', 'alerts', 'team', 'demand', 'bulk', 'ask']) assert.equal(side.some(i => i.key === gone), false, gone)
+  }
+  // An admin also keeps Admin on the desktop sidebar, last.
+  assert.deepEqual(sideItems({ role: 'poster', chat: true, isAdmin: true }).map(i => i.key), [...five, 'admin'])
+  // The Dashboard's one "More": Team, Demand, Bulk upload, Alerts; Admin too on a phone (no sidebar).
+  assert.deepEqual(posterMoreItems().map(i => i.label), ['Team', 'Demand', 'Bulk upload', 'Alerts'])
+  assert.deepEqual(posterMoreItems().map(i => i.path), ['/team', '/demand', '/bulk', '/alerts'])
+  assert.deepEqual(posterMoreItems({ isAdmin: true, side: false }).map(i => i.key), ['team', 'demand', 'bulk', 'alerts', 'admin'])
+  assert.deepEqual(posterMoreItems({ isAdmin: true, side: true }).map(i => i.key), ['team', 'demand', 'bulk', 'alerts'])
+  const dash = readFileSync(new URL('../src/pages/PosterDashboard.jsx', import.meta.url), 'utf8')
+  assert.match(dash, /<Menu text="More" label="More tools" items=\{posterMoreItems\(/)
+  assert.equal((dash.match(/posterMoreItems\(/g) || []).length, 1, 'one More on the Dashboard')
+  assert.doesNotMatch(dash, /pd-tools|More tools<\/h2>/)
   // No list holds an item that is an action: every item is a link.
   for (const role of ['renter', 'poster']) {
     for (const i of [...sideItems({ role, messaging: true, chat: true }), ...footerItems(role)]) assert.equal(i.action, undefined, i.label)
@@ -136,8 +157,11 @@ test('the round button at the top right of a phone page: Profile for a renter, t
   // Not on the Profile page itself.
   assert.equal(headerButton({ role: 'renter', tabs: true, pathname: '/profile' }), null)
   assert.equal(headerButton({ role: 'poster', tabs: true, pathname: '/dashboard' }), 'bell')
-  // No tab bar (a desktop, a visitor): nothing. The sidebar has Profile.
-  for (const role of ['renter', 'poster', undefined]) assert.equal(headerButton({ role, tabs: false, pathname: '/feed' }), null)
+  // No tab bar (a desktop, a visitor): nothing for a renter or a visitor.
+  for (const role of ['renter', undefined]) assert.equal(headerButton({ role, tabs: false, pathname: '/feed' }), null)
+  // A poster keeps the bell on a desktop too: Alerts left their sidebar for
+  // the Dashboard's More, so the bell is where unread alerts show.
+  for (const pathname of ['/dashboard', '/inbox', '/profile', '/post-listing']) assert.equal(headerButton({ role: 'poster', tabs: false, pathname }), 'bell', pathname)
   assert.equal(headerButton({ tabs: true, pathname: '/feed' }), null)
   // Profile is always one press away for a renter on a phone: the button, or the page itself.
   const page = readFileSync(new URL('../src/components/shell/PageHeader.jsx', import.meta.url), 'utf8')
@@ -158,23 +182,42 @@ test('the Inbox: one unread number, added in the browser', () => {
   assert.equal(inboxCount({ messages: -3, outside: undefined, alerts: 'x' }), 0)
   assert.equal(inboxCount({ messages: -3, alerts: 2 }), 2)
   assert.equal(DEST.inbox.count, 'inbox')
+  // A poster's Inbox number is unread conversations only: their notifications
+  // are the Alerts page (its own bell), and new requests are not counted in the shell.
+  assert.equal(inboxCount({ role: 'poster', messages: 2, outside: 1, alerts: 3 }), 3)
+  assert.equal(inboxCount({ role: 'poster', alerts: 9 }), 0)
+  assert.equal(inboxCount({ role: 'renter', messages: 2, outside: 1, alerts: 3 }), 6)
   // The bars add the three numbers that already exist; no new database function.
   for (const f of ['TabBar.jsx', 'SideNav.jsx', 'TopBar.jsx']) {
     const src = readFileSync(new URL('../src/components/shell/' + f, import.meta.url), 'utf8')
-    assert.match(src, /inbox: inboxCount\(\{ messages, outside, alerts \}\)/, f)
+    assert.match(src, /inbox: inboxCount\(\{ role(: profile\?\.role)?, messages, outside, alerts \}\)/, f)
     assert.match(src, /useUnreadMessages\(user\?\.id\)/, f)
     assert.match(src, /useOutsideUnread\(user\?\.id\)/, f)
     assert.match(src, /useAlertsCount\(/, f)
   }
 })
 
-test('what the Inbox holds: Messages and Updates; Updates alone with messaging off; a poster has Messages only', () => {
+test('what the Inbox holds: a renter has Messages and Updates (Updates alone with messaging off); a poster has Requests and Messages (Requests alone with messaging off)', () => {
   assert.deepEqual(inboxSections({ role: 'renter', messaging: true }), ['messages', 'updates'])
   assert.deepEqual(inboxSections({ role: 'renter', messaging: false }), ['updates'])
   assert.deepEqual(inboxSections({ messaging: true }), ['messages', 'updates'])
   assert.deepEqual(inboxSections({ messaging: false }), ['updates'])
-  assert.deepEqual(inboxSections({ role: 'poster', messaging: true }), ['messages'])
-  assert.deepEqual(inboxSections({ role: 'poster', messaging: false }), [])
+  // A poster's Inbox holds tour requests, questions and messages together.
+  assert.deepEqual(inboxSections({ role: 'poster', messaging: true }), ['requests', 'messages'])
+  assert.deepEqual(inboxSections({ role: 'poster', messaging: false }), ['requests'])
+  assert.deepEqual(INBOX_SECTION_LABELS, { requests: 'Requests', messages: 'Messages', updates: 'Updates' })
+  // It opens on whichever has something new: Requests first, Messages when only messages are new.
+  const agent = ['requests', 'messages']
+  assert.equal(inboxOpensOn({ sections: agent }), 'requests')
+  assert.equal(inboxOpensOn({ sections: agent, unreadMessages: 2 }), 'messages')
+  assert.equal(inboxOpensOn({ sections: agent, unreadMessages: 2, newRequests: 1 }), 'requests')
+  assert.equal(inboxOpensOn({ sections: agent, newRequests: 3 }), 'requests')
+  assert.equal(inboxOpensOn({ sections: agent, asked: 'messages' }), 'messages')
+  assert.equal(inboxOpensOn({ sections: agent, asked: 'requests', unreadMessages: 4 }), 'requests')
+  assert.equal(inboxOpensOn({ sections: agent, asked: 'updates' }), 'requests', 'a renter\'s section is not a poster\'s')
+  assert.equal(inboxOpensOn({ sections: ['requests'], asked: 'messages', unreadMessages: 1 }), 'requests')
+  assert.equal(ROUTES.requests, '/inbox?tab=requests')
+  assert.equal(ROUTES.inboxMessages, '/inbox?tab=messages')
   // Which one opens: the one asked for, else Messages, or Updates when only updates are unread.
   const both = ['messages', 'updates']
   assert.equal(inboxOpensOn({ sections: both }), 'messages')
@@ -190,6 +233,20 @@ test('what the Inbox holds: Messages and Updates; Updates alone with messaging o
   const inbox = readFileSync(new URL('../src/pages/Inbox.jsx', import.meta.url), 'utf8')
   assert.match(inbox, /inboxSections\(\{ role: profile\?\.role, messaging: MESSAGING_ON \}\)/)
   assert.match(inbox, /inboxOpensOn\(/)
+  // One name on the page for everyone, and the poster's requests are the one LeadInbox.
+  assert.match(inbox, /title=\{DEST\.inbox\.label\}/)
+  assert.doesNotMatch(inbox, /title=\{poster \? 'Messages'/)
+  assert.match(inbox, /\{hasRequests && \(\s*<div className="ms-updates" hidden=\{tab !== 'requests'\}><div className="pd-body pd-body-wide"><LeadInbox onCounts=\{setLeadCounts\} \/><\/div><\/div>/)
+  // New requests: counted by LeadInbox, shown on the switch, and they decide where the page opens.
+  assert.match(inbox, /inboxOpensOn\(\{ sections, unreadMessages, unreadUpdates, newRequests \}\)/)
+  assert.match(inbox, /<Badge count=\{newRequests\} label="new" \/>/)
+  assert.match(inbox, /\(!hasRequests \|\| leadCounts !== null\)/)
+  const leadsList = readFileSync(new URL('../src/components/LeadInbox.jsx', import.meta.url), 'utf8')
+  assert.match(leadsList, /export default function LeadInbox\(\{ onCounts \}\)/)
+  assert.match(leadsList, /if \(leads !== null\) onCounts\?\.\(counts\)/)
+  // No card inside the Inbox pointing at the Inbox's other section.
+  assert.doesNotMatch(leadsList, /Open Messages|pd-link-card/)
+  assert.equal(existsSync(new URL('../src/pages/Leads.jsx', import.meta.url)), false, 'there is no separate Leads page')
   const alerts = readFileSync(new URL('../src/pages/Alerts.jsx', import.meta.url), 'utf8')
   assert.match(alerts, /profile\?\.role === 'renter'\) return <Navigate to=\{ROUTES\.updates\} replace \/>/)
   // One list, used by both pages.
@@ -213,10 +270,12 @@ test('one name per place within a role: no two destinations share a label, and a
       byPath.set(i.path, i.label)
     }
   }
-  // /inbox has one name per role, on purpose: "Inbox" (messages and updates) for a renter, "Messages" for a poster.
-  assert.equal(DEST.inbox.path, DEST.messages.path)
-  assert.equal(tabItems({ role: 'renter', ...on }).find(i => i.path === '/inbox').label, 'Inbox')
-  assert.equal(tabItems({ role: 'poster', ...on }).find(i => i.path === '/inbox').label, 'Messages')
+  // /inbox has ONE name for everyone: "Inbox".
+  for (const role of ['renter', 'poster']) {
+    assert.equal(tabItems({ role, ...on }).find(i => i.path === '/inbox').label, 'Inbox')
+    assert.equal(sideItems({ role, ...on }).find(i => i.path === '/inbox').label, 'Inbox')
+  }
+  assert.equal(Object.values(DEST).filter(d => d.path === '/inbox').length, 1)
   // The retired words are gone.
   for (const i of everything) assert.ok(!['Discover', 'Your feed', 'Inquiries', 'Map'].includes(i.label))
 })
@@ -250,21 +309,24 @@ test('which item is lit', () => {
   assert.equal(isActive(DEST.inbox, '/inbox', '?tab=updates'), true)
   assert.equal(isActive(DEST.inbox, '/inbox/abc', ''), true)
   assert.equal(isActive(DEST.inbox, '/alerts', ''), true)
-  assert.equal(isActive(DEST.messages, '/inbox/abc', ''), true)
-  assert.equal(isActive(DEST.messages, '/alerts', ''), false)
+  // A poster's Alerts is its own page (under More), so it does not light their Inbox.
+  assert.equal(isActive(DEST.inbox, '/inbox/abc', '', { role: 'poster' }), true)
+  assert.equal(isActive(DEST.inbox, '/inbox', '?tab=requests', { role: 'poster' }), true)
+  assert.equal(isActive(DEST.inbox, '/alerts', '', { role: 'poster' }), false)
   assert.equal(isActive(DEST.alerts, '/alerts', ''), true)
   assert.equal(isActive(DEST.dashboard, '/dashboard', ''), true)
   assert.equal(isActive(DEST.dashboard, '/dashboard', '?tab=listings'), false)
   assert.equal(isActive(DEST.listings, '/dashboard', '?tab=listings'), true)
   assert.equal(isActive(DEST.listings, '/edit-listing/9', ''), true)
-  for (const p of ['/ask', '/new-to-ny', '/new-to-ny/results', '/what-cuna-does']) assert.equal(isActive(DEST.ask, p, ''), true, p)
+  for (const p of ['/ask', '/new-to-ny', '/what-cuna-does']) assert.equal(isActive(DEST.ask, p, ''), true, p)
   // A poster's sidebar has "What can Cuna do?" as its own item: only that one is lit there.
   assert.equal(isActive(DEST.ask, '/what-cuna-does', '', { role: 'poster' }), false)
   assert.equal(isActive(DEST.whatCunaDoes, '/what-cuna-does', '', { role: 'poster' }), true)
   assert.equal(isActive(DEST.saved, '/history', ''), true)
   assert.equal(isActive(DEST.saved, '/feed', ''), false)
   assert.equal(isActive(DEST.profile, '/profile', ''), true)
-  assert.equal(isActive(DEST.profile, '/application', ''), true)
+  // The rental application is hidden: its old address only redirects to Profile.
+  assert.equal(isActive(DEST.profile, '/application', ''), false)
   // On any page, at most one item of a list is lit.
   const on = { messaging: true, chat: true, isAdmin: true }
   for (const role of ['renter', 'poster']) {
@@ -355,8 +417,9 @@ test('signed out: never a tab bar or a sidebar; the top bar on a desktop once th
 })
 
 test('the desktop top bar: the places to look on the left, a renter\'s own places or a visitor\'s account links on the right', () => {
-  assert.deepEqual(labels(topLinks()), ['Browse', 'Neighborhoods', 'Market'])
-  assert.deepEqual(paths(topLinks()), ['/feed', '/neighborhoods', '/market'])
+  // Market is in the footer, not in the top bar.
+  assert.deepEqual(labels(topLinks()), ['Browse', 'Neighborhoods'])
+  assert.deepEqual(paths(topLinks()), ['/feed', '/neighborhoods'])
   assert.deepEqual(labels(topActions({ signedIn: true, chat: true })), ['Saved', 'Inbox', 'Ask Cuna', 'Profile'])
   assert.deepEqual(labels(topActions({ signedIn: false, chat: true })), ['Ask Cuna', 'List a property'])
   // With the chat off there is no Ask Cuna: /ask does not exist.
@@ -366,7 +429,7 @@ test('the desktop top bar: the places to look on the left, a renter\'s own place
   assert.equal(DEST.listProperty.path, ROUTES.forBrokers)
   // The more exact link wins: a neighborhood lights Neighborhoods, not Browse as well.
   assert.equal(topActiveKey(topLinks(), '/neighborhoods/astoria', ''), 'neighborhoods')
-  assert.equal(topActiveKey(topLinks(), '/market', ''), 'market')
+  assert.equal(topActiveKey(topLinks(), '/market', ''), 'browse')
   assert.equal(topActiveKey(topLinks(), '/listing/1', ''), 'browse')
   assert.equal(topActiveKey(topLinks(), '/feed', '?map=1'), 'browse')
   assert.equal(topActiveKey(topLinks(), '/history', ''), null)
@@ -424,11 +487,22 @@ test('the floating Ask Cuna button', () => {
   // Never on a full chat screen or with the chat off.
   assert.equal(fab({ ...renter, pathname: '/ask', desktop: true, inlineChat: true }), false)
   assert.equal(fab({ ...renter, pathname: '/feed', desktop: true, chat: false }), false)
-  // /admin and the inbox on a desktop: the sidebar or the top bar has Ask Cuna, so no button.
+  // /admin and the inbox on a desktop: a renter's top bar (and an admin
+  // renter's sidebar) has Ask Cuna, so no button.
   assert.equal(fab({ ...renter, pathname: '/inbox', desktop: true }), false)
-  assert.equal(fab({ ...poster, pathname: '/admin', desktop: true }), false)
-  assert.equal(fab({ ...poster, pathname: '/inbox', desktop: true }), false)
+  assert.equal(fab({ ...admin, pathname: '/admin', desktop: true }), false)
   assert.equal(fab({ ...renter, pathname: '/inbox/abc', desktop: true }), false)
+  // A poster's sidebar has no Ask Cuna item, so the button is their way in on
+  // every desktop page, the Inbox list and /admin included.
+  for (const p of ['/dashboard', '/dashboard?tab=listings', '/post-listing', '/inbox', '/admin', '/profile', '/team', '/alerts']) {
+    assert.equal(fab({ ...poster, pathname: p.split('?')[0], desktop: true }), true, p)
+  }
+  assert.equal(sideItems({ role: 'poster', chat: true }).some(i => i.key === 'ask'), false)
+  // Except inside one conversation and on the quiet pages.
+  assert.equal(fab({ ...poster, pathname: '/inbox/abc', desktop: true }), false)
+  assert.equal(fab({ ...poster, pathname: '/login', desktop: true }), false)
+  // The Inbox page hides the button itself for a renter only (their bar has Ask Cuna).
+  assert.match(readFileSync(new URL('../src/pages/Inbox.jsx', import.meta.url), 'utf8'), /if \(poster \|\| !showInline \|\| !hideInline\) return/)
   // On a phone a poster has no Ask Cuna tab, so the button stays on the inbox list and /admin.
   assert.equal(fab({ ...poster, pathname: '/inbox', desktop: false }), true)
   assert.equal(fab({ ...poster, pathname: '/admin', desktop: false }), true)
@@ -492,14 +566,23 @@ test('the shell draws what nav.js says: no sparkle, no small capitals, "Sign up 
   assert.doesNotMatch(side, /mapsEnabled/)
 })
 
-test('Saved has two parts, Homes and Searches, and the hidden homes are one quiet link', () => {
+test('Saved is saved homes and recently viewed only, with the Homes / Searches switch and hidden homes behind one quiet link', () => {
   const src = readFileSync(new URL('../src/pages/SwipeHistory.jsx', import.meta.url), 'utf8')
   assert.match(src, /options=\{\[\{ value: 'homes', label: 'Homes' \}, \{ value: 'searches', label: 'Searches' \}\]\}/)
   assert.match(src, /<SavedSearchesCard userId=\{user\.id\} \/>/)
-  assert.match(src, /data-tip="saved-hidden" onClick=\{\(\) => setView\('hidden'\)\}/)
+  assert.match(src, /className="btn-text btn-sm" onClick=\{\(\) => setView\('hidden'\)\}/)
   assert.match(src, /Homes you hid \(\{passedCount\}\)/)
   assert.match(src, />Saved homes</)
-  assert.match(src, /subtitle=\{savedSubtitle\(\{ messaging: MESSAGING_ON \}\)\}/)
+  assert.match(src, /subtitle=\{SAVED_SUBTITLE\}/)
+  assert.equal(SAVED_SUBTITLE, 'Homes and searches you saved')
+  assert.match(src, /Recently viewed/)
+  // Gone from Saved: the tour-request and message sections (they live in the Inbox) and Compare.
+  assert.doesNotMatch(src, /RequestsSection|MessagesSection|SearchActivity|savedSections|compare/i)
+  // (The renter's sent requests are listed in their Inbox: src/components/inbox/RequestsSection.jsx.)
+  for (const gone of ['components/saved/SearchActivity.jsx', 'lib/compare.js']) {
+    assert.equal(existsSync(new URL('../src/' + gone, import.meta.url)), false, gone)
+  }
+  assert.doesNotMatch(readFileSync(new URL('../src/styles/pages/browse.css', import.meta.url), 'utf8'), /br-compare|br-hub|br-req/)
   // Profile no longer repeats the saved searches, and a renter's phone gets a way back from it.
   const profile = readFileSync(new URL('../src/pages/Profile.jsx', import.meta.url), 'utf8')
   assert.doesNotMatch(profile, /SavedSearchesCard/)
@@ -793,8 +876,8 @@ test('review fixes: wording points at places that exist, and the quiet screens a
   assert.match(src('src/components/inbox/UpdatesList.jsx'), /<EmptyState title=\{words\.none\}/)
   const inbox = src('src/pages/Inbox.jsx')
   assert.match(inbox, /<EmptyState\s+title="No messages yet"/)
-  // A tour request is not a conversation: the empty Inbox says where to find it.
-  assert.match(inbox, /Tour requests are in Saved\./)
+  // Saved no longer lists tour requests, so the empty Inbox does not send anyone there for them.
+  assert.doesNotMatch(inbox, /Tour requests are in Saved/)
   // Saved > Searches: no second heading under the switch, and the same sentence is not said twice when empty.
   const card = src('src/components/SavedSearchesCard.jsx')
   assert.doesNotMatch(card, /className="card-title"/)
@@ -830,4 +913,136 @@ test('finishing the profile stays on the page only when it is for the role picke
   for (const m of main.matchAll(/path="([^"]+)" element=\{[^\n]*\n?\s*<ProtectedRoute role="(renter|poster)"/g)) {
     assert.equal(pageRoleFor(m[1].replace(':id', 'x')), m[2], m[1])
   }
+})
+
+// ------------------------------------------------- Part 1: cut (2026-12-25)
+test('old addresses redirect: /leads, /messages, /application and the old quiz pages', () => {
+  assert.equal(redirectFor('/leads'), '/inbox?tab=requests')
+  assert.equal(redirectFor('/messages'), '/inbox')
+  assert.equal(redirectFor('/application'), '/profile')
+  assert.equal(redirectFor('/new-to-ny/classic'), '/new-to-ny')
+  assert.equal(redirectFor('/new-to-ny/results'), '/new-to-ny')
+  // The older ones are in the same table.
+  assert.equal(redirectFor('/swipe'), '/feed')
+  assert.equal(redirectFor('/matches'), '/history')
+  // A page that exists is not redirected.
+  for (const p of ['/', '/feed', '/inbox', '/profile', '/new-to-ny', '/dashboard', '/nowhere']) assert.equal(redirectFor(p), null, p)
+  // No redirect points at another redirect, or at itself.
+  for (const r of REDIRECTS) assert.equal(redirectFor(r.to.split('?')[0]), null, r.from)
+  // main.jsx draws the table, one <Navigate replace> per row, and routes none of these to a page.
+  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  assert.match(main, /\{REDIRECTS\.map\(r => <Route key=\{r\.from\} path=\{r\.from\} element=\{<Navigate to=\{r\.to\} replace \/>\} \/>\)\}/)
+  for (const r of REDIRECTS) assert.equal(main.includes(`path="${r.from}"`), false, `${r.from} has no second route`)
+  for (const gone of ['Leads', 'Application', 'NewToNY', 'NewToNYResults']) {
+    assert.doesNotMatch(main, new RegExp(`<${gone}\\b`), gone)
+    assert.doesNotMatch(readFileSync(new URL('../src/routes/index.js', import.meta.url), 'utf8'), new RegExp(`export const ${gone} =`), gone)
+  }
+  // The old quiz pages and their code are gone.
+  for (const f of ['pages/NewToNY.jsx', 'pages/NewToNYResults.jsx', 'pages/Leads.jsx', 'lib/quizQuestions.js', 'lib/quizStorage.js', 'lib/neighborhoodMatch.js']) {
+    assert.equal(existsSync(new URL('../src/' + f, import.meta.url)), false, f)
+  }
+  // The redirect targets are pages anyone signed out can be sent on from.
+  assert.equal(isPublicPath('/new-to-ny'), true)
+  assert.equal(isPublicPath('/new-to-ny/classic'), false)
+  assert.equal(pageRoleFor('/application'), null)
+  assert.equal(pageRoleFor('/leads'), null)
+})
+
+test('/new-to-ny: the chat when it is on, the guide when only that is on, otherwise the neighborhoods page', () => {
+  assert.equal(newToNyShows({ chat: true, guide: true }), 'chat')
+  assert.equal(newToNyShows({ chat: true, guide: false }), 'chat')
+  assert.equal(newToNyShows({ chat: false, guide: true }), 'guide')
+  assert.equal(newToNyShows({ chat: false, guide: false }), 'redirect')
+  assert.equal(newToNyShows(), 'redirect')
+  const main = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8')
+  assert.match(main, /const NEW_TO_NY = newToNyShows\(\{ chat: CHAT_ENABLED, guide: aiFeature\('guide'\) \}\)/)
+  assert.match(main, /NEW_TO_NY === 'chat' \? <AskCuna mode="neighborhoods" \/> : NEW_TO_NY === 'guide' \? <NeighborhoodGuide \/> : <Navigate to=\{ROUTES\.neighborhoods\} replace \/>/)
+  // No link anywhere still points at the old quiz.
+  const dir = new URL('../src/', import.meta.url)
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : /\.(jsx|js)$/.test(e.name) ? [new URL(e.name, d)] : [])
+  for (const f of walk(dir)) {
+    if (f.pathname.endsWith('/lib/nav.js')) continue
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /new-to-ny\/(classic|results)/, f.pathname)
+  }
+})
+
+test('the rental application is hidden: no route, no link, no share switch for a renter', () => {
+  const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
+  assert.doesNotMatch(read('pages/Profile.jsx'), /application/i)
+  assert.doesNotMatch(read('routes/account.js'), /Application/)
+  const apps = read('lib/applications.js')
+  assert.match(apps, /export const APPLICATION_RENTER_ENTRY = false/)
+  const tour = read('components/RequestTour.jsx')
+  assert.doesNotMatch(tour, /APPLICATIONS_ENABLED/)
+  assert.match(tour, /\{APPLICATION_RENTER_ENTRY && application && \(/)
+  // No page links to /application any more.
+  const dir = new URL('../src/', import.meta.url)
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(new URL(e.name + '/', d)) : /\.(jsx|js)$/.test(e.name) ? [new URL(e.name, d)] : [])
+  for (const f of walk(dir)) {
+    if (/\/lib\/(nav|chunkLoad)\.js$/.test(f.pathname)) continue
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /['"`]\/application['"`]/, f.pathname)
+  }
+  // An agent can still read an application a renter shared earlier.
+  assert.match(read('components/LeadInbox.jsx'), /lead\.shared_application/)
+})
+
+test('a renter\'s Profile: Account, Search preferences, What you share, Sign out; the rest behind one closed "More settings"', () => {
+  const src = readFileSync(new URL('../src/pages/Profile.jsx', import.meta.url), 'utf8')
+  const page = src.slice(src.indexOf('<div className="ac-page">'))
+  const at = (needle) => { const i = page.indexOf(needle); assert.ok(i >= 0, needle); return i }
+  // The order on the page.
+  assert.ok(at('>Account</h2>') < at('>Search preferences</h2>'))
+  assert.ok(at('>Search preferences</h2>') < at('{isRenter ? shareCard : moreCards}'))
+  assert.ok(at('{isRenter ? shareCard : moreCards}') < at('>Sign out</Button>'))
+  assert.ok(at('>Sign out</Button>') < at('<details className="ac-more" ref={moreRef}>'))
+  assert.match(src, /<h2 className="ac-h" data-tip="profile-privacy">What you share<\/h2>/)
+  // One disclosure, closed by default (no `open`), holding everything else; Delete my account last.
+  assert.equal((src.match(/<details/g) || []).length, 1)
+  assert.match(page, /<details className="ac-more" ref=\{moreRef\}>\s*<summary><span>More settings<\/span>/)
+  assert.doesNotMatch(page, /<details[^>]*\bopen\b/)
+  // A link to something inside it (/profile#phone from "Share my contact info") opens it and scrolls there.
+  assert.match(src, /const MORE_HASHES = \['#phone', '#tips'\]/)
+  assert.match(src, /if \(!MORE_HASHES\.includes\(location\.hash\) \|\| !moreRef\.current\) return undefined\s+moreRef\.current\.open = true/)
+  assert.match(src, /document\.getElementById\(location\.hash\.slice\(1\)\)\?\.scrollIntoView/)
+  assert.match(readFileSync(new URL('../src/components/inbox/ShareContact.jsx', import.meta.url), 'utf8'), /to="\/profile#phone"/)
+  assert.match(readFileSync(new URL('../src/components/PhoneCard.jsx', import.meta.url), 'utf8'), /id="phone"/)
+  const more = page.slice(at('<details className="ac-more" ref={moreRef}>'), at('</details>'))
+  assert.ok(more.indexOf('{phoneCard}') < more.indexOf('{moreCards}') && more.indexOf('{moreCards}') < more.indexOf('{endExtras}'))
+  const extras = src.slice(src.indexOf('const endExtras = ('), src.indexOf('return (\n    <div className="ac-page">'))
+  for (const piece of ['<ShowTipsAgain />', 'What can Cuna do?', '<InstallButton />', '{ACCOUNT_DELETE_ON && <DeleteAccountCard />}']) assert.ok(extras.includes(piece), piece)
+  assert.ok(extras.trimEnd().endsWith('{ACCOUNT_DELETE_ON && <DeleteAccountCard />}\n    </>\n  )'), 'Delete my account is the last thing')
+  const cards = src.slice(src.indexOf('const moreCards = ('), src.indexOf('const endExtras = ('))
+  for (const piece of ['<MessageEmailsCard', '<ChatHistoryCard />', 'Help and legal']) assert.ok(cards.includes(piece), piece)
+  // A poster's page keeps these in the open, as before.
+  assert.match(page, /\{!isRenter && phoneCard\}/)
+  assert.match(page, /\) : endExtras\}/)
+})
+
+test('the listing page: the building, price history and getting around start closed, and load nothing until opened', () => {
+  const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
+  const page = read('pages/ListingDetail.jsx')
+  for (const title of ['Getting around', 'The building', 'Price history']) assert.match(page, new RegExp(`<Fold title="${title}">`), title)
+  assert.equal((page.match(/<Fold /g) || []).length, 3)
+  // What sits inside a closed section, and nowhere else on the page.
+  for (const inside of ['<ListingMap ', '<NearbySubway ', '<CommuteCalculator ', '<HistorySection ']) {
+    const i = page.indexOf(inside)
+    assert.ok(i > 0 && page.lastIndexOf('<Fold ', i) > page.lastIndexOf('</Fold>', i), inside)
+    assert.equal(page.indexOf(inside, i + 1), -1, inside)
+  }
+  assert.match(page, /<Fold title="The building">\s*<BuildingSection bare /)
+  // Photos, price, facts, fees, the description and the agent stay open.
+  const firstFold = page.indexOf('<Fold ')
+  for (const open of ['<Gallery ', '<FactsGrid ', '<FeesSection ', 'ld-description', '<AgentCard ']) {
+    const i = page.indexOf(open)
+    assert.ok(i > 0 && i < firstFold, open)
+  }
+  // The section: a real button with aria-expanded that controls a region, closed by default, drawn once opened.
+  const fold = read('components/listing/detail/Fold.jsx')
+  assert.match(fold, /export default function Fold\(\{ title, children, defaultOpen = false \}\)/)
+  assert.match(fold, /<button type="button" className="ld-fold-btn" aria-expanded=\{open \? 'true' : 'false'\} aria-controls=\{id\} onClick=\{toggle\}>/)
+  assert.match(fold, /<div id=\{id\} className="ld-fold-body" hidden=\{!open\}>\s*\{seen && children\}/)
+  const css = read('styles/pages/listing.css')
+  const block = css.slice(css.indexOf('.ld-fold {'), css.indexOf('.ld-h3 {'))
+  assert.ok(block.includes('.ld-fold-btn'))
+  assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b|rgba?\(/)
 })

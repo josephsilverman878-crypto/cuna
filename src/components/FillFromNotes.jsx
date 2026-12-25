@@ -45,7 +45,7 @@ export default function FillFromNotes({ form, onApply, onUndo, onDone }) {
   }
 
   return (
-    <FormCard title="Fill from notes" icon={ClipboardPaste} tip="post-fill-notes">
+    <FormCard title="Fill from notes" icon={ClipboardPaste}>
       <p className="pl-text">
         In a hurry? Paste your notes about the home: an email, a text, a list. Cuna fills in only what the notes say and outlines every field it filled, so you can check each one. Anything the notes do not mention stays empty.
       </p>

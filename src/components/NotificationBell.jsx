@@ -111,7 +111,7 @@ export default function NotificationBell() {
                 </div>
               ) : items.length === 0 ? (
                 <p className="nb-quiet">
-                  Nothing needs your attention right now. Tour requests and questions arrive in Leads.
+                  Nothing needs your attention right now. Tour requests and questions arrive in your Inbox.
                 </p>
               ) : items.map(n => (
                 <button key={n.id} type="button" className={'nb-row' + (n.read_at ? '' : ' is-unread')} onClick={() => openItem(n)}>

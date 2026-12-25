@@ -7,12 +7,13 @@ import { PageHeader } from '../components/shell'
 import { Badge, Button, EmptyState, RowListSkeleton, Segmented } from '../components/ui'
 import UpdatesList, { MarkAllRead, useUpdates } from '../components/inbox/UpdatesList'
 import Thread, { ThreadSkeleton, nameOf } from '../components/inbox/Thread'
-import { DEST, ROUTES, inboxOpensOn, inboxSections } from '../lib/nav'
+import { DEST, ROUTES, INBOX_SECTION_LABELS, inboxOpensOn, inboxSections } from '../lib/nav'
 import { MESSAGING_ON, myConversations, timeLabel } from '../lib/messaging'
-import { PHONE_ON } from '../lib/phone'
 import { OUTSIDE_ON, myOutsideConversations } from '../lib/outside'
 import OutsideThread, { OutsideRowTag, mergeConversations } from '../components/OutsideThread'
 import CardPhoto from '../components/listing/CardPhoto'
+import LeadInbox from '../components/LeadInbox'
+import RequestsSection from '../components/inbox/RequestsSection'
 import '../messaging.css'
 
 // /inbox and /inbox/:id.
@@ -20,12 +21,19 @@ import '../messaging.css'
 // A renter's Inbox holds two sections under ONE unread number (the rule is
 // inboxSections() and inboxCount() in src/lib/nav.js): "Messages", their
 // conversations with agents, and "Updates", the rows of `notifications`
-// (what the bell used to show). With messaging off the page is Updates
+// (what the bell used to show), with the tour requests and questions the
+// renter sent listed above them (RequestsSection: read-only, hidden when
+// empty). With messaging off the page is Updates
 // alone, with no switch and no word about messages. /inbox?tab=updates
 // opens Updates, which is where /alerts sends a renter.
 //
-// A poster's /inbox is "Messages" only, as before; their alerts keep their
-// own page. With messaging off a poster has nothing here and goes to Alerts.
+// A poster's Inbox (the same name) holds "Requests", the tour requests and
+// questions on their listings (src/components/LeadInbox.jsx), and
+// "Messages", their conversations; with messaging off it is Requests alone.
+// It opens on Requests when any is new, or on Messages when only a
+// conversation is unread (inboxOpensOn; LeadInbox reports its counts, and
+// the number of new requests shows on the switch). /inbox?tab=requests and ?tab=messages open one directly;
+// /leads and /messages redirect here. A poster's alerts keep their own page.
 //
 // Messages: the conversation list and one thread. On a phone they are two
 // screens (the shell hides the tab bar inside a conversation); when the page
@@ -43,12 +51,15 @@ export default function Inbox() {
   const [failed, setFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [picked, setPicked] = useState(null)   // the section chosen on this visit
+  // A poster's requests by status, from LeadInbox once it has loaded (null until then).
+  const [leadCounts, setLeadCounts] = useState(null)
 
   const poster = profile?.role === 'poster'
   const sections = inboxSections({ role: profile?.role, messaging: MESSAGING_ON })
   const hasMessages = sections.includes('messages')
   const hasUpdates = sections.includes('updates')
-  const both = hasMessages && hasUpdates
+  const hasRequests = sections.includes('requests')
+  const both = sections.length > 1
   const updates = useUpdates(hasUpdates ? user?.id : null)
 
   const load = useCallback(async () => {
@@ -81,13 +92,15 @@ export default function Inbox() {
     setRetrying(false)
   }, [load])
 
-  // The floating Ask Cuna button would sit on top of the composer.
+  // The floating Ask Cuna button would sit on top of the composer. A poster
+  // keeps it on the Inbox lists: the button is their only way to Ask Cuna,
+  // and inside one conversation the shell hides it anyway (fabHiddenOn).
   const chat = useChat()
   const showInline = chat?.showInline, hideInline = chat?.hideInline
   useEffect(() => {
-    if (!showInline || !hideInline) return
+    if (poster || !showInline || !hideInline) return
     showInline(); return hideInline
-  }, [showInline, hideInline])
+  }, [poster, showInline, hideInline])
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
@@ -102,18 +115,18 @@ export default function Inbox() {
   const unreadMessages = rows ? rows.filter(r => r.unread).length : 0
   const unreadUpdates = Math.max(updates.unread, (updates.items || []).filter(n => !n.read_at).length)
   const asked = params.get('tab') || ''
-  const known = rows !== null && (!hasUpdates || updates.items !== null)
+  const newRequests = leadCounts?.new || 0
+  const known = rows !== null && (!hasUpdates || updates.items !== null) && (!hasRequests || leadCounts !== null)
   useEffect(() => {
     if (!both || picked || !known) return
-    setPicked(inboxOpensOn({ sections, unreadMessages, unreadUpdates }))
+    setPicked(inboxOpensOn({ sections, unreadMessages, unreadUpdates, newRequests }))
   }, [both, picked, known]) // eslint-disable-line react-hooks/exhaustive-deps
-  const tab = id ? 'messages' : both ? (sections.includes(asked) ? asked : picked) : sections[0]
+  const tab = id && hasMessages ? 'messages' : both ? (sections.includes(asked) ? asked : picked) : sections[0]
   const choose = (next) => {
     setPicked(next)
     if (id || asked) navigate(ROUTES.inbox, { replace: !id })
   }
 
-  if (sections.length === 0) return <Navigate to={ROUTES.alerts} replace />
   if (id && !hasMessages) return <Navigate to={ROUTES.inbox} replace />
 
   const current = id && rows ? rows.find(r => r.id === id) : null
@@ -125,10 +138,11 @@ export default function Inbox() {
     <div className={pageClass}>
       <PageHeader
         className="ms-top"
-        title={poster ? 'Messages' : 'Inbox'}
-        subtitle={poster ? 'About your listings'
-          : tab === 'updates' ? 'Saved homes and new matches'
-            : 'Agents and owners'}
+        title={DEST.inbox.label}
+        subtitle={tab === 'requests' ? 'Tour requests and questions'
+          : poster ? 'About your listings'
+            : tab === 'updates' ? 'Saved homes and new matches'
+              : 'Agents and owners'}
         back={false}
         sticky={false}
         right={tab === 'updates' ? <MarkAllRead updates={updates} /> : undefined}
@@ -137,19 +151,33 @@ export default function Inbox() {
       {both && (
         <div className="ms-tabs">
           <Segmented
-            label="Messages or updates" value={tab || 'messages'} onChange={choose}
-            options={[
-              { value: 'messages', label: counted('Messages', unreadMessages) },
-              { value: 'updates', label: counted('Updates', unreadUpdates) },
-            ]}
+            label="Inbox sections" value={tab || sections[0]} onChange={choose}
+            options={sections.map(key => ({
+              value: key,
+              label: key === 'messages' ? counted(INBOX_SECTION_LABELS.messages, unreadMessages)
+                : key === 'updates' ? counted(INBOX_SECTION_LABELS.updates, unreadUpdates)
+                  : <>{INBOX_SECTION_LABELS[key]}<Badge count={newRequests} label="new" /></>,
+            }))}
           />
         </div>
       )}
 
-      {!tab ? (
+      {/* A poster's requests stay mounted (hidden under Messages), so the
+          count of new ones is known before the page picks a section. */}
+      {hasRequests && (
+        <div className="ms-updates" hidden={tab !== 'requests'}><div className="pd-body pd-body-wide"><LeadInbox onCounts={setLeadCounts} /></div></div>
+      )}
+
+      {tab === 'requests' ? null : !tab ? (
         <div className="ms-updates"><div className="page-body"><RowListSkeleton count={5} /></div></div>
       ) : tab === 'updates' ? (
-        <div className="ms-updates"><div className="page-body"><UpdatesList updates={updates} renter /></div></div>
+        <div className="ms-updates">
+          <div className="page-body">
+            {/* What the renter sent: tour requests and questions, then their updates. */}
+            <RequestsSection userId={user.id} title="Tour requests and questions" />
+            <UpdatesList updates={updates} renter />
+          </div>
+        </div>
       ) : (
       <div className="ms-cols">
         <nav className="ms-list" aria-label="Conversations">
@@ -174,11 +202,10 @@ export default function Inbox() {
               ) : (
                 <EmptyState
                   title="No messages yet"
-                  text="Message an agent from any home. Tour requests are in Saved."
+                  text="Message an agent from any home."
                 >
                   {/* Message is a button on a home, so the way on is Browse. */}
                   <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
-                  <Button variant="secondary" onClick={() => navigate(ROUTES.saved)}>Open {DEST.saved.label}</Button>
                 </EmptyState>
               )}
             </div>
@@ -243,7 +270,7 @@ export default function Inbox() {
           ) : (
             current.outside
               ? <OutsideThread key={current.id} conv={current} onChanged={load} />
-              : <Thread key={current.id} conv={current} userId={user.id} onChanged={load} tip={PHONE_ON ? 'inbox-share-contact' : undefined} />
+              : <Thread key={current.id} conv={current} userId={user.id} onChanged={load} />
           )}
         </section>
       </div>

@@ -13,7 +13,7 @@ import { OUTSIDE_ON } from '../lib/outside'
 // "by email" wording, which is true until 58-delete-account.sql is applied.
 export default function Terms() {
   return (
-          <LegalPage title="Terms of Service" updated="December 18, 2026">
+          <LegalPage title="Terms of Service" updated="December 25, 2026">
           <P>
             Welcome to Cuna. These Terms of Service ("Terms") govern your access to and use of the
             Cuna website, application, and services (collectively, the "Service"), operated by{' '}
@@ -33,8 +33,8 @@ export default function Terms() {
             including licensed real estate agents, brokerages and owners. Renters browse listings and,
             when they want to see one or know more, send a tour request or a question that Cuna emails
             to the Poster, or, where messaging is switched on, write to the Poster in a conversation
-            on Cuna (Section 5A). Renters can save listings and searches and be told when something changes,
-            and may keep an optional rental application to share with a Poster when they choose.
+            on Cuna (Section 5A). Renters can save listings and searches and be told when something changes.
+            (The optional rental application is not offered at the moment.)
             Cuna also publishes pages built from public records: building pages, neighborhood pages,
             market data and the optional "New to NY" neighborhood guide.
           </P>
@@ -159,7 +159,7 @@ export default function Terms() {
           </P>
           <UL>
             <li><strong>Who can read a conversation.</strong> The two people in it. Cuna does not show message text on any administrator screen and does not read conversations as a matter of course. The Privacy Policy says when the people who operate the Service could access stored messages.</li>
-            <li><strong>Emails about messages.</strong> When someone writes to you, Cuna also emails you what they wrote, with a link to the conversation on Cuna. This applies to Renters and Posters alike. Messages sent close together arrive as one email, a few minutes after they were written, and Cuna sends at most six emails an hour about one conversation; your Cuna inbox always shows every message at once, so do not rely on the email for anything urgent. You can switch these emails off from the link in any of them or with "Email me new messages" on your profile; messages still reach your Cuna inbox.</li>
+            <li><strong>Emails about messages.</strong> When someone writes to you, Cuna also emails you what they wrote, with a link to the conversation on Cuna. This applies to Renters and Posters alike. Messages sent close together arrive as one email, a few minutes after they were written, and Cuna sends at most six emails an hour about one conversation; your Cuna inbox always shows every message at once, so do not rely on the email for anything urgent. You can switch these emails off from the link in any of them or with "Email me new messages" on your profile (for a Renter, under More settings); messages still reach your Cuna inbox.</li>
             <li><strong>Replying by email.</strong> You can answer on Cuna or by replying to the email. Until replies by email are routed through Cuna, a reply by email goes directly to the other person's own email address, outside Cuna, so they see your email address and the reply does not appear in the conversation; the email and the app say which applies. Where replies by email are routed through Cuna, the email comes from "[name] via Cuna" and your reply goes to a private relay address, so neither of you sees the other's email address. Your reply is added to the conversation after we remove the quoted earlier text and your signature as well as we can; attachments are not passed on, and the conversation says so. Reply only from the email address on your Cuna account: a reply from another address, to an altered address, in a blocked conversation or about a listing that is no longer open is not added, and you get a short note instead. Do not share or publish a relay address. Check that what was added is what you meant.</li>
             <li><strong>Limits.</strong> Until the other person has answered you, you can send at most 10 messages in an hour across all conversations and at most 3 a day about the same listing; there is also an overall hourly limit. A message over a limit is refused.</li>
             <li><strong>Block and report.</strong> Either person can block a conversation, which stops both from sending in it, and can report it to Cuna with a reason. We see who was reported, the listing, your reason and your note, not the messages. We may suspend or close an account on the strength of reports.</li>
@@ -196,7 +196,7 @@ export default function Terms() {
 
           <H>6. Neighborhood Guide, Building, Market and Neighborhood Pages, Public Data and Estimates</H>
           <P>
-            The "New to NY" quiz, the neighborhood descriptions, the neighborhood cards, the
+            The neighborhood descriptions, the neighborhood cards, the
             building pages, the market page and the neighborhood pages are provided for general
             information only. They are not advice, not a recommendation to rent or buy anywhere, and
             not a decision about you.
@@ -211,10 +211,6 @@ export default function Terms() {
             <li><strong>School, district and hospital information comes from public sources</strong>: the NYC Department of Education's school list as of the school year stated on the card (currently 2024 to 2025), NYC Department of City Planning school-district boundaries, and the New York State Department of Health facility list. We list what is located within a neighborhood's boundaries as we have drawn them; those boundaries are approximate. School assignment depends on an exact address and the city's own rules. Confirm it with the Department of Education before relying on it. We publish names, grade spans, public or charter status and district numbers only, never ratings or rankings.</li>
             <li><strong>Commute times and neighborhood scores</strong> are our own general estimates for comparison between neighborhoods, not measurements for any address.</li>
           </UL>
-          <P>
-            Quiz results depend only on the preferences you choose to enter. You can retake the quiz
-            at any time, and nobody is obliged to act on a result.
-          </P>
 
           <H>6A. Ask Cuna</H>
           <P>
@@ -308,9 +304,7 @@ export default function Terms() {
             fonts), named
             in the Privacy Policy, and reads public datasets from New York City and New York State
             for maps, verification checks and the building, market and neighborhood pages. If sign-in
-            with Google or Apple is offered, your use of it is also subject to their terms. The Service links to outside sites,
-            such as the New York City Department of Education's school search, and the "Tell us what
-            you're looking for" button opens your own email application. Links do not imply
+            with Google or Apple is offered, your use of it is also subject to their terms. The Service links to outside sites. Links do not imply
             endorsement, and those sites and services have their own terms.
           </P>
 
@@ -319,8 +313,8 @@ export default function Terms() {
             THE SERVICE IS PROVIDED "AS IS" AND "AS AVAILABLE," WITHOUT WARRANTIES OF ANY KIND, EXPRESS
             OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
             NON-INFRINGEMENT. CUNA DOES NOT WARRANT THAT THE SERVICE WILL BE UNINTERRUPTED, ERROR-FREE,
-            OR SECURE, OR THAT ANY LISTING, USER INFORMATION, PRICE RANGE, NEIGHBORHOOD INFORMATION OR
-            QUIZ RESULT IS ACCURATE, COMPLETE OR CURRENT.
+            OR SECURE, OR THAT ANY LISTING, USER INFORMATION, PRICE RANGE OR NEIGHBORHOOD INFORMATION
+            IS ACCURATE, COMPLETE OR CURRENT.
           </P>
           <P>Nothing in the Service constitutes legal, financial, or real estate advice.</P>
 
@@ -352,7 +346,7 @@ export default function Terms() {
           <H>14. Termination</H>
           <P>
             You may stop using the Service at any time, and {DEL
-              ? <>you may delete your account and the personal information tied to it yourself, at any time, under Profile, "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email <strong>hello@hellocuna.com</strong> and we will delete the account for you.</>
+              ? <>you may delete your account and the personal information tied to it yourself, at any time, in Profile (for a Renter, under More settings), "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email <strong>hello@hellocuna.com</strong> and we will delete the account for you.</>
               : <>you may request deletion of your account and associated data by emailing <strong>hello@hellocuna.com</strong>.</>} We may suspend or
             terminate your access at any time, with or without cause or notice, including for
             violations of these Terms. Sections that by their nature should survive termination

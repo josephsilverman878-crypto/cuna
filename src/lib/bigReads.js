@@ -92,25 +92,6 @@ export async function activeListingPrices(client) {
   return out
 }
 
-// ---------------------------------------------------------------- quiz results
-
-// Newest public listings for the quiz's result cards, read a page at a time
-// until `enough(rows)` says every neighborhood has its previews, or there
-// are no more. `narrow(query)` adds the caller's price and bedroom filters.
-// At most QUIZ_MAX_ROWS are read; `truncated` says when that was not all.
-export const QUIZ_MAX_ROWS = 5000
-const QUIZ_COLUMNS = 'id, address, city, state, neighborhood, zip_code, price, bedrooms, bathrooms, photos, listing_type, sqft, status, created_at'
-
-export function quizListings(client, { statuses, listingType, narrow = q => q, enough }) {
-  return readAll((from, to) => narrow(client
-    .from('listings').select(QUIZ_COLUMNS, { count: 'exact' })
-    .in('status', statuses)
-    .eq('listing_type', listingType))
-    // Stable order so the same previews show on every render.
-    .order('created_at', { ascending: false }).order('id', { ascending: false })
-    .range(from, to), { maxRows: QUIZ_MAX_ROWS, until: enough })
-}
-
 // ---------------------------------------------------------------- conversations
 
 // The newest `limit` rows of a thread, handed back oldest first. Asked the

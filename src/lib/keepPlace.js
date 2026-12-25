@@ -4,8 +4,8 @@
 //
 // What is remembered, in this browser only (one localStorage key):
 //   tap     the page and ONE word for what was tapped, plus the listing id
-//   return  the page the person will come back to, so the welcome tour
-//           waits instead of covering it
+//   return  the page the person will come back to, so no one-time tip
+//           pops up over it
 // Never anything a person typed. An entry is used once, ignored after an
 // hour, and removed at sign-out (so it never acts for the next person). Nothing here sends or saves anything by itself: the page that
 // takes a tap only opens the form, and the form still waits for its own

@@ -54,14 +54,15 @@ export function pick(load, name) {
 // download (the front page, Browse, a listing). main.jsx uses it to start a
 // group's download at once, next to the sign-in check, instead of after it.
 // /new-to-ny itself is left out: it is the chat or a guide depending on the
-// flags, and the route asks for the right one a moment later.
+// flags, and the route asks for the right one a moment later. Old addresses
+// that only redirect (REDIRECTS in nav.js) are left out too: the page they
+// land on asks for its own group.
 const GROUP_PATHS = [
   ['signin', /^\/(login|register|forgot-password|reset-password|auth)(\/|$)/],
-  ['account', /^\/(profile|history|application|alerts)(\/|$)/],
-  ['poster', /^\/(dashboard|post-listing|edit-listing|leads|team|demand|bulk|get-verified)(\/|$)/],
+  ['account', /^\/(profile|history|alerts)(\/|$)/],
+  ['poster', /^\/(dashboard|post-listing|edit-listing|team|demand|bulk|get-verified)(\/|$)/],
   ['legal', /^\/(terms|privacy)(\/|$)/],
   ['guides', /^\/(for-brokers|help|what-cuna-does|market|neighborhoods|building|agent)(\/|$)/],
-  ['guides', /^\/new-to-ny\/(classic|results)(\/|$)/],
   ['chat', /^\/ask(\/|$)/],
   ['inbox', /^\/inbox(\/|$)/],
   ['admin', /^\/admin(\/|$)/],

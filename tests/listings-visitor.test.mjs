@@ -188,8 +188,8 @@ test('/feed is open to everyone; Feed mounts once sign-in is known, keyed by the
 })
 
 test('the pages that need an account still have their guard', () => {
-  for (const page of ['SwipeHistory', 'Application']) assert.match(main, new RegExp(`<ProtectedRoute role="renter"><${page} \\/><\\/ProtectedRoute>`), page)
-  for (const page of ['PosterDashboard', 'PostListing', 'Leads', 'Team', 'Demand', 'BulkUpload']) assert.match(main, new RegExp(`<ProtectedRoute role="poster"><${page} \\/><\\/ProtectedRoute>`), page)
+  for (const page of ['SwipeHistory']) assert.match(main, new RegExp(`<ProtectedRoute role="renter"><${page} \\/><\\/ProtectedRoute>`), page)
+  for (const page of ['PosterDashboard', 'PostListing', 'Team', 'Demand', 'BulkUpload']) assert.match(main, new RegExp(`<ProtectedRoute role="poster"><${page} \\/><\\/ProtectedRoute>`), page)
   for (const page of ['Profile', 'Admin', 'Inbox']) assert.match(main, new RegExp(`<ProtectedRoute><${page} \\/><\\/ProtectedRoute>`), page)
   assert.match(main, /if \(!user\) return <Navigate to=\{'\/login\?next=' \+ encodeURIComponent\(location\.pathname \+ location\.search\)\} replace \/>/)
 })
@@ -360,11 +360,13 @@ test('a visitor\'s phone: the Map switch and the floating Ask Cuna button never 
 
 test('the one-time tips keep exactly one anchor each', () => {
   assert.equal(count(feed, /tipIds=\{i === 0 \? FIRST_CARD_TIPS : undefined\}/g), 1)
-  assert.equal(count(feed, /tip="feed-rent-buy"/g), 1)
+  // Three tips only: Rent / Buy and the "..." menu no longer carry one.
+  assert.equal(count(feed, /tip="feed-rent-buy"/g), 0)
   assert.equal(count(feed, /const SAVE_SEARCH_TIP = \{ 'data-tip': 'feed-save-search' \}/g), 1)
   // One button or the other (wide or narrow), never both on screen.
   assert.match(feed, /wide\n\s*\? <Button [^\n]*\{\.\.\.SAVE_SEARCH_TIP\}>Save search<\/Button>\n\s*: <IconButton [^\n]*\{\.\.\.SAVE_SEARCH_TIP\} \/>/)
-  for (const id of ['feed-heart', 'feed-hide', 'feed-save-search', 'feed-rent-buy']) assert.equal(feed.split(`'${id}'`).length + feed.split(`"${id}"`).length - 2, 1, id)
+  for (const id of ['feed-heart', 'feed-save-search']) assert.equal(feed.split(`'${id}'`).length + feed.split(`"${id}"`).length - 2, 1, id)
+  for (const id of ['feed-hide', 'feed-rent-buy']) assert.equal(feed.split(`'${id}'`).length + feed.split(`"${id}"`).length - 2, 0, id)
 })
 
 test('a visitor gets the public header with the way back; nobody gets a second bottom bar', () => {

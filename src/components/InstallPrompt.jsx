@@ -4,7 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { X, Share, PlusSquare, Download } from 'lucide-react'
 import {
   subscribe, getState, promptInstall, reloadForUpdate, isStandalone, platform, isQuietPath,
-  dismissedRecently, readFlag, writeFlag, DISMISS_KEY, IOS_GUIDE_KEY,
+  dismissedRecently, readFlag, writeFlag, returnVisit, DISMISS_KEY, IOS_GUIDE_KEY,
 } from '../lib/pwa'
 import { hidesTabBar } from '../lib/nav'
 import { Button } from './ui'
@@ -20,6 +20,11 @@ import '../styles/pwa.css'
 //   Home Screen" guide, shown once.
 // - A "New version available" notice with a Refresh button. Cuna never
 //   reloads the page by itself, so nothing a person is typing is lost.
+//
+// The banner and the iPhone guide show only from a SECOND visit (a new tab
+// session at least 30 minutes after the first began, or on a later day:
+// returnVisit() in lib/pwa.js), never on a first one.
+// The "New version available" notice and <InstallButton /> do not wait.
 //
 // Never shown inside the installed app, inside the iOS wrapper app, or on
 // the sign-in and sign-up pages (isQuietPath).
@@ -59,6 +64,7 @@ export default function InstallPrompt() {
   const [dismissed, setDismissed] = useState(() => dismissedRecently(readFlag(DISMISS_KEY)))
   const [iosOpen, setIosOpen] = useState(false)
   const [updateClosed, setUpdateClosed] = useState(false)
+  const returning = useMemo(returnVisit, [])
 
   const installedHere = pwa.installed || device.wrapper || isStandalone()
   // Also not inside one conversation (/inbox/<id>): on a phone the message
@@ -67,10 +73,10 @@ export default function InstallPrompt() {
 
   // iPhone and iPad Safari: the guide, once ever on this device.
   useEffect(() => {
-    if (installedHere || quiet || !device.iosSafari || readFlag(IOS_GUIDE_KEY)) return
+    if (!returning || installedHere || quiet || !device.iosSafari || readFlag(IOS_GUIDE_KEY)) return
     const t = setTimeout(() => setIosOpen(true), IOS_DELAY)
     return () => clearTimeout(t)
-  }, [installedHere, quiet, device.iosSafari])
+  }, [returning, installedHere, quiet, device.iosSafari])
 
   const notNow = () => { writeFlag(DISMISS_KEY, Date.now()); setDismissed(true) }
   const install = async () => {
@@ -79,7 +85,7 @@ export default function InstallPrompt() {
   }
 
   const showUpdate = pwa.updateReady && !updateClosed && !quiet
-  const showInstall = !showUpdate && pwa.canInstall && !dismissed && !installedHere && !quiet
+  const showInstall = !showUpdate && returning && pwa.canInstall && !dismissed && !installedHere && !quiet
   const showIos = !showUpdate && iosOpen && !installedHere && !quiet
   const card = 'pw-card'
 

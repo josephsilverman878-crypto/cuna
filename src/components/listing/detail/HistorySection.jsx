@@ -51,12 +51,13 @@ export function listingHistory(listing) {
   return out.sort((a, b) => b.when - a.when)
 }
 
-export default function HistorySection({ listing }) {
+// `bare` leaves the heading out (the listing page's closed section has it).
+export default function HistorySection({ listing, bare = false }) {
   const rows = listingHistory(listing)
   if (rows.length === 0) return null
   return (
     <div className="ld-block">
-      <h2 className="heading ld-h">Price and status history</h2>
+      {!bare && <h2 className="heading ld-h">Price and status history</h2>}
       <ol className="ld-history">
         {rows.map(r => (
           <li key={r.key} className={'ld-history-row' + (r.tone === 'good' ? ' is-good' : '')}>

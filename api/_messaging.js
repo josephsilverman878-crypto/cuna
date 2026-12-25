@@ -232,7 +232,7 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
     ? 'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.'
     : ''
   const why = 'You get this email because someone wrote to you on Cuna.'
-  const still = to === 'poster' ? 'Messages still reach you on Cuna, under Messages.' : 'Messages still reach you on Cuna, in your Inbox.'
+  const still = 'Messages still reach you on Cuna, in your Inbox.'
 
   // Several messages in one email each carry their time (New York time).
   const htmlMessages = list.map(m => (many

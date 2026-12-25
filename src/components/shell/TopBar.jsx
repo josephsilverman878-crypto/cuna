@@ -27,7 +27,7 @@ export default function TopBar() {
   const outside = useOutsideUnread(user?.id)
   // Unread updates are asked for only when the bar has an Inbox.
   const alerts = useAlertsCount(actions.some(i => i.count === 'inbox') ? user?.id : null)
-  const counts = { inbox: inboxCount({ messages, outside, alerts }) }
+  const counts = { inbox: inboxCount({ role: profile?.role, messages, outside, alerts }) }
   const lit = topActiveKey(links, pathname, search)
   const auth = authLinks(pathname, search)
 

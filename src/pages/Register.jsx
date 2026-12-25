@@ -35,8 +35,8 @@ export default function Register() {
   const [errors, setErrors] = useState({})
   const [problem, setProblem] = useState('')
 
-  // A new person is coming back to a page: the welcome tour waits for the
-  // next visit instead of covering it (OnboardingHost reads this once).
+  // A new person is coming back to a page: no one-time tip pops up over
+  // it on that visit (OnboardingHost reads this once).
   useEffect(() => { if (door === 'register' && next !== '/') rememberReturn(browserStorage(), next) }, [door, next])
 
   function update(field, value) {

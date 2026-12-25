@@ -57,7 +57,7 @@ function ListingCard({
   // callers and ignored: a card draws no Message or tour button any more.
   photoMode,                // 'swipe' | 'static'; compact cards default to 'static'
   eager = false,            // load the first photo at once (the first card on a page)
-  tipIds,                   // { heart, menu }: data-tip ids for one-time tips (src/lib/tips.js). One card on a page at most, and the same object on every render
+  tipIds,                   // { heart }: data-tip ids for one-time tips (src/lib/tips.js). One card on a page at most, and the same object on every render
   headingLevel = 3,
   href,
   className = '',
@@ -135,7 +135,7 @@ function ListingCard({
         {(canSave || menu.length > 0) && (
           <div className="ls-media-actions">
             {menu.length > 0 && (
-              <Menu label={`${canTour ? 'Request a tour and more options' : 'More options'} for ${address}`} items={menu} buttonClassName="btn-icon btn-icon-solid btn-sm ls-round" tip={tipIds?.menu} />
+              <Menu label={`${canTour ? 'Request a tour and more options' : 'More options'} for ${address}`} items={menu} buttonClassName="btn-icon btn-icon-solid btn-sm ls-round" />
             )}
             {canSave && (
               <IconButton

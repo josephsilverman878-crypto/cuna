@@ -16,15 +16,15 @@ import { savedSearchError } from '../lib/friendlyError'
 // /new-to-ny when the assistant is on (AI phase 2). The person describes what
 // they want in their own words; /api/ai returns 3 to 5 neighborhoods from
 // Cuna's own table with reasons, figures (each with its source) and subway
-// lines. The classic step-by-step quiz stays at /new-to-ny/classic and is
-// what /new-to-ny shows when the assistant is off.
+// lines. With the assistant off /new-to-ny goes to the neighborhoods page
+// (the old step-by-step quiz is gone).
 //
 // What the person typed and what came back live in sessionStorage only, so
 // they survive a sign-in round trip and vanish when the tab closes. Nothing
 // is saved to the account unless they tap "Save this search".
 
 const STORE_KEY = 'cuna_guide_v1'
-const CLASSIC = '/new-to-ny/classic'
+const ALL_HOODS = '/neighborhoods'
 const BEDROOMS = [['studio', 'Studio'], ['1', '1 bed'], ['2', '2 beds'], ['3+', '3+ beds']]
 const EMPTY_HINTS = { budget: '', bedrooms: '', commute: '', must_haves: '' }
 const WANT_LABELS = {
@@ -164,7 +164,7 @@ export default function NeighborhoodGuide() {
 
   const chips = criteriaChips(result)
   // Inside the app shell (tab bar, sidebar or the desktop top bar) the shell
-  // already shows the logo, so the page keeps only its quiz link.
+  // already shows the logo, so the page keeps only its link to all neighborhoods.
   const shellLogo = chrome || top
   const seg = (on) => ({
     flex: 1, padding: '10px 0', borderRadius: 'var(--radius-full)', border: 'none', cursor: 'pointer', fontSize: 'var(--text-sm)', fontWeight: 600,
@@ -175,7 +175,7 @@ export default function NeighborhoodGuide() {
     <div style={{ minHeight: '100dvh', background: 'var(--color-bg)' }}>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: shellLogo ? 'flex-end' : 'space-between', padding: '20px 24px', gap: 'var(--space-3)' }}>
         {!shellLogo && <Link to="/" style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-2xl)', fontWeight: 600, color: 'var(--color-primary-text)' }}>cuna</Link>}
-        <Link to={CLASSIC} style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', textDecoration: 'underline' }}>Step-by-step quiz</Link>
+        <Link to={ALL_HOODS} style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', textDecoration: 'underline' }}>All neighborhoods</Link>
       </header>
 
       <main style={{ maxWidth: '560px', margin: '0 auto', padding: '8px 24px 48px' }}>
@@ -239,7 +239,7 @@ export default function NeighborhoodGuide() {
             {message.text}
             {message.classic && (
               <div style={{ marginTop: '10px' }}>
-                <Link to={CLASSIC} style={{ color: 'var(--color-primary-text)', fontWeight: 600 }}>Use the step-by-step quiz instead</Link>
+                <Link to={ALL_HOODS} style={{ color: 'var(--color-primary-text)', fontWeight: 600 }}>See all neighborhoods</Link>
               </div>
             )}
           </div>

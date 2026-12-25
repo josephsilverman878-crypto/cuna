@@ -14,9 +14,7 @@ import { Check, MoreHorizontal } from 'lucide-react'
 // By default the button is a "..." icon and `label` is its accessible name.
 // Pass `text` for a button with words on it. Escape closes and returns
 // focus; the arrow keys, Home and End move; a press outside closes.
-// `tip` puts data-tip="<id>" on the button, so a one-time tip can point at
-// the menu (src/lib/tips.js).
-export default function Menu({ label, items = [], icon: Icon = MoreHorizontal, text, align = 'end', up = false, buttonClassName, className = '', tip }) {
+export default function Menu({ label, items = [], icon: Icon = MoreHorizontal, text, align = 'end', up = false, buttonClassName, className = '' }) {
   const [open, setOpen] = useState(false)
   const wrap = useRef(null)
   const button = useRef(null)
@@ -57,7 +55,6 @@ export default function Menu({ label, items = [], icon: Icon = MoreHorizontal, t
         className={buttonClassName || (text ? 'btn-text' : 'btn-icon')}
         aria-haspopup="menu" aria-expanded={open ? 'true' : 'false'} aria-controls={open ? menuId : undefined}
         aria-label={text ? undefined : label} title={text ? undefined : label}
-        data-tip={tip}
         onClick={() => setOpen(o => !o)}
       >
         {Icon && <Icon size={text ? 16 : 20} aria-hidden="true" />}{text}

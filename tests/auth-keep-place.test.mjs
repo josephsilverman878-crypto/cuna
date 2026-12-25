@@ -2,6 +2,7 @@
 // it. Run: npm run test:auth
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { redirectFor } from '../src/lib/nav.js'
 import { readFileSync } from 'node:fs'
 import {
   KEEP_PLACE_KEY, HAS_ACCOUNT_KEY, KEEP_PLACE_HOURS, TAP_ACTIONS,
@@ -202,16 +203,19 @@ test('the browser remembers it has had a sign-in, and a signed-in person never s
   assert.match(main, /return <Navigate to=\{safeNextPath\(params\.get\('next'\)\)\} replace \/>/)
 })
 
-test('the welcome tour waits when a person came back to a place', () => {
+test('no tip pops up on the page a person came back to (the welcome tour itself is gone)', () => {
   assert.match(host, /takeReturn\(browserStorage\(\)\)/)
-  assert.match(host, /shouldShowTour\(\{ signedIn, loading, role, pathname, owner, remembers, busy: held \}\)/)
+  assert.match(host, /if \(back\) usedView\.current = viewKey/)
+  assert.doesNotMatch(host, /shouldShowTour|WelcomeTour/)
 })
 
 test('routes: a mistyped link gets its own page; Inbox is always routed; a renter\'s /alerts lands in Inbox', () => {
   assert.match(main, /<Route path="\*" element=\{<NotFound \/>\} \/>/)
   for (const p of ['/index.html', '/app.html']) assert.ok(main.includes(`<Route path="${p}" element={<Navigate to="/" replace />} />`), p)
-  assert.match(main, /<Route path="\/swipe" element=\{<Navigate to="\/feed" replace \/>\} \/>/)
-  assert.match(main, /<Route path="\/matches" element=\{<Navigate to="\/history" replace \/>\} \/>/)
+  // Old addresses are one table in nav.js, drawn as one <Navigate replace> each.
+  assert.equal(redirectFor('/swipe'), '/feed')
+  assert.equal(redirectFor('/matches'), '/history')
+  assert.match(main, /\{REDIRECTS\.map\(r => <Route key=\{r\.from\} path=\{r\.from\} element=\{<Navigate to=\{r\.to\} replace \/>\} \/>\)\}/)
   assert.ok(main.includes('<Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />'))
   assert.ok(main.includes('<Route path="/inbox/:id" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />'))
   assert.doesNotMatch(main, /MESSAGING_ON/)
@@ -267,7 +271,13 @@ test('Privacy says what the browser now keeps, in both places', () => {
   const privacy = read('src/pages/Privacy.jsx')
   assert.ok(privacy.includes('If you are not signed in, your chat is not saved. It is held in your own browser tab and cleared when you close it. If you create an account while a chat is open, your browser keeps a copy, marked with the email address you typed, for up to 24 hours so the chat is still there after you confirm your email. That copy stays in your browser and only that account gets it back. It is removed once the chat is added to your account (a note that it was added, with no chat in it, stays for up to 24 hours), when you start a new chat or sign out, or the next time Cuna is opened in that browser after the 24 hours.'))
   const flat = privacy.replace(/\s+/g, ' ')
-  assert.ok(flat.includes('a cached copy of the neighborhood map shapes, a note that this browser has signed in to Cuna (no account details), for up to an hour a note of the page you were on when you went to sign in or sign up, and, for up to 24 hours after you create an account while a chat is open, a copy of your signed-out chat with the email address you typed. Signing out clears the quiz answers, that chat copy and the page note.'))
+  assert.ok(flat.includes('a cached copy of the neighborhood map shapes, a note that this browser has signed in to Cuna (no account details), for up to an hour a note of the page you were on when you went to sign in or sign up, and, for up to 24 hours after you create an account while a chat is open, a copy of your signed-out chat with the email address you typed.'))
+  assert.ok(flat.includes('Signing out clears that chat copy and the page note.'))
+  // The visit count, the closed install offer and the tips are named too.
+  assert.ok(flat.includes('how many times you have opened Cuna on this device and when the latest visit began (so the offer to install the app waits for a second visit), when you last closed that offer, and which one-time tips you have dismissed or switched off.'))
+  // The old quiz is gone: Privacy no longer lists its answers among what the browser keeps, and the app clears what it left behind.
+  assert.doesNotMatch(flat, /in-progress quiz answers|clears the quiz answers/)
+  assert.match(read('src/main.jsx'), /for \(const key of \['cuna_newtony_answers', 'cuna_newtony_pending_save'\]\) localStorage\.removeItem\(key\)/)
   // A renter has no bell: the legal pages name the Inbox.
   assert.doesNotMatch(flat, /under the bell in the app|bell notifications|inbox and under the bell/)
   assert.doesNotMatch(read('src/pages/Terms.jsx').replace(/\s+/g, ' '), /under the bell/)
