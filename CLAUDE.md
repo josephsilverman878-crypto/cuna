@@ -605,8 +605,8 @@ brokerage_members, brokerage_team(), brokerage_add_member()). Script 70
 (70-brokerage-invites-colisting.sql, in cuna-security/, APPLIED 2026-12-25
 together with 68 and 69; do not re-run) adds invitations that need a yes,
 handing the team over, and more listing agents on a listing.
-71-close-add-member.sql (still a draft, NOT applied) closes the old "add
-without asking" function; it must run before script 72 (next section).
+71-close-add-member.sql (APPLIED 2026-12-25; do not re-run) closed the old
+"add without asking" function; script 72 (next section) needed it first.
 
 - Words: the person who runs a team is `brokerages.owner_id` and role
   'owner' in brokerage_members, as 46 made it. There is no 'principal'
@@ -716,8 +716,8 @@ without asking" function; it must run before script 72 (next section).
 ## Verified brokerages (script 72)
 A State-verified brokerage is a team that a licensed broker tied, with one
 button, to the business name on their own saved State license record.
-72-verified-brokerages.sql (cuna-security/) is a DRAFT, NOT applied; Run is
-Joseph's, after 71. No flag: the browser feature-detects, as with 70.
+72-verified-brokerages.sql (cuna-security/) was APPLIED 2026-12-25, after
+71; do not re-run. No flag: the browser feature-detects, as with 70.
 
 - The database decides everything, on every read: who may open
   (brokerage_open), whether a brokerage is live, who is shown
@@ -764,9 +764,8 @@ Joseph's, after 71. No flag: the browser feature-detects, as with 70.
 - Known limit: Cuna knows only the State record it SAVED at the person's
   last license check, so a move or a renewal is seen when they check again,
   or when the saved expiry date passes.
-- Privacy and Terms do not describe the public brokerage page yet. Update
-  them (or decide they cover it) before 72 is run. capabilities.js gets its
-  card in the change after 72 is applied.
+- Privacy and Terms do not describe the public brokerage page yet; that
+  wording is Joseph's call. capabilities.js has no card for it yet.
 - Tests: `npm run test:brokerage` (the lib, the public page, the links) and
   `npm run test:team` (tests/team-brokerage.test.mjs: the Team words).
 

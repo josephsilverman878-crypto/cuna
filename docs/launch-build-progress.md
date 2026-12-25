@@ -8,6 +8,36 @@ for word at the end. Earlier rounds: `docs/growth-build-progress.md`,
 `docs/audit-build-progress.md`; their rules still apply unless this round's
 prompt expands them.
 
+## 2026-12-25: Verified brokerages (main 6d23105), scripts 71 and 72 applied
+
+- What it is: a brokerage on Cuna is tied to the business name on a broker's
+  saved State license record. Only a State-licensed broker opens one (no
+  typed name). An agent shows under it when they are on the team, their own
+  State record carries the same business name, and they tapped "Show me".
+  Public page: /brokerage/:id. Agent pages and listings link to it.
+- Merged: #107 (30 files; 1,435 tests; two independent reviews, repaired).
+- Database, applied by Joseph's Run after a fresh backup
+  (cuna-security/backups/2026-12-25-pm) and role-simulation tests that ended
+  in ROLLBACK: `71-close-add-member.sql` (9 of 9), then
+  `72-verified-brokerages.sql` (209 of 209, first run). Do not re-run. The
+  read-only verify for 72 matches. The test shows what each role can do
+  under RLS and grants, not what the live app does through PostgREST.
+- The one thing 72 changed in older work: signed-in people can no longer
+  insert or rename a `brokerages` row. Every brokerage goes through
+  `brokerage_open()`.
+- Seen live: /team calls `brokerage_my_state` (200) and shows "Finish your
+  license check first." for an agent who has not done the new check;
+  /brokerage/<unknown> says "This page is not available."
+- NOT proven live: opening a brokerage, inviting, "Show me", the public
+  page with people on it. Nobody on Cuna has finished the new license check
+  yet (verify: 0 people under the badge rule). Needs Samuel (broker) and
+  Joseph (salesperson) to get verified first.
+- Known limits: Cuna knows only the State record saved at a person's last
+  license check; a spelling difference in the State's business name between
+  two licensees keeps the agent off the page; Privacy and Terms do not
+  mention the public brokerage page (Joseph's call); no sitemap or link
+  preview for brokerage pages yet.
+
 ## 2026-12-25: Work round (main 86342e8), scripts 68, 69 and 70 applied
 
 - Address: Cuna's mailbox is team@hellocuna.com everywhere (code, Supabase
