@@ -141,7 +141,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     ])
 
     const sees = 'The agent sees your name, your email address and this question.'
-    const next = 'If the agent answers, it comes to this email address. Replying to this email goes to the agent.'
+    const next = 'Reply to this email to reach the agent.'
     const renterHtml = mailFrame(
       mailP(`Your question about ${homeHtml} is with ${esc(posterName)}.`)
       + mailQuote(message)
@@ -187,9 +187,9 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   const detailsHead = `What ${them} chose to share:`
   // A yes/no only: the application itself never goes by email.
   const applicationShared = inquiry.shared_application != null && typeof inquiry.shared_application === 'object'
-  const applicationLine = `${cap(them)} shared ${sale ? 'an' : 'a rental'} application with you. It is not sent by email. Open Leads on Cuna to read it.`
+  const applicationLine = `${cap(them)} shared ${sale ? 'an' : 'a rental'} application. Read it in Leads.`
   const replyLine = `Reply to this email to reach ${them} directly,`
-  const gone = 'If this home is no longer available, a one-line reply saves you both time.'
+  const gone = 'If the home is gone, a one-line reply saves you both time.'
 
   const brokerHtml = mailFrame(
     mailP(`<strong>${esc(who)}</strong> would like to see ${homeHtml} ${how}.`)
@@ -226,7 +226,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
     + (sharedNames.length ? ', and what you chose to share: ' + sharedNames.join(', ') + '.' : '.')
   const asked = `You asked to see it ${how}.`
   const noTimesMine = 'You did not pick a time, so the agent was asked to offer some.'
-  const next = 'Nothing is booked until the two of you agree on a time. If the agent answers, it comes to this email address. Replying to this email goes to the agent.'
+  const next = 'Nothing is booked until you both agree on a time. Reply to this email to reach the agent.'
   const renterHtml = mailFrame(
     mailP(`Your tour request for ${homeHtml} is with ${esc(posterName)}.`)
     + mailP(esc(asked) + (times.length

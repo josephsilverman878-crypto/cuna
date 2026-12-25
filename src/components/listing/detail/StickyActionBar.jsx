@@ -71,7 +71,7 @@ export default function StickyActionBar({
       {viewer === 'other' ? (
         <div className="ld-actions-other">
           <p className="ld-fine">
-            {isOwner ? `This is your listing. ${listing.listing_type === 'sale' ? 'Buyers' : 'Renters'} see Save, Message and Request a tour here.` : "Saving, messages and tour requests aren't for accounts that post listings."}
+            {isOwner ? `Your listing. ${listing.listing_type === 'sale' ? 'Buyers' : 'Renters'} see Save, Message and Request a tour here.` : "Posting accounts can't save, message or request tours."}
           </p>
           {isOwner && <Link className="btn-secondary btn-neutral ld-actions-btn" to={'/edit-listing/' + listing.id}><Pencil size={17} aria-hidden="true" />Edit listing</Link>}
         </div>

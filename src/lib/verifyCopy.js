@@ -80,7 +80,7 @@ export const ANSWER_TIME = 'We usually answer within 1 business day, and we emai
 export const STATUS_WORD = { done: 'Done', todo: 'To do', look: 'In progress' }
 
 export const COPY = {
-  page: { title: 'Get verified', loading: 'Loading your verification', failedTitle: 'That did not load', failedText: 'We could not load your verification. Check your connection, then try again.', retry: 'Try again' },
+  page: { title: 'Get verified', loading: 'Loading your verification', failedTitle: 'That did not load', failedText: 'Check your connection and try again.', retry: 'Try again' },
   signup: {
     title: 'List your homes on Cuna.',
     promise: 'Cuna checks every agent with New York State before a listing goes live. A person at Cuna usually answers within 1 business day, and you can write your listing while you wait.',
@@ -96,7 +96,7 @@ export const COPY = {
     nameHint: 'As it appears on your license.',
     licenseShape: 'A New York license number is 8 to 12 letters and numbers. Check the number on your license.',
     ownerLine: 'Owners and property managers are checked by a person at Cuna for now, usually within 1 business day.',
-    answerFirst: 'Tell us if this is you before you continue.',
+    answerFirst: 'Tell us if this is you first.',
     checkEmailNote: 'After you confirm, you can finish getting verified right away.',
     created: 'Account created. Next: get verified.',
   },
@@ -104,23 +104,23 @@ export const COPY = {
     title: 'Is this you?',
     yes: 'Yes, this is me',
     no: 'No, that is not me',
-    confirmed: 'Thanks. We will check this with New York State when you sign in.',
-    nameDiffers: 'This is not the name you typed above. If this is you, change your name above to match your license. If your name changed, continue and a person at Cuna will look.',
-    loading: 'Looking up this license with New York State.',
+    confirmed: 'Thanks. We check this with New York State when you sign in.',
+    nameDiffers: 'This is not the name you typed. If this is you, change your name above to match your license. If your name changed, continue and a person at Cuna will look.',
+    loading: 'Checking with New York State.',
   },
   // Under the license field on the signed-out sign-up screen. The preview
   // proves nothing, so none of these stops a sign-up.
   preview: {
-    not_found: 'We could not find an active New York license with this number. Check the number on your license. A license issued or renewed in the last few days may not be listed yet. You can finish signing up and we will check again when you sign in.',
+    not_found: 'No active New York license has this number. Check it. A license issued or renewed in the last few days may not be listed yet. You can finish signing up and we check again when you sign in.',
     office: 'This number belongs to an office, not a person. Enter your own license number.',
-    no_brokerage: 'The State does not list a brokerage for this license yet. You can finish signing up and we will check again when you sign in.',
-    state_down: 'We cannot reach the State\'s records right now. Finish signing up. We will check again when you sign in.',
+    no_brokerage: 'The State lists no brokerage for this license yet. Finish signing up and we check again when you sign in.',
+    state_down: 'We cannot reach the State\'s records right now. Finish signing up and we check again when you sign in.',
   },
   license: {
-    checking: 'Checking your license with New York State.',
+    checking: 'Checking with New York State.',
     button: 'Check my license',
     busy: 'Checking',
-    other: 'Use a different license number',
+    other: 'Use another number',
     stateName: 'New York State has',
     accountName: 'Your account has',
     nameDiffers: 'The State lists this license under a different name. If you typed a short name, change it on your Profile to match your license, then check again. Otherwise a person at Cuna can look.',
@@ -129,10 +129,10 @@ export const COPY = {
   proof: {
     why: 'License numbers are public, so we need one more step to tie this license to you.',
     emailTitle: 'Use my work email',
-    emailText: 'We send a code to your brokerage address. About 1 minute.',
+    emailText: 'A code to your brokerage address. About 1 minute.',
     personTitle: 'Have a person at Cuna check',
     personText: 'Usually within 1 business day. Nothing to upload unless we ask.',
-    taken: 'Another Cuna account is using this license. If it is yours, tell us and a person at Cuna will sort it out. Nothing changes on either account until then.',
+    taken: 'Another Cuna account uses this license. If it is yours, tell us and a person at Cuna sorts it out. Nothing changes on either account until then.',
     takenButton: 'This is my license',
     asking: 'Asking',
   },
@@ -145,7 +145,7 @@ export const COPY = {
     checking: 'Checking',
     again: 'Send a new code',
     back: 'Pick another way',
-    otherAddress: 'Use a different address',
+    otherAddress: 'Use another address',
     tooMany: 'Too many tries. Ask for a new code, or pick another way.',
   },
   review: {
@@ -163,7 +163,7 @@ export const COPY = {
   banner: { button: 'Get verified' },
   post: { title: 'Get verified to publish', text: 'Most agents finish in a few minutes. Some are checked by a person at Cuna, usually within 1 business day.', button: 'Get verified' },
   pill: { label: 'Licensed agent', title: 'Licensed agent' },
-  down: 'That did not work. Please try again in a few minutes.',
+  down: 'That did not work. Try again in a few minutes.',
 }
 
 export function enterWorkEmailLine(firmName) {
@@ -215,7 +215,7 @@ export function bannerFor(profile, v) {
       ? (by ? `Your license matched. Confirm it is you by ${by} to keep publishing.` : 'Your license matched. Confirm it is you to keep publishing.')
       : 'Your license matched. One more step: confirm it is you.',
     in_review: 'A person at Cuna is looking at your account. ' + ANSWER_TIME,
-    refused: 'We could not verify this account. See why and what to do next.',
+    refused: 'We could not verify this account. See why.',
     owner: keep ? 'Cuna now checks every account. You can keep publishing while a person at Cuna checks yours.' : 'Ask Cuna to check your account so you can publish.',
   }[stage]
   const button = stage === 'in_review' ? 'See status' : stage === 'refused' ? 'See why' : COPY.banner.button
@@ -230,19 +230,19 @@ export function bannerFor(profile, v) {
 // not verified, and these words never say otherwise.
 export const DRAFT_COPY = {
   title: 'Write your listing now. Post it when you are verified.',
-  kept: 'Everything you add here, photos too, is kept on this device as a draft. It stays here for 30 days, or until you sign out. Nobody else sees it, and nothing goes live until you are verified and press Post listing.',
-  keptNoPhotos: 'What you type is kept on this device as a draft for 30 days, or until you sign out. This browser cannot keep photos, so add them when you post. Nobody else sees it, and nothing goes live until you are verified and press Post listing.',
-  notKept: 'This browser is not keeping drafts, so what you type here is lost when you leave. Get verified first, then come back and post.',
+  kept: 'Your draft, photos too, is kept on this device for 30 days, or until you sign out. Nobody else sees it, and nothing goes live until you are verified and press Post listing.',
+  keptNoPhotos: 'Your text is kept on this device for 30 days, or until you sign out. This browser cannot keep photos, so add them when you post. Nobody else sees it, and nothing goes live until you are verified and press Post listing.',
+  notKept: 'This browser does not keep drafts, so what you type is lost when you leave. Get verified first, then post.',
   subtitle: 'A draft until you are verified',
   save: 'Save draft',
   saved: 'Draft saved on this device.',
   savedNoPhotos: 'Draft saved on this device. This browser could not keep the photos, so add them again when you post.',
-  notSaved: 'This browser is not keeping drafts. Stay on this page, or get verified first.',
-  barReady: 'You can post it as soon as you are verified.',
-  review: 'When you are verified, come back here on this device, tick the fair housing box and press Post listing.',
+  notSaved: 'This browser does not keep drafts. Stay on this page, or get verified first.',
+  barReady: 'Post it once you are verified.',
+  review: 'Once verified, come back on this device, tick the fair housing box and press Post listing.',
   // The same notice on a later visit, when the draft came back: short.
-  back: 'This is the draft you had last time, photos too. It stays on this device for 30 days, or until you sign out.',
-  backNoPhotos: 'This is what you typed last time. This browser cannot keep photos, so add them when you post.',
+  back: 'Your draft is back, photos too. It stays on this device for 30 days, or until you sign out.',
+  backNoPhotos: 'Your text is back. This browser cannot keep photos, so add them when you post.',
   // Profile, in front of Sign out, when a draft is on this device.
   signOutTitle: 'Sign out and remove your draft?',
   signOutText: 'Signing out removes your draft listing and its photos from this device. Stay signed in to keep it.',
@@ -250,16 +250,16 @@ export const DRAFT_COPY = {
   signOutCancel: 'Stay signed in',
   // /get-verified, while a person at Cuna is looking.
   whileYouWait: 'Write your listing while you wait',
-  whileYouWaitSub: 'It is kept as a draft on this device. You can post it as soon as you are verified.',
+  whileYouWaitSub: 'Kept as a draft on this device. Post it once you are verified.',
   // The dashboard.
   dashTitle: (address) => (address ? `Draft: ${address}` : 'You have a draft listing'),
-  dashWaiting: 'Kept on this device. You can post it as soon as you are verified.',
-  dashReady: 'Kept on this device. Open it to add anything missing and post it.',
+  dashWaiting: 'Kept on this device. Post it once you are verified.',
+  dashReady: 'Kept on this device. Open it to finish and post.',
   dashOpen: 'Open draft',
   // A refused account: the form is shut, so no button to it and no "soon".
   dashRefused: 'Still on this device. It can be posted if your account is verified later.',
   emptyTitle: 'Write your first listing now',
-  emptyText: 'You do not have to wait. Fill in the whole listing as a draft and post it as soon as you are verified.',
+  emptyText: 'No need to wait. Write it as a draft and post it once you are verified.',
   emptyButton: 'Write a listing',
   closedTitle: 'This account cannot publish',
 }
@@ -305,7 +305,7 @@ export function draftGate(profile, v, { verifyOn = true, workEmailOn = false } =
     closed: false,
     title: DRAFT_COPY.title,
     steps: nextSteps(profile, v, { verifyOn, workEmailOn }),
-    button: verifyOn ? (banner?.button || COPY.banner.button) : 'See my verification status',
+    button: verifyOn ? (banner?.button || COPY.banner.button) : 'See status',
     to: verifyOn ? '/get-verified' : '/profile',
   }
 }

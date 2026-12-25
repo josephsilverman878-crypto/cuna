@@ -16,11 +16,11 @@ export function isDuplicateAddressError(error) {
 }
 
 export const DUPLICATE_ADDRESS_MESSAGE =
-  'A live listing already exists on Cuna for this address and unit. If it is yours, edit that listing instead of posting it again.'
+  'A live listing already exists for this address and unit. If it is yours, edit that one.'
 
 export const SAVED_SEARCH_LIMIT_MESSAGE = 'You already have 20 saved searches. Remove one under Saved first.'
 
-export const NETWORK_MESSAGE = 'We could not reach Cuna. Check your connection and try again in a minute.'
+export const NETWORK_MESSAGE = 'Could not reach Cuna. Check your connection and try again.'
 
 export function isSavedSearchLimitError(error) {
   return /20 saved searches/i.test(String(error?.message || ''))
@@ -59,5 +59,5 @@ export function statusChangeError(error) {
 // Saving a search: the same answer from the feed, the chat, the classic
 // assistant box and the neighborhood guide.
 export function savedSearchError(error) {
-  return friendlyDbError(error, "The search didn't save. Please try again.")
+  return friendlyDbError(error, "The search didn't save. Try again.")
 }

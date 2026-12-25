@@ -346,17 +346,17 @@ test('the tour never promises what is switched off', () => {
   }
   // A renter's screen is about homes. Ask Cuna is one closing sentence, and only with the chat on.
   assert.match(words('renter', { chat: true, messaging: true }), /Not sure where to start\? Ask Cuna\.$/)
-  assert.match(words('renter', { chat: false, messaging: true }), /request a tour when you're ready\.$/)
+  assert.match(words('renter', { chat: false, messaging: true }), /Request a tour when you are ready\.$/)
   assert.match(words('poster', { chat: true, messaging: true }), /every fee/)
 })
 
 test('the last button goes somewhere real', () => {
   // A renter's tour ends in Browse with the filters open (beds, area,
-  // budget), with the chat on or off; "Just browse" goes straight to Browse.
+  // budget), with the chat on or off; "Browse" goes straight to Browse.
   assert.equal(RENTER_FILTERS_PATH, '/feed?filters=1')
   assert.deepEqual(tourFinish('renter', { chat: true }), { label: 'Set beds, area and budget', path: '/feed?filters=1' })
   assert.deepEqual(tourFinish('renter', { chat: false }), { label: 'Set beds, area and budget', path: '/feed?filters=1' })
-  assert.deepEqual(tourAlternate('renter'), { label: 'Just browse', path: '/feed' })
+  assert.deepEqual(tourAlternate('renter'), { label: 'Browse', path: '/feed' })
   assert.equal(tourAlternate('poster'), null)
   assert.equal(ROUTES.browse, '/feed')
   // Browse reads ?filters=1, opens its filters once and takes it out of the address.
@@ -498,15 +498,15 @@ test('no database, no network: onboarding touches localStorage only', () => {
 // ------------------------------------------------- renter round, 2026-12-17
 test('the shortened tips and the renter\'s welcome screen say exactly this', () => {
   assert.equal(tipById('feed-rent-buy').text, 'Rent or Buy. Switch any time.')
-  assert.equal(tipById('feed-hide').text, "Hide takes a home out of Browse. It's in this menu.")
-  assert.equal(tipById('inbox-share-contact').text, "To talk by phone or email, share your contact info from this menu. You pick what's sent.")
+  assert.equal(tipById('feed-hide').text, 'Hide is in this menu. It takes a home out of Browse.')
+  assert.equal(tipById('inbox-share-contact').text, "Share your contact info from this menu. You pick what's sent.")
   assert.equal(tipById('post-fill-notes').text, 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.')
   const first = tourScreens('renter', { chat: true, messaging: true })[0]
   assert.equal(first.title, 'Welcome to Cuna')
-  assert.equal(first.text, "Homes to rent or buy across New York City. Save the ones you like with the heart, and request a tour when you're ready. Not sure where to start? Ask Cuna.")
+  assert.equal(first.text, 'Homes to rent or buy across New York City. Tap the heart to save one. Request a tour when you are ready. Not sure where to start? Ask Cuna.')
   const plain = tourScreens('renter', { chat: false, messaging: true })[0]
   assert.equal(plain.title, 'Welcome to Cuna')
-  assert.equal(plain.text, "Homes to rent or buy across New York City. Save the ones you like with the heart, and request a tour when you're ready.")
+  assert.equal(plain.text, 'Homes to rent or buy across New York City. Tap the heart to save one. Request a tour when you are ready.')
   // No question asked of the reader in a tip, and no exclamation mark anywhere.
   for (const t of TIPS) assert.doesNotMatch(t.text, /[?!]/, t.id)
   for (const s of allTourStrings()) assert.doesNotMatch(s, /!/, s)

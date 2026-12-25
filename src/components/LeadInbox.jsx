@@ -108,13 +108,13 @@ export default function LeadInbox() {
     setBusy(lead.inquiry_id)
     const { data, error } = await setLeadStatus(lead.inquiry_id, next)
     setBusy(null)
-    if (error || !data) { if (error) console.error('Lead status failed:', error); toast.error(friendlyDbError(error, 'The status did not change. Please try again.')); return }
+    if (error || !data) { if (error) console.error('Lead status failed:', error); toast.error(friendlyDbError(error, 'Not changed. Try again.')); return }
     setLeads(prev => prev.map(l => l.inquiry_id === lead.inquiry_id ? { ...l, status: data.status, status_changed_at: data.status_changed_at } : l))
     toast.success(`Marked ${leadStatusLabel(next).toLowerCase()}`)
   }
 
   async function openDocument(path) {
-    try { window.open(await documentUrl(path), '_blank', 'noopener') } catch (err) { console.error('Open file failed:', err); toast.error(friendlyDbError(err, 'The file did not open. Please try again.')) }
+    try { window.open(await documentUrl(path), '_blank', 'noopener') } catch (err) { console.error('Open file failed:', err); toast.error(friendlyDbError(err, 'The file did not open. Try again.')) }
   }
 
   function clearFilters() {
@@ -140,7 +140,7 @@ export default function LeadInbox() {
 
   if (failed) {
     return (
-      <EmptyState icon={AlertTriangle} tone="alert" title="Couldn't load your leads" text="Your leads are safe. Try again." padding="44px 0">
+      <EmptyState icon={AlertTriangle} tone="alert" title="Leads did not load" text="Your leads are safe. Try again." padding="44px 0">
         <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>
       </EmptyState>
     )
@@ -188,13 +188,13 @@ export default function LeadInbox() {
         counts.all === 0 ? (
           <EmptyState
             icon={Inbox} title="No leads yet" padding="44px 0"
-            text="When someone taps Request a tour or asks a question on one of your listings, it lands here and in your email, with the details they chose to share. Only active listings can be found, so keep yours up to date."
+            text="Tour requests and questions land here and in your email, with what each person chose to share."
           >
             <Button variant="secondary" icon={HomeIcon} onClick={() => navigate(DEST.listings.path)}>See your listings</Button>
           </EmptyState>
         ) : (
-          <EmptyState icon={SlidersHorizontal} tone="quiet" title="Nothing matches these filters" text="Try a different status, or show everything." padding="44px 0">
-            <Button variant="secondary" onClick={clearFilters}>Show all leads</Button>
+          <EmptyState icon={SlidersHorizontal} tone="quiet" title="No matches" text="Try another status." padding="44px 0">
+            <Button variant="secondary" onClick={clearFilters}>Show all</Button>
           </EmptyState>
         )
       ) : (
@@ -248,7 +248,7 @@ export default function LeadInbox() {
 
                 {times.length > 0 && (
                   <div>
-                    <div className="pd-block-label">Times that work for a tour</div>
+                    <div className="pd-block-label">Tour times</div>
                     <div className="pd-badges">
                       {times.map((t, i) => <Badge key={i} tone="brand">{t}</Badge>)}
                     </div>

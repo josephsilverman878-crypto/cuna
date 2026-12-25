@@ -83,7 +83,7 @@ export default function SavedSearchesCard({ userId }) {
     if (error) { console.error('Delete search failed:', error); toast.error(friendlyDbError(error, 'That did not delete. Please try again.')); return }
     setRows(prev => prev.filter(r => r.id !== row.id))
     setDeleting(null)
-    toast.success('Saved search deleted')
+    toast.success('Search deleted')
   }
 
   return (
@@ -92,7 +92,7 @@ export default function SavedSearchesCard({ userId }) {
       <h2 className="sr-only">Saved searches</h2>
       {rows?.length > 0 && (
         <p className="ss-intro">
-          Cuna tells you when a match is posted. You can keep up to 20.
+          Cuna alerts you to new matches. Up to 20.
         </p>
       )}
       {rows === null ? (
@@ -101,12 +101,12 @@ export default function SavedSearchesCard({ userId }) {
         </div>
       ) : failed ? (
         <div className="ss-state">
-          <p>Your saved searches did not load. Check your connection and try again.</p>
+          <p>Saved searches didn't load. Check your connection.</p>
           <Button variant="secondary" size="sm" onClick={() => setAttempt(n => n + 1)}>Try again</Button>
         </div>
       ) : rows.length === 0 ? (
         <div className="ss-state">
-          <p>No saved searches yet. Set filters in Browse and tap Save search. Cuna tells you when a match is posted.</p>
+          <p>No saved searches yet. Set filters in Browse and tap Save search.</p>
           <Button variant="secondary" size="sm" icon={Search} onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
         </div>
       ) : (
@@ -150,9 +150,9 @@ export default function SavedSearchesCard({ userId }) {
 
       <ConfirmDialog
         open={Boolean(deleting)}
-        title="Delete this saved search?"
-        message={deleting ? `"${deleting.name}" will be deleted and you will stop getting alerts for it.` : ''}
-        confirmLabel="Delete search"
+        title="Delete this search?"
+        message={deleting ? `"${deleting.name}" will be deleted. Its alerts stop.` : ''}
+        confirmLabel="Delete"
         loading={Boolean(deleting) && busy === deleting.id}
         onConfirm={remove}
         onCancel={() => setDeleting(null)}

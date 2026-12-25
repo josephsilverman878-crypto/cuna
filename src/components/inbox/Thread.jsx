@@ -147,7 +147,7 @@ export default function Thread({ conv, userId, onChanged, tip }) {
     const { error } = await sendMessage(conv.id, item.body)
     if (error) {
       console.error('Send message failed:', error)
-      const why = messageError(error, 'Your message could not be sent. Check your connection and try again.')
+      const why = messageError(error, 'Message not sent. Check your connection and try again.')
       setPending(list => list.map(p => p.key === item.key ? { ...p, status: 'failed', error: why } : p))
       setSending(false)
       return
@@ -175,7 +175,7 @@ export default function Thread({ conv, userId, onChanged, tip }) {
     setBlocking(false)
     setAskBlock(false)
     if (error) { toast.error(messageError(error)); return }
-    toast.success(next ? 'Blocked. Neither of you can send messages here.' : 'Unblocked. You can both write here again.')
+    toast.success(next ? 'Blocked.' : 'Unblocked.')
     onChanged()
   }
 
@@ -243,7 +243,7 @@ export default function Thread({ conv, userId, onChanged, tip }) {
         <ThreadSkeleton />
       ) : failed && messages.length === 0 ? (
         <div className="ms-pick">
-          <EmptyState icon={AlertCircle} tone="alert" title="These messages did not load" text="This is usually a connection hiccup. Nothing was lost.">
+          <EmptyState icon={AlertCircle} tone="alert" title="Messages didn't load" text="Nothing was lost.">
             <Button variant="secondary" onClick={load}>Try again</Button>
           </EmptyState>
         </div>
@@ -262,14 +262,14 @@ export default function Thread({ conv, userId, onChanged, tip }) {
                 <Mail size={14} aria-hidden="true" />
                 <span>
                   {REPLY_BY_EMAIL_ON
-                    ? 'Messages here also go out by email. You can answer here or straight from that email, and your email address stays private.'
-                    : `Messages here also go out by email. If you answer from your email, it goes to ${otherLabel} directly and shows your email address. Answer here to keep it on Cuna.`}
+                    ? 'Messages also go out by email. Answer here or from that email. Your address stays private.'
+                    : `Messages also go out by email. A reply from your email goes to ${otherLabel} directly and shows your address. Answer here to keep it on Cuna.`}
                 </span>
               </p>
             )}
 
             {messages.length === 0 && pending.length === 0 && (
-              <p className="ms-day">No messages here yet. Say hello below.</p>
+              <p className="ms-day">No messages yet.</p>
             )}
 
             {earlier && <p className="ms-day">{EARLIER_LINE}</p>}
@@ -346,7 +346,7 @@ export default function Thread({ conv, userId, onChanged, tip }) {
               <span>You blocked this conversation.</span>
               <Button variant="text" size="sm" onClick={() => changeBlock(false)} loading={blocking}>Unblock</Button>
             </>
-          ) : <span>This conversation is closed, so no new messages can be sent here.</span>}
+          ) : <span>This conversation is closed.</span>}
         </div>
       ) : (
         <form className="ms-compose" onSubmit={e => { e.preventDefault(); submit() }}>
@@ -369,7 +369,7 @@ export default function Thread({ conv, userId, onChanged, tip }) {
             {refusal ? (
               <span className="ms-refusal" role="alert"><AlertCircle size={14} aria-hidden="true" /> <span>{refusal}</span></span>
             ) : left <= NEAR_LIMIT ? (
-              <span aria-live="polite">{left === 0 ? 'That is the longest a message can be.' : left.toLocaleString('en-US') + ' characters left'}</span>
+              <span aria-live="polite">{left === 0 ? 'No characters left' : left.toLocaleString('en-US') + ' characters left'}</span>
             ) : (
               <span className="ms-keys">Ctrl or Cmd + Enter sends</span>
             )}
@@ -380,7 +380,7 @@ export default function Thread({ conv, userId, onChanged, tip }) {
       <ConfirmDialog
         open={askBlock}
         title="Block this conversation?"
-        message={`Neither you nor ${otherLabel} will be able to send messages here. You can unblock it any time from the same menu.`}
+        message={`Neither you nor ${otherLabel} can send messages here. Unblock any time from the same menu.`}
         confirmLabel="Block"
         loading={blocking}
         onConfirm={() => changeBlock(true)}

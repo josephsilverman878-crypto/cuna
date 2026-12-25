@@ -43,8 +43,9 @@
 
 import {
   ATTACHMENT_LINE, DEFAULT_FROM, baseUrl, bareEmail, fromLine, htmlToText, inboundDomain, messagingOn, parseReplyAddress,
-  recipientFor, renderRejectionNote, replyByEmailOn, stripQuotedReply, verifyWebhook,
+  recipientFor, renderRejectionNote, replyByEmailOn, verifyWebhook,
 } from './_messaging.js'
+import { cleanReply, hasRealAttachment } from './_reply-clean.js'
 import { cancelPending, makeMailer, makeStore, queueNotification } from './_messaging-store.js'
 import { looksLikeOutsideReply, parseOutsideReplyAddress } from './_outside.js'
 import { handleOutsideInbound, makeOutsideStore, recordOutsideOutcome } from './_outside-store.js'
@@ -252,8 +253,11 @@ export async function handleInbound(event, { store, mail, fetchEmail, env = proc
 
   if (!(await loadEmail())) return { ignored: 'no_body' }
   if (isAutomatic(email.headers)) return { ignored: 'automatic' }
-  let body = stripQuotedReply(email.text || htmlToText(email.html))
-  const hadAttachment = (data.attachments || email.attachments || []).length > 0
+  // The quoted original, the signature and its logo come off (api/_reply-clean.js).
+  let body = cleanReply(email.text || htmlToText(email.html))
+  const files = data.attachments || email.attachments || []
+  // A signature's logo is not mentioned, unless it is all the email held.
+  const hadAttachment = hasRealAttachment(files) || (!body && files.length > 0)
   if (hadAttachment) body = (body ? body.slice(0, 3900) + '\n\n' : '') + ATTACHMENT_LINE
   if (!body) return { ignored: 'empty' }
 

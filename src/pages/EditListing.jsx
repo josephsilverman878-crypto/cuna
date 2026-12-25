@@ -275,16 +275,16 @@ export default function EditListing() {
     // by editing the description after an earlier pass.
     const scan = scanDescription(form.description)
     if (scan.blocked.length > 0) {
-      toast.error('Your description may violate fair housing law. Please remove the highlighted language before saving.')
+      toast.error('The description may break fair housing law. Remove the highlighted wording.')
       setTab(0)
       return
     }
     if (!fhAck) {
-      toast.error('Please confirm the fair housing acknowledgment before saving.')
+      toast.error('Tick the fair housing box first.')
       return
     }
     if (!form.pets_policy) {
-      toast.error('Please choose a pets policy before saving.')
+      toast.error('Choose a pets policy.')
       setTab(2)
       return
     }
@@ -396,16 +396,16 @@ export default function EditListing() {
       // The database answers "no error" when it changed nothing (a listing
       // this person may no longer edit), so "updated" is said only for a row
       // that really came back.
-      if (!savedRows || savedRows.length === 0) throw new Error('Nothing was saved. This listing may no longer be yours to edit. Reload the page and try again.')
+      if (!savedRows || savedRows.length === 0) throw new Error('Nothing was saved. This listing may no longer be yours to edit. Reload and try again.')
       // Asked to go live, still off market: 68 held it for a look by Cuna.
       const waiting = goLive && !duplicate && savedRows[0].status && savedRows[0].status !== 'active'
-      if (duplicate) toast.error('Your changes are saved, but the listing stays off market. ' + DUPLICATE_ADDRESS_MESSAGE)
-      else if (waiting) toast((await listingReview(supabase, id))?.held ? REVIEW_MESSAGE : 'Your changes are saved, but the listing is still off market.', { duration: 8000 })
-      else toast.success(goLive ? 'Photos saved. Your listing is live now.' : 'Listing updated.')
+      if (duplicate) toast.error('Saved, but still off market. ' + DUPLICATE_ADDRESS_MESSAGE)
+      else if (waiting) toast((await listingReview(supabase, id))?.held ? REVIEW_MESSAGE : 'Saved, but still off market.', { duration: 8000 })
+      else toast.success(goLive ? 'Saved. It is live.' : 'Listing updated.')
       navigate('/dashboard')
     } catch (err) {
       console.error('Edit listing save failed:', err)
-      const message = missingColumnMessage(err) || friendlyDbError(err, 'We could not save your changes. Check your connection and try again.')
+      const message = missingColumnMessage(err) || friendlyDbError(err, 'Not saved. Check your connection and try again.')
       setSaveError(message)
       toast.error(message)
     } finally {
@@ -425,17 +425,17 @@ export default function EditListing() {
   async function saveOpenHouse() {
     const startsAt = ohToIso(ohForm.date, ohForm.start)
     const endsAt = ohToIso(ohForm.date, ohForm.end)
-    if (!startsAt || !endsAt) { toast.error('Pick a date, a start time and an end time'); return }
-    if (new Date(endsAt) <= new Date(startsAt)) { toast.error('The end time must be after the start time'); return }
+    if (!startsAt || !endsAt) { toast.error('Pick a date, a start and an end'); return }
+    if (new Date(endsAt) <= new Date(startsAt)) { toast.error('The end must be after the start'); return }
     // No open houses in the past: a new one starts later than now, and one
     // being changed must not already be over.
-    if (new Date(ohForm.id ? endsAt : startsAt).getTime() <= Date.now()) { toast.error('That time has already passed. Pick a later date or time.'); return }
+    if (new Date(ohForm.id ? endsAt : startsAt).getTime() <= Date.now()) { toast.error('That time has passed. Pick a later one.'); return }
     setOhSaving(true)
     const { data, error } = ohForm.id
       ? await updateOpenHouse(ohForm.id, startsAt, endsAt)
       : await addOpenHouse(id, startsAt, endsAt)
     setOhSaving(false)
-    if (error) { console.error('Open house save failed:', error); toast.error(friendlyDbError(error, 'The open house was not saved. Please try again.')); return }
+    if (error) { console.error('Open house save failed:', error); toast.error(friendlyDbError(error, 'Not saved. Try again.')); return }
     setOpenHouses(prev => {
       const rest = prev.filter(o => o.id !== data.id)
       return [data, ...rest].sort((a, b) => new Date(b.starts_at) - new Date(a.starts_at))
@@ -453,7 +453,7 @@ export default function EditListing() {
     const { data, error } = await cancelOpenHouse(oh.id)
     setOhCancelling(false)
     setOhAsking(null)
-    if (error) { console.error('Open house cancel failed:', error); toast.error(friendlyDbError(error, 'The open house was not cancelled. Please try again.')); return }
+    if (error) { console.error('Open house cancel failed:', error); toast.error(friendlyDbError(error, 'Not cancelled. Try again.')); return }
     setOpenHouses(prev => prev.map(o => o.id === data.id ? data : o))
     toast.success('Open house cancelled')
   }
@@ -518,10 +518,10 @@ export default function EditListing() {
       <div className="pl-page">
         <PageHeader title="Edit listing" fallback={ROUTES.listings} />
         <div className="pl-center">
-          <EmptyState icon={CloudOff} tone="alert" title="We could not load this listing"
-            text="Check your connection and try again. Nothing was changed.">
+          <EmptyState icon={CloudOff} tone="alert" title="This did not load"
+            text="Check your connection and try again.">
             <Button onClick={fetchListing}>Try again</Button>
-            <Button variant="secondary" onClick={() => navigate('/dashboard')}>Back to the dashboard</Button>
+            <Button variant="secondary" onClick={() => navigate('/dashboard')}>Back to Dashboard</Button>
           </EmptyState>
         </div>
       </div>
@@ -565,11 +565,11 @@ export default function EditListing() {
   const comingOpenHouses = openHouses.filter(o => new Date(o.ends_at).getTime() > Date.now())
 
   const barText = submitting
-    ? (uploadProgress || 'Saving your changes...')
+    ? (uploadProgress || 'Saving...')
     : saveError
       ? <><strong>Not saved.</strong> {saveError}</>
       : !todo
-        ? <><strong>Ready to save.</strong> Your changes show on the listing right away.</>
+        ? <><strong>Ready to save.</strong> Changes show right away.</>
         : todo.id === 'review'
           ? <><strong>Almost there.</strong> Tick the fair housing box to save.</>
           : <><strong>{sections.filter(s => s.done).length} of {sections.length} parts ready.</strong> Next: {todo.label}.</>
@@ -580,7 +580,7 @@ export default function EditListing() {
         title="Edit listing" subtitle={form.address || undefined}
         sections={sections}
         dirty={dirty}
-        leaveMessage="Your changes are not saved yet. If you leave now they are lost."
+        leaveMessage="Your changes are not saved. Leave now and they are lost."
         bar={{
           text: barText,
           children: (
@@ -592,31 +592,31 @@ export default function EditListing() {
         }}
       >
         <p className="pl-lede">
-          Status and open houses save as soon as you change them. Everything else saves when you press Save changes.
+          Status and open houses save right away. Everything else saves with Save changes.
         </p>
 
         {held && status === 'off_market' && (
-          <Notice tone="warning" role="status" title="Off market: this listing has no photos">
-            Renters cannot find it yet. Add at least 3 photos and press Save changes, and it goes live.
+          <Notice tone="warning" role="status" title="Off market: no photos">
+            Add at least 3 photos and save, and it goes live.
             <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={() => jumpToSection('photos')}>Go to photos</Button></div>
           </Notice>
         )}
 
         <Group id="status" step={1} of={6} title="Status and open houses">
           <FormCard title="Status" aside={<Badge tone="success">Saves right away</Badge>}>
-            <Field label="Where this listing stands" as="select" value={status} disabled={statusSaving}
+            <Field label="Status" as="select" value={status} disabled={statusSaving}
               onChange={e => changeStatus(e.target.value)}
-              hint="Only Active and In contract appear in Browse and search. The listing stays viewable at its own link in every status, and renters can still request a tour. You can switch back to Active at any time.">
+              hint="Only Active and In contract show in Browse. The listing keeps its own link in every status, and people can still request a tour.">
               {statusesFor(form.listing_type).map(st => (
                 <option key={st.id} value={st.id}>{st.label}</option>
               ))}
             </Field>
-            {statusSaving && <p className="pl-status" role="status">Saving the status...</p>}
+            {statusSaving && <p className="pl-status" role="status">Saving...</p>}
           </FormCard>
 
           <FormCard title="Open houses" aside={<Badge tone="success">Saves right away</Badge>}
-            hint="Shown on the listing page and as a tag in Browse. Renters who saved this listing are told when you add, change or cancel one.">
-            {openHouses.filter(isUpcoming).length === 0 && <p className="pl-sub">No upcoming open houses. Add one below.</p>}
+            hint="Shown on the listing and in Browse. People who saved this listing are told of any change.">
+            {openHouses.filter(isUpcoming).length === 0 && <p className="pl-sub">No open houses yet.</p>}
             {comingOpenHouses.length > 0 && (
               <div className="pl-stack">
                 {comingOpenHouses.map(oh => (
@@ -637,10 +637,10 @@ export default function EditListing() {
               <Field label="Starts" type="time" value={ohForm.start} onChange={e => setOhForm(f => ({ ...f, start: e.target.value }))} />
               <Field label="Ends" type="time" value={ohForm.end} onChange={e => setOhForm(f => ({ ...f, end: e.target.value }))} />
             </div>
-            <p className="pl-small">Enter New York time. It is stored and shown that way no matter what clock this computer uses.</p>
+            <p className="pl-small">New York time.</p>
             <div className="pl-actions">
               <Button variant="secondary" size="sm" onClick={saveOpenHouse} loading={ohSaving}>
-                {ohSaving ? 'Saving...' : ohForm.id ? 'Save this open house' : 'Add open house'}
+                {ohSaving ? 'Saving...' : ohForm.id ? 'Save open house' : 'Add open house'}
               </Button>
               {ohForm.id && (
                 <Button variant="text" size="sm" onClick={() => setOhForm({ id: null, date: '', start: '', end: '' })}>Stop editing</Button>
@@ -654,7 +654,7 @@ export default function EditListing() {
           <UnitCard form={form} update={update} errors={errors}>
             {isSaleForm && (
               <Notice>
-                <strong>For sale</strong>{propertyTypeLabel(form.property_type) ? ` · ${propertyTypeLabel(form.property_type)}` : ''}. A listing cannot switch between rent and sale. Post a new one instead.
+                <strong>For sale</strong>{propertyTypeLabel(form.property_type) ? ` · ${propertyTypeLabel(form.property_type)}` : ''}. A listing cannot switch between rent and sale.
               </Notice>
             )}
           </UnitCard>
@@ -686,7 +686,7 @@ export default function EditListing() {
             rows={reviewRows({ form, neighborhoodName, geo, photoCount: totalPhotos, planCount: totalPlans, netPreview })} />
           <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="saving" />
           {saveError && !submitting && (
-            <Notice tone="danger" role="alert" title="Your changes were not saved">
+            <Notice tone="danger" role="alert" title="Not saved">
               {saveError} What you typed is still here.
               <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={handleSubmit}>Try again</Button></div>
             </Notice>
@@ -696,16 +696,16 @@ export default function EditListing() {
 
       <ConfirmDialog
         open={Boolean(ohAsking)} title="Cancel this open house?"
-        message={ohAsking ? `${formatOpenHouse(ohAsking.starts_at, ohAsking.ends_at)}. Renters who saved this listing will be told. This cannot be undone, but you can add a new one.` : ''}
+        message={ohAsking ? `${formatOpenHouse(ohAsking.starts_at, ohAsking.ends_at)}. People who saved this listing are told. This cannot be undone.` : ''}
         confirmLabel="Cancel open house" cancelLabel="Keep it" loading={ohCancelling}
         onCancel={() => setOhAsking(null)} onConfirm={() => handleCancelOpenHouse(ohAsking)}
       />
       <ConfirmDialog
         open={Boolean(riskAsk)} title="Before you save" danger={false}
         message={riskAsk?.ctx.reviewed
-          ? 'Cuna noticed something worth a look. You can change it first, or save it as it is and Cuna checks it.'
-          : 'Cuna noticed something worth a look. You can change it first, or save it as it is.'}
-        confirmLabel="Save it as it is" cancelLabel="Change it first"
+          ? 'Worth a look. Change it, or save as is and Cuna checks it.'
+          : 'Worth a look. Change it, or save as is.'}
+        confirmLabel="Save as is" cancelLabel="Change it"
         onCancel={() => setRiskAsk(null)} onConfirm={() => saveChanges(riskAsk.ctx)}
       >
         <RiskList reasons={riskAsk?.risk.medium} />

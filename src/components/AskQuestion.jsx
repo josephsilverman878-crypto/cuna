@@ -14,10 +14,10 @@ import '../styles/pages/contact.css'
 function plainError(err, what) {
   const raw = String(err?.message || '').replace(/[.\s]+$/, '')
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) {
-    return { text: 'We could not reach Cuna. Check your connection and try again. Nothing was sent.', retry: true }
+    return { text: 'Could not reach Cuna. Check your connection and try again. Nothing was sent.', retry: true }
   }
   if (!raw || /violates|row-level|jwt|permission denied|relation|column|syntax|typeerror|pgrst|constraint|could not save/i.test(raw)) {
-    return { text: `${what} could not be sent. Nothing was sent, so you can try again.`, retry: true }
+    return { text: `${what} could not be sent. Try again.`, retry: true }
   }
   return { text: raw + '. Nothing was sent.', retry: !/later|wait/i.test(raw) }
 }
@@ -50,7 +50,7 @@ export default function AskQuestion({ listing, onClose }) {
     if (text.length < 5) { setFieldError('Write your question first.'); return }
     setFieldError(null)
     if (!listing?.profiles?.email) {
-      setError({ text: 'The agent for this listing cannot be reached right now.', retry: false })
+      setError({ text: 'This agent cannot be reached right now.', retry: false })
       return
     }
 
@@ -111,12 +111,12 @@ export default function AskQuestion({ listing, onClose }) {
           <p className="ct-done-title">{emailed ? 'Question sent' : 'Question saved, email not sent'}</p>
           <p className="ct-done-text">
             {emailed
-              ? `Your question about ${listing.address} is on its way to the agent.`
-              : `Your question about ${listing.address} is saved and the agent can see it on Cuna, but the email to them did not go out. You do not need to send it again.`}
+              ? `Sent to the agent for ${listing.address}.`
+              : 'Saved. The agent sees it on Cuna, but the email did not go out. No need to resend.'}
           </p>
           <ul className="ct-next">
-            {emailed && copySent && <li><Mail size={15} aria-hidden="true" /><span>A copy is on its way to {profile?.email || 'your email'}.</span></li>}
-            <li><MessageCircle size={15} aria-hidden="true" /><span>The agent replies to you directly by email.</span></li>
+            {emailed && copySent && <li><Mail size={15} aria-hidden="true" /><span>A copy goes to {profile?.email || 'your email'}.</span></li>}
+            <li><MessageCircle size={15} aria-hidden="true" /><span>The agent replies by email.</span></li>
           </ul>
         </div>
       </Sheet>
@@ -168,7 +168,7 @@ export default function AskQuestion({ listing, onClose }) {
             </li>
             <li className="ct-privacy-row is-private">
               <EyeOff size={15} aria-hidden="true" />
-              <span><b>Not shared.</b> Your phone, move-in date, pets and credit score range never go with a question.</span>
+              <span><b>Not shared.</b> Phone, move-in date, pets and credit score range.</span>
             </li>
           </ul>
           <p className="ct-privacy-note">The agent replies to your email.</p>

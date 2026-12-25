@@ -137,7 +137,7 @@ export default function SwipeHistory() {
     const { error } = await setHidden(user.id, swipe.listing_id, value)
     if (!error) {
       setSwipes(prev => prev.map(s => s.id === swipe.id ? { ...s, hidden: value } : s))
-      toast.success(value ? 'Hidden from Browse. It is under "Homes you hid" on this page.' : 'Back in Browse.')
+      toast.success(value ? 'Hidden from Browse.' : 'Back in Browse.')
     } else {
       toast.error("That didn't work. Try again.")
     }
@@ -153,7 +153,7 @@ export default function SwipeHistory() {
     if (!error) {
       setSwipes(prev => prev.filter(s => s.id !== swipe.id))
       setRemoving(null)
-      toast.success('Removed. You can find it again in Browse.')
+      toast.success('Removed.')
     } else {
       toast.error("That didn't work. Try again.")
     }
@@ -240,10 +240,10 @@ export default function SwipeHistory() {
   function clearRecentRow() { clearRecent(user.id); setRecent([]) }
 
   const removeText = removing?.liked && removing?.hidden
-    ? 'This home is saved and hidden. Removing it clears both, and it shows in Browse again.'
+    ? 'Saved and hidden. Removing clears both, and it shows in Browse again.'
     : removing?.hidden
       ? 'It will show in Browse again.'
-      : 'It leaves your saved homes. You can save it again any time.'
+      : 'You can save it again any time.'
 
   const sections = savedSections({ messaging: MESSAGING_ON })
   const sectionOf = (key) => sections.find(s => s.key === key)
@@ -263,14 +263,14 @@ export default function SwipeHistory() {
         {loading ? (
           <ListingListSkeleton layout="grid" size="compact" count={3} />
         ) : failed ? (
-          <EmptyState icon={CloudOff} tone="alert" title="Your saved homes didn't load" text="Check your connection and try again.">
+          <EmptyState icon={CloudOff} tone="alert" title="Saved homes didn't load" text="Check your connection.">
             <Button variant="secondary" onClick={fetchSwipes}>Try again</Button>
           </EmptyState>
         ) : (
           <>
             {view === 'hidden' ? (
               <div className="page-back-row">
-                <Button variant="text" size="sm" icon={ChevronLeft} onClick={() => setView('homes')}>Back to saved homes</Button>
+                <Button variant="text" size="sm" icon={ChevronLeft} onClick={() => setView('homes')}>Saved homes</Button>
                 <h2>Homes you hid</h2>
               </div>
             ) : (
@@ -284,13 +284,13 @@ export default function SwipeHistory() {
               <SavedSearchesCard userId={user.id} />
             ) : matching.length === 0 ? (
               tab === 'saved' ? (
-                <EmptyState title="No saved homes yet" text="Tap the heart on a home and it waits for you here.">
+                <EmptyState title="Nothing saved yet" text="Tap the heart on a home.">
                   <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
                   {CHAT_ENABLED && <Button variant="secondary" onClick={() => navigate(ROUTES.ask)}>Ask Cuna</Button>}
                 </EmptyState>
               ) : (
-                <EmptyState title="Nothing hidden" text="A home you hide from Browse waits here, so you can bring it back any time.">
-                  <Button variant="secondary" onClick={() => setView('homes')}>Back to saved homes</Button>
+                <EmptyState title="Nothing hidden" text="Homes you hide from Browse wait here.">
+                  <Button variant="secondary" onClick={() => setView('homes')}>Saved homes</Button>
                 </EmptyState>
               )
             ) : (
@@ -320,8 +320,8 @@ export default function SwipeHistory() {
                   if (!listing) {
                     return (
                       <Card key={swipe.id} variant="outline" padding="sm" className="br-gone">
-                        <h2 className="card-title">This home is no longer available</h2>
-                        <p className="br-gone-text">It was rented, taken off the market or removed. You can still try to open it, or remove it from this list.</p>
+                        <h2 className="card-title">No longer available</h2>
+                        <p className="br-gone-text">Rented, off the market or removed.</p>
                         <div className="br-card-foot">
                           <Button variant="secondary" size="sm" className="btn-neutral" onClick={() => navigate('/listing/' + swipe.listing_id)}>View home</Button>
                           <Button variant="text" size="sm" onClick={() => setRemoving(swipe)}>Remove</Button>
@@ -405,7 +405,7 @@ export default function SwipeHistory() {
         open={Boolean(removing)}
         title={removing?.liked ? 'Remove this home from Saved?' : 'Remove this home?'}
         message={removeText}
-        confirmLabel="Remove home"
+        confirmLabel="Remove"
         loading={busy}
         onConfirm={handleRemoveSwipe}
         onCancel={() => setRemoving(null)}

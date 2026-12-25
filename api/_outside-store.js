@@ -13,7 +13,8 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { baseUrl, recipientFor } from './_links.js'
-import { ATTACHMENT_LINE, bareEmail, fromLine, htmlToText, stripQuotedReply, threadHeaders, unsubscribeUrl } from './_messaging.js'
+import { ATTACHMENT_LINE, bareEmail, fromLine, htmlToText, threadHeaders, unsubscribeUrl } from './_messaging.js'
+import { cleanReply, hasRealAttachment } from './_reply-clean.js'
 import { cancelPending, queueNotification } from './_messaging-store.js'
 import {
   MAX_FIRST_MESSAGE, addressProblem, checkCardToken, checkProof, cleanCard, hostOf, outsideLimits, outsideNo, outsideOn,
@@ -428,8 +429,11 @@ export async function handleOutsideInbound(event, target, { outside, mail, fetch
   // An automatic reply is never a message and never confirms an address.
   if (isAutomatic(email.headers)) return { ignored: 'automatic' }
 
-  let body = stripQuotedReply(email.text || htmlToText(email.html))
-  const hadAttachment = (data.attachments || email.attachments || []).length > 0
+  // The quoted original, the signature and its logo come off (api/_reply-clean.js).
+  let body = cleanReply(email.text || htmlToText(email.html))
+  const files = data.attachments || email.attachments || []
+  // A signature's logo is not mentioned, unless it is all the email held.
+  const hadAttachment = hasRealAttachment(files) || (!body && files.length > 0)
   if (hadAttachment) body = (body ? body.slice(0, 3900) + '\n\n' : '') + ATTACHMENT_LINE
   if (!body) return { ignored: 'empty' }
   const test = env.VERCEL_ENV !== 'production' ? bareEmail(env.INQUIRY_TEST_RECIPIENT) : ''

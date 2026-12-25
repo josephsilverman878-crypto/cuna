@@ -299,16 +299,16 @@ test('one flow, one way to send: the availability button is the same lookup with
   assert.equal(firstMessage(HOME, { intent: 'availability' }), ASK_AVAILABLE_MESSAGE)
   assert.equal(firstMessage(HOME, { intent: 'availability', draft: '  ' }), ASK_AVAILABLE_MESSAGE)
   assert.equal(firstMessage(HOME), 'Hi, I found your listing in Financial District on Zumper. Is it still available, and when could I see it?')
-  assert.match(CONTACT_SRC, /label="Your message, exactly as it will be sent"/)
+  assert.match(CONTACT_SRC, /label="Your message, as it will be sent"/)
   // Pressing the other button swaps the opening message, never the person's own words.
   assert.equal(isStockMessage('', HOME), true)
   assert.equal(isStockMessage(ASK_AVAILABLE_MESSAGE, HOME), true)
   assert.equal(isStockMessage(firstMessage(HOME), HOME), true)
   assert.equal(isStockMessage('Hello, is the kitchen new?', HOME), false)
-  // "Write your own message instead": offered on the confirmation card only
+  // "Write your own": offered on the confirmation card only
   // while the box holds the opening question; it empties the box and puts
   // the cursor there. Nothing is sent.
-  assert.match(CONTACT_SRC, /\{!typed && text\.trim\(\) && isStockMessage\(text, web\) && \(\s*<Button variant="text" size="sm" onClick=\{writeOwn\} disabled=\{sending\}>Write your own message instead<\/Button>/)
+  assert.match(CONTACT_SRC, /\{!typed && text\.trim\(\) && isStockMessage\(text, web\) && \(\s*<Button variant="text" size="sm" onClick=\{writeOwn\} disabled=\{sending\}>Write your own<\/Button>/)
   assert.match(CONTACT_SRC, /function writeOwn\(\) \{\n\s+setText\(''\); setIntent\(''\); latestIntent\.current = ''; setError\(''\)\n\s+requestAnimationFrame\(\(\) => field\.current\?\.focus\(\)\)/)
   assert.match(CONTACT_SRC, /ref=\{field\} as="textarea" id="oc-text"/)
 })
@@ -490,9 +490,9 @@ test('"Get an alert": what it covers in plain words, one Confirm, and nothing sa
   assert.doesNotMatch(words, /What will happen|What is shared|saved search is added to your profile/)
   // The save happens only inside confirm(), behind the button.
   assert.match(CARDS_SRC, /async function confirm\(\) \{[\s\S]*createSavedSearch\(user\.id/)
-  assert.match(CARDS_SRC, /onChange\(\{ done: 'Alert on\. Cuna will tell you when a match is posted on Cuna\.' \}\)/)
+  assert.match(CARDS_SRC, /onChange\(\{ done: 'Alert on for new matches on Cuna\.' \}\)/)
   // Once confirmed the card is one line.
-  assert.match(text(await render({ ...ALERT, done: 'Alert on. Cuna will tell you when a match is posted on Cuna.' })), /Alert on\. Cuna will tell you when a match is posted on Cuna\./)
+  assert.match(text(await render({ ...ALERT, done: 'Alert on for new matches on Cuna.' })), /Alert on for new matches on Cuna\./)
   // A poster never sees it.
   assert.equal(await render(ALERT, { auth: POSTER }), '')
 })
@@ -527,7 +527,7 @@ test('copy and style rules: plain words, no em dash, tokens only, no inline styl
   // The fixed sentences on the new cards pass the fair-housing scan.
   const words = [
     'More to look through on other sites. Cuna has not checked these pages.',
-    'Get an alert', 'It does not cover other sites. Agents do not see it.', 'Alert on. Cuna will tell you when a match is posted on Cuna.',
+    'Get an alert', 'It does not cover other sites. Agents do not see it.', 'Alert on for new matches on Cuna.',
     'Sign up', 'This chat will still be here.',
     'A home you found somewhere else',
     'This is what you told Cuna. Cuna has not opened the other site or checked the home. Nothing is sent until you see the message and tap Send.',

@@ -44,7 +44,7 @@ export default function SimilarHomes({ listing, canBrowse = false }) {
       {state.status === 'ready' && state.rows.length > 0 && (
         <p className="ld-muted">
           {state.widened
-            ? `Nothing very close right now, so here are other homes ${sale ? 'for sale' : 'for rent'}${hood ? ` in ${hood}` : ''}.`
+            ? `Other homes ${sale ? 'for sale' : 'for rent'}${hood ? ` in ${hood}` : ''}.`
             : `About the same size and price${hood ? `, in ${hood}` : ''}.`}
         </p>
       )}
@@ -62,7 +62,7 @@ export default function SimilarHomes({ listing, canBrowse = false }) {
         <div className="ld-retry">
           <p className="ld-muted">No similar homes on Cuna right now.</p>
           {canBrowse
-            ? <Link className="btn-secondary btn-neutral btn-sm" to={ROUTES.browse}>Browse all homes</Link>
+            ? <Link className="btn-secondary btn-neutral btn-sm" to={ROUTES.browse}>Browse homes</Link>
             : <Link className="btn-secondary btn-neutral btn-sm" to="/">Go to Cuna</Link>}
         </div>
       )}

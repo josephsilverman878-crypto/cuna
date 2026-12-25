@@ -107,8 +107,8 @@ test('the message: no broker to hire. The tab, the description and the headline 
   assert.equal(LANDING.title, 'Cuna | Find your home in New York City')
   assert.equal(LANDING.description, 'Browse New York City rentals and homes for sale from screened agents and owners, read up on any neighborhood, and get an alert when a new match is posted.')
   assert.equal(LANDING.headline, 'Find your home. No broker to hire.')
-  assert.equal(LANDING.sub, 'Search New York City rentals and homes for sale, reach the agent, request a tour and keep track of it all in one place.')
-  assert.equal(LANDING.searchNote, 'No account needed to look around.')
+  assert.equal(LANDING.sub, 'New York City rentals and homes for sale. Reach the agent and request a tour.')
+  assert.equal(LANDING.searchNote, 'No account needed.')
   // Rentals first, sales second.
   assert.ok(LANDING.sub.indexOf('rentals') < LANDING.sub.indexOf('for sale'))
   assert.ok(LANDING.description.indexOf('rentals') < LANDING.description.indexOf('for sale'))
@@ -116,7 +116,7 @@ test('the message: no broker to hire. The tab, the description and the headline 
   // The hero is the search bar: no pair of buttons under the headline any more.
   assert.deepEqual(Object.keys(heroCopy(true)), ['headline', 'sub'])
   assert.equal(BROKERS.description, 'List New York City rentals and sales on Cuna. Leads reach you by email, and you can see what people are searching for.')
-  assert.equal(BROKERS.sub, 'Cuna is a home search for New York City. Renters and buyers look for what they want. When your listing fits, they find it and you get the lead.')
+  assert.equal(BROKERS.sub, 'Renters and buyers search Cuna. When your listing fits, you get the lead.')
   // "AI home-finder" is gone from the words, the page, its search bar, the styles and the static page.
   for (const file of ['src/lib/landingContent.js', 'src/pages/Landing.jsx', 'src/pages/ForBrokers.jsx', 'src/components/landing/SearchBar.jsx', 'src/styles/landing.css', 'scripts/prerender-static.mjs']) {
     assert.ok(!/AI home-finder/i.test(read(file)), `"AI home-finder" in ${file}`)
@@ -127,8 +127,8 @@ test('the message: no broker to hire. The tab, the description and the headline 
   // Two versions: "reach the agent" only while messaging agents on other
   // sites is on (askCopy(OUTSIDE_ON)). The neutral one is the default and the
   // one the static page writes.
-  assert.equal(LANDING.askText, 'Cuna searches New York rentals and homes for sale, here and on other sites, and links you to each one. No account needed.')
-  assert.equal(LANDING.askTextReach, 'Cuna searches New York rentals and homes for sale, here and on other sites, and helps you reach the agent. No account needed.')
+  assert.equal(LANDING.askText, 'Cuna searches homes here and on other sites. No account needed.')
+  assert.equal(LANDING.askTextReach, 'Cuna searches homes here and on other sites, and helps you reach the agent. No account needed.')
   // No small label above a headline, on either page, in the data or the pages.
   for (const copy of [LANDING, BROKERS, heroCopy(true), heroCopy(false)]) assert.ok(!Object.keys(copy).some(k => /eyebrow/i.test(k)))
   for (const file of ['src/pages/Landing.jsx', 'src/pages/ForBrokers.jsx', 'scripts/prerender-static.mjs', 'src/styles/landing.css']) {
@@ -574,7 +574,7 @@ test('the static /for-brokers page: one h1 and the new words', () => {
   for (const on of [true, false]) {
     const html = brokersBody([{ title: 'Neighborhoods', rows: [] }], on)
     assert.equal((html.match(/<h1\b/g) || []).length, 1)
-    assert.ok(html.includes('Cuna is a home search for New York City.'))
+    assert.ok(html.includes('Renters and buyers search Cuna.'))
     for (const s of BROKERS.steps) assert.ok(html.includes(s.title))
     assert.ok(!/text-transform|letter-spacing/.test(html), 'a small capital label on the static page')
     assert.ok(!/home-finder|\bAI\b/.test(text(html)))

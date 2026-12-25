@@ -54,7 +54,7 @@ test('a duplicate address is refused before anything is saved or uploaded', () =
   assert.ok(before(post, "ilike('address', twin)", 'await uploadPhotos(listing.id)'), 'and before any upload')
   // The later refusal by the database is still handled.
   assert.match(post, /const duplicate = isDuplicateAddressError\(updateError\)/)
-  assert.match(post, /add the unit to the address, then set the status to Active/)
+  assert.match(post, /Add the unit, then set it to Active/)
 })
 
 test('after a failure the saved listing is read back, and the message says what is really there', () => {
@@ -113,7 +113,7 @@ test('leaving Post listing asks only when something would be lost', () => {
   assert.match(post, /baseline\.current = EMPTY_FORM/)
   // Storage blocked or full: the page stops promising a draft and asks before leaving.
   assert.match(post, /setDraftLost\(!kept && isDirty\(form, EMPTY_FORM\)\)/)
-  assert.match(post, /This browser is not keeping what you type, so if you leave now it is lost\./)
+  assert.match(post, /This browser does not keep drafts\. Leave now and it is lost\./)
 })
 
 test('an old city that is not a borough says so in the list', () => {

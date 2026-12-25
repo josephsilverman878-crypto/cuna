@@ -21,29 +21,29 @@
 export const TIPS = [
   // Renters
   { id: 'feed-heart', role: 'renter', route: '/feed',
-    text: "Tap the heart to save a home. Saves are private, and you'll find them under Saved." },
+    text: 'Tap the heart to save a home. Saves are private.' },
   { id: 'feed-rent-buy', role: 'renter', route: '/feed',
     text: 'Rent or Buy. Switch any time.' },
   { id: 'feed-hide', role: 'renter', route: '/feed',
-    text: "Hide takes a home out of Browse. It's in this menu." },
+    text: 'Hide is in this menu. It takes a home out of Browse.' },
   { id: 'feed-save-search', role: 'renter', route: '/feed',
     text: 'Save this search to hear when a new match is posted.' },
   { id: 'saved-hidden', role: 'renter', route: '/history',
-    text: 'Homes you hid are here. You can bring any of them back.' },
+    text: 'Homes you hid are here. Bring any back.' },
   { id: 'profile-privacy', role: 'renter', route: '/profile',
-    text: 'These switches decide what an agent sees when you request a tour. Change them any time.' },
+    text: 'These switches decide what an agent sees when you request a tour.' },
 
   // Both roles
   { id: 'inbox-share-contact', role: 'any', route: '/inbox',
-    text: "To talk by phone or email, share your contact info from this menu. You pick what's sent." },
+    text: "Share your contact info from this menu. You pick what's sent." },
 
   // Posters
   { id: 'post-fill-notes', role: 'poster', route: '/post-listing',
     text: 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.' },
   { id: 'post-checkup', role: 'poster', route: '/post-listing',
-    text: "The checkup shows what's missing and what could be clearer before you post." },
+    text: "The checkup shows what's missing before you post." },
   { id: 'dashboard-leads', role: 'poster', route: '/dashboard',
-    text: 'Tour requests and questions from renters land under Leads.' },
+    text: 'Tour requests and questions land under Leads.' },
 ]
 
 export const TIP_BUTTON = 'Got it'
@@ -53,11 +53,11 @@ export const TIP_LABEL = 'Tip'
 // The Profile row (src/components/onboarding/ShowTipsAgain.jsx).
 export const TIPS_AGAIN = {
   title: 'Tips and welcome tour',
-  text: 'Cuna shows a short welcome and a few one-time tips as you go. You can see them all again.',
-  textOff: 'Tips are turned off. Bring them back, along with the short welcome, whenever you like.',
+  text: 'See the welcome and the one-time tips again.',
+  textOff: 'Tips are off. Bring them back any time.',
   button: 'Show tips again',
-  done: 'Done. The welcome and the tips will show again.',
-  blocked: 'This browser is not letting Cuna remember tips, so there are none to show. This can happen in a private window.',
+  done: 'Tips will show again.',
+  blocked: 'This browser cannot remember tips. That can happen in a private window.',
 }
 
 export function tipById(id) {

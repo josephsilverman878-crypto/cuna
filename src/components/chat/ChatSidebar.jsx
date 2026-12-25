@@ -16,7 +16,7 @@ import { useSignIn } from './useSignIn'
 // with a labelled field; a delete always asks first (ui/ConfirmDialog).
 // Deleting a folder keeps its chats: they move to no folder.
 
-const TRY_AGAIN = 'That did not work. Please try again.'
+const TRY_AGAIN = 'That did not work. Try again.'
 
 // The list scrolls, and a menu opened on one of the last rows would hang
 // below the edge of it. Once it has opened, bring the whole menu into view.
@@ -70,7 +70,7 @@ function ChatRow({ c, active, onOpen }) {
   async function move(folder) {
     const { error } = await moveChat(c.id, folder ? folder.id : null)
     if (error) { console.error('Chat move failed:', error); toast.error(friendlyDbError(error, TRY_AGAIN)); return }
-    toast.success(folder ? `Moved to ${folder.name}` : 'Moved out of the folder')
+    toast.success(folder ? `Moved to ${folder.name}` : 'Moved out')
   }
   async function remove() {
     setWorking(true)
@@ -107,7 +107,7 @@ function ChatRow({ c, active, onOpen }) {
       />
       <ConfirmDialog
         open={mode === 'delete'} title="Delete this chat?"
-        message={`"${c.title}" and its messages will be gone for good. This cannot be undone.`}
+        message={`"${c.title}" will be gone for good.`}
         confirmLabel="Delete chat" loading={working}
         onConfirm={remove} onCancel={() => setMode(null)}
       />
@@ -168,7 +168,7 @@ function FolderSection({ f, items, activeId, onOpen }) {
       />
       <ConfirmDialog
         open={mode === 'delete'} title="Delete this folder?"
-        message={`The folder "${f.name}" will be removed. Its chats are kept and moved to no folder.`}
+        message={`"${f.name}" will be removed. Its chats are kept.`}
         confirmLabel="Delete folder" loading={working}
         onConfirm={remove} onCancel={() => setMode(null)}
       />
@@ -195,19 +195,19 @@ export function ChatList({ onPick }) {
   if (!signedIn) {
     return (
       <div className="ck-side-note">
-        <p>Sign in to keep your chats and sort them into folders. Signed out, a chat lives in this browser tab only.</p>
-        <Button variant="secondary" size="sm" icon={LogIn} onClick={signIn}>Sign in to save this chat</Button>
+        <p>Sign in to keep your chats. Signed out, a chat lives in this tab only.</p>
+        <Button variant="secondary" size="sm" icon={LogIn} onClick={signIn}>Sign in</Button>
       </div>
     )
   }
   if (saving === 'off') {
-    return <div className="ck-side-note"><p>Saved chats are not switched on yet. You can still chat; this conversation is not kept.</p></div>
+    return <div className="ck-side-note"><p>Saved chats are off. This chat is not kept.</p></div>
   }
   return (
     <>
       <Button variant="text" size="sm" icon={FolderPlus} className="ck-side-link" onClick={() => setAdding(true)}>New folder</Button>
       <NameSheet
-        open={adding} title="New folder" label="Folder name" hint="For example: Astoria one-bedrooms." max={60} saveLabel="Create folder"
+        open={adding} title="New folder" label="Folder name" max={60} saveLabel="Create folder"
         onClose={() => setAdding(false)}
         onSave={async (name) => {
           const { error } = await addFolder(name)
@@ -227,7 +227,7 @@ export function ChatList({ onPick }) {
         ))}
         {chats.length === 0 && (
           <div className="ck-side-note">
-            <p>No chats yet. Ask Cuna anything and the chat is kept here, so you can pick it up later.</p>
+            <p>No chats yet.</p>
           </div>
         )}
       </div>

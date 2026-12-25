@@ -959,6 +959,21 @@ One conversation per renter per listing; only a renter can start one.
   note to the sender. At most one note a day per reply address (noteKey).
   The reason is logged, never content. Attachments are dropped and the
   thread gets ATTACHMENT_LINE.
+- A reply by email is cleaned before it is saved, by cleanReply() in
+  api/_reply-clean.js (pure; used by api/inbound-email.js and
+  api/_outside-store.js): the quoted original, the signature (sign-off,
+  name, phone, address, logo) and "<mailto:...>" residue come off, so a
+  signature's phone and real address never reach the thread. When unsure
+  it keeps the text: a block is a signature only with a sign-off or a
+  phone or email line in it, so a pasted link, a number someone hands
+  over ("call my assistant:") or a number typed straight under the last
+  sentence stays. A message with words of its own never comes back empty
+  (a reply that is only a quote or "Sent from my iPhone" does). Device
+  lines are cut there, not in stripQuotedReply(). A signature's logo
+  (by name, or a tiny inline picture; hasRealAttachment()) does not get
+  ATTACHMENT_LINE, a photo always does. It runs on new mail only:
+  messages already saved are not rewritten. Tests:
+  tests/growth-reply-clean.test.mjs.
 - Every call to Resend or NYC Open Data goes through `timedFetch` in
   api/_outbound.js (a time limit on every call); a test fails if a file in
   api/ reaches those hosts without it. /api/market and /api/recorded-sales

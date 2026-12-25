@@ -83,7 +83,7 @@ export function RequestsSection({ userId, title }) {
           </Button>
         </div>
       )}
-      <p className="br-hub-note">The agent sees your request and the times you picked. Nothing is booked until you both agree on a time.</p>
+      <p className="br-hub-note">Nothing is booked until you both agree on a time.</p>
     </section>
   )
 }

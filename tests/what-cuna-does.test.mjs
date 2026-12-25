@@ -88,8 +88,8 @@ test('"your home-finder" is how the page describes Cuna: never "AI home-finder",
     for (const w of [c.description, c.intro]) assert.match(w, /^Cuna is your home-finder for New York City\./, w)
   }
   assert.equal(pageCopy({ aiOn: true, chatOn: true }).description, 'Cuna is your home-finder for New York City. See what it can do: browse homes, read up on neighborhoods, save searches, request tours, and post listings.')
-  assert.equal(pageCopy({ aiOn: true, chatOn: true }).intro, 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words. Here is everything it can help with.')
-  assert.equal(pageCopy({ aiOn: true, chatOn: false }).intro, 'Cuna is your home-finder for New York City. Here is everything it can help with.')
+  assert.equal(pageCopy({ aiOn: true, chatOn: true }).intro, 'Cuna is your home-finder for New York City. Browse on your own, or ask Cuna in plain words.')
+  assert.equal(pageCopy({ aiOn: true, chatOn: false }).intro, 'Cuna is your home-finder for New York City. Here is what it does.')
   // Only the chat's intro offers to ask Cuna something.
   assert.match(pageCopy({ aiOn: true, chatOn: true }).intro, /ask Cuna in plain words/)
   assert.doesNotMatch(pageCopy({ aiOn: true, chatOn: false }).intro, /(ask|tell) (it|cuna)/i)

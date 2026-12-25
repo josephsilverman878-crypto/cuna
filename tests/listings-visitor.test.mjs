@@ -264,13 +264,13 @@ test('a visitor\'s heart: remembered as "save" for this search, then Create acco
   const body = feed.slice(at, feed.indexOf('const askToHide = '))
   assert.match(body, /const here = feedAddress\(\)/)
   assert.match(body, /rememberTap\(browserStorage\(\), \{ path: here, action: 'save', id: String\(listing\.id\) \}\)/)
-  assert.match(body, /toast\('Create an account to save this home\.'\)/)
+  assert.match(body, /toast\('Sign up to save homes\.'\)/)
   assert.match(body, /navigate\(signUpDoor\(here\)\)/)
 })
 
 test('a visitor\'s Hide: a line and Create account; nothing is remembered', () => {
   const body = feed.slice(feed.indexOf('const askToHide = useCallback('), feed.indexOf('const askToTour = '))
-  assert.match(body, /toast\("Create an account to hide homes you've seen\."\)/)
+  assert.match(body, /toast\('Sign up to hide homes\.'\)/)
   assert.match(body, /navigate\(signUpDoor\(feedAddress\(\)\)\)/)
   assert.doesNotMatch(body, /rememberTap/)
 })
@@ -278,7 +278,7 @@ test('a visitor\'s Hide: a line and Create account; nothing is remembered', () =
 test('a visitor\'s tour tap: remembered for the listing page, which opens the ONE form', () => {
   const body = feed.slice(feed.indexOf('const askToTour = useCallback('), feed.indexOf('const onCardSave = '))
   assert.match(body, /rememberTap\(browserStorage\(\), \{ path: '\/listing\/' \+ listing\.id, action: 'tour', id: String\(listing\.id\) \}\)/)
-  assert.match(body, /toast\('Create an account to request a tour\.'\)/)
+  assert.match(body, /toast\('Sign up to request a tour\.'\)/)
   assert.match(body, /navigate\(signUpDoor\('\/listing\/' \+ listing\.id\)\)/)
   // RequestTour stays the one tour path: imported once, rendered once, for a renter.
   assert.equal(count(feed, /import RequestTour from '\.\.\/components\/RequestTour'/g), 1)
@@ -290,7 +290,7 @@ test('a visitor\'s tour tap: remembered for the listing page, which opens the ON
 
 test('Save this search: a visitor is asked for an account; a poster or admin has no button', () => {
   const body = feed.slice(feed.indexOf('function openSave()'), feed.indexOf('async function saveSearch()'))
-  assert.match(body, /if \(visitor\) \{\n\s*toast\('Create an account to save this search and get alerts\.'\)\n\s*navigate\(signUpDoor\(feedAddress\(\)\)\)\n\s*return\n\s*\}\n\s*if \(!isRenter\) return/)
+  assert.match(body, /if \(visitor\) \{\n\s*toast\('Sign up to save searches and get alerts\.'\)\n\s*navigate\(signUpDoor\(feedAddress\(\)\)\)\n\s*return\n\s*\}\n\s*if \(!isRenter\) return/)
   assert.match(feed, /const canSaveSearch = isRenter \|\| visitor/)
   assert.match(feed, /\{ready && activeCount > 0 && canSaveSearch && \(/)
 })
@@ -377,7 +377,7 @@ test('a visitor gets the public header with the way back; nobody gets a second b
 test('an empty Browse with no filter on: one honest line, never a stand-in', () => {
   assert.match(feed, /<EmptyState title="No homes here yet" text="Cuna is new\. The first homes are being posted now\.">/)
   // With Ask Cuna on, "Look on other sites too" is the solid button and the alert steps down to outlined.
-  assert.match(feed, /\{canSaveSearch && <Button variant=\{bridgeOn \? 'secondary' : 'primary'\} onClick=\{openSave\}>Get an alert when homes are posted<\/Button>\}/)
+  assert.match(feed, /\{canSaveSearch && <Button variant=\{bridgeOn \? 'secondary' : 'primary'\} onClick=\{openSave\}>Get alerts<\/Button>\}/)
   // "Cuna is new" is said only when that is the reason: Rent is chosen and
   // no home is held back by a hide. On Buy with nothing for sale, or for a
   // renter who has hidden every home, it would be a guess, so the title only
@@ -388,10 +388,10 @@ test('an empty Browse with no filter on: one honest line, never a stand-in', () 
   assert.match(empty, /\) : cunaIsNew \? \(\n[\s\S]*?<EmptyState title="No homes here yet"/)
   assert.equal(count(feed, /"Cuna is new\./g), 1, 'on screen once, in the cunaIsNew branch only')
   const neutral = empty.slice(empty.indexOf('<EmptyState title="No homes here yet"'))
-  assert.match(neutral, /title=\{sale \? 'No homes for sale to show right now' : 'No rentals to show right now'\}\n\s*text=\{heldBack \? "Homes you've hidden are under Saved\." : undefined\}/)
-  assert.equal(count(empty, /<Button variant=\{bridgeOn \? 'secondary' : 'primary'\} onClick=\{openSave\}>Get an alert when homes are posted<\/Button>/g), 2)
+  assert.match(neutral, /title=\{sale \? 'No homes for sale right now' : 'No rentals right now'\}\n\s*text=\{heldBack \? 'Hidden homes are under Saved\.' : undefined\}/)
+  assert.equal(count(empty, /<Button variant=\{bridgeOn \? 'secondary' : 'primary'\} onClick=\{openSave\}>Get alerts<\/Button>/g), 2)
   assert.equal(count(empty, /\{exploreLink\}/g), 3, 'every empty screen keeps the quiet way out')
-  assert.match(feed, /title="No homes match these filters"/, 'with filters on, the older empty state stays')
+  assert.match(feed, /title="No matches"/, 'with filters on, the older empty state stays')
   assert.match(feed, /<Link to=\{ROUTES\.neighborhoods\} className="br-link">Explore neighborhoods<\/Link>/)
   // No made-up home, photo or number anywhere on the page.
   assert.doesNotMatch(feed, /placeholder\.(png|jpg|svg)|unsplash|stock|sample listing|example listing|<img\b/i)
@@ -401,7 +401,7 @@ test('an empty Browse with no filter on: one honest line, never a stand-in', () 
 test('the other doors into Browse are open to everyone', () => {
   const listing = read('src/pages/ListingDetail.jsx')
   // A listing that is gone: the homes first, Ask Cuna second, as on the "page not found" screen.
-  assert.match(listing, /<Button onClick=\{\(\) => navigate\(ROUTES\.browse\)\}>Browse homes<\/Button>\n\s*\{CHAT_ENABLED && <Button variant="secondary" onClick=\{\(\) => navigate\(ROUTES\.ask\)\}>Find similar with Ask Cuna<\/Button>\}/)
+  assert.match(listing, /<Button onClick=\{\(\) => navigate\(ROUTES\.browse\)\}>Browse homes<\/Button>\n\s*\{CHAT_ENABLED && <Button variant="secondary" onClick=\{\(\) => navigate\(ROUTES\.ask\)\}>Ask Cuna<\/Button>\}/)
   assert.doesNotMatch(listing, /Explore neighborhoods/)
   assert.match(listing, /<SimilarHomes listing=\{listing\} canBrowse \/>/)
 

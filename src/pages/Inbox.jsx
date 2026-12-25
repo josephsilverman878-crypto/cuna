@@ -126,9 +126,9 @@ export default function Inbox() {
       <PageHeader
         className="ms-top"
         title={poster ? 'Messages' : 'Inbox'}
-        subtitle={poster ? 'Conversations about your listings'
-          : tab === 'updates' ? 'Changes to homes you saved, and new matches'
-            : 'Your conversations with agents and owners'}
+        subtitle={poster ? 'About your listings'
+          : tab === 'updates' ? 'Saved homes and new matches'
+            : 'Agents and owners'}
         back={false}
         sticky={false}
         right={tab === 'updates' ? <MarkAllRead updates={updates} /> : undefined}
@@ -157,7 +157,7 @@ export default function Inbox() {
             <RowListSkeleton count={6} />
           ) : failed && none ? (
             <div className="ms-empty">
-              <EmptyState icon={AlertCircle} tone="alert" title="Your messages didn't load" text="Nothing was lost. Try again.">
+              <EmptyState icon={AlertCircle} tone="alert" title="Messages didn't load" text="Nothing was lost.">
                 <Button variant="secondary" onClick={retry} loading={retrying}>Try again</Button>
               </EmptyState>
             </div>
@@ -167,14 +167,14 @@ export default function Inbox() {
                 <EmptyState
                   icon={MessageCircle}
                   title="No messages yet"
-                  text="When someone taps Message on one of your live listings, the conversation shows up here and in your email."
+                  text="Messages about your live listings show here and in your email."
                 >
                   <Button variant="secondary" onClick={() => navigate(ROUTES.listings)}>See your listings</Button>
                 </EmptyState>
               ) : (
                 <EmptyState
                   title="No messages yet"
-                  text="When you message an agent about a home on Cuna, the conversation shows here. Tour requests go to the agent by email, not here. Yours are listed in Saved."
+                  text="Message an agent from any home. Tour requests are in Saved."
                 >
                   {/* Message is a button on a home, so the way on is Browse. */}
                   <Button onClick={() => navigate(ROUTES.browse)}>Browse homes</Button>
@@ -224,18 +224,18 @@ export default function Inbox() {
         <section className="ms-thread" aria-label="Conversation">
           {!id ? (
             <div className="ms-pick">
-              <EmptyState icon={MessageCircle} tone="quiet" title="Pick a conversation" text="Choose one from the list to read it and reply." />
+              <EmptyState icon={MessageCircle} tone="quiet" title="Pick a conversation" text="Choose one from the list." />
             </div>
           ) : rows === null ? (
             <ThreadSkeleton />
           ) : !current ? (
             <div className="ms-pick">
               {failed ? (
-                <EmptyState icon={AlertCircle} tone="alert" title="This conversation did not load" text="This is usually a connection hiccup. Nothing was lost.">
+                <EmptyState icon={AlertCircle} tone="alert" title="Conversation didn't load" text="Nothing was lost.">
                   <Button variant="secondary" onClick={retry} loading={retrying}>Try again</Button>
                 </EmptyState>
               ) : (
-                <EmptyState icon={MessageCircle} tone="quiet" title="We could not find that conversation" text="It may belong to a different account.">
+                <EmptyState icon={MessageCircle} tone="quiet" title="Conversation not found" text="It may belong to another account.">
                   <Button variant="secondary" onClick={() => navigate('/inbox')}>All messages</Button>
                 </EmptyState>
               )}

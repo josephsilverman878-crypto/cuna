@@ -25,7 +25,7 @@ export function stepLabel(n, total) {
 // Alerts are not taught here: the one-time tips point at them. With the chat
 // on, one last sentence says Ask Cuna is there to help; with it off the
 // screen does not mention it.
-const RENTER_TEXT = "Homes to rent or buy across New York City. Save the ones you like with the heart, and request a tour when you're ready."
+const RENTER_TEXT = 'Homes to rent or buy across New York City. Tap the heart to save one. Request a tour when you are ready.'
 const RENTER_ASK = ' Not sure where to start? Ask Cuna.'
 function renterScreens({ chat }) {
   return [
@@ -36,16 +36,16 @@ function renterScreens({ chat }) {
 function posterScreens({ chat, messaging }) {
   return [
     { art: 'post', title: 'Post your listings',
-      text: 'Add photos, the details and every fee. Listing all fees is required, so renters know the full cost before they write to you.' },
+      text: 'Add photos, the details and every fee. Listing all fees is required, so renters know the full cost.' },
     { art: 'verify', title: 'Verified before you publish',
-      text: 'Cuna checks your details before any listing goes live. You can see your status on your dashboard.' },
+      text: 'Cuna checks your details before any listing goes live. Your status is on your dashboard.' },
     messaging
       ? { art: 'leads', title: 'Leads and messages in one place',
-          text: 'Tour requests and questions show up under Leads. Renters can also message you, and you answer in Messages.' }
+          text: 'Tour requests and questions are under Leads. Answer messages in Messages.' }
       : { art: 'leads', title: 'Your leads in one place',
-          text: 'Tour requests and questions from renters show up under Leads.' },
+          text: 'Tour requests and questions are under Leads.' },
     chat && { art: 'ask', title: 'Ask Cuna for posting help',
-      text: 'Not sure about a rule, a fee or a photo? Ask Cuna. It answers from Cuna\'s posting rules.' },
+      text: 'Not sure about a rule, a fee or a photo? Ask Cuna.' },
   ].filter(Boolean)
 }
 
@@ -71,7 +71,7 @@ export function tourFinish(role, { chat = false, verified = false } = {}) {
 // A second, quieter way out of the last screen, or null. A renter can skip
 // the filters and go straight to Browse.
 export function tourAlternate(role) {
-  if (role === 'renter') return { label: 'Just browse', path: '/feed' }
+  if (role === 'renter') return { label: 'Browse', path: '/feed' }
   return null
 }
 

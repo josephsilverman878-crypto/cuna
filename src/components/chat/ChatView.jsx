@@ -201,10 +201,10 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
   const list = starters || (context ? STARTERS.listing : role === 'poster' ? [POSTER_NOTES_STARTER, ...STARTERS.poster] : STARTERS.home)
   const hello = greeting || (context ? 'Ask about this home' : role === 'poster' ? 'What are we posting today?' : 'Where would you like to live?')
   const helloSub = sub || (context
-    ? `${context.address}. Ask about the price, fees, pets, the subway, or request a tour.`
+    ? `${context.address}. Ask about price, fees, pets or the subway.`
     : role === 'poster'
-      ? 'Paste your notes and Cuna fills the listing form, drafts a description, checks a listing, or answers a posting question.'
-      : 'Say it in your own words. Cuna searches its listings and the web.')
+      ? 'Paste notes, draft a description, check a listing or ask a posting question.'
+      : 'Say it in your own words.')
   const empty = messages.length === 0 && !loadingChat
   // A card the person closed leaves nothing behind.
   const shown = messages.filter(m => !(m.local && m.cards.length > 0 && m.cards.every(c => c.dismissed)))
@@ -218,7 +218,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
     <form className="ck-composer" onSubmit={submit}>
       {usedUp && (
         <div className="ck-notice ck-notice-limit ck-rest" role="status">
-          <p>{CHAT_RESTING} {role === 'poster' ? 'Everything else on Cuna still works.' : signedIn ? 'You can still browse, save homes and request tours.' : 'You can still explore neighborhoods and open any home on Cuna.'}</p>
+          <p>{CHAT_RESTING} {role === 'poster' ? 'Everything else on Cuna still works.' : signedIn ? 'You can still browse, save homes and request tours.' : 'You can still browse homes and neighborhoods.'}</p>
           <NextSteps onSignIn={signIn} />
         </div>
       )}
@@ -259,7 +259,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
     >
       <div className="ck-about">
         {CHAT_FULL_PRINT.map(line => <p key={line}>{line}</p>)}
-        <p>Nothing is saved, sent or booked until you confirm it yourself.</p>
+        <p>Nothing is saved, sent or booked until you confirm it.</p>
       </div>
     </Sheet>
   )
@@ -309,11 +309,11 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
           ))}
           {!loadingChat && !signedIn && !busy && messages.length >= 2 && (
             <div className="ck-save-hint">
-              <span>This chat is not saved yet.</span>
-              <Button variant="text" size="sm" onClick={signIn}>Create an account to save it</Button>
+              <span>This chat is not saved.</span>
+              <Button variant="text" size="sm" onClick={signIn}>Sign up to save it</Button>
             </div>
           )}
-          {!loadingChat && signedIn && saving === 'off' && messages.length >= 2 && !busy && <div className="ck-save-hint"><span>Saved chats are not switched on yet, so this chat is not kept.</span></div>}
+          {!loadingChat && signedIn && saving === 'off' && messages.length >= 2 && !busy && <div className="ck-save-hint"><span>Saved chats are off. This chat is not kept.</span></div>}
         </div>
       </div>
       <div className="ck-dock">{composer}</div>

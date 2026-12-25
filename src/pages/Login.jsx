@@ -51,7 +51,7 @@ export default function Login() {
       if (err?.code === 'email_not_confirmed' || /not confirmed/i.test(err?.message || '')) {
         setUnconfirmed(true)
       } else {
-        setProblem(friendlyAuthError(err, 'We could not sign you in. Please try again.'))
+        setProblem(friendlyAuthError(err, 'Could not sign you in. Try again.'))
       }
     } finally {
       setLoading(false)
@@ -61,7 +61,7 @@ export default function Login() {
   async function sendAgain() {
     setResending(true)
     try { await resendConfirmation(form.email); toast.success('Sent again. Check your inbox.') }
-    catch (err) { toast.error(friendlyAuthError(err, 'Could not send the email. Try again in a minute.')) }
+    catch (err) { toast.error(friendlyAuthError(err, 'Email not sent. Try again in a minute.')) }
     finally { setResending(false) }
   }
 
@@ -79,8 +79,8 @@ export default function Login() {
       <form onSubmit={handleSubmit} className="au-form" noValidate>
         {unconfirmed ? (
           <div className="au-note" role="alert">
-            Your email address is not confirmed yet. Tap the link in the email we sent to {form.email}.
-            <div><Button variant="text" size="sm" loading={resending} onClick={sendAgain}>Send the link again</Button></div>
+            Email not confirmed. Tap the link we sent to {form.email}.
+            <div><Button variant="text" size="sm" loading={resending} onClick={sendAgain}>Send again</Button></div>
           </div>
         ) : <FormAlert>{problem}</FormAlert>}
         <Field

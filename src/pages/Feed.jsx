@@ -648,7 +648,7 @@ export default function Feed() {
     setListings(prev => prev.filter(l => l.id !== listing.id))
     setPoints(prev => prev.filter(p => p.id !== listing.id))
     setPeekId(id => (id === listing.id ? null : id))
-    toast.success('Hidden. You can bring it back under Saved.')
+    toast.success('Hidden. Bring it back under Saved.')
   }, [uid])
 
   const openTour = useCallback((listing) => setTourListing(listing), [])
@@ -664,18 +664,18 @@ export default function Feed() {
   const askToSave = useCallback((listing) => {
     const here = feedAddress()
     rememberTap(browserStorage(), { path: here, action: 'save', id: String(listing.id) })
-    toast('Create an account to save this home.')
+    toast('Sign up to save homes.')
     navigate(signUpDoor(here))
   }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   const askToHide = useCallback(() => {
-    toast("Create an account to hide homes you've seen.")
+    toast('Sign up to hide homes.')
     navigate(signUpDoor(feedAddress()))
   }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   // The tour form is on the listing page, which opens it again once the
   // person is back (ListingDetail.jsx). It is never opened here for a visitor.
   const askToTour = useCallback((listing) => {
     rememberTap(browserStorage(), { path: '/listing/' + listing.id, action: 'tour', id: String(listing.id) })
-    toast('Create an account to request a tour.')
+    toast('Sign up to request a tour.')
     navigate(signUpDoor('/listing/' + listing.id))
   }, [navigate])
 
@@ -719,7 +719,7 @@ export default function Feed() {
 
   function openSave() {
     if (visitor) {
-      toast('Create an account to save this search and get alerts.')
+      toast('Sign up to save searches and get alerts.')
       navigate(signUpDoor(feedAddress()))
       return
     }
@@ -749,7 +749,7 @@ export default function Feed() {
       return
     }
     setSaveOpen(false)
-    toast.success('Search saved. Cuna will alert you when a new home matches.')
+    toast.success('Search saved. Alerts are on.')
   }
 
   // The live number on the filter sheet's button. Same search, same frozen
@@ -882,7 +882,7 @@ export default function Feed() {
             <ListingListSkeleton layout="grid" count={sideBySide ? 4 : 3} />
           ) : loadError ? (
             <>
-              <EmptyState icon={CloudOff} tone="alert" title="Homes didn't load" text="Check your connection and try again. Your filters are still here.">
+              <EmptyState icon={CloudOff} tone="alert" title="Homes didn't load" text="Check your connection. Your filters are kept.">
                 <Button variant="secondary" onClick={() => runSearch(criteriaRef.current, hiddenIds)}>Try again</Button>
               </EmptyState>
               {exploreLink}
@@ -892,9 +892,9 @@ export default function Feed() {
             activeCount > 0 ? (
               <>
                 <EmptyState
-                  title="No homes match these filters"
+                  title="No matches"
                   text={canSaveSearch
-                    ? "Widen the price or add neighborhoods. Or save this search and we'll tell you when one's posted."
+                    ? 'Widen the price or add neighborhoods. Or save this search for an alert.'
                     : 'Widen the price or add neighborhoods.'}
                 >
                   {bridge()}
@@ -909,7 +909,7 @@ export default function Feed() {
               <>
                 <EmptyState title="No homes here yet" text="Cuna is new. The first homes are being posted now.">
                   {bridge()}
-                  {canSaveSearch && <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={openSave}>Get an alert when homes are posted</Button>}
+                  {canSaveSearch && <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={openSave}>Get alerts</Button>}
                 </EmptyState>
                 {exploreLink}
               </>
@@ -918,11 +918,11 @@ export default function Feed() {
               // new" would be a guess here, so the title only says what is so.
               <>
                 <EmptyState
-                  title={sale ? 'No homes for sale to show right now' : 'No rentals to show right now'}
-                  text={heldBack ? "Homes you've hidden are under Saved." : undefined}
+                  title={sale ? 'No homes for sale right now' : 'No rentals right now'}
+                  text={heldBack ? 'Hidden homes are under Saved.' : undefined}
                 >
                   {bridge()}
-                  {canSaveSearch && <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={openSave}>Get an alert when homes are posted</Button>}
+                  {canSaveSearch && <Button variant={bridgeOn ? 'secondary' : 'primary'} onClick={openSave}>Get alerts</Button>}
                 </EmptyState>
                 {exploreLink}
               </>
@@ -963,8 +963,8 @@ export default function Feed() {
                   <p>
                     {activeCount > 0
                       ? (canSaveSearch
-                        ? 'That is every home that matches. Save this search and Cuna will tell you when a new one does.'
-                        : 'That is every home that matches.')
+                        ? 'That is every match. Save this search for an alert.'
+                        : 'That is every match.')
                       : 'That is every home on Cuna for now.'}
                   </p>
                   {bridge('secondary', 'sm', OTHER_SITES_LABEL)}
@@ -1044,7 +1044,7 @@ export default function Feed() {
           </>
         )}
       >
-        <p className="br-save-text">{summary}. Cuna will send you an alert when a new home matches.</p>
+        <p className="br-save-text">{summary}. Cuna alerts you when a new home matches.</p>
         <form onSubmit={e => { e.preventDefault(); saveSearch() }}>
           <Field
             label="Name" data-autofocus maxLength={80} placeholder="Two beds in Astoria"

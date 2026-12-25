@@ -192,8 +192,8 @@ test('the sign-up page: new copy, keeps next on every link, and forwards someone
 })
 
 test('"Check your email" says to use this browser only when there is a place to come back to', () => {
-  assert.match(checkEmail, /\{next && next !== '\/' && <p className="au-text">Open the link in this browser and you will be back where you left off\.<\/p>\}/)
-  assert.match(checkEmail, /It works on any device\./, 'the old promise stays true: the account works anywhere')
+  assert.match(checkEmail, /\{next && next !== '\/' && <p className="au-text">Open the link in this browser to pick up where you left off\.<\/p>\}/)
+  assert.match(checkEmail, /Any device works\./, 'the old promise stays true: the account works anywhere')
 })
 
 test('the browser remembers it has had a sign-in, and a signed-in person never sees the sign-up page', () => {

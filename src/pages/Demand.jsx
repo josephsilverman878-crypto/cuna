@@ -33,7 +33,7 @@ function Section({ title, icon: Icon, rows, labelOf, subOf }) {
     <Card as="section" className="pd-stack" aria-label={title}>
       <h2 className="pd-h2 pd-h2-icon"><Icon size={18} aria-hidden="true" /> {title}</h2>
       {rows.length === 0 ? (
-        <p className="pd-note">Nothing to show yet. A line appears here once 3 or more saved searches match it.</p>
+        <p className="pd-note">Nothing yet. A line shows once 3 or more saved searches match it.</p>
       ) : (
         <ul className="pd-bars">
           {rows.map((r, i) => <Bar key={i} label={labelOf(r)} sub={subOf?.(r)} count={r.count} max={max} />)}
@@ -67,7 +67,7 @@ export default function Demand() {
 
   return (
     <div className="pd-page">
-      <PageHeader title={DEST.demand.label} subtitle="What renters and buyers are saving searches for" back={!side} fallback={DEST.dashboard.path} />
+      <PageHeader title={DEST.demand.label} subtitle="What people are searching for" back={!side} fallback={DEST.dashboard.path} />
 
       <div className="pd-body pd-body-wide">
         {data === undefined ? (
@@ -83,22 +83,22 @@ export default function Demand() {
           </div>
         ) : data === null ? (
           profile?.verified ? (
-            <EmptyState icon={AlertTriangle} tone="alert" title="We could not load demand" text="Check your connection and try again.">
+            <EmptyState icon={AlertTriangle} tone="alert" title="This did not load" text="Check your connection and try again.">
               <Button variant="secondary" icon={RefreshCw} onClick={load}>Try again</Button>
             </EmptyState>
           ) : (
-            <EmptyState icon={Lock} tone="quiet" title="Demand opens once you are verified" text="We are still checking your license. After that you can see what people are searching for, by neighborhood, bedrooms and budget.">
+            <EmptyState icon={Lock} tone="quiet" title="Demand opens once you are verified" text="Then you see what people search for, by neighborhood, bedrooms and budget.">
               <Button variant="secondary" onClick={() => navigate(DEST.profile.path)}>View status</Button>
             </EmptyState>
           )
         ) : nothingYet ? (
-          <EmptyState icon={Search} title="Not enough searches yet" text="Demand fills in as people save searches on Cuna. A line appears once 3 or more saved searches match it, and nothing here says who is searching.">
+          <EmptyState icon={Search} title="Not enough searches yet" text="A line shows once 3 or more saved searches match it. Nothing says who is searching.">
             <Button variant="secondary" onClick={() => navigate(DEST.dashboard.path)}>Back to {DEST.dashboard.label}</Button>
           </EmptyState>
         ) : (
           <>
             <p className="pd-text">
-              {data.total_saved_searches} saved search{data.total_saved_searches === 1 ? '' : 'es'} on Cuna. A line is shown only once 3 or more searches match it, and nothing here says who is searching.
+              {data.total_saved_searches} saved search{data.total_saved_searches === 1 ? '' : 'es'} on Cuna. A line shows once 3 or more searches match it. Nothing says who is searching.
             </p>
             <div className="pd-demand">
               <Section title="Neighborhoods" icon={MapPin} rows={data.neighborhoods || []} labelOf={r => r.name} subOf={r => r.borough} />

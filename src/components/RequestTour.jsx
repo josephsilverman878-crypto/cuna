@@ -28,10 +28,10 @@ const TOUR_TYPES = [
 function plainError(err, what) {
   const raw = String(err?.message || '').replace(/[.\s]+$/, '')
   if (/failed to fetch|networkerror|load failed|network request failed/i.test(raw)) {
-    return { text: "Couldn't reach Cuna. Check your connection and try again. Nothing was sent.", retry: true }
+    return { text: "Could not reach Cuna. Check your connection and try again. Nothing was sent.", retry: true }
   }
   if (!raw || /violates|row-level|jwt|permission denied|relation|column|syntax|typeerror|pgrst|constraint|could not save/i.test(raw)) {
-    return { text: `${what} couldn't be sent. Nothing went out, so you can try again.`, retry: true }
+    return { text: `${what} could not be sent. Try again.`, retry: true }
   }
   return { text: raw + '. Nothing was sent.', retry: !/later|wait/i.test(raw) }
 }
@@ -165,7 +165,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
   // follow the four switches in the profile; show_pets covers both the yes/no
   // and the details. `why` says, in a few words, why a row stays private.
   const rp = renterProfile
-  const off = rp ? 'Switched off in your profile' : profileError ? "Your settings didn't load" : 'Not set up in your profile'
+  const off = rp ? 'Off in your profile' : profileError ? "Settings didn't load" : 'Not set in your profile'
   let moveInText = null
   // A date-only string through new Date() is read as UTC midnight and shows
   // the previous day in New York; build the date from its parts instead.
@@ -178,7 +178,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     { key: 'email', label: 'Email', on: true, value: profile?.email },
     {
       key: 'phone', label: 'Phone', on: Boolean(shared.renterPhone), value: shared.renterPhone,
-      why: rp?.show_phone === true ? (phoneNote ? 'Not included yet (see below)' : 'No number saved') : off,
+      why: rp?.show_phone === true ? (phoneNote ? 'Not included (see below)' : 'No number saved') : off,
     },
     {
       key: 'move_in', label: 'Move-in date', on: Boolean(shared.moveInDate), value: moveInText,
@@ -246,7 +246,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     // it refuses here too rather than saving a request api/send-inquiry.js
     // cannot email (it finds no poster) after the renter has filled the form.
     if (!listing?.profiles?.email) {
-      setError({ text: 'This listing is no longer accepting tour requests.', retry: false })
+      setError({ text: 'This home is not taking tour requests.', retry: false })
       return
     }
 
@@ -352,13 +352,13 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
             <p className="ct-done-title">{emailed ? 'Request sent' : 'Request saved, email not sent'}</p>
             <p className="ct-done-text">
               {emailed
-                ? `Your tour request for ${listing.address} is on its way to the agent.`
-                : `Your tour request for ${listing.address} is saved and the agent can see it on Cuna, but the email to them didn't go out. You don't need to send it again.`}
+                ? `Sent to the agent for ${listing.address}.`
+                : 'Saved. The agent sees it on Cuna, but the email did not go out. No need to resend.'}
             </p>
             <ul className="ct-next">
-              {emailed && copySent && <li><Mail size={15} aria-hidden="true" /><span>A copy is on its way to {profile?.email || 'your email'}.</span></li>}
-              <li><MessageCircle size={15} aria-hidden="true" /><span>The agent replies to you directly by email{shared.renterPhone ? ' or phone' : ''}.</span></li>
-              <li><CalendarCheck size={15} aria-hidden="true" /><span>Nothing is booked until the two of you agree on a time.</span></li>
+              {emailed && copySent && <li><Mail size={15} aria-hidden="true" /><span>A copy goes to {profile?.email || 'your email'}.</span></li>}
+              <li><MessageCircle size={15} aria-hidden="true" /><span>The agent replies by email{shared.renterPhone ? ' or phone' : ''}.</span></li>
+              <li><CalendarCheck size={15} aria-hidden="true" /><span>Nothing is booked until you both agree on a time.</span></li>
             </ul>
             {/* The times asked for, as tentative events the renter can keep.
                 Made in the browser; nothing is fetched or stored. */}
@@ -366,7 +366,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
               <AddToCalendar
                 events={times.map(t => tourTimeEvent(listing, t, window.location.origin))}
                 fileName={icsFileName('tour', listing)}
-                label={times.length === 1 ? 'Add the time you asked for to your calendar' : 'Add the times you asked for to your calendar'}
+                label="Add to calendar"
               />
             )}
           </div>
@@ -438,13 +438,13 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
               {profileError ? (
                 <div className="ct-inline-retry" role="alert">
                   <p className="ct-privacy-note">
-                    Couldn't load your sharing settings, so only your name and email will go.
+                    Sharing settings didn't load. Only your name and email will go.
                   </p>
                   <Button variant="text" size="sm" onClick={() => { setLoadingProfile(true); setReloadKey(k => k + 1) }}>Try again</Button>
                 </div>
               ) : (
                 <p className="ct-privacy-note">
-                  You choose this with the sharing switches in your profile. The agent replies to your email.
+                  Set in your profile. The agent replies by email.
                 </p>
               )}
             </>
@@ -460,8 +460,8 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
           {chosen.length < MAX_TIMES ? (
             <Field
               label="Times that work for you" optional
-              hint={`Pick a day and time, then press Add. Up to ${MAX_TIMES}.`}
-              error={draftBad ? "That time isn't complete. Add the date and the full time, with AM or PM." : undefined}
+              hint={`Up to ${MAX_TIMES}.`}
+              error={draftBad ? 'Add the date and the full time, with AM or PM.' : undefined}
             >
               {(control) => (
                 <div className="ct-time-add">
@@ -476,7 +476,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
           ) : (
             <>
               <span className="ct-group-label">Times that work for you</span>
-              <p className="ct-fine">That's {MAX_TIMES} times, the most you can send. Remove one to pick another.</p>
+              <p className="ct-fine">{MAX_TIMES} is the most. Remove one to pick another.</p>
             </>
           )}
           {chosen.length > 0 && (
@@ -500,7 +500,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
           <Toggle
             checked={shareApplication} onChange={setShareApplication}
             label="Share my rental application"
-            hint={`A copy goes to this agent with this request only${docCount ? ` (${docCount} document${docCount === 1 ? '' : 's'})` : ''}.`}
+            hint={`Goes to this agent with this request only${docCount ? ` (${docCount} document${docCount === 1 ? '' : 's'})` : ''}.`}
           />
         )}
 

@@ -367,13 +367,13 @@ function ActionCard({ card, onChange }) {
       if (error) { console.error('Chat save search failed:', error); toast.error(savedSearchError(error)); return }
       await logAiAction({ kind: 'save_search', savedSearchId: data?.id || null, summary: `Saved the search "${name}".` })
       setFresh(true)
-      onChange({ done: 'Alert on. Cuna will tell you when a match is posted on Cuna.' })
+      onChange({ done: 'Alert on for new matches on Cuna.' })
     } else {
       // The tour form needs the full row and the agent's contact, read with
       // this person's own session.
       const { data, error } = await supabase.from('listings').select('*').eq('id', l.id).eq('status', 'active').maybeSingle()
       setWorking(false)
-      if (error || !data) { toast.error('That home is no longer available.'); return }
+      if (error || !data) { toast.error('No longer available.'); return }
       const [row] = await attachPosterContacts([data])
       setTour(row)
     }
@@ -384,13 +384,13 @@ function ActionCard({ card, onChange }) {
   return (
     <Panel icon={Icon} title={title} pending>
       {card.action === 'save_listing' && (
-        <p>{l.address} goes into your saved homes. Saves are private. The agent is not told.</p>
+        <p>{l.address} goes into Saved. Saves are private.</p>
       )}
       {card.action === 'save_search' && (
         <p>Cuna tells you when a home like this is posted on Cuna: {summary}. It does not cover other sites. Agents do not see it.</p>
       )}
       {card.action === 'tour_request' && (
-        <p>The Request a tour form opens for {l.address} ({money(l.price)}{l.listing_type === 'sale' ? '' : '/mo'}). You pick times and see exactly what the agent will receive. Nothing is sent until you tap Send on that form.{card.message ? <><br /><strong>Your note:</strong> {card.message}</> : null}</p>
+        <p>The Request a tour form opens for {l.address} ({money(l.price)}{l.listing_type === 'sale' ? '' : '/mo'}). You pick times and see what the agent gets. Nothing is sent until you tap Send.{card.message ? <><br /><strong>Your note:</strong> {card.message}</> : null}</p>
       )}
       <div className="ck-actions">
         {!user ? (
@@ -444,9 +444,9 @@ function FillCard({ card }) {
         {card.other_fees.map(f => <div key={f.description}><dt>Other fee</dt><dd>{f.description}: {money(f.amount)}</dd></div>)}
       </dl>
       {card.remarks.map(r => <p key={r} className="ck-fine">{r}</p>)}
-      <p className="ck-fine">Nothing is posted or saved. The form opens with these filled in and outlined, so you can check each one. Your notes are not stored.</p>
+      <p className="ck-fine">Nothing is posted or saved. The form opens with these filled in for you to check. Your notes are not stored.</p>
       <div className="ck-actions">
-        <Button size="sm" onClick={() => { closePanel(); navigate('/post-listing', { state: { fill: { fields: card.fields, amenities: card.amenities, other_fees: card.other_fees } } }) }}>Open the form with these</Button>
+        <Button size="sm" onClick={() => { closePanel(); navigate('/post-listing', { state: { fill: { fields: card.fields, amenities: card.amenities, other_fees: card.other_fees } } }) }}>Open the form</Button>
       </div>
     </Panel>
   )
@@ -456,7 +456,7 @@ export function CopyButton({ text, label = 'Copy' }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1600) }
-    catch { toast.error('Could not copy. Select the text and copy it yourself.') }
+    catch { toast.error('Could not copy. Select the text instead.') }
   }
   return (
     <>
@@ -470,7 +470,7 @@ function DraftCard({ card }) {
   return (
     <Panel icon={FileText} title="Draft description" right={<CopyButton text={card.text} label="Copy the draft" />}>
       <p className="ck-pre">{card.text}</p>
-      <p className="ck-fine">Paste it into the Description box on the listing form. The fair housing check runs there before you can post.</p>
+      <p className="ck-fine">Paste it into Description on the listing form. The fair housing check runs there.</p>
     </Panel>
   )
 }
@@ -479,7 +479,7 @@ function CheckupCard({ card }) {
   const { closePanel } = useChat()
   return (
     <Panel icon={ListChecks} title={`Checkup: ${card.listing.address}`}>
-      {card.items.length === 0 ? <p>Nothing missing or weak was found. Nice work.</p> : (
+      {card.items.length === 0 ? <p>Nothing missing.</p> : (
         <ul className="ck-checkup">
           {card.items.map(i => <li key={i.title}><Badge tone={i.level === 'must' ? 'danger' : 'neutral'}>{i.level === 'must' ? 'Needed' : 'Suggested'}</Badge> <strong>{i.title}.</strong> {i.detail}</li>)}
         </ul>

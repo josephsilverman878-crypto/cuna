@@ -227,7 +227,7 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
     ? 'Your reply is added to the conversation on Cuna. Attachments are not passed on.'
     : replyMode === 'app'
       ? ''
-      : `Your reply goes straight to ${first ? first + "'s" : 'the ' + role + "'s"} own email address and will not show in the conversation on Cuna.`
+      : `Your reply goes to ${first ? first + "'s" : 'the ' + role + "'s"} own email, not to Cuna.`
   const safety = to === 'renter'
     ? 'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.'
     : ''
@@ -262,7 +262,7 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
 // It says nothing about the conversation and quotes nothing they wrote.
 export function renderRejectionNote({ inboxUrl }) {
   const subject = 'Your reply was not added on Cuna'
-  const line = 'Your email reply could not be added to the conversation on Cuna. To read and answer your messages, open Cuna.'
+  const line = 'Your email reply could not be added to the conversation. Open Cuna to read and answer.'
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#2C2420">
       <h2 style="color:#C4714A;margin:0 0 12px">Your reply was not added</h2>
@@ -277,22 +277,23 @@ export function renderRejectionNote({ inboxUrl }) {
 }
 
 // ---------------------------------------------------------------- inbound text
-// Keeps what the person wrote and drops the quoted original and the
-// signature. Deliberately conservative: when nothing matches, the whole text
-// is kept, because a lost sentence is worse than a kept signature.
+// Keeps what the person wrote and drops the quoted original and anything
+// after a "-- " line. Deliberately conservative: when nothing matches, the
+// whole text is kept, because a lost sentence is worse than a kept signature.
+// The rest of the signature (sign-off, name, phone, logo, link residue,
+// "Sent from my iPhone") is cut by cleanReply() in api/_reply-clean.js, which is what the inbound
+// paths call.
 const QUOTE_STARTS = [
   /^\s*On .{4,200}\bwrote:\s*$/i,
   /^\s*On .{4,120}$/i, // first half of a "wrote:" line that a mail app wrapped (checked together with the next line)
   /^\s*-{2,}\s*Original Message\s*-{2,}\s*$/i,
   /^\s*-{2,}\s*Forwarded message\s*-{2,}\s*$/i,
-  /^\s*From:\s.+$/i,
-  /^\s*Sent from my .+$/i,
-  /^\s*Sent from (Outlook|Mail|Yahoo|Gmail).*$/i,
-  /^\s*Get Outlook for .+$/i,
+  /^\s*\*?(From|De|Von)\s*:\*?\s.+$/i, // Outlook's header block; Gmail shows it as "*From:* ..."
   /^_{10,}\s*$/,
   /^\s*Le .{4,200} a écrit\s*:\s*$/i,
   /^\s*El .{4,200} escribió\s*:\s*$/i,
 ]
+const QUOTE_HEADER = /^\s*\*?(Sent|Date|To|Cc|Subject|Enviado(?: el)?|Fecha|Para|Asunto|Envoyé|Date|À|A|Objet|Gesendet|An|Betreff)\s*:/i
 const SIGNATURE_START = /^-- ?$/
 
 export function stripQuotedReply(input) {
@@ -315,8 +316,9 @@ export function stripQuotedReply(input) {
       }
       if (p === 4) {
         // "From: x" starts a quoted header block only when Sent/To/Subject follow.
-        const next = lines.slice(i + 1, i + 5).join('\n')
-        if (/^\s*(Sent|Date|To|Subject):/im.test(next)) cut = true
+        // "De:" (Spanish, French) needs two of them, because "de" is also a word.
+        const heads = lines.slice(i + 1, i + 5).filter(l => QUOTE_HEADER.test(l)).length
+        if (heads >= (/^\s*\*?From/i.test(line) ? 1 : 2)) cut = true
         continue
       }
       cut = true

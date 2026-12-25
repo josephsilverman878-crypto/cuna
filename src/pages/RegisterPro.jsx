@@ -9,7 +9,7 @@ import { Button, Field } from '../components/ui'
 import RegisterProVerify from '../components/verify/RegisterProVerify'
 import { VERIFY_ON } from '../lib/verify'
 
-const TERMS_MESSAGE = 'Please tick the box to agree to the Terms of Service and Privacy Policy.'
+const TERMS_MESSAGE = 'Tick the box to agree to the Terms of Service and Privacy Policy.'
 
 // With agent verification on (VERIFY_ON) the sign-up is the shorter form in
 // RegisterProVerify. With it off, this is today's form, unchanged.
@@ -60,10 +60,10 @@ function RegisterProClassic() {
         accepted_terms_at: new Date().toISOString(),
       })
       if (!data?.session) { setConfirmEmail(form.email); return }
-      toast.success('Account created. We are reviewing your license details. You can post listings once you are verified.', { duration: 6000 })
+      toast.success('Account created. We are reviewing your license details. You can post once verified.', { duration: 6000 })
       navigate('/')
     } catch (err) {
-      setProblem(friendlyAuthError(err, 'We could not create your account. Please try again.'))
+      setProblem(friendlyAuthError(err, 'Account not created. Try again.'))
     } finally {
       setLoading(false)
     }
@@ -75,7 +75,7 @@ function RegisterProClassic() {
     <AuthLayout
       wide
       title="List your homes on Cuna"
-      promise="Create an agent or owner account to post your listings."
+      promise="An agent or owner account, to post listings."
       footer={(
         <>
           <span>Already have an account? <Link to="/login" className="au-link">Sign in</Link></span>

@@ -24,14 +24,14 @@ const WORDS = {
     label: 'Your updates',
     failed: 'Updates did not load',
     none: 'No updates yet',
-    noneText: 'Save a home and you will hear here when its price, fees or dates change. Save a search to hear about new matches.',
+    noneText: 'Save a home to hear when its price, fees or dates change. Save a search for new matches.',
     go: 'Browse homes', to: ROUTES.browse,
   },
   poster: {
     label: 'Your alerts',
     failed: 'Alerts did not load',
     none: 'No alerts yet',
-    noneText: 'Nothing needs your attention right now. Tour requests and questions arrive in Leads.',
+    noneText: 'Tour requests and questions arrive in Leads.',
     go: 'See your leads', to: ROUTES.leads,
   },
 }

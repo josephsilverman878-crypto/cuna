@@ -51,7 +51,7 @@ export default function UsageRing({ usage }) {
   if (!usage) return null
 
   const { percent, usedUp, near } = usage
-  const line = usedUp ? "You have used all of today's Ask Cuna." : `You have used ${percent}% of today's Ask Cuna.`
+  const line = usedUp ? "Today's Ask Cuna is used up." : `${percent}% of today's Ask Cuna used.`
   const tone = usedUp ? ' ck-ring-full' : near ? ' ck-ring-near' : ''
   const mouse = (on) => (e) => { if (e.pointerType === 'mouse') setHover(on) }
 
@@ -78,7 +78,7 @@ export default function UsageRing({ usage }) {
       {open && (
         <span className="ck-ring-tip" id={tipId} role="tooltip">
           <span className="ck-ring-tip-main">{line}</span>
-          <span className="ck-ring-tip-sub">It starts fresh at midnight, New York time.</span>
+          <span className="ck-ring-tip-sub">Resets at midnight, New York time.</span>
           {!chat?.signedIn && <Button variant="text" size="sm" className="ck-ring-tip-link" onClick={signIn}>Sign up</Button>}
         </span>
       )}
