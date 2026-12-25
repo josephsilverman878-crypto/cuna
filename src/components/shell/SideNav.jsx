@@ -3,7 +3,7 @@ import { PanelLeftClose, PanelLeftOpen, PenSquare } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_ENABLED } from '../../lib/ai'
-import { MESSAGING_ON, useUnreadMessages } from '../../lib/messaging'
+import { useUnreadMessages } from '../../lib/messaging'
 import { useOutsideUnread } from '../../lib/outside'
 import { useAlertsCount } from '../../lib/alertsCount'
 import { DEST, sideItems, footerItems, legalLinks, inboxCount, isActive, homePath } from '../../lib/nav'
@@ -14,7 +14,8 @@ import NavIcon from './NavIcon'
 
 // The desktop sidebar: the main places, then the chat list and folders
 // (with a small "New chat" button beside the heading), then Profile and
-// Help for a renter. It collapses to a rail of icons (each with its name as a
+// Help for a renter. A poster's list is five places (Dashboard, Listings,
+// Post, Inbox, Profile), plus Admin for an admin. It collapses to a rail of icons (each with its name as a
 // tooltip and for screen readers); the choice is remembered by AppShell.
 // The lists live in src/lib/nav.js.
 export default function SideNav({ collapsed, onToggle }) {
@@ -23,12 +24,13 @@ export default function SideNav({ collapsed, onToggle }) {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
   const role = profile?.role
-  const items = sideItems({ role, messaging: MESSAGING_ON, chat: CHAT_ENABLED, isAdmin: Boolean(profile?.is_admin) })
+  const items = sideItems({ role, chat: CHAT_ENABLED, isAdmin: Boolean(profile?.is_admin) })
   const messages = useUnreadMessages(user?.id)
   const outside = useOutsideUnread(user?.id)
-  // Unread updates: a renter's Inbox adds them in; a poster's Alerts shows them alone.
-  const alerts = useAlertsCount(items.some(i => i.count === 'alerts' || i.count === 'inbox') ? user?.id : null)
-  const counts = { messages: messages + outside, alerts, inbox: inboxCount({ messages, outside, alerts }) }
+  // Unread updates: a renter's Inbox adds them in. A poster's Inbox counts
+  // conversations only (inboxCount), so nothing is asked for.
+  const alerts = useAlertsCount(role !== 'poster' && items.some(i => i.count === 'inbox') ? user?.id : null)
+  const counts = { inbox: inboxCount({ role, messages, outside, alerts }) }
   const onChatScreen = pathname === '/ask' || pathname === '/new-to-ny'
   const toChat = () => { if (!onChatScreen) navigate('/ask') }
   const startChat = () => { chat?.newChat(); toChat() }

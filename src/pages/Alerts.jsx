@@ -38,12 +38,12 @@ function PosterAlerts() {
       />
       <div className="page-body">
         {MESSAGING_ON && unreadMessages > 0 && (
-          <button type="button" className="card card-pad-sm card-interactive alerts-head" onClick={() => navigate(ROUTES.messages)}>
+          <button type="button" className="card card-pad-sm card-interactive alerts-head" onClick={() => navigate(ROUTES.inboxMessages)}>
             <span className="alerts-head-text">
               <MessageCircle size={18} aria-hidden="true" />
               {unreadMessages === 1 ? '1 conversation has a new message' : `${unreadMessages} conversations have new messages`}
             </span>
-            <span className="badge badge-brand">Open Messages</span>
+            <span className="badge badge-brand">Open Inbox</span>
           </button>
         )}
         <UpdatesList updates={updates} />

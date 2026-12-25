@@ -59,11 +59,13 @@ test('an address maps to the group that holds its page', () => {
   const cases = {
     '/': null, '/feed': null, '/listing/abc': null, '/swipe': null, '/nowhere': null, '/new-to-ny': null,
     '/login': 'signin', '/register': 'signin', '/register/pro': 'signin', '/forgot-password': 'signin', '/reset-password': 'signin', '/auth/callback': 'signin', '/auth/confirm': 'signin',
-    '/profile': 'account', '/history': 'account', '/application': 'account', '/alerts': 'account',
-    '/dashboard': 'poster', '/post-listing': 'poster', '/edit-listing/9': 'poster', '/leads': 'poster', '/team': 'poster', '/demand': 'poster', '/bulk': 'poster', '/get-verified': 'poster',
+    '/profile': 'account', '/history': 'account', '/alerts': 'account',
+    '/dashboard': 'poster', '/post-listing': 'poster', '/edit-listing/9': 'poster', '/team': 'poster', '/demand': 'poster', '/bulk': 'poster', '/get-verified': 'poster',
     '/terms': 'legal', '/privacy': 'legal',
-    '/for-brokers': 'guides', '/help': 'guides', '/what-cuna-does': 'guides', '/market': 'guides', '/neighborhoods': 'guides', '/neighborhoods/astoria': 'guides', '/building/123': 'guides', '/agent/7': 'guides', '/new-to-ny/classic': 'guides', '/new-to-ny/results': 'guides',
+    '/for-brokers': 'guides', '/help': 'guides', '/what-cuna-does': 'guides', '/market': 'guides', '/neighborhoods': 'guides', '/neighborhoods/astoria': 'guides', '/building/123': 'guides', '/agent/7': 'guides',
     '/ask': 'chat', '/inbox': 'inbox', '/inbox/42': 'inbox', '/admin': 'admin',
+    // Old addresses that only redirect belong to no group: the page they land on asks for its own.
+    '/application': null, '/leads': null, '/messages': null, '/new-to-ny/classic': null, '/new-to-ny/results': null,
     '/helpful': null, '/administrator': null,
   }
   for (const [path, group] of Object.entries(cases)) assert.equal(groupFor(path), group, path)
@@ -243,7 +245,8 @@ test('fonts do not hold up the page', () => {
 test('tip anchors on pages that now load later are still there', () => {
   // tests/onboarding.test.mjs checks one anchor per tip. Here: the pages
   // that moved out of the first download still carry theirs.
-  for (const f of ['src/pages/SwipeHistory.jsx', 'src/pages/Profile.jsx', 'src/pages/Inbox.jsx', 'src/pages/PosterDashboard.jsx']) {
+  // (Three tips are left; the only one on a page that loads later is Profile's.)
+  for (const f of ['src/pages/Profile.jsx']) {
     assert.ok(existsSync(fileURLToPath(new URL('../' + f, import.meta.url))), f)
     assert.match(read(f), /data-tip=|\btip=\{|\btip:/, f + ' lost its tip anchor')
   }

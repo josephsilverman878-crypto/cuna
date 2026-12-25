@@ -1,22 +1,21 @@
-// The renter's "Saved" page is also their one place to keep track of the
-// search: saved homes, homes viewed, conversations, and the tour requests
-// and questions they sent. This file holds the reads and the pure rules
-// for the two parts that come from elsewhere (conversations and requests).
+// The tour requests and questions a renter sent, listed in the renter's
+// Inbox above their updates (src/components/inbox/RequestsSection.jsx).
+// This file holds the read and the pure rules for it.
 //
 // Pure on purpose: no React, no import.meta.env, and the Supabase client is
-// passed in, so it runs in plain Node (tests/design-my-search.test.mjs).
+// passed in, so it runs in plain Node (tests/design-my-requests.test.mjs).
 //
 // Requests: a renter may read their own rows of `inquiries` (the policy
 // "Renters read own inquiries", captured in cuna-security/02 and kept since;
 // 63-indexes.sql added inquiries (renter_id, created_at desc) for it). Only
-// the columns this page shows are asked for: never the shared_* snapshot,
+// the columns the section shows are asked for: never the shared_* snapshot,
 // never the poster's own status of the lead. A failed read (a policy that
 // is gone, a dropped connection) hides the section; it never shows "none".
 
 import { nyWallClockToIso, nyParts } from './nyTime.js'
 
 export const REQUESTS_MAX = 50       // the newest this many are read
-export const HUB_ROWS = 3            // rows shown before "Show all" / "Open Inbox"
+export const HUB_ROWS = 3            // rows shown before "Show all"
 export const REQUEST_COLUMNS = 'id, listing_id, kind, tour_type, preferred_times, message, created_at'
 // What a request row shows of its home, and what tourTimeEvent() reads
 // (src/lib/calendarFile.js: id, address, city). Nothing more.
@@ -45,16 +44,6 @@ export async function myRequests(client, renterId, { limit = REQUESTS_MAX } = {}
     .limit(limit)
   if (error) return { data: [], error }
   return { data: Array.isArray(data) ? data : [], error: null }
-}
-
-// Conversations for the hub: unread first, then newest first. Rows are the
-// shape of my_conversations() and myOutsideConversations() (both kinds).
-export function hubConversations(rows, max = HUB_ROWS) {
-  const t = (r) => Date.parse(r?.last_message_at || 0) || 0
-  return [...(rows || [])]
-    .filter(Boolean)
-    .sort((a, b) => (Number(Boolean(b.unread)) - Number(Boolean(a.unread))) || (t(b) - t(a)))
-    .slice(0, Math.max(0, max))
 }
 
 // ---------------------------------------------------------------- tour times

@@ -113,7 +113,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   const posterName = oneLine(poster.name, 80) || 'the listing agent'
   const message = String(inquiry.message ?? '').trim()
   const listingUrl = siteUrl + '/listing/' + listing.id
-  const leadsUrl = siteUrl + '/leads'
+  const leadsUrl = siteUrl + '/inbox?tab=requests'
   const homeHtml = `<a href="${esc(listingUrl)}" style="color:#2C2420"><strong>${esc(address)}</strong></a>${esc(factsPart)}`
   // With no name on the profile: "Sent by Cuna for a renter." (or "a buyer").
   const sentBy = name ? `Sent by Cuna for ${name}.` : `Sent by Cuna for a ${role}.`
@@ -187,7 +187,7 @@ export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl 
   const detailsHead = `What ${them} chose to share:`
   // A yes/no only: the application itself never goes by email.
   const applicationShared = inquiry.shared_application != null && typeof inquiry.shared_application === 'object'
-  const applicationLine = `${cap(them)} shared ${sale ? 'an' : 'a rental'} application. Read it in Leads.`
+  const applicationLine = `${cap(them)} shared ${sale ? 'an' : 'a rental'} application. Read it in your Inbox.`
   const replyLine = `Reply to this email to reach ${them} directly,`
   const gone = 'If the home is gone, a one-line reply saves you both time.'
 
@@ -319,7 +319,7 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
   const listing = inquiry.listing_id ? await store.listing(inquiry.listing_id) : null
   if (!listing || !listing.address) return no(422, 'no_listing', 'This listing can no longer be contacted')
   // The agent is the listing's own poster, and the row must name the same
-  // one (that is who sees it under Leads).
+  // one (that is who sees it in their Inbox).
   if (!listing.poster_id || inquiry.poster_id !== listing.poster_id) {
     return no(422, 'no_poster', 'This listing can no longer be contacted')
   }

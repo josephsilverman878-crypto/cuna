@@ -477,7 +477,7 @@ test('a message to an agent on Cuna: the home and the person in the subject, the
     '',
     'Cuna LLC, 433 Broadway, New York, NY 10013',
     'You get this email because someone wrote to you on Cuna. Unsubscribe from message emails: ' + unsubscribe,
-    'Messages still reach you on Cuna, under Messages.',
+    'Messages still reach you on Cuna, in your Inbox.',
   ].join('\n'))
   for (const part of [mail.html, mail.text]) {
     assert.ok(part.includes('Reply to this email to answer Rae.'))

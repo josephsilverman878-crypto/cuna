@@ -19,6 +19,14 @@ import { supabase } from './supabase'
 // until 47 has been applied to the database.
 
 export const APPLICATIONS_ENABLED = String(import.meta.env.VITE_APPLICATIONS_ENABLED || '') === 'true'
+// Hidden for now: at launch a renter has no way into the rental application
+// (no page: /application redirects to Profile; no card on Profile; no share
+// switch on a tour request). The tables, this file and what an agent reads
+// in a request already received (LeadInbox) are untouched. The page
+// (src/pages/Application.jsx) and its progress helper were removed with
+// the route; they are in the git history. To bring the feature back:
+// restore and route them, and set this to APPLICATIONS_ENABLED.
+export const APPLICATION_RENTER_ENTRY = false
 export const BUCKET = 'applications'
 export const MAX_DOCUMENTS = 5
 export const MAX_FILE_BYTES = 10 * 1024 * 1024

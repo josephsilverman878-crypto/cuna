@@ -22,9 +22,7 @@ import '../../messaging.css'
 
 // One conversation on /inbox/:id (src/pages/Inbox.jsx draws the list and
 // picks the conversation): the header with the listing, the messages, the
-// composer, and the menu (Share my contact info, Block, Report). The page
-// passes `tip`, the id of the welcome tip that points at the menu; the menu
-// carries it only while it holds "Share my contact info".
+// composer, and the menu (Share my contact info, Block, Report).
 //
 // A renter reading a poster's message that asks for money before a viewing,
 // a wire / Zelle / gift card payment, or to move off Cuna sees one quiet
@@ -80,7 +78,7 @@ export function ThreadSkeleton({ bare = false }) {
   )
 }
 
-export default function Thread({ conv, userId, onChanged, tip }) {
+export default function Thread({ conv, userId, onChanged }) {
   // The shared back rule: the page they came from, else the inbox list.
   const goBack = useBack(ROUTES.inbox)
   const [messages, setMessages] = useState(null)
@@ -223,7 +221,6 @@ export default function Thread({ conv, userId, onChanged, tip }) {
           </h2>
           <Menu
             label="Conversation options" icon={MoreVertical} items={menuItems}
-            tip={PHONE_ON && !conv.closed ? tip : undefined}
           />
         </div>
         <Link to={'/listing/' + conv.listing_id} className="ms-listing" aria-label={'See the listing: ' + conv.address}>

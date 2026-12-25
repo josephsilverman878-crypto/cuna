@@ -3,11 +3,12 @@ import { CloudOff } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { PageHeader, PublicHeader, useShell } from '../shell'
 import { ROUTES } from '../../lib/nav'
+import { FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_CONTACT, CONTACT_EMAIL } from '../../lib/landingContent'
 import { Button, EmptyState, Bone } from '../ui'
 import '../../styles/pages/public.css'
 
 // The frame of every public content page (agent, building, neighborhood,
-// neighborhoods, market, help, terms, privacy, the New to NY quiz).
+// neighborhoods, market, help, terms, privacy).
 //
 // These pages are seen two ways:
 //   signed in   inside the app shell: a PageHeader (back arrow and title),
@@ -30,13 +31,10 @@ import '../../styles/pages/public.css'
 //
 // headerRight replaces the signed-out header's Sign in / Sign up links, for
 // a signed-in person on a quiet page (no shell) such as WrongAccount.
-const FOOT = [
-  { label: 'Neighborhoods', to: ROUTES.neighborhoods },
-  { label: 'Market', to: ROUTES.market },
-  { label: 'Help', to: ROUTES.help },
-  { label: 'Terms', to: ROUTES.terms },
-  { label: 'Privacy', to: ROUTES.privacy },
-]
+//
+// The foot is the public footer, the same links in the same order as the
+// front page's (landingContent.js): Help, Terms, Privacy, Contact, For
+// agents and owners, Market, Neighborhoods, less the page being shown.
 
 export default function PublicPage({
   title, subtitle, fallback, back = true, right, width = 'page', heading = true, foot = true,
@@ -64,7 +62,9 @@ export default function PublicPage({
       </main>
       {foot && (
         <nav className="pp-foot" aria-label="More on Cuna">
-          {FOOT.filter(f => f.to !== pathname).map(f => <Link key={f.to} to={f.to}>{f.label}</Link>)}
+          {FOOTER_LINKS.filter(([to]) => to !== pathname).map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
+          <a href={'mailto:' + CONTACT_EMAIL}>{FOOTER_CONTACT}</a>
+          {FOOTER_MORE_LINKS.filter(([to]) => to !== pathname).map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
         </nav>
       )}
     </div>

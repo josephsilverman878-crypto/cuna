@@ -88,7 +88,7 @@ Replace with:
 
 Replace with:
 
-> **Delete your account.** Open Profile and choose "Delete my account". You will see what is removed and what stays, and you confirm by typing DELETE. Your account and the personal information tied to it are deleted at once, as described in Section 12, and this cannot be undone. Messages you already sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, or you run an admin account, email us from the address on the account and we will delete it for you. Information that already left Cuna, such as an email delivered to someone's inbox, and any safekeeping copy of our database described in Section 12, are not changed by deleting your account.
+> **Delete your account.** Open Profile (for a Renter, under More settings) and choose "Delete my account". You will see what is removed and what stays, and you confirm by typing DELETE. Your account and the personal information tied to it are deleted at once, as described in Section 12, and this cannot be undone. Messages you already sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, or you run an admin account, email us from the address on the account and we will delete it for you. Information that already left Cuna, such as an email delivered to someone's inbox, and any safekeeping copy of our database described in Section 12, are not changed by deleting your account.
 
 ### Section 5A, "Messages"
 
@@ -122,7 +122,7 @@ No change. "including deletion and other privacy-rights requests" is still true 
 
 Replace with:
 
-> You may stop using the Service at any time, and you may delete your account and the personal information tied to it yourself, at any time, under Profile, "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email **hello@hellocuna.com** and we will delete the account for you.
+> You may stop using the Service at any time, and you may delete your account and the personal information tied to it yourself, at any time, in Profile (for a Renter, under More settings), "Delete my account". Deletion is immediate and cannot be undone. Messages you sent to another person stay visible to them, shown as from "Deleted user". If you cannot sign in, email **hello@hellocuna.com** and we will delete the account for you.
 
 ### Section 5A, "Messages"
 

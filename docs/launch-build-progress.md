@@ -8,6 +8,71 @@ for word at the end. Earlier rounds: `docs/growth-build-progress.md`,
 `docs/audit-build-progress.md`; their rules still apply unless this round's
 prompt expands them.
 
+## Part 1: Cut, 2026-12-25 (branch part1/cut, not merged)
+
+Goal: a first-time visitor is never confused or overwhelmed. Things were
+removed or hidden; nothing was added. No SQL, no new api route (still 12),
+no flag changed. Tables are untouched.
+
+- Front page: the headline, the search bar, "On Cuna now" and ONE row of
+  neighborhoods (six names at most). The four "How Cuna helps" steps, the
+  Ask Cuna box with its example searches, and the agents section are gone;
+  Ask Cuna and "Agent or owner?" are one line with one link each. Footer:
+  Help, Terms, Privacy, Contact, For agents and owners, Market,
+  Neighborhoods. The static page says the same.
+- Top bar: Browse and Neighborhoods. Market is in the footer.
+- Agent menu, phone and desktop: Dashboard, Listings, Post, Inbox, Profile
+  (an admin keeps Admin on the desktop). Team, Demand, Bulk upload and
+  Alerts are under one "More" menu beside the Dashboard's tabs. Ask Cuna is
+  the floating button for an agent, now on the desktop too.
+- One name, "Inbox", for everyone. An agent's Inbox holds Requests (tour
+  requests and questions) and Messages. /leads goes to /inbox?tab=requests
+  and /messages to /inbox. Emails say "in your Inbox" and link there. The
+  agent's unread number in the menu counts unread conversations only: new
+  requests are not loaded anywhere in the shell. Inside the Inbox the
+  "Requests" switch shows how many are new and the page opens there when
+  any is. Adding them to the menu number would need a count query against
+  the database on every page, which could not be tried here. An agent's
+  alerts bell is in every page header, on a desktop too.
+- Pop-ups: the welcome tour is deleted. Three one-time tips are left, all
+  for a renter (save a home, save a search, what an agent sees on a tour
+  request). The install banner and the iPhone guide wait for a second visit
+  (a new tab session at least 30 minutes after the first, or a later day).
+- Saved: saved homes and recently viewed, with the Homes / Searches switch
+  and "Homes you hid". The tour-request and message sections and Compare
+  are deleted from Saved. A renter's sent tour requests and questions are
+  listed in the renter's Inbox instead, at the top of Updates, and the
+  request-sent screen has "Open Inbox".
+- Renter Profile: Account, Search preferences, What you share, Sign out;
+  the rest is under one closed "More settings".
+- Rental application: hidden. /application goes to Profile; the page file
+  was removed (it is in git history); the "Share my rental application"
+  switch on a tour request is off (APPLICATION_RENTER_ENTRY). Tables,
+  src/lib/applications.js and what an agent reads on a request already
+  received are untouched. A renter who saved an application earlier can no
+  longer delete it themselves: Privacy now says to write to
+  hello@hellocuna.com for that.
+- Old neighborhood quiz: both pages and their code deleted;
+  /new-to-ny/classic and /new-to-ny/results go to /new-to-ny, which is Ask
+  Cuna's neighborhoods mode (or /neighborhoods with the chat off). What the
+  quiz kept in a browser is cleared on the next visit.
+- Listing page: Getting around, The building and Price history start
+  closed and load nothing until opened. The agent card moved up, above them.
+- The agent pitch is stated positively on three surfaces only (the front
+  page's agent link, the /for-brokers hero, Help's agent section): "Post
+  your listings free of charge. Cuna markets them, sends you the leads and
+  keeps your pipeline organized in one Inbox." Everywhere else the rule
+  against talking about Cuna's own price still holds, by test.
+- Help, "What can Cuna do?", Privacy and Terms no longer mention what was
+  removed. Privacy and Terms are dated December 25, 2026; the changes are
+  removals and renames (the quiz, the application as "not offered at the
+  moment", Leads as Inbox, the school-search link). Section 5B is untouched.
+  These are legal pages: worth a lawyer's read before or soon after merge.
+
+Could not be checked here: nothing was looked at in a browser (no dev
+server in this pass), so the screenshots at 375px and desktop for each role
+are still to do on the branch's preview.
+
 ## Overnight round, 2026-12-17 (read this first)
 
 Joseph's words that night, tidied: make the site less like it was made by AI,

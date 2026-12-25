@@ -6,8 +6,8 @@ import { ownerKey, readOnboarding, resetOnboarding, canRemember, subscribe, onbo
 import { TIPS_AGAIN } from '../../lib/tips'
 import '../../styles/onboarding.css'
 
-// The Profile row behind "Show tips again": it brings back the welcome tour
-// and every one-time tip for the signed-in person, and switches tips back
+// The Profile row behind "Show tips again": it brings back every one-time
+// tip for the signed-in person, and switches tips back
 // on if they were turned off. Nothing is sent anywhere; the state lives in
 // this browser (src/lib/onboarding.js). Renders nothing when signed out.
 export default function ShowTipsAgain() {

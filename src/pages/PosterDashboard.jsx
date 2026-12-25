@@ -14,12 +14,12 @@ import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { CHAT_ENABLED } from '../lib/ai'
 import toast from 'react-hot-toast'
 import {
-  Plus, Users, Eye, BedDouble, Bath, Pencil, ShieldCheck, CalendarCheck, BarChart3, Inbox, UsersRound, TrendingUp, Upload,
-  Home as HomeIcon, Heart, Clock, AlertTriangle, RefreshCw, ChevronRight, CheckCircle2, ExternalLink, EyeOff, RotateCcw,
+  Plus, Users, Eye, BedDouble, Bath, Pencil, CalendarCheck, BarChart3, Inbox,
+  Home as HomeIcon, Heart, Clock, AlertTriangle, RefreshCw, CheckCircle2, ExternalLink, EyeOff, RotateCcw,
 } from 'lucide-react'
 import { statusesFor, statusLabel, isPublicStatus, formatShortDate, needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
 import { priceText, isSale, propertyTypeLabel } from '../lib/listingTypes'
-import { DEST } from '../lib/nav'
+import { DEST, ROUTES, posterMoreItems } from '../lib/nav'
 import { statusChangeError } from '../lib/friendlyError'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
@@ -33,8 +33,8 @@ import '../styles/pages/poster.css'
 // The tabs of /dashboard. The address bar holds the open one (?tab=listings),
 // so the "Listings" tab of the phone bar and the sidebar land on the list.
 // No tab in the address means the overview.
-// Leads has one home, its own page (/leads, DEST.leads). An old
-// /dashboard?tab=leads link goes there.
+// Tour requests and questions have one home, the Inbox (/inbox?tab=requests).
+// An old /dashboard?tab=leads link goes there.
 const TABS = ['overview', 'listings', 'saves']
 
 function statusTone(status) {
@@ -245,21 +245,11 @@ export default function PosterDashboard() {
     { label: 'Views, 7 days', value: views7d, sub: `${totalViews} all time` },
     { label: 'Saves', value: totalSaves },
     {
-      label: DEST.leads.label, value: inquiries.length, to: DEST.leads.path, tip: unverified ? undefined : 'dashboard-leads',
+      label: 'Leads', value: inquiries.length, to: ROUTES.requests,
       sub: leadsFailed ? 'Could not load' : leadsCut ? cutNote({ ...leadsCut, noun: 'leads' })
         : inquiries.length ? [leadKindLine(allKinds), newLeads ? `${newLeads} new` : ''].filter(Boolean).join(' · ') : null,
     },
   ]
-
-  // The sidebar already lists these on a desktop. A phone's tab bar has no
-  // room for them, so they sit here as a short list.
-  const tools = [
-    { ...DEST.leads, icon: Inbox, count: newLeads },
-    { ...DEST.team, icon: UsersRound },
-    { ...DEST.demand, icon: TrendingUp },
-    { ...DEST.bulk, icon: Upload },
-    profile?.is_admin && { ...DEST.admin, icon: ShieldCheck },
-  ].filter(Boolean)
 
   function rowMenu(listing) {
     const open = openStats === listing.id
@@ -279,7 +269,7 @@ export default function PosterDashboard() {
     ]
   }
 
-  if (wanted === 'leads') return <Navigate to={DEST.leads.path} replace />
+  if (wanted === 'leads') return <Navigate to={ROUTES.requests} replace />
 
   return (
     <div className="pd-page">
@@ -296,6 +286,8 @@ export default function PosterDashboard() {
               { value: 'saves', label: `Saves (${totalSaves})` },
             ]}
           />
+          {/* The one quiet "More": Team, Demand, Bulk upload, Alerts (posterMoreItems in src/lib/nav.js). */}
+          <Menu text="More" label="More tools" items={posterMoreItems({ isAdmin: Boolean(profile?.is_admin), side }).map(d => ({ key: d.key, label: d.label, onSelect: () => navigate(d.path) }))} />
         </div>
 
         {tab === 'overview' && (
@@ -328,7 +320,7 @@ export default function PosterDashboard() {
                     </li>
                   )}
                   {leadsFailed && (
-                    // The same failure looks the same as on the Leads page (LeadInbox).
+                    // The same failure looks the same as in the Inbox (LeadInbox).
                     <li>
                       <EmptyState compact icon={AlertTriangle} tone="alert" title="Leads did not load" text="Your leads are safe. Try again.">
                         <Button variant="secondary" size="sm" icon={RefreshCw} onClick={fetchData}>Try again</Button>
@@ -342,7 +334,7 @@ export default function PosterDashboard() {
                         <div className="pd-notice-title">{newLeads === 1 ? '1 new lead' : `${newLeads} new leads`}</div>
                         <div className="pd-notice-sub">A quick reply helps.</div>
                       </div>
-                      <Button variant="secondary" size="sm" onClick={() => navigate(DEST.leads.path)}>See leads</Button>
+                      <Button variant="secondary" size="sm" onClick={() => navigate(ROUTES.requests)}>Open {DEST.inbox.label}</Button>
                     </li>
                   )}
                   {offMarket.map(listing => (
@@ -375,8 +367,8 @@ export default function PosterDashboard() {
               {statCards.map(stat => (
                 <Card as="li" key={stat.label} padding="sm" className="pd-stat">
                   {stat.to ? (
-                    // Leads opens its own page, the one place for leads.
-                    <Link to={stat.to} className="pd-stat pd-stat-link" data-tip={stat.tip}>
+                    // The lead count opens the Inbox, the one place for requests.
+                    <Link to={stat.to} className="pd-stat pd-stat-link">
                       <span className="pd-stat-label">{stat.label}</span>
                       <span className="pd-stat-value">{stat.value}</span>
                       {stat.sub && <span className="pd-stat-sub">{stat.sub}</span>}
@@ -407,23 +399,6 @@ export default function PosterDashboard() {
               />
             ) : <PostingHelp />}
 
-            {!side && (
-              <nav className="pd-stack-sm" aria-labelledby="pd-more">
-                <h2 className="pd-h2" id="pd-more">More tools</h2>
-                <ul className="pd-tools">
-                  {tools.map(t => (
-                    <li key={t.key}>
-                      <Link to={t.path} className="pd-tool">
-                        <t.icon size={18} aria-hidden="true" />
-                        <span className="pd-tool-label">{t.label}</span>
-                        {t.count > 0 && <Badge tone="brand">{t.count} new</Badge>}
-                        <ChevronRight size={18} className="pd-tool-chevron" aria-hidden="true" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
           </>
         )}
 

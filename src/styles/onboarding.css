@@ -1,34 +1,7 @@
-/* Onboarding: the welcome tour, the one-time tips and the "Show tips again"
+/* Onboarding: the one-time tips and the "Show tips again"
    row. Every colour, size, radius, shadow and duration comes from
    src/styles/tokens.css. Imported by the components in
    src/components/onboarding. */
-
-/* ---------- Welcome tour (inside ui/Sheet) ---------- */
-.ob-tour { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-4); }
-.ob-tour-art {
-  width: 100%; max-width: 280px; aspect-ratio: 16 / 9; display: flex; align-items: center; justify-content: center;
-  border-radius: var(--radius-lg); background: var(--color-bg);
-}
-.ob-tour-art svg { width: 100%; height: 100%; display: block; }
-.ob-tour-words { min-height: 132px; max-width: 380px; }
-.ob-tour-title { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); margin: 0 0 var(--space-2); }
-.ob-tour-text { font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text-soft); margin: 0; }
-.ob-tour-step { animation: ob-fade var(--duration) var(--ease); }
-.ob-dots { display: flex; gap: var(--space-2); justify-content: center; list-style: none; margin: 0; padding: 0; }
-.ob-dot { width: var(--space-2); height: var(--space-2); border-radius: var(--radius-full); background: var(--color-border-strong); transition: background var(--duration) var(--ease), width var(--duration) var(--ease); }
-.ob-dot.is-on { width: var(--space-5); background: var(--color-primary); }
-@keyframes ob-fade { from { opacity: 0; transform: translateY(var(--space-1)); } to { opacity: 1; transform: none; } }
-
-/* The drawings: flat shapes in the brand colours. */
-.ob-art-card { fill: var(--color-surface); stroke: var(--color-border-strong); stroke-width: 1.5; }
-.ob-art-soft { fill: var(--color-surface-sunken); }
-.ob-art-tint { fill: var(--color-tint-strong); }
-.ob-art-main { fill: var(--color-primary); }
-.ob-art-light { fill: var(--color-primary-light); }
-.ob-art-green { fill: var(--color-success-icon); }
-.ob-art-white { fill: var(--color-on-primary); }
-.ob-art-line-white { fill: none; stroke: var(--color-on-primary); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.ob-art-line-soft { fill: none; stroke: var(--color-border-strong); stroke-width: 3; stroke-linecap: round; }
 
 /* ---------- One-time tip (a small popover that points at one thing) ---------- */
 .ob-tip {
@@ -62,6 +35,5 @@
 .ob-again-done { font-size: var(--text-sm); color: var(--color-success); margin: 0; min-height: var(--space-5); }
 
 @media (prefers-reduced-motion: reduce) {
-  .ob-tour-step, .ob-tip { animation: none; }
-  .ob-dot { transition: none; }
+  .ob-tip { animation: none; }
 }

@@ -104,8 +104,9 @@ One look, built from a few shared files. Read them before adding a style.
   bottom bar or second logo header; it uses PageHeader.
 - Which bar where: a phone has the tab bar (signed in) as before. On a
   desktop a renter and a signed-out visitor get the 64px top bar
-  (TopBar.jsx, the .tb classes, `--top-bar-h`): the logo, Browse,
-  Neighborhoods and Market as quiet links (`topLinks()`), and on the right
+  (TopBar.jsx, the .tb classes, `--top-bar-h`): the logo, Browse and
+  Neighborhoods as quiet links (`topLinks()`; Market is in the footer, not
+  the top bar), and on the right
   a renter's Saved, Inbox with its one unread number, Ask Cuna and the
   round Profile button, or a visitor's Ask Cuna, "List a property", Sign in
   and "Sign up free" (`topActions()`, `authLinks()`). A poster and an admin
@@ -117,15 +118,75 @@ One look, built from a few shared files. Read them before adding a style.
 - A renter's phone has four tabs: Browse, Saved, Inbox, Ask Cuna (no item
   is heavier than the others). A
   renter's home is /feed, with the chat on or off (`homePath()`). Profile is
-  the round button at the top right (`headerButton()`); a poster keeps five
-  tabs and the bell. A renter's Inbox (/inbox) holds Messages and Updates
+  the round button at the top right (`headerButton()`); a poster has the
+  alerts bell there, on a phone AND on a desktop (Alerts is not in their
+  menu, so the bell is where unread alerts show).
+- An agent has the SAME five places on a phone and on a desktop: Dashboard,
+  Listings, Post, Inbox, Profile (`tabItems()`, `sideItems()`; an admin
+  also keeps Admin on the desktop sidebar). Team, Demand, Bulk upload and
+  Alerts are behind ONE quiet "More" menu on the Dashboard
+  (`posterMoreItems()`; on a phone an admin's Admin is there too). Ask Cuna
+  is not in the agent's menu: it is the floating button, on every page
+  except inside one conversation and on the quiet pages (`shellMode()`).
+- ONE name for /inbox, for everyone: "Inbox". There is no "Leads" and no
+  "Messages" place: /leads redirects to /inbox?tab=requests and /messages to
+  /inbox. A renter's Inbox holds Messages and Updates
   (the rows of `notifications`; /alerts sends a renter there) under ONE
   unread number, `inboxCount()`: my_unread_conversations, the outside
   conversations and the unread notifications, added in the browser. With
-  messaging off it is Updates alone. A poster's /inbox is "Messages" and
-  their /alerts page stays. The updates list is
-  src/components/inbox/UpdatesList.jsx. Saved (/history) is Homes and
-  Searches; hidden homes are the "Homes you hid" link.
+  messaging off it is Updates alone. The tour requests and questions a
+  renter SENT are listed at the top of Updates
+  (src/components/inbox/RequestsSection.jsx, rules in src/lib/mySearch.js:
+  read-only through the existing "Renters read own inquiries" policy, safe
+  columns only, hidden when empty or when its read fails; a home that left
+  the market is asked for with get_listing_public and shows a status word;
+  Add to calendar only for a time still to come on a browser in New York
+  time). RequestTour's request-sent screen has "Open Inbox", which goes
+  there (ROUTES.updates). Tests: tests/design-my-requests.test.mjs. An
+  agent's Inbox holds "Requests" (tour
+  requests and questions: the one LeadInbox component) and "Messages"
+  (only with messaging on), chosen with the same Segmented. LeadInbox stays
+  mounted (hidden under Messages) and reports its counts (`onCounts`): the
+  number of new requests shows on the "Requests" switch, and the page opens
+  on Requests when any is new, on Messages when only a conversation is
+  unread (`inboxSections()`, `inboxOpensOn()`; ?tab=requests and
+  ?tab=messages work). The agent's Inbox number in the menu is unread
+  conversations only (no shell query loads requests), and their /alerts
+  page stays (under More). The updates list is
+  src/components/inbox/UpdatesList.jsx. Emails say "in your Inbox".
+- Old addresses are ONE table, `REDIRECTS` in src/lib/nav.js, drawn by
+  src/main.jsx as one `<Navigate replace>` each: /leads, /messages,
+  /application (to /profile), /new-to-ny/classic and /new-to-ny/results (to
+  /new-to-ny), /swipe, /matches. Add a retired address there, not as a
+  route of its own.
+- Saved (/history) is saved homes and recently viewed only, with the Homes /
+  Searches switch (saved searches are managed there; alert emails link to
+  it); hidden homes are the "Homes you hid" link. Tour requests and
+  conversations are NOT on Saved (they are in the Inbox), and there is no
+  Compare.
+- A renter's Profile is four things: Account, Search preferences, What you
+  share, Sign out. Everything else (phone card, message emails, updates,
+  chats, Help and legal, Show tips again, What can Cuna do, the install
+  button, Delete my account) is inside ONE closed `<details>` "More
+  settings" (.ac-more), with Delete my account still the last thing in it.
+  /profile#phone and /profile#tips open it and scroll there (`MORE_HASHES`
+  in Profile.jsx); add a hash there when you link to something inside it.
+  An agent's Profile shows those in the open, as before.
+- The rental application is hidden for now: no page (/application
+  redirects to /profile; src/pages/Application.jsx was removed and is in
+  git history), no card on Profile, no share switch on a tour request
+  (`APPLICATION_RENTER_ENTRY` in src/lib/applications.js). The tables,
+  src/lib/applications.js and what an agent reads in a request already
+  received (LeadInbox) are untouched.
+- The old neighborhood quiz is gone (NewToNY, NewToNYResults and their
+  libs). /new-to-ny is Ask Cuna's neighborhoods mode with the chat on, the
+  NeighborhoodGuide when only that AI feature is on, otherwise a redirect to
+  /neighborhoods (`newToNyShows()`).
+- The listing page: photos, price, facts, fees, description and the agent
+  are open. Getting around (map, subway, commute), The building and Price
+  history start CLOSED, each a button with aria-expanded
+  (src/components/listing/detail/Fold.jsx); what is inside is not mounted,
+  and so fetches nothing, until it is opened.
 - No sparkle icons, no small capital labels above headings, no uppercase or
   letter-spacing. Ask Cuna's icon is the round "c" mark.
 - One CSS file per page group in src/styles/pages/, each with its own
@@ -135,7 +196,7 @@ One look, built from a few shared files. Read them before adding a style.
   listing.css (ld-: the listing page and its panels), contact.css (ct-:
   Request a tour, Ask a question, Report), post.css (pl-, vc-, fhn- the fair
   housing notice: post and edit a listing), poster.css (pd-: dashboard, leads, team, demand, bulk),
-  account.css (au-, ac-, ap-: sign-in pages, Profile, application),
+  account.css (au-, ac-: sign-in pages, Profile),
   public.css (pp-: Help, legal, neighborhoods, market, agent and building
   pages), admin.css (ad-). Also: src/styles/chat.css (ck-),
   src/messaging.css (ms-), src/listings.css (ls-, the listing card),
@@ -159,14 +220,20 @@ One look, built from a few shared files. Read them before adding a style.
   AI label on an answer). Never call Cuna a broker or an agent.
 - No words about money for Cuna itself: not "free", "no cost", "Cuna
   charges nothing" or any price of Cuna's. Dollar amounts and fees are for
-  listings only. The one exception is the plain "Sign up free" button
-  label. Privacy and Terms keep their required wording; /admin may show
+  listings only. Two exceptions: the plain "Sign up free" button label,
+  and the agent pitch, stated positively and with no competitor or price:
+  "Post your listings free of charge. Cuna markets them, sends you the
+  leads and keeps your pipeline organized in one Inbox." (`AGENT_PITCH` in
+  landingContent.js). The pitch is allowed on three agent-facing surfaces
+  only: the front page's one-line agent link, the /for-brokers hero and
+  Help's agent section; a test holds it to those. Privacy and Terms keep
+  their required wording; /admin may show
   dollars. tests/landing.test.mjs scans src/ and the prerender scripts.
 - Tests: `npm run test:design`.
 
 ## ListingCard is the only listing card
 Every list of homes (feed, Saved, Ask Cuna, building, agent, neighborhood,
-quiz results, similar homes) draws src/components/listing/ListingCard.jsx.
+similar homes) draws src/components/listing/ListingCard.jsx.
 Do not write another inline card. PosterDashboard's management row is not a
 browsing card and stays its own thing.
 
@@ -243,7 +310,7 @@ role and writes nothing. The rules and the wording are in api/_inquiry.js:
   same thing. Beds and rent-or-sale are facts about the LISTING, read from
   `listings`; they share nothing about the person.
 - Subjects are made in src/lib/leadSubjects.js (pure, no imports), which the
-  "Email" link under Leads (src/lib/leads.js) uses too, so the two cannot
+  "Email" link on a request in the Inbox (src/lib/leads.js) uses too, so the two cannot
   drift: "Tour request: [address] · [name] · [first time] (+N more)" and
   "Question about [address] from [name]". The renter's copy is "Sent: your
   tour request for [address]" / "Sent: your question about [address]".
@@ -284,33 +351,6 @@ Column names — these are the real ones, don't invent variants:
 Four toggles gate five fields, so the mapping is not 1:1 — show_pets gates BOTH
 shared_has_pets and shared_pet_details. The inquiries row is a snapshot of what
 was shared at send time, deliberately not a live view of current settings.
-
-## Saved is the renter's one place (/history)
-The name stays "Saved" (tab bar stays four items). The page shows, top to
-bottom, savedSections() in src/lib/nav.js: tour requests and questions the
-renter sent (with the times asked for, and Add to calendar on each time
-still to come), Messages (only with messaging on: unread first, a few rows
-that open /inbox/<id>, plus "Open Inbox"), the saved homes and searches,
-then Recently viewed. The two summaries are
-src/components/saved/SearchActivity.jsx, read-only short rows, not listing
-cards (br-hub-, br-req- classes in browse.css). Each hides itself when empty or
-when its read fails; it never says "none" on a failed read.
-
-- Requests are read by myRequests() in src/lib/mySearch.js: the renter's own
-  inquiries rows through the existing RLS policy "Renters read own
-  inquiries" (no new SQL), safe columns only (REQUEST_COLUMNS: never the
-  shared_* snapshot, never the poster's lead status).
-- preferred_times holds the words the agent read ("Sat, Dec 20, 2:00 PM",
-  no year, no zone). parseRequestTime() reads them as New York times and
-  picks the year by the weekday; anything it cannot read is shown as words
-  with no calendar link. RequestTour saves them in the renter's own browser
-  zone, so Add to calendar shows only when the browser is on New York time
-  (inNewYorkZone()).
-- A request's home is read with HOME_COLUMNS only. If that read fails the
-  row says "Home details didn't load"; "A home that is no longer listed"
-  (with no link) only after a read that worked and did not return it.
-- Do not duplicate the Inbox here: the rows link into it.
-- Tests: tests/design-my-search.test.mjs (in `npm run test:design`).
 
 ## swipes table
 UNIQUE(renter_id, listing_id) — exactly one row per renter per listing.
@@ -564,7 +604,7 @@ picks one of three, and never a plain open query:
 - a page is meant: an explicit limit plus words on screen from cutNote()
   ("Showing the newest 200 of 1,350 posters.") and a way to see the rest.
 - The growing reads live in src/lib/bigReads.js (client passed in, pure,
-  tested): dashboard listings, stats, leads, market prices, quiz listings,
+  tested): dashboard listings, stats, leads, market prices,
   admin pages, newestOf() for threads. Swipes reads stay in swipes.js
   (getMySwipes pages by listing_id). The server's are readActiveListings()
   in api/_freshness.js and readCityListings() in api/_ai-city.js.
@@ -755,8 +795,7 @@ else, and never from the browser.
   /api/ai sends `usage: { percent, level, paused }` with every answer.
 - ANTHROPIC_API_KEY is server-only. Never a VITE_ variable, never in src/.
 - Kill switch: AI_ENABLED (server) and VITE_AI_ENABLED (client). Off means
-  every AI surface is gone and the classic quiz, search and filters work as
-  before. AI_FEATURES / VITE_AI_FEATURES are optional allowlists for switching
+  every AI surface is gone and search and filters work as before. AI_FEATURES / VITE_AI_FEATURES are optional allowlists for switching
   on one feature at a time. The browser reads its flags only in src/lib/ai.js.
 - Every AI feature ships with its production flag OFF. Joseph turns them on.
 - Every answer is grounded in rows the server fetched and handed to the model.
@@ -1200,9 +1239,16 @@ next visit.
   src/styles/pwa.css. Cuna never reloads the page by itself. On phones the
   card sits above the Ask Cuna button (and higher on the HIGH paths, the same
   list as in AskCunaLauncher.jsx); keep the two lists in step.
-- Profile shows `<InstallButton />` after Sign out; it renders nothing when
-  Cuna is installed or cannot be installed. `<InstallPrompt />` is mounted
-  once, in src/main.jsx.
+- The banner and the iPhone guide show only from a SECOND visit: a new tab
+  session at least 30 minutes after the last counted visit began, or on a
+  later day (reloads in the same tab, and a second tab minutes later, are
+  the same visit). pwa.js keeps the count in localStorage (`cuna_visits`)
+  and marks the tab in sessionStorage; `nextVisit()` and `isReturnVisit()`
+  are pure and tested. "New version
+  available" and the Profile button do not wait.
+- Profile shows `<InstallButton />` after Sign out (for a renter, inside
+  "More settings"); it renders nothing when Cuna is installed or cannot be
+  installed. `<InstallPrompt />` is mounted once, in src/main.jsx.
 - index.html uses viewport-fit=cover. Until the app shell has its own
   safe-area padding, pwa.css pads <body> left and right for a sideways iPhone.
 - Icons and iPhone/iPad splash screens are committed files made by
@@ -1217,42 +1263,37 @@ next visit.
   long cache life, and never add a new file under api/ for this (12 routes).
 - Tests: `npm run test:pwa` (runs the real sw.js in a fake worker).
 
-## Welcome tour and tips (onboarding)
-A short welcome the first time a renter or poster signs in, then one-time
-tips that point at one thing on a page. No flag, no database: everything is
-in one localStorage key per browser (src/lib/onboarding.js), one entry per
-person.
+## One-time tips (onboarding)
+There is NO welcome tour (removed 2026-12-25): a first-time visitor gets no
+pop-up to click through. What is left is at most THREE one-time tips, all
+for a renter, each pointing at one thing on a page. No flag, no database:
+everything is in one localStorage key per browser (src/lib/onboarding.js),
+one entry per person.
 
 - Mounted once, in src/main.jsx: `<OnboardingHost />` inside AppShell, next
   to AskCunaLauncher and InstallPrompt. Don't mount a second one.
-- The tour's screens are in src/lib/tourContent.js and follow the flags (no
-  chat screen with the chat off, no messaging words with messaging off).
-  The tips are the list in src/lib/tips.js: id, role, route, text.
+- The tips are the list in src/lib/tips.js (id, role, route, text), held to
+  `MAX_TIPS` = 3 by a test: save a home (`feed-heart`, the heart on the
+  first Browse card), save a search (`feed-save-search`, Browse's Save
+  search button) and what an agent sees when you request a tour
+  (`profile-privacy`, Profile's "What you share" heading). Don't add a
+  fourth; an agent gets none.
 - A tip points at the element that carries `data-tip="<its id>"`. Each id
   has exactly ONE anchor in src/, on the page for its route; a test greps
   for it. No anchor on the page means the tip never shows, with no error,
   so if you move or rename an anchored element, move the attribute with it.
-- Shared components pass the id through a small prop instead of the
-  attribute: `tip` on ui/Menu, ui/Segmented (the group, or one option) and
-  FormCard; `tipIds={{ heart, menu }}` on ListingCard, passed only to the
-  feed's first card. Where the anchors are: Feed.jsx (heart, "..." menu,
-  Rent / Buy, Save this search), SwipeHistory.jsx (the "Homes you hid" link), Profile.jsx
-  (the sharing section's heading), Inbox.jsx (the id, passed as `tip` to
-  inbox/Thread.jsx, whose conversation menu carries it only when it holds
-  "Share my contact info"), FillFromNotes.jsx,
-  ListingCheckup.jsx, PosterDashboard.jsx (the Leads number on Overview,
-  which opens /leads; the dashboard has no Leads tab).
-- The tour and tips wait while any dialog, sheet or the chat panel is open
+  ListingCard takes `tipIds={{ heart }}`, passed only to the feed's first
+  card. ui/Menu, ui/Segmented and FormCard no longer take a tip id.
+- Tips wait while any dialog, sheet or the chat panel is open
   (OVERLAY_SELECTOR in src/lib/tipPlace.js, plus any window-sized fixed
   layer). A new kind of overlay needs `role="dialog"` or `aria-modal`.
 - Signed-out action buttons go to /register?next=... (`signUpDoor()` in
   src/lib/keepPlace.js, pure). It remembers the page and one word (tour,
   save, question, message), never anything typed, for one hour, so the thing
   tapped reopens after sign-up; sign-out clears it. Nothing is sent by this.
-  The welcome tour waits one visit when a person came back to a place
-  (`takeReturn()`). A renter's welcome tour is ONE screen; a poster's is
-  three or four.
-- Profile has "Show tips again" (src/components/onboarding/ShowTipsAgain.jsx).
+  No tip shows on the page a person came back to (`takeReturn()`).
+- Profile has "Show tips again" (src/components/onboarding/ShowTipsAgain.jsx),
+  inside a renter's "More settings".
 - Onboarding copy never promises a reply from an agent, and never says
   anything is emailed. A test bans those phrases.
 - Styles: the ob- classes in src/styles/onboarding.css.
@@ -1263,19 +1304,22 @@ A public page that lists everything Cuna helps with, for renters and for
 posters. The list is data: src/lib/capabilities.js (each card names the
 flags it needs, so the page never shows a feature that is off, and never
 says "AI" with the AI switch off). The page is src/pages/WhatCunaDoes.jsx.
-Linked from a poster's sidebar and the footers (nav.js), Help, Profile and
-under the chat's example prompts. When a feature is added or removed, update
+Linked from the bottom of a poster's sidebar (nav.js), Help, Profile (inside
+a renter's "More settings") and under the chat's example prompts. It is not
+in the public footer any more. When a feature is added or removed, update
 capabilities.js in the same change. Tests: `npm run test:capabilities`.
 The landing page is src/pages/Landing.jsx, src/components/landing/* and
-src/lib/landingContent.js (`npm run test:landing`). Top to bottom: the
-headline and the search bar, "How Cuna helps" (landingSteps(): four big
-steps with an icon and a link each: Find a home; Message the agent, or
-"Ask the agent a question" with MESSAGING_ON off; Request a tour; Keep track,
-which is Saved). The page is for signed-out visitors, so no step links to a
-page behind sign-in: the first three go to Browse, Keep track to the sign-up
-door back to Saved. Then "On Cuna now", the neighborhoods, Ask Cuna (chat on only),
-the agents row. The static page reads VITE_MESSAGING_ENABLED for the same
-second step. There is no example
+src/lib/landingContent.js (`npm run test:landing`). It is short on purpose
+(a first-time visitor is never overwhelmed). Top to bottom: the headline and
+the search bar, "On Cuna now", ONE row of neighborhoods (six names at most,
+`pickGrid()`; it scrolls sideways on a phone and may wrap from 860px; "All
+neighborhoods" sits beside the heading, never inside the row), one line with one link
+for Ask Cuna (chat on only), one line with one link for agents and owners,
+then the footer. There are no "How Cuna helps" steps, no chat box and no
+example searches on it any more; don't add sections. The public footer
+(SiteFooter.jsx, `FOOTER_LINKS` and `FOOTER_MORE_LINKS`, the same in the
+static pages) is Help, Terms, Privacy, Contact (mailto), For agents and
+owners, Market, Neighborhoods. There is no example
 chat and no made-up home on it. `LANDING_PHOTOS` in landingContent.js is the
 one photo slot: the owner's own or licensed photos only, empty until he adds
 them, and the page looks finished without. "On Cuna now" (src/lib/featured.js)
@@ -1368,13 +1412,11 @@ are pure and tested; keep them out of the pages.
 - Bridge to other sites: `otherSitesAsk()` and `OTHER_SITES_LABEL`
   (src/lib/searchFilters.js) build the "Look on other sites too" sentence.
   Browse shows that button in every empty state and at the end of the list;
-  the front page shows it under an empty "On Cuna now", and one quiet line
-  under the search bar. All only with the chat AND web search on
+  the front page shows it under an empty "On Cuna now" and says nothing
+  else about other sites (homes from other sites show only when someone
+  asks). All only with the chat AND web search on
   (WEB_SEARCH_ENABLED in src/lib/ai.js). A tap sends the sentence into Ask
-  Cuna and opens /ask; nothing sends by itself. The front page's wording
-  comes from `askCopy(OUTSIDE_ON)` and `bridgeLine(OUTSIDE_ON)` in
-  landingContent.js and never mentions reaching an agent while OUTSIDE_ON is
-  off. The pre-rendered page uses the neutral sentence and no bridge line.
+  Cuna and opens /ask; nothing sends by itself.
 - Web cards: `webCards()` takes `now` (passed by showWebListings). A rental
   whose own stated "Listed/Posted/Added" date is over 45 days old (a sale,
   120) is dropped as 'gone'; one old only by an "Updated" or page date is
@@ -1389,8 +1431,7 @@ are pure and tested; keep them out of the pages.
   Estimated monthly cost (src/lib/monthlyCost.js): plain arithmetic, editable
   down payment, rate and term, the listing's charges and taxes when present,
   labelled an estimate, no lender link, no advice, nothing stored.
-- Saved has Compare (2 or 3 saved homes, src/lib/compare.js, facts about the
-  home only) and Recently viewed (src/lib/recentlyViewed.js: listing ids
+- Saved has Recently viewed (src/lib/recentlyViewed.js: listing ids
   only, per person, max 12; signed out it lives in sessionStorage for that
   tab and moves into the account only when sign-in happens in the same tab).
 - Add to calendar on open houses and on RequestTour's done screen
@@ -1398,8 +1439,7 @@ are pure and tested; keep them out of the pages.
   the browser plus a Google Calendar link, home facts only). It adds no
   fetch and no insert.
 - Profile's neighborhoods use src/components/NeighborhoodPicker.jsx (same
-  renter_profiles.neighborhoods text[] of names). Application sections live
-  in src/lib/applicationProgress.js.
+  renter_profiles.neighborhoods text[] of names).
 - Agent pages (/agent/:id): rules in src/lib/agentPage.js. Contact goes only
   through MessageButton and Request a tour about the agent's newest live
   home; never an email address or phone number. With verification on, the
@@ -1414,8 +1454,7 @@ are pure and tested; keep them out of the pages.
 - Dashboard lead counts split tour requests and questions
   (src/lib/posterStats.js). ListingStats shows one recorded-sales line from
   /api/market for a sale, only on an exact neighborhood and type match.
-- The first-time renter welcome ends on "Set beds, area and budget"
-  (/feed?filters=1 opens the filter sheet once). Celebration is one quiet
+- /feed?filters=1 opens the filter sheet once. Celebration is one quiet
   check mark, no confetti.
 - Verification plan for what comes next (owner proof, "I am authorized to
   advertise this home", agent photo, brokerage office line, one record per

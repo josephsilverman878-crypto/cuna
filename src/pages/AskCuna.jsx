@@ -20,7 +20,6 @@ export default function AskCuna({ mode = 'home' }) {
   const footer = (
     <nav className="ck-foot-links" aria-label="About Cuna">
       {[...LEGAL_LINKS.slice(0, 2), { label: 'Help', path: ROUTES.help }, ...LEGAL_LINKS.slice(2)].map(l => <Link key={l.path} to={l.path}>{l.label}</Link>)}
-      {guide && <Link to="/new-to-ny/classic">Take the quiz instead</Link>}
       <span>© 2026 Cuna</span>
     </nav>
   )

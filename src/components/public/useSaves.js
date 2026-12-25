@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { getMySwipes, setLiked } from '../../lib/swipes'
 
 // The heart on the listing cards of the public pages (agent, building,
-// neighborhood, quiz results). Only a renter gets one: canSave is false for
+// neighborhood). Only a renter gets one: canSave is false for
 // a visitor and for a poster, and the card then shows no heart.
 //
 // Reads and writes go through src/lib/swipes.js and nowhere else, and a

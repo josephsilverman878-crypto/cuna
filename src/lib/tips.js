@@ -4,7 +4,7 @@
 //
 //   id     also the anchor: the page puts data-tip="<id>" on the element
 //          the tip points at. No import and no component is needed there.
-//   role   'renter', 'poster' or 'any' (any signed-in person)
+//   role   'renter' (the code still understands 'poster' and 'any')
 //   route  the page it belongs to, a path from src/lib/nav.js. It also
 //          matches pages under it (/inbox covers /inbox/<id>).
 //   text   one or two short sentences. Plain words, no em dashes.
@@ -18,32 +18,17 @@
 //
 // Pure on purpose (no React, no import.meta.env). npm run test:onboarding.
 
+// THREE tips at most, all for a renter (MAX_TIPS; a test holds the list to
+// it): save a home, save a search, and what an agent sees when you request
+// a tour. A first-time visitor is never interrupted by more than these.
+export const MAX_TIPS = 3
 export const TIPS = [
-  // Renters
   { id: 'feed-heart', role: 'renter', route: '/feed',
     text: 'Tap the heart to save a home. Saves are private.' },
-  { id: 'feed-rent-buy', role: 'renter', route: '/feed',
-    text: 'Rent or Buy. Switch any time.' },
-  { id: 'feed-hide', role: 'renter', route: '/feed',
-    text: 'Hide is in this menu. It takes a home out of Browse.' },
   { id: 'feed-save-search', role: 'renter', route: '/feed',
     text: 'Save this search to hear when a new match is posted.' },
-  { id: 'saved-hidden', role: 'renter', route: '/history',
-    text: 'Homes you hid are here. Bring any back.' },
   { id: 'profile-privacy', role: 'renter', route: '/profile',
-    text: 'These switches decide what an agent sees when you request a tour.' },
-
-  // Both roles
-  { id: 'inbox-share-contact', role: 'any', route: '/inbox',
-    text: "Share your contact info from this menu. You pick what's sent." },
-
-  // Posters
-  { id: 'post-fill-notes', role: 'poster', route: '/post-listing',
-    text: 'Paste your notes and Cuna fills in the form. It uses only what your notes say, and nothing is posted until you say so.' },
-  { id: 'post-checkup', role: 'poster', route: '/post-listing',
-    text: "The checkup shows what's missing before you post." },
-  { id: 'dashboard-leads', role: 'poster', route: '/dashboard',
-    text: 'Tour requests and questions land under Leads.' },
+    text: 'Agents see only what you switch on here when you request a tour.' },
 ]
 
 export const TIP_BUTTON = 'Got it'
@@ -52,8 +37,8 @@ export const TIP_LABEL = 'Tip'
 
 // The Profile row (src/components/onboarding/ShowTipsAgain.jsx).
 export const TIPS_AGAIN = {
-  title: 'Tips and welcome tour',
-  text: 'See the welcome and the one-time tips again.',
+  title: 'Tips',
+  text: 'See the one-time tips again.',
   textOff: 'Tips are off. Bring them back any time.',
   button: 'Show tips again',
   done: 'Tips will show again.',

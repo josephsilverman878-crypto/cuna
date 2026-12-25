@@ -471,19 +471,29 @@ test('the feature ships off: one browser flag gates the card and the policy word
   const profile = src('src/pages/Profile.jsx')
   assert.equal(profile.match(/<DeleteAccountCard \/>/g).length, 1)
   assert.match(profile, /\{ACCOUNT_DELETE_ON && <DeleteAccountCard \/>\}/)
+  // The card is the last piece of `endExtras`, and `endExtras` is drawn after
+  // Sign out as the last thing on the page: at the end of a renter's "More
+  // settings", and in the open for a poster.
   const card = profile.indexOf('<DeleteAccountCard />')
-  for (const before of ['<ShowTipsAgain />', '<InstallButton', 'icon={LogOut} onClick={leave}>Sign out<']) {
+  for (const before of ['<ShowTipsAgain />', '<InstallButton']) {
     assert.ok(profile.indexOf(before) > 0 && profile.indexOf(before) < card, before + ' comes before the card')
   }
+  const extras = profile.slice(profile.indexOf('const endExtras = ('), profile.indexOf('return (\n    <div className="ac-page">'))
+  assert.match(extras, /\{ACCOUNT_DELETE_ON && <DeleteAccountCard \/>\}\n    <\/>\n  \)\s*$/, 'nothing follows the card')
+  const page = profile.slice(profile.indexOf('<div className="ac-page">'))
+  const signOut = page.indexOf('icon={LogOut} onClick={leave}>Sign out<')
+  assert.ok(signOut > 0)
+  assert.deepEqual([...page.matchAll(/\{endExtras\}|\) : endExtras\}/g)].map(m => m.index > signOut), [true, true], 'both places come after Sign out')
+  assert.match(page, /\{phoneCard\}\s*\{moreCards\}\s*\{endExtras\}\s*<\/div>\s*<\/details>\s*\) : endExtras\}\s*<\/div>\s*<\/div>\s*<\/div>\s*\)\s*\}\s*$/, 'and nothing is drawn after them')
 
   // Privacy and Terms: both wordings are there, chosen by the same flag.
   const privacy = src('src/pages/Privacy.jsx')
   const terms = src('src/pages/Terms.jsx')
   for (const page of [privacy, terms]) assert.match(page, /import \{ ACCOUNT_DELETE_ON as DEL \} from '\.\.\/lib\/deleteAccount'/)
   assert.match(privacy, /<strong>Delete it\.<\/strong> Email us from the address on your account and ask\./)
-  assert.match(privacy, /<strong>Delete your account\.<\/strong> Open Profile and choose "Delete my account"\./)
+  assert.match(privacy, /<strong>Delete your account\.<\/strong> Open Profile \(for a Renter, under More settings\) and choose "Delete my account"\./)
   assert.match(terms, /you may request deletion of your account and associated data by emailing/)
-  assert.match(terms, /under Profile, "Delete my account"/)
+  assert.match(terms, /in Profile \(for a Renter, under More settings\), "Delete my account"/)
   assert.equal((privacy.match(/\{DEL\b/g) || []).length, 12, 'Privacy: 12 places')
   assert.equal((terms.match(/\{DEL\b/g) || []).length, 3, 'Terms: 3 places')
 })

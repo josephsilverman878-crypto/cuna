@@ -2,8 +2,8 @@ import { useMemo } from 'react'
 import ListingCard from '../listing/ListingCard'
 import { netEffective } from '../../lib/netEffective'
 
-// The listings on a public page (agent, building, neighborhood, quiz
-// results): the shared ListingCard, compact, as many columns as fit.
+// The listings on a public page (agent, building, neighborhood):
+// the shared ListingCard, compact, as many columns as fit.
 // The card opens the listing. A renter also gets the heart. There is no
 // tour or message button here: these pages read narrow rows, and the tour
 // request needs the full listing, which the listing page has.

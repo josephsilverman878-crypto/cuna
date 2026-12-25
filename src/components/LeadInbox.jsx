@@ -51,7 +51,10 @@ const KINDS = [
   { id: 'question', label: 'Questions' },
 ]
 
-export default function LeadInbox() {
+// onCounts (optional) hears the counts by status once the list has loaded
+// and again whenever a status changes: the Inbox shows `new` on its
+// "Requests" switch and opens on Requests when there are any.
+export default function LeadInbox({ onCounts }) {
   const navigate = useNavigate()
   const [leads, setLeads] = useState(null)
   const [cut, setCut] = useState('')   // 'Showing the newest 5,000 of 6,200 leads.' or ''
@@ -82,7 +85,6 @@ export default function LeadInbox() {
     const hits = conversations.filter(c => c.listing_id === lead.listing_id && (c.other_name || '').trim().toLowerCase() === name)
     return hits.length === 1 ? hits[0] : null
   }
-  const unreadConversations = conversations.filter(c => c.unread).length
 
   async function load() {
     setFailed(false)
@@ -135,6 +137,7 @@ export default function LeadInbox() {
     ;(leads || []).forEach(l => { c.all++; c[l.status] = (c[l.status] || 0) + 1; if (l.status !== 'closed') c.open++ })
     return c
   }, [leads])
+  useEffect(() => { if (leads !== null) onCounts?.(counts) }, [leads, counts]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (leads === null) return <ListingListSkeleton count={3} photo={false} />
 
@@ -148,17 +151,6 @@ export default function LeadInbox() {
 
   return (
     <div className="pd-stack">
-      {MESSAGING_ON && conversations.length > 0 && (
-        <Card as="button" padding="sm" interactive className="pd-link-card" onClick={() => navigate(DEST.messages.path)}>
-          <MessageCircle size={18} aria-hidden="true" />
-          <span className="pd-link-card-text">
-            <strong>{conversations.length === 1 ? '1 conversation' : `${conversations.length} conversations`}</strong>
-            {unreadConversations > 0 ? ` · ${unreadConversations} with a new message` : ''}
-          </span>
-          <Badge tone="brand">Open {DEST.messages.label}</Badge>
-        </Card>
-      )}
-
       {counts.all > 0 && (
         <div className="pd-filters">
           <div className="pd-filter-group" role="group" aria-label="Filter by status">

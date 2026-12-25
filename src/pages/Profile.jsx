@@ -11,13 +11,11 @@ import { InstallButton } from '../components/InstallPrompt'
 import { ACCOUNT_DELETE_ON } from '../lib/deleteAccount'
 import { PHONE_ON } from '../lib/phone'
 import toast from 'react-hot-toast'
-import { Check, ChevronRight, ExternalLink, FileText, HelpCircle, LogOut, Mail, Shield } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Check, ChevronDown, ChevronRight, ExternalLink, FileText, HelpCircle, LogOut, Mail, Shield } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { scanDescription } from '../lib/fairHousing'
 import { saveAgentFields } from '../lib/agents'
 import { geocodeAddress } from '../lib/geocode'
-import { APPLICATIONS_ENABLED, getMyApplication } from '../lib/applications'
-import { applicationProgress, applicationProgressText } from '../lib/applicationProgress'
 import { cleanNames } from '../lib/neighborhoodPicks'
 import NeighborhoodPicker from '../components/NeighborhoodPicker'
 import { ROUTES } from '../lib/nav'
@@ -31,6 +29,8 @@ import { DRAFT_COPY } from '../lib/verifyCopy'
 import { browserStorage, draftSummary } from '../lib/listingDraft'
 import '../styles/pages/account.css'
 
+// Anchors that live inside a renter's "More settings".
+const MORE_HASHES = ['#phone', '#tips']
 const SAVE_FAILED = "That didn't save. Try again."
 
 export default function Profile() {
@@ -47,6 +47,20 @@ export default function Profile() {
   const [savingAgent, setSavingAgent] = useState(false)
   const [agentForm, setAgentForm] = useState({ bio: '', owner_property_address: '', owner_property_bbl: '' })
   const navigate = useNavigate()
+  // A link to something inside a renter's closed "More settings"
+  // (/profile#phone from "Share my contact info", /profile#tips) opens the
+  // disclosure and scrolls to it. The card may still be loading, so the
+  // scroll is tried again a moment later.
+  const location = useLocation()
+  const moreRef = useRef(null)
+  useEffect(() => {
+    if (!MORE_HASHES.includes(location.hash) || !moreRef.current) return undefined
+    moreRef.current.open = true
+    const go = () => document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' })
+    const frame = requestAnimationFrame(go)
+    const later = setTimeout(go, 600)
+    return () => { cancelAnimationFrame(frame); clearTimeout(later) }
+  }, [location.hash, profile?.role])
   // Signing out removes a draft listing kept on this device (AuthContext), so
   // a person who has one is asked first. Nobody else sees the question.
   const [askSignOut, setAskSignOut] = useState(false)
@@ -58,19 +72,6 @@ export default function Profile() {
   const [licenseUi, setLicenseUi] = useState({ dirty: false, saved: false, error: '' })
   const [agentUi, setAgentUi] = useState({ dirty: false, saved: false, error: '' })
   const [licenseErrors, setLicenseErrors] = useState({})
-  // The renter's application, read only to say how far along it is.
-  // undefined while loading, null when there is none, false when it failed.
-  const [application, setApplication] = useState(undefined)
-  useEffect(() => {
-    if (!APPLICATIONS_ENABLED || profile?.role !== 'renter' || !user?.id) return
-    let cancelled = false
-    getMyApplication(user.id).then(({ data, error }) => {
-      if (cancelled) return
-      if (error) { console.error('Application load failed:', error); setApplication(false); return }
-      setApplication(data || null)
-    })
-    return () => { cancelled = true }
-  }, [profile?.role, user?.id])
   const [addressError, setAddressError] = useState('')
   const [posterForm, setPosterForm] = useState({
     license_name: '', license_number: '', license_type: '', brokerage_name: '',
@@ -309,71 +310,15 @@ export default function Profile() {
     </div>
   )
 
-  return (
-    <div className="ac-page">
-      {/* A renter's phone has no Profile tab (it is the round button at the
-          top right of every page), so this page gets a back arrow there. */}
-      <PageHeader title="Profile" back={isRenter && tabs} large />
+  // The Phone card (only with phone verification on; it renders nothing otherwise).
+  const phoneCard = <PhoneCard userId={user?.id} profilePhone={profile?.phone} />
 
-      <div className="ac-body">
-        <div className="ac-cols">
-          <div className="ac-col">
-            <Card className="ac-card">
-              <h2 className="ac-h">Account</h2>
-              <dl className="ac-dl">
-                {[
-                  { label: 'Name', value: profile?.name },
-                  { label: 'Email', value: profile?.email },
-                  // The database role is 'renter' for anyone looking, to rent or to buy.
-                  { label: 'Account', value: isRenter ? 'Looking for a home' : 'Agent or owner' },
-                ].map(({ label, value }) => (
-                  <div key={label} className="ac-dl-row">
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              {/* With phone verification on, the Phone card below takes over. */}
-              {!PHONE_ON && <PhoneField user={user} profile={profile} fetchProfile={fetchProfile} />}
-            </Card>
-
-            <PhoneCard userId={user?.id} profilePhone={profile?.phone} />
-
-            {isRenter && (
-              <>
-                <Card className="ac-card">
-                  <div>
-                    <h2 className="ac-h">Search preferences</h2>
-                    <p className="ac-sub">Where Browse starts for rentals. Agents and owners never see these.</p>
-                  </div>
-                  {renterLoad === 'loading' ? renterSkeleton : renterLoad === 'error' ? renterError : (
-                    <>
-                      <div className="ac-fields">
-                        <div className="ac-row2">
-                          <Field label="Lowest monthly rent ($)" type="number" min="0" inputMode="numeric" placeholder="2,000" value={form.budget_min}
-                            onChange={e => update('budget_min', e.target.value)} />
-                          <Field label="Highest monthly rent ($)" type="number" min="0" inputMode="numeric" placeholder="4,000" value={form.budget_max}
-                            onChange={e => update('budget_max', e.target.value)} />
-                        </div>
-                        <div className="ac-row2">
-                          <Field label="Bedrooms" type="number" min="0" inputMode="numeric" placeholder="2" value={form.bedrooms}
-                            onChange={e => update('bedrooms', e.target.value)} />
-                          <Field label="Smallest size (sq ft)" type="number" min="0" inputMode="numeric" placeholder="600" value={form.sqft_min}
-                            onChange={e => update('sqft_min', e.target.value)} />
-                        </div>
-                        <div>
-                          <div className="ac-group-label" aria-hidden="true">Neighborhoods</div>
-                          <NeighborhoodPicker value={form.neighborhoods} onChange={v => update('neighborhoods', v)} />
-                        </div>
-                      </div>
-                      {renterSave}
-                    </>
-                  )}
-                </Card>
+  // What a renter shares with an agent: the details and the four switches.
+  const shareCard = isRenter && (
 
                 <Card className="ac-card">
                   <div>
-                    <h2 className="ac-h" data-tip="profile-privacy">Your details and what you share</h2>
+                    <h2 className="ac-h" data-tip="profile-privacy">What you share</h2>
                     <p className="ac-sub">
                       All optional. Name and email always go with a tour request. The switches decide the rest.
                       A request keeps what you shared when you sent it.
@@ -432,13 +377,126 @@ export default function Profile() {
                         </p>
                       )}
                       {form.show_phone && PHONE_ON && (
-                        <p className="ac-sub">Only a verified number is shared. Check yours under Phone number.</p>
+                        <p className="ac-sub">Only a verified number is shared. Check yours under More settings.</p>
                       )}
                       {renterSave}
                     </>
                   )}
                 </Card>
-              </>
+  )
+
+  // Everything that is not one of a renter's four things. A poster sees
+  // these in the second column; a renter finds them under "More settings".
+  const moreCards = (
+    <>
+            <MessageEmailsCard userId={user?.id} />
+
+            {isRenter && (
+              <Card className="ac-card">
+                <div>
+                  <h2 className="ac-h">Updates on saved homes</h2>
+                  <p className="ac-sub">
+                    Changes to saved homes and new matches show in Updates. A summary email goes out at most twice a day.
+                  </p>
+                </div>
+                <div className="ac-links-row">
+                  <Link className="btn-text btn-sm" to={ROUTES.updates}>Open Updates</Link>
+                  <Link className="btn-text btn-sm" to={ROUTES.saved}>Open Saved</Link>
+                </div>
+              </Card>
+            )}
+
+            {/* Saved searches live in Saved. This card stays: it is the one
+                place to delete every chat at once, which Privacy promises. */}
+            <ChatHistoryCard />
+            {isRenter && <AssistantActivity />}
+
+            <Card className="ac-card">
+              <h2 className="ac-h">Help and legal</h2>
+              <ul className="ac-links">
+                {helpLinks.map(({ to, label, icon: Icon }) => (
+                  <li key={to}>
+                    <Link to={to}><Icon size={18} aria-hidden="true" /><span>{label}</span><ChevronRight size={18} aria-hidden="true" /></Link>
+                  </li>
+                ))}
+                <li>
+                  <a href="mailto:hello@hellocuna.com"><Mail size={18} aria-hidden="true" /><span>Email us at hello@hellocuna.com</span><ChevronRight size={18} aria-hidden="true" /></a>
+                </li>
+              </ul>
+            </Card>
+    </>
+  )
+
+  // The last things on the page, Delete my account always the very last.
+  const endExtras = (
+    <>
+      <ShowTipsAgain />
+      <Link className="btn-text" to={ROUTES.whatCunaDoes}>What can Cuna do?</Link>
+      <InstallButton />
+      {ACCOUNT_DELETE_ON && <DeleteAccountCard />}
+    </>
+  )
+
+  return (
+    <div className="ac-page">
+      {/* A renter's phone has no Profile tab (it is the round button at the
+          top right of every page), so this page gets a back arrow there. */}
+      <PageHeader title="Profile" back={isRenter && tabs} large />
+
+      <div className="ac-body">
+        <div className="ac-cols">
+          <div className="ac-col">
+            <Card className="ac-card">
+              <h2 className="ac-h">Account</h2>
+              <dl className="ac-dl">
+                {[
+                  { label: 'Name', value: profile?.name },
+                  { label: 'Email', value: profile?.email },
+                  // The database role is 'renter' for anyone looking, to rent or to buy.
+                  { label: 'Account', value: isRenter ? 'Looking for a home' : 'Agent or owner' },
+                ].map(({ label, value }) => (
+                  <div key={label} className="ac-dl-row">
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {/* With phone verification on, the Phone card below takes over. */}
+              {!PHONE_ON && <PhoneField user={user} profile={profile} fetchProfile={fetchProfile} />}
+            </Card>
+
+            {!isRenter && phoneCard}
+
+            {isRenter && (
+                <Card className="ac-card">
+                  <div>
+                    <h2 className="ac-h">Search preferences</h2>
+                    <p className="ac-sub">Where Browse starts for rentals. Agents and owners never see these.</p>
+                  </div>
+                  {renterLoad === 'loading' ? renterSkeleton : renterLoad === 'error' ? renterError : (
+                    <>
+                      <div className="ac-fields">
+                        <div className="ac-row2">
+                          <Field label="Lowest monthly rent ($)" type="number" min="0" inputMode="numeric" placeholder="2,000" value={form.budget_min}
+                            onChange={e => update('budget_min', e.target.value)} />
+                          <Field label="Highest monthly rent ($)" type="number" min="0" inputMode="numeric" placeholder="4,000" value={form.budget_max}
+                            onChange={e => update('budget_max', e.target.value)} />
+                        </div>
+                        <div className="ac-row2">
+                          <Field label="Bedrooms" type="number" min="0" inputMode="numeric" placeholder="2" value={form.bedrooms}
+                            onChange={e => update('bedrooms', e.target.value)} />
+                          <Field label="Smallest size (sq ft)" type="number" min="0" inputMode="numeric" placeholder="600" value={form.sqft_min}
+                            onChange={e => update('sqft_min', e.target.value)} />
+                        </div>
+                        <div>
+                          <div className="ac-group-label" aria-hidden="true">Neighborhoods</div>
+                          <NeighborhoodPicker value={form.neighborhoods} onChange={v => update('neighborhoods', v)} />
+                        </div>
+                      </div>
+                      {renterSave}
+                    </>
+                  )}
+                </Card>
             )}
 
             {isPoster && (
@@ -523,67 +581,7 @@ export default function Profile() {
           </div>
 
           <div className="ac-col">
-            <MessageEmailsCard userId={user?.id} />
-
-            {isRenter && (
-              <Card className="ac-card">
-                <div>
-                  <h2 className="ac-h">Updates on saved homes</h2>
-                  <p className="ac-sub">
-                    Changes to saved homes and new matches show in Updates. A summary email goes out at most twice a day.
-                  </p>
-                </div>
-                <div className="ac-links-row">
-                  <Link className="btn-text btn-sm" to={ROUTES.updates}>Open Updates</Link>
-                  <Link className="btn-text btn-sm" to={ROUTES.saved}>Open Saved</Link>
-                </div>
-              </Card>
-            )}
-
-            {isRenter && APPLICATIONS_ENABLED && (
-              <Card className="ac-card">
-                <div>
-                  <h2 className="ac-h">Rental application</h2>
-                  <p className="ac-sub">Fill it in once. Share it only when you choose, from a tour request. No application fee.</p>
-                </div>
-                {application !== undefined && application !== false && (
-                  <div className="ap-progress">
-                    <div className="ap-progress-line">
-                      <strong id="ac-app-progress">{applicationProgressText(application)}</strong>
-                    </div>
-                    <div
-                      className="ap-bar" role="progressbar" aria-labelledby="ac-app-progress"
-                      aria-valuemin={0} aria-valuemax={applicationProgress(application).total} aria-valuenow={applicationProgress(application).done}
-                    >
-                      {/* The bar's width is the progress itself. */}
-                      <div className="ap-bar-fill" style={{ width: applicationProgress(application).percent + '%' }} />
-                    </div>
-                  </div>
-                )}
-                <div className="ac-foot">
-                  <Button variant="secondary" iconRight={ChevronRight} onClick={() => navigate('/application')}>Open application</Button>
-                </div>
-              </Card>
-            )}
-
-            {/* Saved searches live in Saved. This card stays: it is the one
-                place to delete every chat at once, which Privacy promises. */}
-            <ChatHistoryCard />
-            {isRenter && <AssistantActivity />}
-
-            <Card className="ac-card">
-              <h2 className="ac-h">Help and legal</h2>
-              <ul className="ac-links">
-                {helpLinks.map(({ to, label, icon: Icon }) => (
-                  <li key={to}>
-                    <Link to={to}><Icon size={18} aria-hidden="true" /><span>{label}</span><ChevronRight size={18} aria-hidden="true" /></Link>
-                  </li>
-                ))}
-                <li>
-                  <a href="mailto:hello@hellocuna.com"><Mail size={18} aria-hidden="true" /><span>Email us at hello@hellocuna.com</span><ChevronRight size={18} aria-hidden="true" /></a>
-                </li>
-              </ul>
-            </Card>
+            {isRenter ? shareCard : moreCards}
           </div>
         </div>
 
@@ -593,15 +591,24 @@ export default function Profile() {
             confirmLabel={DRAFT_COPY.signOutConfirm} cancelLabel={DRAFT_COPY.signOutCancel} danger={false}
             onConfirm={() => { setAskSignOut(false); signOut() }} onCancel={() => setAskSignOut(false)} />
 
-          {/* After Sign out, in this order and nowhere else on this page. The
-              tips row and the install button render nothing when they have
-              nothing to offer. Delete my account is always last, and only
-              shows once VITE_ACCOUNT_DELETE_ENABLED is on (58-delete-account.sql
-              must be applied first). */}
-          <ShowTipsAgain />
-          <Link className="btn-text" to={ROUTES.whatCunaDoes}>What can Cuna do?</Link>
-          <InstallButton />
-          {ACCOUNT_DELETE_ON && <DeleteAccountCard />}
+          {/* After Sign out, in this order and nowhere else on this page.
+              A renter's page is four things (Account, Search preferences,
+              What you share, Sign out); everything else is behind the one
+              "More settings" disclosure, closed until asked for. A poster's
+              page is as before. The tips row and the install button render
+              nothing when they have nothing to offer. Delete my account is
+              always last, and only shows once VITE_ACCOUNT_DELETE_ENABLED is
+              on (58-delete-account.sql must be applied first). */}
+          {isRenter ? (
+            <details className="ac-more" ref={moreRef}>
+              <summary><span>More settings</span><ChevronDown size={18} aria-hidden="true" /></summary>
+              <div className="ac-more-body">
+                {phoneCard}
+                {moreCards}
+                {endExtras}
+              </div>
+            </details>
+          ) : endExtras}
         </div>
       </div>
     </div>

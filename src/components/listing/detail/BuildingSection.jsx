@@ -13,7 +13,9 @@ import '../../../styles/pages/listing.css'
 // A listing with no tax lot on record (no BBL) has no building page, so it
 // only gets its past listings, matched by address. If the city's records do
 // not answer, the facts are simply left out; the link still works.
-export default function BuildingSection({ bbl, address, listingId, sale = false, propertyType }) {
+// `bare` leaves the heading out: the listing page draws it as the button of
+// a closed section (Fold.jsx) and mounts this only once that is opened.
+export default function BuildingSection({ bbl, address, listingId, sale = false, propertyType, bare = false }) {
   const valid = isValidBbl(bbl)
   const [facts, setFacts] = useState(undefined)   // undefined: loading; null: none
 
@@ -38,7 +40,7 @@ export default function BuildingSection({ bbl, address, listingId, sale = false,
 
   return (
     <div className="ld-block">
-      <h2 className="heading ld-h">The building</h2>
+      {!bare && <h2 className="heading ld-h">The building</h2>}
       {facts === undefined ? (
         <div role="status" aria-label="Loading building facts" className="ld-facts">
           <div className="skeleton ld-fact-sk" /><div className="skeleton ld-fact-sk" /><div className="skeleton ld-fact-sk" />

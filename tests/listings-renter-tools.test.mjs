@@ -1,10 +1,11 @@
 // The renter and buyer tools' pure parts: Add to calendar (.ics and the
 // Google link), the estimated monthly cost on a sale, recently viewed,
-// compare saved homes, application progress and the neighborhoods picker.
+// and the neighborhoods picker. (Compare and the rental application page
+// were removed on 2026-12-25; a test below says so.)
 // No browser, no network.  Run: npm run test:listings
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import {
   icsDate, icsText, foldLine, buildIcs, googleCalendarUrl, openHouseEvent, tourTimeEvent, placeOf, icsFileName,
 } from '../src/lib/calendarFile.js'
@@ -12,9 +13,7 @@ import {
   monthlyPayment, estimateMonthly, readInput, listingCharges, DEFAULT_DOWN_PCT, DEFAULT_TERM_YEARS,
 } from '../src/lib/monthlyCost.js'
 import { recordView, recentIds, forgetView, mergeRecent, RECENT_MAX } from '../src/lib/recentlyViewed.js'
-import { compareRows, toggleCompare, COMPARE_MAX } from '../src/lib/compare.js'
 import { totalDueAtSigning } from '../src/lib/moveInCost.js'
-import { applicationProgress, applicationProgressText, APPLICATION_SECTIONS } from '../src/lib/applicationProgress.js'
 import { addName, removeName, matchHoods, unknownNames, cleanNames, hasName } from '../src/lib/neighborhoodPicks.js'
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
@@ -218,75 +217,19 @@ test('the listing page records a view and Saved reads them with the existing lis
   assert.ok(!/\.from\('swipes'\)/.test(saved))
 })
 
-// ---------------------------------------------------------------- compare
+// ---------------------------------------------------------------- removed: compare, the application page
 
-const rentA = { id: 'r1', listing_type: 'rent', price: 4000, security_deposit: 4000, application_fee: 20, other_fees: [{ description: 'Amenity fee', amount: '100' }], bedrooms: 1, bathrooms: 1, sqft: 650, pets_policy: 'cats_only', amenities: ['Doorman', 'Gym'], neighborhood: 'Chelsea', city: 'New York', months_free: 1, lease_term_months: 13, listed_at: '2026-12-10T12:00:00Z', status: 'active' }
-const rentB = { id: 'r2', listing_type: 'rent', price: 3500, bedrooms: 0, bathrooms: 1, pets_policy: 'none', amenities: [], neighborhood: 'Astoria', city: 'Queens', listed_at: '2026-12-18T12:00:00Z', status: 'in_contract' }
-
-test('compare: facts about each home, in the order chosen', () => {
-  const rows = compareRows([rentA, rentB], { r2: { nextOpenHouse: SLOT } }, { now: Date.parse('2026-12-18T17:00:00Z') })
-  const by = Object.fromEntries(rows.map(r => [r.key, r.values]))
-  assert.deepEqual(by.price, ['$4,000/mo', '$3,500/mo'])
-  assert.deepEqual(by.signing, ['$8,120', '$3,500'])
-  assert.equal(by.net[0], '$3,692/mo')
-  assert.equal(by.net[1], 'No free months')
-  assert.deepEqual(by.beds, ['1', 'Studio'])
-  assert.deepEqual(by.pets, ['Cats only, no dogs', 'No pets'])
-  assert.deepEqual(by.amenities, ['Doorman, Gym', 'None listed'])
-  assert.equal(by.openHouse[0], 'None scheduled')
-  assert.match(by.openHouse[1], /Sat, Dec 19/)
-  assert.deepEqual(by.days, ['8 days', 'Listed today'])
-  assert.deepEqual(by.status, ['Active', 'In contract'])
-  // Sale-only rows are left out when no chosen home is for sale.
-  assert.equal(by.carrying, undefined)
-  assert.equal(by.perSqft, undefined)
-  // The same sum the listing page shows.
-  assert.equal(totalDueAtSigning(rentA), 8120)
-})
-
-test('compare: a sale shows its monthly charges and price per sqft, never /mo on the price', () => {
-  const sale = { id: 's1', listing_type: 'sale', property_type: 'condo', price: 1200000, sqft: 1000, common_charges: 900, monthly_taxes: 700 }
-  const by = Object.fromEntries(compareRows([sale, rentB]).map(r => [r.key, r.values]))
-  assert.equal(by.price[0], '$1,200,000')
-  assert.equal(by.type[0], 'For sale, Condo')
-  assert.equal(by.carrying[0], '$1,600/mo')
-  assert.equal(by.perSqft[0], '$1,200')
-  // Rent-only rows say so for the sale, never a rental's "none" wording;
-  // sale-only rows say so for the rental.
-  assert.equal(by.signing[0], 'Rentals only')
-  assert.equal(by.signing[1], '$3,500')
-  assert.equal(by.carrying[1], 'Sales only')
-  assert.equal(by.perSqft[1], 'Sales only')
-  const withNet = Object.fromEntries(compareRows([sale, rentA]).map(r => [r.key, r.values]))
-  assert.equal(withNet.net[0], 'Rentals only')
-  assert.equal(withNet.net[1], '$3,692/mo')
-})
-
-test('compare: never says anything about people', () => {
-  const labels = compareRows([rentA, rentB]).map(r => r.label).join(' ')
-  assert.doesNotMatch(labels, /tenant|famil|student|professional|ideal|perfect for|renter/i)
-})
-
-test('toggleCompare picks at most 3, and a second tap unpicks', () => {
-  let s = []
-  for (const id of ['a', 'b', 'c', 'd']) s = toggleCompare(s, id)
-  assert.deepEqual(s, ['a', 'b', 'c'])
-  assert.equal(COMPARE_MAX, 3)
-  assert.deepEqual(toggleCompare(s, 'b'), ['a', 'c'])
-})
-
-// ---------------------------------------------------------------- application progress
-
-test('application progress counts the four sections, not the optional notes', () => {
-  assert.equal(APPLICATION_SECTIONS.length, 5)
-  assert.deepEqual(applicationProgress(null), { done: 0, total: 4, percent: 0, started: false })
-  assert.equal(applicationProgressText(null), 'Not started yet')
-  const some = { employer: 'Acme', annual_income: 90000, move_in_date: '', references_list: [{ name: 'Pat' }], documents: [], notes: 'hi' }
-  assert.equal(applicationProgress(some).done, 2)
-  assert.equal(applicationProgressText(some), '2 of 4 sections filled in')
-  assert.equal(applicationProgressText({ ...some, move_in_date: '2027-01-01', documents: ['x.pdf'] }), 'All sections filled in')
-  // /application counts with the same list.
-  assert.match(read('src/pages/Application.jsx'), /const SECTIONS = APPLICATION_SECTIONS/)
+test('Compare and the rental application page are gone; the move-in sum they showed is still the listing page\'s', () => {
+  for (const f of ['src/lib/compare.js', 'src/lib/applicationProgress.js', 'src/pages/Application.jsx']) {
+    assert.equal(existsSync(new URL('../' + f, import.meta.url)), false, f)
+  }
+  const saved = read('src/pages/SwipeHistory.jsx')
+  assert.doesNotMatch(saved, /compare/i)
+  // The data side is untouched: the tables' client file still reads and shares what exists.
+  const apps = read('src/lib/applications.js')
+  for (const kept of ['export async function getMyApplication', 'export function snapshotOf', 'export async function documentUrl', 'export function documentLabel']) assert.ok(apps.includes(kept), kept)
+  const rent = { id: 'r1', listing_type: 'rent', price: 4000, security_deposit: 4000, application_fee: 20, other_fees: [{ description: 'Amenity fee', amount: '100' }] }
+  assert.equal(totalDueAtSigning(rent), 8120)
 })
 
 // ---------------------------------------------------------------- neighborhoods picker

@@ -1,17 +1,18 @@
 import { Link } from 'react-router-dom'
-import { FOOTER_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, FOOTER_QUESTIONS, CONTACT_EMAIL } from '../../lib/landingContent'
+import { FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL } from '../../lib/landingContent'
 
-// The footer of the landing page and /for-brokers. The links come from
-// landingContent.js, which adds "What can Cuna do?" once that page exists.
+// The public footer (the front page and /for-brokers): Help, Terms,
+// Privacy, Contact, For agents and owners, Market, Neighborhoods. The
+// links come from landingContent.js, which the static pages read too.
 export default function SiteFooter() {
   return (
     <footer className="lp-footer">
-      <p className="lp-footer-ask">{FOOTER_QUESTIONS} <a href={'mailto:' + CONTACT_EMAIL}>{CONTACT_EMAIL}</a>.</p>
       <div className="lp-footer-in">
         <p>{FOOTER_COPYRIGHT}</p>
         <nav aria-label="Footer">
           {FOOTER_LINKS.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
           <a href={'mailto:' + CONTACT_EMAIL}>{FOOTER_CONTACT}</a>
+          {FOOTER_MORE_LINKS.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
         </nav>
       </div>
     </footer>

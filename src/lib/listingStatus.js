@@ -4,7 +4,7 @@
 //
 // Posters may move a listing between any of them at any time, including back
 // to active. Posters can never delete a listing. Only PUBLIC_STATUSES appear in
-// the feed, search and quiz results; every listing stays viewable at its own
+// the feed and search; every listing stays viewable at its own
 // link in any status through get_listing_public().
 
 export const LISTING_STATUSES = [

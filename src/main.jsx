@@ -19,11 +19,11 @@ import NotFound from './pages/NotFound'
 import WrongAccount from './components/WrongAccount'
 import {
   Login, Register, RegisterPro, ForgotPassword, ResetPassword, AuthCallback, ConfirmEmail,
-  Profile, SwipeHistory, Application, Alerts, CompleteProfile,
-  PosterDashboard, PostListing, EditListing, Leads, Team, Demand, BulkUpload, GetVerified,
+  Profile, SwipeHistory, Alerts, CompleteProfile,
+  PosterDashboard, PostListing, EditListing, Team, Demand, BulkUpload, GetVerified,
   Terms, Privacy, Admin, Inbox, AskCuna,
   ForBrokers, Help, WhatCunaDoes, Market, Neighborhoods, Neighborhood, Building, AgentPage,
-  NewToNY, NewToNYResults, NeighborhoodGuide,
+  NeighborhoodGuide,
   preloadFor, preloadGroup,
 } from './routes'
 import { groupFor } from './lib/chunkLoad'
@@ -31,9 +31,13 @@ import ChunkBoundary, { RouteFallback } from './components/ChunkBoundary'
 import { safeNextPath } from './lib/safeNext'
 import AppShell from './components/shell/AppShell'
 import OnboardingHost from './components/onboarding/OnboardingHost'
-import { needsCompleteProfile } from './lib/nav'
+import { needsCompleteProfile, newToNyShows, REDIRECTS, ROUTES } from './lib/nav'
 import InstallPrompt from './components/InstallPrompt'
 import { VERIFY_ON } from './lib/verify'
+
+// The old neighborhood quiz is gone. What it kept in this browser (answers
+// in progress, a "save after sign-in" note) is removed, as Privacy says.
+try { for (const key of ['cuna_newtony_answers', 'cuna_newtony_pending_save']) localStorage.removeItem(key) } catch { /* storage blocked: nothing was kept */ }
 
 // Start the download for this address's page group now, next to the
 // sign-in check, so the two wait together and not one after the other.
@@ -46,6 +50,9 @@ function hasStoredSession() {
   } catch { /* storage blocked: treat as signed out */ }
   return false
 }
+
+// What /new-to-ny draws, decided once from the build's flags.
+const NEW_TO_NY = newToNyShows({ chat: CHAT_ENABLED, guide: aiFeature('guide') })
 
 function ProtectedRoute({ children, role }) {
   const { user, profile, loading } = useAuth()
@@ -139,21 +146,16 @@ function AppRoutes() {
       <Route path="/neighborhoods" element={<Neighborhoods />} />
       <Route path="/neighborhoods/:slug" element={<Neighborhood />} />
       <Route path="/privacy" element={<Privacy />} />
-      {/* Ask Cuna when the chat is on; the older guide when only that is on; the classic quiz otherwise, and always at /new-to-ny/classic. */}
-      <Route path="/new-to-ny" element={CHAT_ENABLED ? <AskCuna mode="neighborhoods" /> : aiFeature('guide') ? <NeighborhoodGuide /> : <NewToNY />} />
-      <Route path="/new-to-ny/classic" element={<NewToNY />} />
-      <Route path="/new-to-ny/results" element={<NewToNYResults />} />
+      {/* Ask Cuna when the chat is on; the older guide when only that is on; otherwise the neighborhoods page (newToNyShows). */}
+      <Route path="/new-to-ny" element={NEW_TO_NY === 'chat' ? <AskCuna mode="neighborhoods" /> : NEW_TO_NY === 'guide' ? <NeighborhoodGuide /> : <Navigate to={ROUTES.neighborhoods} replace />} />
+      {/* Old addresses: /leads, /messages, /application, the old quiz pages, /swipe, /matches (REDIRECTS in src/lib/nav.js). */}
+      {REDIRECTS.map(r => <Route key={r.from} path={r.from} element={<Navigate to={r.to} replace />} />)}
 
       {/* Open to everyone: browsing needs no account (see FeedRoute). */}
       <Route path="/feed" element={<FeedRoute />} />
-      <Route path="/swipe" element={<Navigate to="/feed" replace />} />
       <Route path="/history" element={
         <ProtectedRoute role="renter"><SwipeHistory /></ProtectedRoute>
       } />
-      <Route path="/application" element={
-        <ProtectedRoute role="renter"><Application /></ProtectedRoute>
-      } />
-      
       <Route path="/profile" element={
         <ProtectedRoute><Profile /></ProtectedRoute>
       } />
@@ -174,9 +176,6 @@ function AppRoutes() {
       <Route path="/post-listing" element={
         <ProtectedRoute role="poster"><PostListing /></ProtectedRoute>
       } />
-      <Route path="/leads" element={
-        <ProtectedRoute role="poster"><Leads /></ProtectedRoute>
-      } />
       <Route path="/team" element={
         <ProtectedRoute role="poster"><Team /></ProtectedRoute>
       } />
@@ -190,11 +189,10 @@ function AppRoutes() {
       {/* Agent verification: with the flag off this path does not exist. */}
       {VERIFY_ON && <Route path="/get-verified" element={<ProtectedRoute role="poster"><GetVerified /></ProtectedRoute>} />}
 
-      {/* Always routed: Inbox.jsx decides what to show (Updates only with messaging off). */}
+      {/* Always routed: Inbox.jsx decides what to show (inboxSections in src/lib/nav.js). */}
       <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
       <Route path="/inbox/:id" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
 
-      <Route path="/matches" element={<Navigate to="/history" replace />} />
       {/* The two file names the front page is served under. */}
       <Route path="/index.html" element={<Navigate to="/" replace />} />
       <Route path="/app.html" element={<Navigate to="/" replace />} />
