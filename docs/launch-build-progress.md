@@ -8,6 +8,29 @@ for word at the end. Earlier rounds: `docs/growth-build-progress.md`,
 `docs/audit-build-progress.md`; their rules still apply unless this round's
 prompt expands them.
 
+## 2026-12-25: Work round (main 86342e8), scripts 68, 69 and 70 applied
+
+- Address: Cuna's mailbox is team@hellocuna.com everywhere (code, Supabase
+  sender and the two Supabase auth templates). Vercel `OUTSIDE_DRY_RUN_TO`
+  still holds the old address (needs Joseph's authenticator code).
+- Merged: #104 (address), #105 (37 small fixes from a full review, Google
+  readiness, `docs/launch-neighborhood.md`, `docs/broker-invite-email.md`).
+- Database, all applied by Joseph's Run on 2026-12-25 after a fresh backup
+  and a role-simulation test that ended in ROLLBACK (68: 86 of 86, 69: 95 of
+  95, 70: 224 lines, 0 fail): `68-no-fake-listings.sql`,
+  `69-claim-listing.sql`, `70-brokerage-invites-colisting.sql`. Do not
+  re-run. The read-only verify queries for 69 and 70 match their expected
+  values. The test shows what each role can do under RLS and grants, not what
+  the live app does through PostgREST.
+- Still NOT applied: 58 (delete my account), 59 (never without asking), 66,
+  67, `71-close-add-member.sql` (not additive, needs Joseph's yes; until
+  then the old add-member function stays open to signed-in people).
+- Flags unchanged: `OUTSIDE_CLAIM_ENABLED` and its browser twin stay off.
+- Seen live after the applies: /team loads (no brokerage created yet),
+  /admin Flags loads with nothing open, the listing page calls
+  `listing_agents_public` with a 200. Not tried live: sending a team
+  invitation, adding a second agent to a listing, a held listing.
+
 ## 2026-12-25: Sign in with Google switched on
 
 - Google Cloud project "Cuna": OAuth client "Cuna web" (origin https://hellocuna.com,
