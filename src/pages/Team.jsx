@@ -13,6 +13,10 @@ import { teamV2, leaveTeam, offerPrincipal, cancelPrincipalOffer, removeListingA
 import { canLeave, canOfferPrincipal, isPrincipal, memberLicenseLine, ownerWord, roleLabel, stateBrokerageCheck, stateBrokerageNote } from '../lib/teamRules'
 import TeamInvites from '../components/team/TeamInvites'
 import TeamRequestNotices, { useTeamRequests } from '../components/team/TeamRequests'
+import BrokerageStatus, { CloseBrokerage, HideMe } from '../components/team/BrokerageStatus'
+import BrokerageMark from '../components/BrokerageMark'
+import { getMyBrokerageState, forgetMissing } from '../lib/brokerages'
+import { canHideMe, memberShownLine, shownReason, teamHeader, teamIsVerified } from '../lib/brokerageTeam'
 import { friendlyDbError, statusChangeError } from '../lib/friendlyError'
 import PageHeader from '../components/shell/PageHeader'
 import { useShell } from '../components/shell/ShellContext'
@@ -31,6 +35,14 @@ import '../styles/pages/poster.css'
 // "Principal broker" only when their own State record is a broker license,
 // otherwise "Team owner" (roleLabel in teamRules.js). Before script 70 the
 // page is the old one: `ext` stays null, "Add an agent" and "Owner" show.
+//
+// With script 72 applied (State-verified brokerages): the page asks the
+// database about this person first (`firm`). A brokerage's name is then the
+// State's and is never typed, so the "Create your brokerage" form is not
+// drawn; a broker opens their brokerage with one button, and each member
+// says for themself whether they are on the public page
+// (components/team/BrokerageStatus.jsx, lib/brokerageTeam.js). Before
+// script 72 `firm` stays null and the page is exactly the one above.
 export default function Team() {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
@@ -56,14 +68,20 @@ export default function Team() {
   const [handing, setHanding] = useState(null)     // the member waiting for "make principal broker?"
   const [leaving, setLeaving] = useState(false)
   const [extBusy, setExtBusy] = useState(false)
-  const waiting = useTeamRequests(profile)
+  // Script 72's answer about this person: null while it is not applied (the
+  // page of before is drawn), else { state, failed }.
+  const [firm, setFirm] = useState(null)
+  const waiting = useTeamRequests(profile, { openRow: false })
 
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function load() {
     setFailed(false)
-    // Script 70 first; when it is not applied, the old roster (46).
-    const v2 = await teamV2()
+    // Script 72 and script 70 are asked together; each one that is not
+    // applied says so quietly. Without 70, the old roster (46).
+    const [mine, v2] = await Promise.all([getMyBrokerageState(), teamV2()])
+    if (mine.error && !mine.missing) console.error('Brokerage state failed:', mine.error.code || 'error')
+    setFirm(mine.missing ? null : { state: mine.error ? null : mine.data, failed: Boolean(mine.error) })
     let data, error
     if (v2.missing) {
       ({ data, error } = await myTeam())
@@ -98,6 +116,20 @@ export default function Team() {
     setNameError('')
     setBusy(true)
     const { error } = await createBrokerageFor(user.id, name)
+    if (error?.code === '42501') {
+      // Script 72 may have been applied while this tab was open: a name can
+      // no longer be typed. Ask again, and draw the new page if it answers.
+      forgetMissing()
+      const again = await getMyBrokerageState()
+      if (!again.missing) {
+        setBusy(false)
+        console.error('Create brokerage failed:', error)
+        if (again.error) { setNameError('Refresh the page.'); return }
+        setNameError('')
+        setFirm({ state: again.data, failed: false })
+        return
+      }
+    }
     setBusy(false)
     if (error) { setNameError(error.code === '42501' ? 'Only verified agents can create a brokerage.' : friendlyDbError(error, 'Not created. Try again.')); console.error('Create brokerage failed:', error); return }
     toast.success('Brokerage created')
@@ -209,6 +241,17 @@ export default function Team() {
   const offer = ext?.principal_offer || null
   const owner = (team || []).find(isPrincipal)
   const listedOn = waiting.requests.listed_on
+  // Script 72: nothing below is drawn while `firm` is null.
+  const firmState = firm && !firm.failed ? firm.state : null
+  const firmHeader = teamHeader(firmState)
+  const firmVerified = teamIsVerified(firmState)
+
+  // After the brokerage was opened, closed, or someone chose to be shown.
+  function firmChanged() {
+    setTeam(null)
+    load()
+    waiting.reload()
+  }
 
   return (
     <div className="pd-page">
@@ -227,6 +270,12 @@ export default function Team() {
           <EmptyState icon={AlertTriangle} tone="alert" title="This did not load" text="Check your connection and try again.">
             <Button variant="secondary" icon={RefreshCw} onClick={retry}>Try again</Button>
           </EmptyState>
+        ) : team.length === 0 && firm?.failed ? (
+          <EmptyState icon={AlertTriangle} tone="alert" title="This did not load" text="Check your connection and try again.">
+            <Button variant="secondary" icon={RefreshCw} onClick={retry}>Try again</Button>
+          </EmptyState>
+        ) : team.length === 0 && firm ? (
+          <BrokerageStatus state={firm.state} onChanged={firmChanged} />
         ) : team.length === 0 ? (
           <Card className="pd-stack">
             <h2 className="pd-h2">Create your brokerage</h2>
@@ -252,8 +301,15 @@ export default function Team() {
           </Card>
         ) : (
           <>
+            {firmState && <BrokerageStatus state={firmState} onTeam isOwner={isOwner} userId={user.id} onChanged={firmChanged} />}
             <Card className="pd-stack">
-              <h2 className="pd-h2 pd-h2-icon"><Users size={18} aria-hidden="true" /> {brokerageName}</h2>
+              <h2 className="pd-h2 pd-h2-icon"><Users size={18} aria-hidden="true" /> {firmHeader?.name || brokerageName}</h2>
+              {firmHeader && (
+                <div className="pd-firm-line">
+                  <BrokerageMark size="sm" />
+                  <Link className="btn-text btn-sm" to={firmHeader.to}>{firmHeader.linkLabel}</Link>
+                </div>
+              )}
               <ul className="pd-members">
                 {team.map(m => (
                   <li key={m.user_id}>
@@ -262,13 +318,20 @@ export default function Team() {
                         <div className="pd-member-name">{m.name}{m.user_id === user.id ? ' (you)' : ''}</div>
                         {m.email && <div className="pd-member-email">{m.email}</div>}
                         {has70 && memberLicenseLine(m) && <div className="pd-member-meta">{memberLicenseLine(m)}</div>}
-                        {has70 && stateBrokerageNote(m, brokerageName, { principal: isOwner }) && (
+                        {firmVerified ? (
+                          memberShownLine(firmState, m, { self: m.user_id === user.id }) && (
+                            <div className={'pd-member-meta' + (shownReason(firmState, m.user_id) === 'other_firm' ? ' is-flag' : '')}>
+                              {memberShownLine(firmState, m, { self: m.user_id === user.id })}
+                            </div>
+                          )
+                        ) : has70 && stateBrokerageNote(m, brokerageName, { principal: isOwner }) && (
                           <div className={'pd-member-meta' + (stateBrokerageCheck(m, brokerageName) === 'differs' ? ' is-flag' : '')}>
                             {stateBrokerageNote(m, brokerageName, { principal: isOwner })}
                           </div>
                         )}
                       </div>
                       <Badge tone={isPrincipal(m) ? 'brand' : 'neutral'}>{roleLabel(m, { has70 })}</Badge>
+                      {m.user_id === user.id && !isOwner && canHideMe(firmState, m.user_id) && <HideMe onChanged={firmChanged} />}
                       {has70 && !offer && canOfferPrincipal({ me, member: m }).ok && (
                         <Button variant="text" size="sm" aria-label={`Make ${m.name} the principal broker`} onClick={() => setHanding(m)}>Make principal broker</Button>
                       )}
@@ -308,6 +371,7 @@ export default function Team() {
               {has70 && canLeave({ me }) && (
                 <div><Button variant="text" size="sm" icon={LogOut} onClick={() => setLeaving(true)}>Leave this team</Button></div>
               )}
+              {firmState && isOwner && <CloseBrokerage state={firmState} name={brokerageName} onChanged={firmChanged} />}
             </Card>
 
             {has70 && listedOn.length > 0 && (

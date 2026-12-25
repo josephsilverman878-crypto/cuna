@@ -62,7 +62,7 @@ const GROUP_PATHS = [
   ['account', /^\/(profile|history|alerts)(\/|$)/],
   ['poster', /^\/(dashboard|post-listing|edit-listing|team|demand|bulk|get-verified)(\/|$)/],
   ['legal', /^\/(terms|privacy)(\/|$)/],
-  ['guides', /^\/(for-brokers|help|what-cuna-does|market|neighborhoods|building|agent|claim)(\/|$)/],
+  ['guides', /^\/(for-brokers|help|what-cuna-does|market|neighborhoods|building|agent|brokerage|claim)(\/|$)/],
   ['chat', /^\/ask(\/|$)/],
   ['inbox', /^\/inbox(\/|$)/],
   ['admin', /^\/admin(\/|$)/],

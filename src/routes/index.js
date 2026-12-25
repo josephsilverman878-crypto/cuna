@@ -78,6 +78,7 @@ export const Neighborhoods = page('guides', 'Neighborhoods')
 export const Neighborhood = page('guides', 'Neighborhood')
 export const Building = page('guides', 'Building')
 export const AgentPage = page('guides', 'AgentPage')
+export const BrokeragePage = page('guides', 'BrokeragePage')
 export const NeighborhoodGuide = page('guides', 'NeighborhoodGuide')
 export const Claim = page('guides', 'Claim')
 

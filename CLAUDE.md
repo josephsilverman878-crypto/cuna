@@ -602,10 +602,11 @@ are exactly the old ones, and nothing calls a table or function of 60.
 ## Team, invitations and listing agents (script 70, no flag)
 /team is a brokerage's team (46-wave4-broker-tools.sql: brokerages,
 brokerage_members, brokerage_team(), brokerage_add_member()). Script 70
-(70-brokerage-invites-colisting.sql, a DRAFT in cuna-security/, NOT applied)
-adds invitations that need a yes, handing the team over, and more listing
-agents on a listing. 71-close-add-member.sql (a draft too) closes the old
-"add without asking" function and runs right after 70.
+(70-brokerage-invites-colisting.sql, in cuna-security/, APPLIED 2026-12-25
+together with 68 and 69; do not re-run) adds invitations that need a yes,
+handing the team over, and more listing agents on a listing.
+71-close-add-member.sql (still a draft, NOT applied) closes the old "add
+without asking" function; it must run before script 72 (next section).
 
 - Words: the person who runs a team is `brokerages.owner_id` and role
   'owner' in brokerage_members, as 46 made it. There is no 'principal'
@@ -613,7 +614,8 @@ agents on a listing. 71-close-add-member.sql (a draft too) closes the old
   person is "Owner" until script 70 answers, then "Principal broker" ONLY
   when the State's record says they hold a broker license, and "Team owner"
   otherwise. Generic sentences and the SQL's own messages say "team owner".
-  Help text (helpContent.js) keeps the old sentence until 70 is applied.
+  Help text (helpContent.js) says "A brokerage's broker invites verified
+  agents", which is true with 70 and stays true with 72.
   Every existing policy keys on owner_id, so handing the team over moves
   owner_id and nothing else.
 - No flag. The browser FEATURE-DETECTS: src/lib/teamInvites.js is the ONLY
@@ -710,6 +712,63 @@ agents on a listing. 71-close-add-member.sql (a draft too) closes the old
   only is a later, non-additive script (docs/verification-plan.md 4.7).
 - The rules are pure, in src/lib/teamRules.js; the database decides, the
   rules only choose what a screen offers. Tests: `npm run test:team`.
+
+## Verified brokerages (script 72)
+A State-verified brokerage is a team that a licensed broker tied, with one
+button, to the business name on their own saved State license record.
+72-verified-brokerages.sql (cuna-security/) is a DRAFT, NOT applied; Run is
+Joseph's, after 71. No flag: the browser feature-detects, as with 70.
+
+- The database decides everything, on every read: who may open
+  (brokerage_open), whether a brokerage is live, who is shown
+  (brokerage_public, brokerage_of, brokerage_my_state). So a lapsed license
+  or a changed record hides a page with no timer and no admin step. The
+  browser only picks words and buttons. Never work out "live" or "shown"
+  in src/.
+- The name is the State's. It is never typed: no screen for a verified
+  brokerage has a text field, and after 72 the browser can no longer insert
+  or rename a brokerages row. Don't add a name field, an alias or a rename.
+- Exact key match only. A person is under a brokerage when their saved
+  State business key EQUALS the brokerage's key. No fuzzy match, no merge
+  of spellings ("COMPASS" and "COMPASS INC" are two firms). The loose
+  stateBrokerageCheck in teamRules.js is information for a typed-name team
+  and must never decide anything here; a test keeps it out of
+  brokerageTeam.js.
+- Each person's own "Show me". An agent is on the public page only after
+  they pressed it themself (brokerage_show_me acts for the caller only; the
+  browser passes no id). Joining a team, being invited or being added shows
+  nobody. "Hide me" takes them off. Don't add a way to show someone else.
+- No State query by firm name and no list of a firm's licensees: only
+  people who signed up, joined and said yes appear.
+- src/lib/brokerages.js is the ONLY file in src/ that names a function of
+  script 72 (a test walks src/). Its "72 is missing" memory has its own key,
+  so a missing 72 never switches script 70's screens off. Before 72 every
+  call answers `missing` quietly and each screen is exactly today's: Team
+  keeps the old "Create your brokerage" form, /brokerage/:id says "This
+  page is not available.", the agent page and the listing's agent line show
+  plain text. Never show an error for a missing function.
+- Team (/team): src/pages/Team.jsx asks the lib first (`firm`; null means
+  72 is not applied). With an answer the typed form is not drawn;
+  src/components/team/BrokerageStatus.jsx draws the card that
+  src/lib/brokerageTeam.js (pure) picked: open, verify a typed-name team,
+  update from the State record, hidden, taken, "Show me", "Close this
+  brokerage". An old tab whose typed form is refused (42501) asks again and
+  redraws. The Dashboard gets one row, "Open FIRM on Cuna", from
+  useTeamRequests (TeamRequests.jsx), for a broker on no team who may open.
+- Public: src/pages/BrokeragePage.jsx (/brokerage/:id) with
+  src/lib/brokeragePage.js; the "Verified brokerage" mark is
+  src/components/BrokerageMark.jsx; the links from the agent page and the
+  listing's agent line come from src/lib/brokerageLink.js. No email, phone,
+  license number, address or contact button on the brokerage page; contact
+  goes through a listing.
+- Known limit: Cuna knows only the State record it SAVED at the person's
+  last license check, so a move or a renewal is seen when they check again,
+  or when the saved expiry date passes.
+- Privacy and Terms do not describe the public brokerage page yet. Update
+  them (or decide they cover it) before 72 is run. capabilities.js gets its
+  card in the change after 72 is applied.
+- Tests: `npm run test:brokerage` (the lib, the public page, the links) and
+  `npm run test:team` (tests/team-brokerage.test.mjs: the Team words).
 
 ## Reads that can outgrow one request
 Supabase's API returns at most 1,000 rows per request and says nothing when

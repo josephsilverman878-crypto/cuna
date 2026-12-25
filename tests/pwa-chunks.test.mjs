@@ -62,7 +62,7 @@ test('an address maps to the group that holds its page', () => {
     '/profile': 'account', '/history': 'account', '/alerts': 'account',
     '/dashboard': 'poster', '/post-listing': 'poster', '/edit-listing/9': 'poster', '/team': 'poster', '/demand': 'poster', '/bulk': 'poster', '/get-verified': 'poster',
     '/terms': 'legal', '/privacy': 'legal',
-    '/for-brokers': 'guides', '/help': 'guides', '/what-cuna-does': 'guides', '/market': 'guides', '/neighborhoods': 'guides', '/neighborhoods/astoria': 'guides', '/building/123': 'guides', '/agent/7': 'guides',
+    '/for-brokers': 'guides', '/help': 'guides', '/what-cuna-does': 'guides', '/market': 'guides', '/neighborhoods': 'guides', '/neighborhoods/astoria': 'guides', '/building/123': 'guides', '/agent/7': 'guides', '/brokerage/7': 'guides',
     '/ask': 'chat', '/inbox': 'inbox', '/inbox/42': 'inbox', '/admin': 'admin',
     // Old addresses that only redirect belong to no group: the page they land on asks for its own.
     '/application': null, '/leads': null, '/messages': null, '/new-to-ny/classic': null, '/new-to-ny/results': null,

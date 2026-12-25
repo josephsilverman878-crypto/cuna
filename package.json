@@ -27,6 +27,7 @@
     "test:admin": "node --test tests/admin-*.test.mjs",
     "test:posting": "node --test tests/posting-*.test.mjs",
     "test:team": "node --test tests/team-*.test.mjs",
+    "test:brokerage": "node --test tests/brokerage-*.test.mjs",
     "emails": "node emails/build.mjs",
     "test:tz": "TZ=Asia/Tokyo node --test tests/nyTime.test.mjs && TZ=America/Los_Angeles node --test tests/nyTime.test.mjs && TZ=UTC node --test tests/nyTime.test.mjs"
   },

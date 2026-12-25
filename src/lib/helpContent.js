@@ -51,7 +51,7 @@ export const SECTIONS = [
       ['What does a listing need?', 'At least three photos, every fee the tenant pays (0 is an answer, blank is not), a price in a sensible range, and a description of the home, not the tenant. The form checks all four.'],
       ['Can I post many listings at once?', 'Yes. Bulk upload (Dashboard, then More) takes a CSV. Download the template, fill it in, and check each row before anything is created. Write every fee as a number, 0 when there is none. A fee in words is not accepted.'],
       ['What do I see about renters?', 'Counts of views and saves, and your leads, with exactly what each renter chose to share. Never who saved a listing.'],
-      ['What is a team account?', 'A brokerage owner adds verified agents by email, then sees and updates every team listing in Team (Dashboard, then More). Leads still go to the agent who posted.'],
+      ['What is a team account?', 'A brokerage’s broker invites verified agents, then sees and updates every team listing in Team (Dashboard, then More). Leads still go to the agent who posted.'],
       ['Why was my listing flagged or refused?', 'A second live listing at the same address and unit is refused. For a different unit, put the unit in the address. A listing priced far below similar ones nearby, or using photos from another agent\'s listing, is flagged for a person to look at. You can keep editing it.'],
     ],
   },

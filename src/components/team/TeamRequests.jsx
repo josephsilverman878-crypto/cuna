@@ -8,6 +8,8 @@ import { DEST } from '../../lib/nav'
 import { friendlyDbError } from '../../lib/friendlyError'
 import { attentionItems, cleanRequests } from '../../lib/teamRules'
 import { answerInvite, answerListingAgent, answerPrincipalOffer, claimKeptInvite, myTeamRequests } from '../../lib/teamInvites'
+import { getMyBrokerageState } from '../../lib/brokerages'
+import { brokerageOpenRow } from '../../lib/brokerageTeam'
 import '../../styles/pages/poster.css'
 
 // What is waiting for a yes or a no from this agent or owner account: an
@@ -18,26 +20,32 @@ import '../../styles/pages/poster.css'
 //
 // A link opened before sign-up (/register/pro#invite=...) is tied to the
 // account here first, so its invitation is in the list.
-export function useTeamRequests(profile) {
+//
+// One more row, with script 72 applied: a broker on no team whose brokerage
+// can be opened is told so ("Open FIRM on Cuna", a link to Team; nothing is
+// answered here). The Team page shows the card itself and passes
+// `openRow: false`. Before script 72 there is no such row.
+export function useTeamRequests(profile, { openRow = true } = {}) {
   const id = profile?.role === 'poster' ? profile.id : null
-  const [state, setState] = useState({ requests: cleanRequests(null), loaded: false })
+  const [state, setState] = useState({ requests: cleanRequests(null), open: null, loaded: false })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!id) { setState({ requests: cleanRequests(null), loaded: false }); return }
+    if (!id) { setState({ requests: cleanRequests(null), open: null, loaded: false }); return }
     let cancelled = false
     ;(async () => {
       await claimKeptInvite()
-      const { data, error, missing } = await myTeamRequests()
+      const [{ data, error, missing }, firm] = await Promise.all([myTeamRequests(), openRow ? getMyBrokerageState() : null])
       if (cancelled) return
       if (error && !missing) console.error('Team requests did not load:', error.code || 'error')
-      setState({ requests: data, loaded: true })
+      setState({ requests: data, open: brokerageOpenRow(firm?.data), loaded: true })
     })()
     return () => { cancelled = true }
-  }, [id, attempt])
+  }, [id, attempt, openRow])
 
   const reload = useCallback(() => setAttempt(n => n + 1), [])
-  return { requests: state.requests, items: attentionItems(state.requests, { profile }), loaded: state.loaded, reload }
+  const items = attentionItems(state.requests, { profile })
+  return { requests: state.requests, items: state.open ? [...items, state.open] : items, loaded: state.loaded, reload }
 }
 
 const ICON = { invite: Building2, principal: Crown, listing: HomeIcon }
@@ -74,6 +82,18 @@ export default function TeamRequestNotices({ items, onDone }) {
 
   if (!items?.length) return null
   return items.map(item => {
+    // Nothing to accept or decline: the brokerage is opened on Team.
+    if (item.kind === 'open') {
+      return (
+        <li key={item.key} className="pd-notice pd-notice-warm">
+          <span className="pd-notice-icon"><Building2 size={20} aria-hidden="true" /></span>
+          <div className="pd-notice-text">
+            <Link className="pd-row-title" to={DEST.team.path}>{item.title}</Link>
+            <div className="pd-notice-sub">{item.sub}</div>
+          </div>
+        </li>
+      )
+    }
     const Icon = ICON[item.kind]
     return (
       <li key={item.key} className="pd-notice pd-notice-warm">

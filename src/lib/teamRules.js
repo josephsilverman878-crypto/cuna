@@ -42,13 +42,17 @@ export const NOT_APPLIED = { code: 'not_applied', message: 'This is not availabl
 // function" is remembered: for this page load, and for ten minutes in this
 // tab (`storage`, sessionStorage), every later call answers
 // { missing: true } WITHOUT a request. Any call that works clears it.
+// `key` is where the tab remembers it. Another script's functions get their
+// own caller with their own key (src/lib/brokerages.js, script 72), so one
+// script being absent never switches the other one's screens off.
 // -> call(fn, args) -> { data, error, missing }
-export function createTeamCaller(rpc, { storage = null, now = () => Date.now() } = {}) {
+export function createTeamCaller(rpc, { storage = null, now = () => Date.now(), key = MISSING_KEY } = {}) {
+  const memoryKey = typeof key === 'string' && key ? key : MISSING_KEY
   let missing = null   // null: not known yet
   const known = () => {
     if (missing !== null) return missing
     try {
-      const at = Number(storage?.getItem(MISSING_KEY))
+      const at = Number(storage?.getItem(memoryKey))
       if (Number.isFinite(at) && at > 0 && now() - at >= 0 && now() - at < MISSING_MINUTES * 60 * 1000) { missing = true; return true }
     } catch { /* no storage: ask */ }
     return false
@@ -59,12 +63,12 @@ export function createTeamCaller(rpc, { storage = null, now = () => Date.now() }
     try { res = await rpc(fn, args) } catch (err) { return { data: null, error: err || { message: 'failed' }, missing: false } }
     if (res?.error && isMissingFunction(res.error, fn)) {
       missing = true
-      try { storage?.setItem(MISSING_KEY, String(now())) } catch { /* fine */ }
+      try { storage?.setItem(memoryKey, String(now())) } catch { /* fine */ }
       return { data: null, error: NOT_APPLIED, missing: true }
     }
     if (!res?.error) {
       missing = false
-      try { storage?.removeItem(MISSING_KEY) } catch { /* fine */ }
+      try { storage?.removeItem(memoryKey) } catch { /* fine */ }
     }
     return { data: res?.error ? null : (res?.data ?? null), error: res?.error || null, missing: false }
   }

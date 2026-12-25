@@ -224,3 +224,9 @@
   .pp-tile, .pp-q > summary svg, .pp-toc-fold > summary svg { transition: none; }
   .pp-tile:hover { transform: none; }
 }
+
+/* ---------- Brokerage page: the broker and the agents ---------- */
+.pp-tiles.pp-people { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+.pp-tile.pp-person { flex-direction: row; justify-content: flex-start; align-items: center; gap: var(--space-3); }
+.pp-person-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-avatar.pp-person-photo { width: var(--space-8); height: var(--space-8); font-size: var(--text-md); }
