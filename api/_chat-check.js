@@ -415,6 +415,8 @@ export function daysOld(text, now) {
 // moves fast, a sale less so. Past this, a card whose OWN listing date says
 // so is not shown, and a card whose page date says so is shown last.
 export const STALE_DAYS = { rent: 45, sale: 120 }
+// With no listing date, a page dated more than this long ago is dropped.
+export const PAGE_TOO_OLD_DAYS = 365
 // The words that make a stated date the day the home was listed. "Updated"
 // is not: an old listing can be updated today, and a page updated long ago
 // may still be live. Only these may take a card away.
@@ -905,6 +907,8 @@ export function webCards(items, results, { browse = [], personText = '', areas =
     const pageDay = dated && pageDate ? statedDay(pageDate, now) : null
     const ageOf = (t) => (t === null ? null : Math.max(0, Math.floor((utcDay(now) - t) / DAY_MS)))
     if (listingDate && ageOf(listedDay) > STALE_DAYS[kind]) { drop('stale'); continue }
+    // A page whose only date is over a year old is not a home on the market.
+    if (listedDay === null && pageDay !== null && ageOf(pageDay) > PAGE_TOO_OLD_DAYS) { drop('stale'); continue }
     const age = listedDay !== null ? ageOf(listedDay) : ageOf(pageDay)
     // Fees as the passages state them (a rental's only): never the model's.
     const fees = kind === 'rent' ? listedFees(page.passages || []).filter(f => scanAssistantOutput(f).ok) : []
