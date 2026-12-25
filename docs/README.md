@@ -14,6 +14,7 @@ ship the site is in the top [`README.md`](../README.md).
 
 - [delete-account-policy.md](delete-account-policy.md): the Privacy and Terms wording for "Delete my account", already in the pages behind its flag.
 - [outside-messaging-policy.md](outside-messaging-policy.md): section 5B of Privacy and Terms (messaging agents of homes found on the web), kept in step with the pages.
+- [claim-listing-policy.md](claim-listing-policy.md): section 5C of Privacy and Terms ("Add your photos": an agent adds a home from a lead to Cuna), a draft for a lawyer's read, drawn only behind its flag.
 
 ## Designs and plans
 

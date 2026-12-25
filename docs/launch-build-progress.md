@@ -8,6 +8,55 @@ for word at the end. Earlier rounds: `docs/growth-build-progress.md`,
 `docs/audit-build-progress.md`; their rules still apply unless this round's
 prompt expands them.
 
+## Part 3: Add your photos, 2026-12-25 (branch part3/add-your-photos, not merged, not committed)
+
+Goal: an agent who gets a lead through Cuna for a home on another site
+thinks "how do I sign up?" and can turn that home into a full Cuna listing
+they control. Lead emails read as leads.
+
+Ships OFF: `OUTSIDE_CLAIM_ENABLED` and `VITE_OUTSIDE_CLAIM_ENABLED`. One
+database script, `69-claim-listing.sql`, written and NOT applied, never run
+against a database. No new api route (still 12). Nothing in 57 is replaced.
+
+- Every lead email has one layout now (the pieces are in
+  `api/_messaging.js`): a small label, a card (From, Home, the message, and
+  for a tour the times and only what the renter chose to share), ONE button
+  to answer, the small print. This part is NOT behind the switch: it
+  changes the emails to outside agents, to agents on Cuna (messages, tour
+  requests, questions) and the "[Name] replied" email to a renter as soon
+  as it is deployed. Recipients, batching, threading headers, relay
+  addresses, Reply-To and unsubscribe links are unchanged.
+- Subjects: to an outside agent "New lead: [beds] in [area] from [first
+  name]" (was "Question about your ... (seen on [Site])"); to an agent on
+  Cuna for a message "New lead: [beds] at [address] from [first name]" (was
+  "Message about ... from [Name]"). Tour requests ("Tour request: ...") and
+  questions ("Question about ...") keep their subjects, which the Inbox's
+  "Email" link shares. A conversation already under way gets one new thread
+  in Gmail on the agent's side; nothing is lost.
+- Behind the switch: the pitch line and the button in the first email to
+  an outside agent, the signed one-use 14-day link, /claim, the prefilled
+  post form with the "I am authorized to advertise this home" tick, the
+  line "This home is now on Cuna" in the renter's conversation, three
+  counts in /admin. See CLAUDE.md, "Add your photos".
+- Policy: `docs/claim-listing-policy.md` (sections 5C, drawn only with the
+  switch on). 5B and the "passed this on at no cost" line are word for word
+  what they were. A lawyer has not read 5C or the new email.
+- After review, same day: the link is tied to its agent in the database
+  (the caller's confirmed address is the agent's, or at the same firm; not
+  for free-mail domains); a link of an agent who has since asked not to be
+  contacted is inert; the token moved to the link's fragment (`/claim#t=`);
+  the signature is checked before any sign-in lookup; buttons and the card
+  are Outlook-safe tables; a restored draft asks before it is tied to a
+  lead; tour and question emails have one button, "See this lead on Cuna",
+  and one line, "Or just reply to this email. It goes straight to [Name]."
+  (the renter's address is no longer printed in the body; it is the
+  Reply-To); /what-cuna-does has a poster card behind the switch; Privacy's
+  "Promotional emails" has a second wording behind the switch.
+- Not done, on purpose: the Dashboard shows no reminder for a claim that is
+  waiting (the post form does); the SQL was not run.
+
+Before the switch goes on: `docs/messaging-web-listings.md`, section 12.
+
 ## Part 1: Cut, 2026-12-25 (branch part1/cut, not merged)
 
 Goal: a first-time visitor is never confused or overwhelmed. Things were

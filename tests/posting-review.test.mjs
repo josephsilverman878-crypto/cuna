@@ -66,7 +66,8 @@ test('after a failure the saved listing is read back, and the message says what 
 })
 
 test('Post and Save wait while photos are still being made smaller', () => {
-  assert.match(read('src/pages/PostListing.jsx'), /disabled=\{!fhAck \|\| Boolean\(preparing\)\}/)
+  // (A listing made from a lead also waits for its own tick: tests/claim-listing.test.mjs.)
+  assert.match(read('src/pages/PostListing.jsx'), /disabled=\{!fhAck \|\| \(Boolean\(leadClaim\) && !claimAuth\) \|\| Boolean\(preparing\)\}/)
   assert.match(read('src/pages/EditListing.jsx'), /disabled=\{!fhAck \|\| Boolean\(preparing\)\}/)
 })
 

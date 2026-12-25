@@ -28,6 +28,7 @@ import VerifyBanner, { useVerifyBanner } from '../components/verify/VerifyBanner
 import { VERIFY_ON } from '../lib/verify'
 import { DRAFT_COPY } from '../lib/verifyCopy'
 import { browserStorage, draftSummary } from '../lib/listingDraft'
+import { CLAIM_ON, claimStorage, finishClaim, pendingClaim } from '../lib/claim'
 import '../styles/pages/poster.css'
 
 // The tabs of /dashboard. The address bar holds the open one (?tab=listings),
@@ -80,6 +81,15 @@ export default function PosterDashboard() {
   }
 
   useEffect(() => { fetchData() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // "Add your photos" (src/lib/claim.js): a listing posted for a lead that
+  // was not live yet (a first listing waiting for a check) may be live now.
+  // The server decides; this only asks again. Nothing is shown.
+  useEffect(() => {
+    if (!CLAIM_ON || !pendingClaim(claimStorage())?.listingId) return
+    supabase.auth.getSession()
+      .then(({ data }) => finishClaim(claimStorage(), { accessToken: data?.session?.access_token || null }))
+      .catch(() => {})
+  }, [])
 
   async function fetchData() {
     setFailed(false)

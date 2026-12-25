@@ -48,10 +48,21 @@
 //     outside_closed  { conversationId }  I blocked it: cancel both
 //     outside_admin_stop { email | domain }  an admin adds an address or a
 //                     whole domain to the do-not-contact list
+//
+// "Add your photos" (OUTSIDE_CLAIM_ENABLED, api/_claim.js) is here as well,
+// for the same reason. Both answer 404 with the flag off:
+//
+//   POST /api/messages  { action: 'claim_check', token }
+//                     what the /claim page shows. No sign-in: the agent has
+//                     no account yet. It reads only.
+//   POST /api/messages  { action: 'claim_finish', token, listing_id, authorized }
+//                     (signed in) the agent's listing is live: record which
+//                     conversation it was about. Works once per link.
 
 import { checkUnsubscribe, esc, isUuid, messagingOn } from './_messaging.js'
 import { cancelPending, makeMailer, makeStore, queueNotification } from './_messaging-store.js'
 import { checkOutsideStop, outsideNo, outsideOn } from './_outside.js'
+import { claimCheck, claimFinish, claimNo, claimOn, makeClaimStore, readClaimToken } from './_claim.js'
 import {
   cancelOutsidePending, makeOutsideStore, queueOutsideNotification, resolveMxDefault, sendFirstContact, stopAgent,
 } from './_outside-store.js'
@@ -121,7 +132,7 @@ export async function outsideStop(req, res, { outside = makeOutsideStore(), mail
 }
 
 // The signed-in actions for conversations with outside agents.
-export async function outsideAction(action, body, userId, { outside, mail, env = process.env, now, resolveMx = resolveMxDefault }) {
+export async function outsideAction(action, body, userId, { outside, mail, env = process.env, now, resolveMx = resolveMxDefault, claims = null }) {
   if (action === 'outside_admin_stop') {
     // Works with the feature off: the list is permanent.
     if (!(await outside.isAdmin(userId))) return { status: 403, json: { error: 'Admins only' } }
@@ -138,7 +149,7 @@ export async function outsideAction(action, body, userId, { outside, mail, env =
   }
   if (!outsideOn(env)) return { status: 404, json: { error: 'Not found' } }
   if (action === 'outside_send') {
-    const out = await sendFirstContact({ userId, card: body.card, contact: body.contact, proof: body.proof, expiresAt: body.expiresAt, message: body.message }, { outside, mail, env, now, resolveMx })
+    const out = await sendFirstContact({ userId, card: body.card, contact: body.contact, proof: body.proof, expiresAt: body.expiresAt, message: body.message }, { outside, mail, env, now, resolveMx, claims })
     return { status: 200, json: out }
   }
   if (action === 'outside_notify') {
@@ -162,6 +173,27 @@ export async function outsideAction(action, body, userId, { outside, mail, env =
   return { status: 200, json: { ok: true, cancelled: out.cancelled } }
 }
 
+// The two "Add your photos" actions. They do not wait for the messaging flag
+// or the email provider: a link in an email that already went out must keep
+// working while OUTSIDE_CLAIM_ENABLED is on, and stop when it is off.
+//   deps: { claims, env, now }   claims: makeClaimStore(), or null
+export async function claimAction(action, body, bearer, { claims, env = process.env, now } = {}) {
+  if (!claimOn(env)) return { status: 404, json: { error: 'Not found' } }
+  const deps = { claims, env }
+  if (now) deps.now = now
+  const token = typeof body?.token === 'string' ? body.token.slice(0, 200) : ''
+  if (!token) return { status: 400, json: claimNo('bad') }
+  // The signature first: a token Cuna did not sign (or one past its day)
+  // costs no database read and no sign-in lookup.
+  const read = readClaimToken(token, env, now ? now() : Date.now())
+  if (!read.ok) return { status: 200, json: claimNo(read.reason) }
+  if (action === 'claim_check') return claimCheck({ token }, deps)
+  const userId = claims ? await claims.userFromToken(bearer) : null
+  if (!userId) return { status: 401, json: claimNo('sign_in') }
+  return claimFinish({ token, listingId: String(body?.listing_id || ''), userId, authorized: body?.authorized === true }, deps)
+}
+const CLAIM_ACTIONS = ['claim_check', 'claim_finish']
+
 const OUTSIDE_ACTIONS = {
   outside_send: (b) => !!b.card && !!b.contact && typeof b.message === 'string',
   outside_notify: (b) => isUuid(b.messageId),
@@ -175,6 +207,19 @@ export default async function handler(req, res) {
   if (req.query?.oa) {
     if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).end()
     return outsideStop(req, res)
+  }
+  // "Add your photos": its own flag, checked inside. Nothing is read from the
+  // address bar here, only from a POST body.
+  if (req.method === 'POST' && CLAIM_ACTIONS.includes(String(req.body?.action || ''))) {
+    try {
+      const auth = String(req.headers?.authorization || '')
+      const out = await claimAction(req.body.action, req.body, auth.startsWith('Bearer ') ? auth.slice(7).trim() : null, { claims: claimOn() ? makeClaimStore() : null })
+      res.setHeader('Cache-Control', 'no-store')
+      return res.status(out.status).json(out.json)
+    } catch (err) {
+      console.error('Claim step failed:', req.body.action, String(err?.message || '').slice(0, 120))
+      return res.status(500).json(claimNo('error'))
+    }
   }
   if (!messagingOn()) return res.status(404).json({ error: 'Not found' })
 
@@ -199,7 +244,7 @@ export default async function handler(req, res) {
 
   if (isOutside) {
     try {
-      const out = await outsideAction(action, req.body || {}, userId, { outside: makeOutsideStore(), mail })
+      const out = await outsideAction(action, req.body || {}, userId, { outside: makeOutsideStore(), mail, claims: claimOn() ? makeClaimStore() : null })
       return res.status(out.status).json(out.json)
     } catch (err) {
       console.error('Outside message step failed:', action, err.message)

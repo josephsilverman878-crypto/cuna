@@ -23,7 +23,7 @@ import {
   PosterDashboard, PostListing, EditListing, Team, Demand, BulkUpload, GetVerified,
   Terms, Privacy, Admin, Inbox, AskCuna,
   ForBrokers, Help, WhatCunaDoes, Market, Neighborhoods, Neighborhood, Building, AgentPage,
-  NeighborhoodGuide,
+  NeighborhoodGuide, Claim,
   preloadFor, preloadGroup,
 } from './routes'
 import { groupFor } from './lib/chunkLoad'
@@ -142,6 +142,8 @@ function AppRoutes() {
       <Route path="/building/:bbl" element={<Building />} />
       <Route path="/help" element={<Help />} />
       <Route path="/what-cuna-does" element={<WhatCunaDoes />} />
+      {/* "Add your photos", from a lead email. "Page not found" unless VITE_OUTSIDE_CLAIM_ENABLED is on. */}
+      <Route path={ROUTES.claim} element={<Claim />} />
       <Route path="/market" element={<Market />} />
       <Route path="/neighborhoods" element={<Neighborhoods />} />
       <Route path="/neighborhoods/:slug" element={<Neighborhood />} />

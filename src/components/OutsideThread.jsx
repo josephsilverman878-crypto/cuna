@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { AlertCircle, Ban, ChevronLeft, ExternalLink, Globe, Mail, MoreVertical, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
-  NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
+  NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, outsideListingLink, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
 } from '../lib/outside'
 import { EARLIER_LINE } from '../lib/messaging'
+import { NOW_ON_CUNA } from '../lib/claim'
 import { agentStatusLine, isTypedUrl, safeHref } from '../lib/webCards'
 import { Badge, Button, ConfirmDialog, EmptyState, IconButton, Menu } from './ui'
 import { ThreadSkeleton } from './inbox/Thread'
@@ -64,6 +65,16 @@ export default function OutsideThread({ conv, onChanged }) {
   }, [conv.id])
 
   useEffect(() => { load() }, [load])
+  // The agent posted this home on Cuna ("Add your photos"): one line with a
+  // link to it. '' with the flag off, before script 69, and for every
+  // conversation whose home is not on Cuna, so then nothing is drawn.
+  const [cunaListing, setCunaListing] = useState('')
+  useEffect(() => {
+    let gone = false
+    setCunaListing('')
+    outsideListingLink(conv.id).then(id => { if (!gone) setCunaListing(id) })
+    return () => { gone = true }
+  }, [conv.id])
   useEffect(() => {
     const timer = setInterval(() => { if (!document.hidden) load() }, 20000)
     return () => clearInterval(timer)
@@ -173,6 +184,7 @@ export default function OutsideThread({ conv, onChanged }) {
           </a>
         )}
         {status && <p className="ms-day">{status}</p>}
+        {cunaListing && <p className="ms-day"><Link to={`/listing/${cunaListing}`} className="ms-on-cuna">{NOW_ON_CUNA}</Link></p>}
       </header>
 
       <div className="ms-scroll" role="log" aria-label={'Messages with ' + name} tabIndex={0}>

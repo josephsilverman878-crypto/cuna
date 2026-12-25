@@ -260,10 +260,10 @@ test('the lookup sends nothing; the send needs the card, the proof and the perso
   assert.equal(begun[0].card.source, TYPED_SITE); assert.equal(begun[0].card.area, '350 West 42nd Street Apt 12B')
   assert.equal(begun[0].limits.renterDaily, 5, 'the same limits are passed to the database')
   // the email: the typed address as the label, no link to a page that does not exist
-  assert.equal(sent[0].subject, 'Question about a home at 350 West 42nd Street Apt 12B')
+  assert.equal(sent[0].subject, 'New lead: 350 West 42nd Street Apt 12B from Riley')
   assert.doesNotMatch(sent[0].subject + sent[0].html + sent[0].text, /hellocuna\.com\/found|The listing on|seen on|another site/)
-  assert.match(sent[0].text, /^Riley Renter wrote about a home at 350 West 42nd Street Apt 12B:\n\n/)
-  assert.match(sent[0].text, /Reply to this email to answer Riley\./)
+  assert.match(sent[0].text, /^New lead through Cuna\n\nFrom: Riley Renter\nHome: A home at 350 West 42nd Street Apt 12B\n\nMessage:\n/)
+  assert.match(sent[0].text, /Or just reply to this email\. It reaches Riley through Cuna, without attachments\./)
   assert.match(sent[0].text, /passed this on for Riley at no cost to either of you\. Cuna is not Riley's agent or broker\./)
   assert.match(sent[0].text, /Don't email me again/)
   assert.doesNotMatch(sent[0].html + sent[0].text, /riley@example\.com/)
@@ -271,15 +271,15 @@ test('the lookup sends nothing; the send needs the card, the proof and the perso
 
 test('emails about a typed-in home read plainly, and an ordinary web card\'s email names its site and links to it', () => {
   const typedUrl = typedHomeUrl({ agent: 'Jane Roe', brokerage: 'Example Realty' }, ENV)
-  assert.equal(outsideSubject({ url: typedUrl, site: TYPED_SITE, beds: '', area: '' }), 'Question about one of your listings')
+  assert.equal(outsideSubject({ url: typedUrl, site: TYPED_SITE, beds: '', area: '' }), 'New lead: one of your listings')
   const reply = renderOutsideReplyEmail({ agentName: 'Jane Roe', messages: [{ body: 'Yes, it is.', created_at: new Date(NOW).toISOString() }], listing: { url: typedUrl, site: TYPED_SITE, beds: '', area: '' }, threadUrl: 'https://hellocuna.com/inbox/x', unsubscribe: 'https://hellocuna.com/u' })
   assert.equal(reply.subject, 'Jane Roe replied to your message')
-  assert.match(reply.text, /answered your message about a home you found on another site\./)
+  assert.match(reply.text, /^New reply on Cuna\n\nFrom: Jane Roe\nHome: A home you found on another site\n\nMessage:\nYes, it is\.\n/)
   const web = { url: 'https://streeteasy.com/building/a/1', site: 'StreetEasy', beds: '2 bed', area: 'Astoria' }
-  assert.equal(outsideSubject(web), 'Question about your 2 bed listing in Astoria (seen on StreetEasy)')
+  assert.equal(outsideSubject(web, 'Riley Renter'), 'New lead: 2 bed in Astoria from Riley')
   const lead = renderOutsideLeadEmail({ renterName: 'Riley Renter', messages: [{ body: 'Hi', created_at: new Date(NOW).toISOString() }], listing: web, stopUrl: 'https://hellocuna.com/stop' })
   assert.match(lead.text, /The listing on StreetEasy: https:\/\/streeteasy\.com\/building\/a\/1/)
-  assert.match(lead.text, /^Riley Renter wrote about your 2 bed listing in Astoria, seen on StreetEasy:/)
+  assert.match(lead.text, /^New lead through Cuna\n\nFrom: Riley Renter\nHome: Your 2 bed listing in Astoria, seen on StreetEasy\nThe listing on StreetEasy: /)
 })
 
 // ---------------------------------------------------------------- "Ask if it's still available"

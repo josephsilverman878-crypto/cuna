@@ -42,6 +42,10 @@ export const ROUTES = {
   login: '/login',
   register: '/register',
   registerPro: '/register/pro',
+  // "Add your photos": where the button in a lead email to an agent who is
+  // not on Cuna lands (src/pages/Claim.jsx, behind VITE_OUTSIDE_CLAIM_ENABLED).
+  // Never in a menu, a footer or the sitemap, and not indexed (vercel.json).
+  claim: '/claim',
 }
 
 // label: the name used everywhere. short: the same place on a phone tab,
@@ -310,7 +314,7 @@ export function isQuietPath(pathname = '') {
 }
 
 // Pages anyone can open without finishing their profile (src/main.jsx).
-export const PUBLIC_PATHS = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/help', '/what-cuna-does', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm']
+export const PUBLIC_PATHS = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/help', '/what-cuna-does', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm', '/claim']
 export const PUBLIC_PREFIXES = ['/listing/', '/agent/', '/building/', '/neighborhoods/']
 export function isPublicPath(pathname = '') {
   return PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some(p => pathname.startsWith(p))

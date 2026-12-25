@@ -264,7 +264,7 @@ test('sign-out forgets the tap and the page: a tap never acts for the next perso
   assert.equal(takeReturn(s, NOW + 1), '')
   assert.doesNotThrow(() => { forgetPlace(null); forgetPlace(blocked) })
   const auth = read('src/context/AuthContext.jsx')
-  assert.match(auth, /if \(event === 'SIGNED_OUT'\) forgetPlace\(browserStorage\(\)\)/)
+  assert.match(auth, /if \(event === 'SIGNED_OUT'\) \{ forgetPlace\(browserStorage\(\)\); forgetClaim\(browserStorage\(\)\) \}/)
 })
 
 test('Privacy says what the browser now keeps, in both places', () => {

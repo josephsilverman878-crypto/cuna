@@ -454,12 +454,12 @@ test('an ordinary hour never reaches the hourly limit, and a store that cannot c
 })
 
 // ---------------------------------------------------------------- what the emails say
-test('a message to an agent on Cuna: the home and the person in the subject, the message first, one way to answer', async () => {
+test('a message to an agent on Cuna: a lead card (who, which home, the message), one button to answer, the small print last', async () => {
   const w = world({ env: DIRECT })
   await w.say(RENTER, 'Is it still available?')
   w.wait(3 * MIN)
   const mail = w.inbox()[0]
-  assert.equal(mail.subject, 'Message about 2 bed at 12 Example St #3 from Rae Renter')
+  assert.equal(mail.subject, 'New lead: 2 bed at 12 Example St #3 from Rae')
   assert.deepEqual(mail.to, [POSTER_EMAIL])
   assert.equal(mail.from, 'Cuna <hello@hellocuna.com>')
   const unsubscribe = mail.headers['List-Unsubscribe'].slice(1, -1)
@@ -467,13 +467,16 @@ test('a message to an agent on Cuna: the home and the person in the subject, the
   // email says that is where a reply goes.
   assert.equal(mail.reply_to, RENTER_EMAIL)
   assert.equal(mail.text, [
-    'Rae Renter wrote about the 2 bed at 12 Example St #3 ($3,400/mo):',
+    'New lead on Cuna',
     '',
+    'From: Rae Renter',
+    'Home: 2 bed at 12 Example St #3 ($3,400/mo)',
+    '',
+    'Message:',
     'Is it still available?',
     '',
+    'Reply on Cuna: https://hellocuna.com/inbox/' + CONV,
     "Reply to this email to answer Rae. Your reply goes to Rae's own email, not to Cuna.",
-    '',
-    'Answer on Cuna: https://hellocuna.com/inbox/' + CONV,
     '',
     'Cuna LLC, 433 Broadway, New York, NY 10013',
     'You get this email because someone wrote to you on Cuna. Unsubscribe from message emails: ' + unsubscribe,
@@ -487,7 +490,12 @@ test('a message to an agent on Cuna: the home and the person in the subject, the
     assert.ok(/[Uu]nsubscribe/.test(part))
     assert.ok(!part.includes('!') && !part.includes('—'))
   }
-  assert.doesNotMatch(mail.html, /<h[1-6]|display:inline-block/, 'no banner and no button')
+  assert.doesNotMatch(mail.html, /<h[1-6]|<img/, 'no banner and no picture')
+  // The card first, then ONE button, to the conversation on Cuna.
+  assert.match(mail.html, /^<div[^>]*><p[^>]*>New lead on Cuna<\/p><table role="presentation"[^>]*><tr><td[^>]*><p[^>]*>From<\/p><div[^>]*>Rae Renter<\/div><p[^>]*>Home<\/p><div[^>]*>2 bed at 12 Example St #3 \(\$3,400\/mo\)<\/div><p[^>]*>Message<\/p><div[^>]*><span[^>]*>Is it still available\?<\/span>/)
+  assert.equal((mail.html.match(/display:inline-block/g) || []).length, 1)
+  assert.ok(mail.html.includes(`<a href="https://hellocuna.com/inbox/${CONV}" style="display:inline-block;`) && mail.html.includes('>Reply on Cuna</a>'))
+  assert.equal((mail.html.match(/<a /g) || []).length, 2, 'two links only: the button and Unsubscribe')
   assert.ok(mail.headers['List-Unsubscribe'].startsWith('<https://hellocuna.com/api/messages?u=' + POSTER))
   assert.equal(mail.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click')
 
@@ -521,13 +529,16 @@ test('a poster reply reaches the renter in the app and by email', async () => {
   assert.deepEqual(parseReplyAddress(mail.reply_to, ENV), { conversationId: CONV, side: 'renter' })
   const unsubscribe = mail.headers['List-Unsubscribe'].slice(1, -1)
   assert.equal(mail.text, [
-    'Pat Poster replied about the 2 bed at 12 Example St #3 ($3,400/mo):',
+    'New reply on Cuna',
     '',
+    'From: Pat Poster',
+    'Home: 2 bed at 12 Example St #3 ($3,400/mo)',
+    '',
+    'Message:',
     'Yes. Saturday at 11 works.',
     '',
+    'Reply on Cuna: https://hellocuna.com/inbox/' + CONV,
     'Reply to this email to answer Pat. Your reply is added to the conversation on Cuna. Attachments are not passed on.',
-    '',
-    'View on Cuna: https://hellocuna.com/inbox/' + CONV,
     '',
     'Stay alert: never send money or personal financial information before independently verifying who you are dealing with. Cuna never processes payments.',
     '',
@@ -539,7 +550,7 @@ test('a poster reply reaches the renter in the app and by email', async () => {
     assert.ok(part.includes('Yes. Saturday at 11 works.'))
     assert.ok(part.includes('12 Example St #3'))
     assert.ok(part.includes('($3,400/mo)'))
-    assert.ok(part.includes('View on Cuna'))
+    assert.ok(part.includes('Reply on Cuna'))
     assert.ok(part.includes('https://hellocuna.com/inbox/' + CONV))
     assert.ok(part.includes('Reply to this email to answer Pat.'))
     assert.ok(part.includes(COMPANY_FOOTER))
@@ -635,23 +646,23 @@ test('the message body is escaped in the HTML email', () => {
   assert.ok(!mail.html.includes('<i>') && !mail.html.includes('<b>'))
   assert.ok(mail.html.includes('A &lt;b&gt;'))
   // the name loses what could break a header; the address is escaped where it is HTML
-  assert.equal(mail.subject, 'Message about studio at A <b> from i x /i')
+  assert.equal(mail.subject, 'New lead: Studio at A <b> from i')
   assert.ok(typeof mail.text === 'string' && mail.text.includes('<script>1</script>'), 'the plain-text part is plain text')
   assert.equal(bedsLabel(null), 'Home')
 })
 
 test('the subject of a message email is worked out one way, so a conversation threads', () => {
   const listing = { address: '123 Main St #4B', bedrooms: 2, price: 3200, listing_type: 'rental' }
-  assert.equal(messageSubject({ to: 'poster', listing, senderName: 'Jane Roe' }), 'Message about 2 bed at 123 Main St #4B from Jane Roe')
-  assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: 0 }, senderName: 'Jane Roe' }), 'Message about studio at 123 Main St #4B from Jane Roe')
-  assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: null }, senderName: '' }), 'Message about 123 Main St #4B')
+  assert.equal(messageSubject({ to: 'poster', listing, senderName: 'Jane Roe' }), 'New lead: 2 bed at 123 Main St #4B from Jane')
+  assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: 0 }, senderName: 'Dr. Jane Roe' }), 'New lead: Studio at 123 Main St #4B from Jane')
+  assert.equal(messageSubject({ to: 'poster', listing: { ...listing, bedrooms: null }, senderName: '' }), 'New lead: 123 Main St #4B')
   // the renter's side keeps the subject it always had: old conversations go on threading
   assert.equal(messageSubject({ to: 'renter', listing, senderName: 'Pat Poster' }), 'Pat Poster replied about 2 bed at 123 Main St #4B')
   assert.equal(messageSubject({ to: 'renter', listing: { ...listing, bedrooms: 0 }, senderName: 'Pat Poster' }), 'Pat Poster replied about Studio at 123 Main St #4B')
   // no bedrooms saved, no name: no "Home at" placeholder, and the same word for the sender as the body uses
   assert.equal(messageSubject({ to: 'renter', listing: { ...listing, bedrooms: null }, senderName: '' }), 'The agent replied about 123 Main St #4B')
   const nameless = renderMessageEmail({ to: 'renter', listing: { ...listing, bedrooms: null }, senderName: '', messages: [{ body: 'Yes', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'direct' })
-  assert.match(nameless.text, /^The agent replied about 123 Main St #4B \(\$3,200\/mo\):/)
+  assert.match(nameless.text, /^New reply on Cuna\n\nFrom: The agent\nHome: 123 Main St #4B \(\$3,200\/mo\)\n/)
   assert.ok(nameless.text.includes('Reply to this email to answer the agent.'))
   assert.ok(!/poster|Home at/.test(nameless.subject + nameless.text + nameless.html))
   // a title is not a first name
@@ -666,7 +677,7 @@ test('the subject of a message email is worked out one way, so a conversation th
   assert.equal(a.subject, b.subject)
   assert.equal(a.subject, messageSubject({ to: 'poster', listing, senderName: 'Jane Roe' }))
   // several messages in one email each carry their time (New York time)
-  assert.match(b.text, /10:00 AM\ntwo\n\n10:01 AM\nthree\n/)
+  assert.match(b.text, /Message:\n10:00 AM\ntwo\n\n10:01 AM\nthree\n/)
   assert.doesNotMatch(a.text, /10:00 AM/)
 })
 
@@ -680,18 +691,18 @@ test('a message about a home for sale: a buyer, and a price with no /mo', () => 
     for (const part of [m.subject, m.html, m.text]) assert.doesNotMatch(part, /renter|\/mo/i)
     assert.ok(m.text.includes('($1,250,000)') && m.html.includes('($1,250,000)'))
   }
-  assert.match(named.text, /^Jane Roe wrote about the 3 bed at 9 Oak Ave #2 \(\$1,250,000\):/)
-  assert.match(anon.text, /^A buyer wrote about the 3 bed at 9 Oak Ave #2/)
+  assert.match(named.text, /^New lead on Cuna\n\nFrom: Jane Roe\nHome: 3 bed at 9 Oak Ave #2 \(\$1,250,000\)\n/)
+  assert.match(anon.text, /^New lead on Cuna\n\nFrom: A buyer\nHome: 3 bed at 9 Oak Ave #2/)
   assert.match(anon.text, /Reply to this email to answer the buyer\. Your reply goes to the buyer's own email, not to Cuna\./)
   // a rental with no name on the profile says "renter"
   const rent = renderMessageEmail({ ...base, listing: { ...listing, listing_type: 'rental', price: 3200 }, to: 'poster', senderName: '', replyMode: 'direct' })
-  assert.match(rent.text, /^A renter wrote about the 3 bed at 9 Oak Ave #2 \(\$3,200\/mo\):/)
+  assert.match(rent.text, /^New lead on Cuna\n\nFrom: A renter\nHome: 3 bed at 9 Oak Ave #2 \(\$3,200\/mo\)\n/)
 })
 
 test('an email never says "Reply to this email" when a reply would reach nobody', async () => {
   const mail = renderMessageEmail({ to: 'poster', listing: { address: 'A', bedrooms: 1 }, senderName: 'Jane Roe', messages: [{ body: 'Hi', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'app' })
   assert.doesNotMatch(mail.html + mail.text, /Reply to this email/)
-  assert.ok(mail.text.includes('Answer on Cuna: https://x/inbox/1'))
+  assert.ok(mail.text.includes('Reply on Cuna: https://x/inbox/1'))
   // replies by email off and the sender has no address on file: no Reply-To is set, so no promise is made
   const w = world({ env: DIRECT })
   const profile = w.store.profile

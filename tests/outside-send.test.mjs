@@ -16,6 +16,8 @@ import { QUEUE_CHANGES_PER_HOUR } from '../api/_messaging-store.js'
 import { handleInbound } from '../api/inbound-email.js'
 import handler, { outsideAction, outsideStop } from '../api/messages.js'
 import { COMPANY_FOOTER } from '../api/_links.js'
+import { CLAIM_DAYS, claimHash, readClaimToken } from '../api/_claim.js'
+import { CLAIM_BUTTON, CLAIM_PITCH } from '../api/_outside.js'
 import { urlKey } from '../api/_chat-check.js'
 
 const ENV = {
@@ -250,7 +252,7 @@ test('first email: every required element, and neither the renter\'s address nor
   const conv = w.convs[0]; const agent = w.agents[0]
   assert.deepEqual(m.to, ['jane.roe@examplerealty.com'])
   assert.equal(m.from, 'Sam Renter via Cuna <messages@leads.hellocuna.com>')
-  assert.equal(m.subject, 'Question about your 2 bed listing in Astoria (seen on StreetEasy)')
+  assert.equal(m.subject, 'New lead: 2 bed in Astoria from Sam')
   assert.equal(m.reply_to, outsideReplyAddress(conv.id, 'agent', w.env))
   assert.deepEqual(parseOutsideReplyAddress(m.reply_to, w.env), { conversationId: conv.id, side: 'agent' })
   const stop = outsideStopUrl(agent.id, w.env)
@@ -258,26 +260,31 @@ test('first email: every required element, and neither the renter\'s address nor
   assert.equal(m.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click')
   assert.ok(m.headers['Message-ID'] && m.headers['In-Reply-To'] && m.headers.References)
   const stopLink = outsideStopUrl(agent.id, w.env)
-  // The whole email, word for word: which listing and where it was seen, the
-  // question, the link, how to answer, one line about Cuna, the stop link.
+  // The whole email, word for word, with the claim switch OFF (the default):
+  // the lead card (who, which listing and where it was seen, the link, the
+  // question), how to answer, one line about Cuna, the stop link, the postal
+  // address. No pitch and no second button.
   assert.equal(m.text, [
-    'Sam Renter wrote about your 2 bed listing in Astoria, seen on StreetEasy:',
+    'New lead through Cuna',
     '',
-    'Hi, is this still available? I could see it on Saturday.',
-    '',
+    'From: Sam Renter',
+    'Home: Your 2 bed listing in Astoria, seen on StreetEasy',
     'The listing on StreetEasy: ' + listingUrl(1),
     '',
-    'Reply to this email to answer Sam. Your reply reaches Sam through Cuna. Attachments are not passed on.',
+    'Message:',
+    'Hi, is this still available? I could see it on Saturday.',
+    '',
+    'Or just reply to this email. It reaches Sam through Cuna, without attachments.',
     '',
     "Cuna, an AI home-finder for New York City, passed this on for Sam at no cost to either of you. Cuna is not Sam's agent or broker.",
     "Don't email me again: " + stopLink,
     'Cuna LLC, 433 Broadway, New York, NY 10013',
   ].join('\n'))
-  // The question comes before anything about Cuna, and the HTML opens with who and which listing.
-  assert.match(m.html, /^<div[^>]*><p[^>]*>Sam Renter wrote about your 2 bed listing in Astoria, seen on StreetEasy:<\/p><p[^>]*>Hi, is this still available\?/)
+  // The HTML opens with the small label and the card: who, which listing, the question.
+  assert.match(m.html, /^<div[^>]*><p[^>]*>New lead through Cuna<\/p><table role="presentation"[^>]*><tr><td[^>]*><p[^>]*>From<\/p><div[^>]*>Sam Renter<\/div><p[^>]*>Home<\/p><div[^>]*>Your 2 bed listing in Astoria, seen on StreetEasy<br\/><a href="[^"]+"[^>]*>The listing on StreetEasy<\/a><\/div><p[^>]*>Message<\/p><div[^>]*><span[^>]*>Hi, is this still available\?/)
   for (const body of [m.html, m.text]) {
     assert.ok(body.includes('Hi, is this still available? I could see it on Saturday.'))
-    assert.ok(body.includes(REPLY_LINE + ' Sam.')); assert.equal(REPLY_LINE, 'Reply to this email to answer')
+    assert.ok(body.includes(REPLY_LINE + ' It reaches Sam through Cuna, without attachments.')); assert.equal(REPLY_LINE, 'Or just reply to this email.')
     assert.ok(body.includes(listingUrl(1)))
     assert.ok(body.includes(STOP_LABEL) || body.includes('Don&#39;t email me again')); assert.equal(STOP_LABEL, "Don't email me again")
     assert.ok(body.includes('Cuna LLC, 433 Broadway, New York, NY 10013')); assert.ok(COMPANY_FOOTER.includes('433 Broadway'))
@@ -285,16 +292,22 @@ test('first email: every required element, and neither the renter\'s address nor
     assert.ok(body.includes('AI home-finder'))
     assert.ok(body.includes('at no cost to either of you'))
     assert.ok(body.includes("Cuna is not Sam's agent or broker.") || body.includes('Cuna is not Sam&#39;s agent or broker.'))
-    // a question from a person: no pitch, no sign-up link, no "lead", no shouting
-    assert.doesNotMatch(body, /register|sign up|post (?:them|your)|free on Cuna|New lead|lead from/i)
+    // with the claim switch off: no pitch, no sign-up link, no shouting
+    assert.doesNotMatch(body, /register|sign up|post (?:them|your)|free of charge|free on Cuna|Add your photos|\/claim/i)
     assert.ok(!body.includes('!'))
     assert.ok(!body.includes('—'))                       // no em dashes
     assert.ok(!/Cuna(?:'s)? (?:is|as) (?:a|your) (?:broker|agent)/i.test(body))
     // rent or sale is not saved with the conversation, so the email never guesses the word
     assert.doesNotMatch(body.replace(/Sam Renter/g, ''), /\brenter\b|\bbuyer\b|\/mo/i)
   }
-  assert.doesNotMatch(m.html, /<h[1-6]|display:inline-block|<img/, 'no banner, no button, no picture')
-  assert.equal((m.html.match(/<a /g) || []).length, 2, 'two links only: the listing and the stop link')
+  assert.doesNotMatch(m.html, /<h[1-6]|<img/, 'no banner, no picture')
+  // ONE button, the Reply button, and it opens a new email to the agent's own relay address.
+  assert.equal((m.html.match(/display:inline-block/g) || []).length, 1)
+  assert.ok(m.html.includes(`<a href="mailto:${m.reply_to}?subject=${encodeURIComponent('Re: ' + m.subject)}"`))
+  assert.match(m.html, />Reply to Sam<\/a>/)
+  assert.equal((m.html.match(/<a /g) || []).length, 3, 'three links only: the listing, the Reply button and the stop link')
+  // The stop link is a real, readable link (underlined), in the small print at the foot, with the postal address.
+  assert.match(m.html, /<a href="[^"]+" style="color:#6B5E57;text-decoration:underline">Don&#39;t email me again<\/a><\/p><p[^>]*>Cuna LLC, 433 Broadway, New York, NY 10013<\/p><\/div><\/div>$/)
   assert.equal(passedOnLine('them'), 'Cuna, an AI home-finder for New York City, passed this on for them at no cost to either of you. Cuna is not their agent or broker.')
   assert.ok(m.html.includes(stop.replace(/&/g, '&amp;'))); assert.ok(m.text.includes(stop))
   const all = JSON.stringify(m)
@@ -317,31 +330,31 @@ test('first email: built from the saved message, and every value from outside is
   // A listing link that is not http(s) is never put into the email.
   const mail = renderOutsideLeadEmail({ renterName: 'Sam', messages: [{ body: 'Hi', created_at: new Date(START).toISOString() }], listing: { url: 'javascript:alert(1)', site: 'x"y', beds: '', area: '' }, stopUrl: 'https://hellocuna.com/api/messages?oa=1&t=2' })
   assert.ok(!mail.html.includes('javascript:')); assert.ok(mail.html.includes('x&quot;y'))
-  assert.equal(outsideSubject({ beds: '', area: '', site: 'StreetEasy' }), 'Question about your listing (seen on StreetEasy)')
-  assert.equal(outsideSubject({ beds: '1 bed\r\nBcc: x@y.z', area: 'Harlem' }), 'Question about your 1 bed Bcc: x@y.z listing in Harlem')
+  assert.equal(outsideSubject({ beds: '', area: '', site: 'StreetEasy' }), 'New lead: your listing')
+  assert.equal(outsideSubject({ beds: '1 bed\r\nBcc: x@y.z', area: 'Harlem' }, 'Sam\r\nBcc: z@y.x Renter'), 'New lead: 1 bed Bcc: x@y.z in Harlem from Sam')
   assert.ok(outsideSubject({ beds: 'b'.repeat(500), area: 'a'.repeat(500), site: 's'.repeat(500) }).length <= 200)
   assert.ok(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(outsideSubject({ beds: '1\u0000bed', area: 'Har\u2028lem\u0085', site: 'Street\u2029Easy', url: listingUrl(1) })))
 })
 
-test('the subject says which listing and where it was seen: a StreetEasy card, a brokerage site, a typed-in home', () => {
+test('the subject says which listing and who, the card says where it was seen: a StreetEasy card, a brokerage site, a typed-in home', () => {
   const said = [{ body: 'Is it still available?', created_at: new Date(START).toISOString() }]
   const mail = (listing, renterName = 'Sam Renter') => renderOutsideLeadEmail({ renterName, messages: said, listing, stopUrl: 'https://hellocuna.com/api/messages?oa=1&t=2' })
   // A card from a web search: bedrooms, the area, the site's name.
   const se = mail({ url: listingUrl(1), site: 'StreetEasy', beds: '2 bed', area: 'Astoria' })
-  assert.equal(se.subject, 'Question about your 2 bed listing in Astoria (seen on StreetEasy)')
-  assert.match(se.text, /^Sam Renter wrote about your 2 bed listing in Astoria, seen on StreetEasy:\n\nIs it still available\?\n\nThe listing on StreetEasy: https:\/\/streeteasy\.com\/building\/1-example-street\/3a\n/)
+  assert.equal(se.subject, 'New lead: 2 bed in Astoria from Sam')
+  assert.match(se.text, /^New lead through Cuna\n\nFrom: Sam Renter\nHome: Your 2 bed listing in Astoria, seen on StreetEasy\nThe listing on StreetEasy: https:\/\/streeteasy\.com\/building\/1-example-street\/3a\n\nMessage:\nIs it still available\?\n/)
   // A brokerage's own site, with fewer labels.
   const brokerage = 'https://www.corcoran.com/listing/for-rent/88-greenwich-street-1201/22891234'
   const co = mail({ url: brokerage, site: 'Corcoran', beds: 'Studio', area: '' })
-  assert.equal(co.subject, 'Question about your studio listing (seen on Corcoran)')
-  assert.match(co.text, /^Sam Renter wrote about your studio listing, seen on Corcoran:/)
+  assert.equal(co.subject, 'New lead: Studio from Sam')
+  assert.ok(co.text.includes('\nHome: Your studio listing, seen on Corcoran\n'))
   // An area with a number in it ("East 70s", a zip code) is still an area:
   // only a label that starts with a house number is read as a street address.
   const e70 = mail({ url: listingUrl(1), site: 'StreetEasy', beds: '2 bed', area: 'East 70s' })
-  assert.equal(e70.subject, 'Question about your 2 bed listing in East 70s (seen on StreetEasy)')
-  assert.match(e70.text, /^Sam Renter wrote about your 2 bed listing in East 70s, seen on StreetEasy:/)
-  assert.equal(outsideSubject({ url: listingUrl(1), site: 'StreetEasy', beds: '', area: '10013' }), 'Question about your listing in 10013 (seen on StreetEasy)')
-  assert.equal(outsideSubject({ url: listingUrl(1), site: 'StreetEasy', beds: '1 bed', area: '21-45 31st St' }), 'Question about 21-45 31st St (seen on StreetEasy)')
+  assert.equal(e70.subject, 'New lead: 2 bed in East 70s from Sam')
+  assert.ok(e70.text.includes('\nHome: Your 2 bed listing in East 70s, seen on StreetEasy\n'))
+  assert.equal(outsideSubject({ url: listingUrl(1), site: 'StreetEasy', beds: '', area: '10013' }), 'New lead: your listing in 10013')
+  assert.equal(outsideSubject({ url: listingUrl(1), site: 'StreetEasy', beds: '1 bed', area: '21-45 31st St' }, 'Sam Renter'), 'New lead: 1 bed at 21-45 31st St from Sam')
   // The link is printed without a search result's tracking tags; what the page needs stays.
   const tagged = mail({ url: 'https://streeteasy.com/rental/1?utm_source=x&unit=3a&gclid=abc&utm_campaign=y', site: 'StreetEasy', beds: '', area: '' })
   assert.ok(tagged.text.includes('The listing on StreetEasy: https://streeteasy.com/rental/1?unit=3a\n'))
@@ -350,19 +363,23 @@ test('the subject says which listing and where it was seen: a StreetEasy card, a
   assert.ok(co.text.includes('The listing on Corcoran: ' + brokerage))
   assert.ok(co.html.includes(`<a href="${brokerage}" style="color:#B0603A">The listing on Corcoran</a>`))
   const bare = mail({ url: brokerage, site: 'Corcoran', beds: '', area: '' })
-  assert.equal(bare.subject, 'Question about your listing (seen on Corcoran)')
+  assert.equal(bare.subject, 'New lead: your listing from Sam')
   // A site Cuna has no name for is called by its address.
-  assert.equal(mail({ url: 'https://www.examplerealty.com/l/1', site: 'examplerealty.com', beds: '1 bed', area: 'Harlem' }).subject, 'Question about your 1 bed listing in Harlem (seen on examplerealty.com)')
+  assert.equal(mail({ url: 'https://www.examplerealty.com/l/1', site: 'examplerealty.com', beds: '1 bed', area: 'Harlem' }).subject, 'New lead: 1 bed in Harlem from Sam')
   // A home the person typed in: the address they typed, no site, no link.
   const typedUrl = typedHomeUrl({ address: '350 West 42nd Street Apt 12B' }, ENV)
   const ty = mail({ url: typedUrl, site: 'another site', beds: '2 bed', area: '350 West 42nd Street Apt 12B' })
-  assert.equal(ty.subject, 'Question about a home at 350 West 42nd Street Apt 12B')
+  assert.equal(ty.subject, 'New lead: 2 bed at 350 West 42nd Street Apt 12B from Sam')
   assert.equal(ty.text, [
-    'Sam Renter wrote about a home at 350 West 42nd Street Apt 12B (2 bed):',
+    'New lead through Cuna',
     '',
+    'From: Sam Renter',
+    'Home: A home at 350 West 42nd Street Apt 12B (2 bed)',
+    '',
+    'Message:',
     'Is it still available?',
     '',
-    'Reply to this email to answer Sam. Your reply reaches Sam through Cuna. Attachments are not passed on.',
+    'Or just reply to this email. It reaches Sam through Cuna, without attachments.',
     '',
     "Cuna, an AI home-finder for New York City, passed this on for Sam at no cost to either of you. Cuna is not Sam's agent or broker.",
     "Don't email me again: https://hellocuna.com/api/messages?oa=1&t=2",
@@ -372,15 +389,18 @@ test('the subject says which listing and where it was seen: a StreetEasy card, a
   assert.equal((ty.html.match(/<a /g) || []).length, 1, 'the stop link is the only link')
   // ... and with only an agent's name typed, there is no address to give
   const agentOnly = mail({ url: typedHomeUrl({ agent: 'Jane Roe', brokerage: 'Example Realty' }, ENV), site: 'another site', beds: '', area: '' })
-  assert.equal(agentOnly.subject, 'Question about one of your listings')
-  assert.match(agentOnly.text, /^Sam Renter wrote about one of your listings:/)
+  assert.equal(agentOnly.subject, 'New lead: one of your listings from Sam')
+  assert.ok(agentOnly.text.includes('\nHome: One of your listings\n'))
   // A typed-in address that a search result's own page backs carries that page's link and site.
   const backed = mail({ url: 'https://www.examplerealty.com/listings/350-west-42nd-street-12b', site: 'examplerealty.com', beds: '', area: '350 West 42nd Street Apt 12B' })
-  assert.equal(backed.subject, 'Question about 350 West 42nd Street Apt 12B (seen on examplerealty.com)')
+  assert.equal(backed.subject, 'New lead: 350 West 42nd Street Apt 12B from Sam')
+  assert.ok(backed.text.includes('\nHome: 350 West 42nd Street Apt 12B, seen on examplerealty.com\n'))
   // No name on the profile: the email still reads like a sentence.
   const anon = mail({ url: listingUrl(1), site: 'StreetEasy', beds: '2 bed', area: 'Astoria' }, '')
-  assert.match(anon.text, /^Someone on Cuna wrote about your 2 bed listing in Astoria, seen on StreetEasy:/)
-  assert.ok(anon.text.includes('Reply to this email to answer them. Your reply reaches them through Cuna.'))
+  assert.match(anon.text, /^New lead through Cuna\n\nFrom: Someone on Cuna\nHome: Your 2 bed listing in Astoria, seen on StreetEasy\n/)
+  assert.equal(anon.subject, 'New lead: 2 bed in Astoria')
+  assert.doesNotMatch(anon.html, /display:inline-block/, 'no reply address handed in: no button, the line does the work')
+  assert.ok(anon.text.includes('Or just reply to this email. It reaches them through Cuna, without attachments.'))
   assert.ok(anon.text.includes('passed this on for them at no cost to either of you. Cuna is not their agent or broker.'))
   // Every email in one conversation gets the same subject: it reads only the saved labels.
   const later = renderOutsideLeadEmail({ renterName: 'Sam Renter', messages: [{ body: 'Saturday at 11?', created_at: new Date(START + 3600000).toISOString() }, { body: 'Or Sunday.', created_at: new Date(START + 3660000).toISOString() }], listing: { url: listingUrl(1), site: 'StreetEasy', beds: '2 bed', area: 'Astoria' }, stopUrl: 'https://hellocuna.com/api/messages?oa=1&t=2' })
@@ -392,6 +412,175 @@ test('the subject says which listing and where it was seen: a StreetEasy card, a
     assert.ok(m.text.includes("Don't email me again: https://hellocuna.com/api/messages?oa=1&t=2"))
     assert.ok(m.text.endsWith(COMPANY_FOOTER))
   }
+})
+
+// ---------------------------------------------------------------- "Add your photos" in the first email
+// The database side of a claim (69-claim-listing.sql), in plain JavaScript:
+// one link per conversation, none for an agent who may not be written to.
+// applied: false stands for "script 69 is not applied" (the function is
+// missing, so the store answers null).
+function fakeClaims(w, { applied = true, broken = false } = {}) {
+  const c = {
+    rows: [], calls: 0,
+    async create({ conversationId, tokenHash, kind, days }) {
+      c.calls++
+      if (broken) throw new Error('db down')
+      if (!applied) return null
+      const conv = w.convs.find(x => x.id === conversationId)
+      if (!conv) return { ok: false, reason: 'no_conversation' }
+      const agent = w.agents.find(a => a.id === conv.agent_id)
+      if (!agent?.email || ['bounced', 'do_not_contact'].includes(agent.status) || w.dnc.emails.has(agent.email) || w.dnc.domains.has(agent.email_domain)) return { ok: false, reason: 'do_not_contact' }
+      if (c.rows.some(r => r.conversation_id === conversationId || r.token_hash === tokenHash)) return { ok: false, reason: 'exists' }
+      c.rows.push({ agent_id: agent.id, conversation_id: conversationId, token_hash: tokenHash, listing_kind: kind, days })
+      return { ok: true }
+    },
+  }
+  return c
+}
+const CLAIM_ON_ENV = { OUTSIDE_CLAIM_ENABLED: 'true' }
+
+test('the claim switch ON: the first email is the same email plus one pitch line and one button, and nothing else changes', async () => {
+  const off = world()
+  await send(off)
+  const w = world(CLAIM_ON_ENV)
+  const claims = fakeClaims(w)
+  const out = await send(w, {}, { claims })
+  assert.equal(out.ok, true)
+  assert.equal(w.mail.sent.length, 1)
+  const m = w.mail.sent[0]; const base = off.mail.sent[0]
+  const conv = w.convs[0]; const agent = w.agents[0]
+  // Who gets it, who it is from, where a reply goes, the subject and every header: as with the switch off.
+  for (const k of ['to', 'from', 'reply_to', 'subject', 'headers']) assert.deepEqual(m[k], base[k], k)
+  assert.equal(m.subject, 'New lead: 2 bed in Astoria from Sam')
+  // The link: signed, about this agent and this conversation, good for 14 days.
+  const link = /Add your photos to this listing on Cuna: (\S+)/.exec(m.text)[1]
+  assert.match(link, /^https:\/\/hellocuna\.com\/claim#t=c1\.[0-9a-f]{32}\.[0-9a-f]{32}\.[0-9a-z]+\.[0-9a-f]{32}$/)
+  const token = link.split('#t=')[1]
+  assert.ok(!link.includes('?'), 'the token is in the fragment, which is never sent to a server')
+  assert.deepEqual(readClaimToken(token, w.env, w.now()), { ok: true, agentId: agent.id, conversationId: conv.id })
+  assert.equal(CLAIM_DAYS, 14)
+  assert.equal(readClaimToken(token, w.env, w.now() + 13 * DAY).ok, true)
+  assert.deepEqual(readClaimToken(token, w.env, w.now() + 15 * DAY), { ok: false, reason: 'expired' })
+  // The database holds the hash, rent or sale and the days. Never the token.
+  assert.deepEqual(claims.rows, [{ agent_id: agent.id, conversation_id: conv.id, token_hash: claimHash(token), listing_kind: 'rent', days: 14 }])
+  assert.ok(!JSON.stringify(claims.rows).includes(token))
+  // The whole email, word for word.
+  const stopLink = outsideStopUrl(agent.id, w.env)
+  assert.equal(m.text, [
+    'New lead through Cuna',
+    '',
+    'From: Sam Renter',
+    'Home: Your 2 bed listing in Astoria, seen on StreetEasy',
+    'The listing on StreetEasy: ' + listingUrl(1),
+    '',
+    'Message:',
+    'Hi, is this still available? I could see it on Saturday.',
+    '',
+    'Or just reply to this email. It reaches Sam through Cuna, without attachments.',
+    '',
+    'Want more leads like this? Post your listings free of charge. Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.',
+    'Add your photos to this listing on Cuna: ' + link,
+    '',
+    "Cuna, an AI home-finder for New York City, passed this on for Sam at no cost to either of you. Cuna is not Sam's agent or broker.",
+    "Don't email me again: " + stopLink,
+    'Cuna LLC, 433 Broadway, New York, NY 10013',
+  ].join('\n'))
+  assert.equal(CLAIM_PITCH, 'Want more leads like this? Post your listings free of charge. Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.')
+  assert.equal(CLAIM_BUTTON, 'Add your photos to this listing on Cuna')
+  // Take the pitch and the button out and it is, byte for byte, the email with the switch off.
+  assert.equal(m.text.replace(`${CLAIM_PITCH}\n${CLAIM_BUTTON}: ${link}\n\n`, ''), base.text)
+  const block = /<div style="border-top:1px solid #E0D4C4;margin:18px 0 14px"><\/div><p[^>]*>Want more leads like this\? Post your listings free of charge\. Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox\.<\/p><table role="presentation"[^>]*><tr><td bgcolor="#ffffff" style="background:#ffffff;border:1px solid #C4714A;border-radius:10px;padding:10px 20px"><a href="([^"]+)" style="display:inline-block;color:#B0603A;[^"]*">Add your photos to this listing on Cuna<\/a><\/td><\/tr><\/table>/
+  assert.equal(block.exec(m.html)[1], link)
+  assert.equal(m.html.replace(block, ''), base.html)
+  // Order: the lead card, the ONE filled button (Reply), the pitch, the outlined button, the small print.
+  const at = (needle) => { const i = m.html.indexOf(needle); assert.ok(i >= 0, needle); return i }
+  assert.ok(at('<table') < at('>Reply to Sam</a>') && at('>Reply to Sam</a>') < at('Post your listings free of charge') && at('Post your listings free of charge') < at('>Add your photos to this listing on Cuna</a>'))
+  assert.ok(at('>Add your photos to this listing on Cuna</a>') < at('passed this on for Sam') && at('passed this on for Sam') < at('Don&#39;t email me again') && at('Don&#39;t email me again') < at('Cuna LLC, 433 Broadway'))
+  assert.equal((m.html.match(/background:#C4714A/g) || []).length, 1, 'one primary button')
+  // Outlook-safe: each button is a one-cell table with the colour and the padding on the cell.
+  assert.match(m.html, /<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr><td bgcolor="#C4714A" style="background:#C4714A;border-radius:10px;padding:12px 24px"><a href="mailto:[^"]+" style="display:inline-block;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;text-decoration:none">Reply to Sam<\/a><\/td><\/tr><\/table>/)
+  assert.match(m.html, /<td bgcolor="#FBF8F3" style="padding:16px 18px;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#2C2420">/)
+  assert.equal((m.html.match(/<a /g) || []).length, 4, 'the listing, Reply, Add your photos, the stop link')
+  for (const body of [m.html, m.text]) {
+    assert.ok(!body.includes('!') && !body.includes('—'))
+    assert.ok(!/Cuna(?:'s)? (?:is|as) (?:a|your) (?:broker|agent)/i.test(body))
+    assert.doesNotMatch(body.replace(/Sam Renter/g, ''), /\brenter\b|\bbuyer\b|\/mo|\$/i)
+    assert.ok(!body.includes('sam@renter.example'))
+  }
+  // A home for sale is remembered as one: the card says which, and the token covers it.
+  const s = world(CLAIM_ON_ENV); const saleClaims = fakeClaims(s)
+  assert.equal((await send(s, { card: { kind: 'sale', price: '$850,000' } }, { claims: saleClaims })).ok, true)
+  assert.equal(saleClaims.rows[0].listing_kind, 'sale')
+})
+
+test('no button unless everything says yes: switch off, script 69 not applied, the database down, an agent who may not be written to', async () => {
+  const plain = world(); await send(plain)
+  const base = plain.mail.sent[0]
+  const same = (m) => { assert.equal(m.text, base.text); assert.equal(m.html, base.html); assert.doesNotMatch(m.html + m.text, /Add your photos|free of charge|\/claim/) }
+  // The switch is off: no claim is even asked for, whatever store is handed in.
+  const off = world(); const offClaims = fakeClaims(off)
+  assert.equal((await send(off, {}, { claims: offClaims })).ok, true)
+  assert.equal(offClaims.calls, 0); assert.equal(offClaims.rows.length, 0); same(off.mail.sent[0])
+  for (const flag of ['false', 'TRUE', '1', '']) {
+    const w = world({ OUTSIDE_CLAIM_ENABLED: flag }); const c = fakeClaims(w)
+    await send(w, {}, { claims: c }); assert.equal(c.calls, 0); same(w.mail.sent[0])
+  }
+  // The switch is on but script 69 is not applied: the lead still goes out, as today.
+  const early = world(CLAIM_ON_ENV); const earlyClaims = fakeClaims(early, { applied: false })
+  assert.equal((await send(early, {}, { claims: earlyClaims })).ok, true)
+  assert.equal(earlyClaims.calls, 1); same(early.mail.sent[0])
+  // No store at all (no service-role key), or a database that throws: the same.
+  const none = world(CLAIM_ON_ENV); assert.equal((await send(none)).ok, true); same(none.mail.sent[0])
+  const down = world(CLAIM_ON_ENV); const downClaims = fakeClaims(down, { broken: true })
+  assert.equal((await send(down, {}, { claims: downClaims })).ok, true); same(down.mail.sent[0])
+  assert.equal(down.sends[0].status, 'sent')
+  // No signing key: no link can be made, so there is no button.
+  const nokey = world({ ...CLAIM_ON_ENV, LINK_SIGNING_SECRET: '', SUPABASE_SERVICE_ROLE_KEY: '' }); const nokeyClaims = fakeClaims(nokey)
+  await send(nokey, {}, { claims: nokeyClaims }); assert.equal(nokeyClaims.rows.length, 0)
+})
+
+test('do-not-contact with the claim switch on: no send, no claim, no button, exactly as today', async () => {
+  // An agent who asked not to be emailed: the database refuses the send before a claim is thought of.
+  const w = world(CLAIM_ON_ENV); const claims = fakeClaims(w)
+  assert.equal((await send(w, {}, { claims })).ok, true)
+  await stopAgent({ agentId: w.agents[0].id, reason: 'asked' }, { outside: w.outside, mail: w.mail })
+  const again = await send(w, { userId: R2, n: 2 }, { claims })
+  assert.equal(again.ok, false); assert.equal(again.message, 'This agent has asked not to be contacted through Cuna.')
+  assert.equal(w.mail.sent.length, 1, 'nothing more was sent')
+  assert.equal(claims.rows.length, 1, 'and no second claim was made')
+  // A whole firm on the list: the same.
+  const d = world(CLAIM_ON_ENV); const dClaims = fakeClaims(d)
+  d.dnc.domains.add('examplerealty.com')
+  assert.equal((await send(d, {}, { claims: dClaims })).ok, false)
+  assert.equal(d.mail.sent.length, 0); assert.equal(dClaims.calls, 0)
+  // If the database's own check says "do not contact" when the claim is asked for
+  // (the agent stopped a moment ago), the email carries no button.
+  const late = world(CLAIM_ON_ENV)
+  const lateClaims = { calls: 0, rows: [], async create() { lateClaims.calls++; return { ok: false, reason: 'do_not_contact' } } }
+  assert.equal((await send(late, {}, { claims: lateClaims })).ok, true)
+  assert.doesNotMatch(late.mail.sent[0].html + late.mail.sent[0].text, /Add your photos|free of charge|\/claim/)
+  // The pause stops the send, and with it the claim.
+  const p = world(CLAIM_ON_ENV); const pClaims = fakeClaims(p)
+  p.state.paused_at = new Date(p.t).toISOString()
+  assert.equal((await send(p, {}, { claims: pClaims })).ok, false)
+  assert.equal(p.mail.sent.length, 0); assert.equal(pClaims.calls, 0)
+})
+
+test('only the FIRST email carries the button: a follow-up never does, and one conversation gets one link', async () => {
+  const w = world(CLAIM_ON_ENV); const claims = fakeClaims(w)
+  await send(w, {}, { claims })
+  const conv = w.convs[0]
+  await receivedBy(w, conv.id, 'agent', { from: 'jane.roe@examplerealty.com' })
+  w.t += 10 * MIN
+  w.followUp(conv.id, 'Saturday at 11 works for me.')
+  const out = await queueOutsideNotification({ conversationId: conv.id, toSide: 'agent' }, { outside: w.outside, mail: w.mail, env: w.env, now: w.now, claims })
+  assert.equal(out.queued, true)
+  const later = w.mail.sent.filter(m => m.to[0] === 'jane.roe@examplerealty.com').at(-1)
+  assert.ok(later.text.includes('Saturday at 11 works for me.'))
+  assert.equal(later.subject, w.mail.sent[0].subject, 'the same subject, so the emails thread')
+  assert.doesNotMatch(later.html + later.text, /Add your photos|free of charge|\/claim/)
+  assert.ok(later.html.includes('>Reply to Sam</a>'))
+  assert.equal(claims.rows.length, 1); assert.equal(claims.calls, 1)
 })
 
 test('refused before anything is saved or sent: feature off, bad card, bad or old proof, changed contact, empty, too long, no mail server', async () => {
@@ -541,7 +730,7 @@ test('the card\'s labels are covered by its token: words swapped in after the se
   assert.equal(ok.ok, true)
   assert.equal(w.convs[0].listing_site, 'StreetEasy')
   assert.ok(!JSON.stringify(w.mail.sent[0]).includes('Your Bank'))
-  assert.equal(w.mail.sent[0].subject, 'Question about your 2 bed listing in Astoria (seen on StreetEasy)')
+  assert.equal(w.mail.sent[0].subject, 'New lead: 2 bed in Astoria from Sam')
 })
 
 test('a card stops working after 7 days', async () => {

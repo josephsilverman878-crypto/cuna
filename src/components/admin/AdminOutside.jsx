@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { adminOutsideResume, adminOutsideStats, adminOutsideStop } from '../../lib/outside'
+import { adminOutsideClaimStats, adminOutsideResume, adminOutsideStats, adminOutsideStop } from '../../lib/outside'
 import { Button, Card, ConfirmDialog, Field, TileGridSkeleton } from '../ui'
 import { PanelError, Stat, StatTable, dayLabel } from './shared'
 
@@ -50,10 +50,14 @@ export default function AdminOutside() {
   const [askResume, setAskResume] = useState(false)
   const [askBlock, setAskBlock] = useState(null)   // { value, isAddress } waiting for a yes
 
+  // "Add your photos" links (admin_outside_claim_stats(), 69-claim-listing.sql):
+  // counts only. null with the flag off or before 69, and then no card.
+  const [claims, setClaims] = useState(null)
   const load = useCallback(async () => {
     const { data, error } = await adminOutsideStats()
     if (error) { console.error('Outside messaging stats failed:', error); setStats(null); return }
     setStats(data || null)
+    setClaims(await adminOutsideClaimStats())
   }, [])
   useEffect(() => { load() }, [load])
   const retry = () => { setStats(undefined); load() }
@@ -148,6 +152,18 @@ export default function AdminOutside() {
           <Stat big value={pct(replied, conversations)} label="Reply rate" />
         </div>
       </Card>
+
+      {claims && (
+        <Card padding="sm" className="ad-section">
+          <h2 className="ad-section-title">Add your photos</h2>
+          <div className="ad-stats">
+            <Stat big value={Number(claims.created) || 0} label="Links made" />
+            <Stat big value={Number(claims.used) || 0} label="Used (home now on Cuna)" />
+            <Stat big value={Number(claims.expired) || 0} label="Ran out unused" />
+          </div>
+          <p className="ad-quiet">The button in the first email to an agent. A link works once and for 14 days. Counts only.</p>
+        </Card>
+      )}
 
       <Card padding="sm" className="ad-section">
         <h2 className="ad-section-title">Bounces and spam complaints</h2>
