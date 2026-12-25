@@ -111,15 +111,17 @@ export default function Inbox() {
   // Which section shows. Inside a conversation it is Messages. Otherwise
   // the one named in the address, then the one picked on this visit, then
   // (once both lists have loaded) Messages, or Updates when only updates
-  // are unread. Until that is known the page shows its loading rows.
+  // are unread or there is no conversation yet. Until that is known the page shows its loading rows.
   const unreadMessages = rows ? rows.filter(r => r.unread).length : 0
   const unreadUpdates = Math.max(updates.unread, (updates.items || []).filter(n => !n.read_at).length)
   const asked = params.get('tab') || ''
   const newRequests = leadCounts?.new || 0
   const known = rows !== null && (!hasUpdates || updates.items !== null) && (!hasRequests || leadCounts !== null)
+  // A read that failed is not "no conversation": the count is left out, so
+  // the page opens on Messages, where the failure and Try again are shown.
   useEffect(() => {
     if (!both || picked || !known) return
-    setPicked(inboxOpensOn({ sections, unreadMessages, unreadUpdates, newRequests }))
+    setPicked(inboxOpensOn({ sections, unreadMessages, unreadUpdates, newRequests, conversations: failed ? undefined : rows.length }))
   }, [both, picked, known]) // eslint-disable-line react-hooks/exhaustive-deps
   const tab = id && hasMessages ? 'messages' : both ? (sections.includes(asked) ? asked : picked) : sections[0]
   const choose = (next) => {

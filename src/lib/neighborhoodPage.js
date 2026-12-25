@@ -197,7 +197,7 @@ export function pageDescription(model) {
   const bits = []
   const { hood, listings, stations, schools, hospitals, dof } = model
   bits.push(`${hood.name} in ${hood.borough}, New York City.`)
-  if (listings.count) bits.push(`${listings.count} home${listings.count === 1 ? '' : 's'} on Cuna now.`)
+  if (listings.length) bits.push(`${listings.length} home${listings.length === 1 ? '' : 's'} on Cuna now.`)
   if (stations.length) bits.push(`Subway: ${stations.slice(0, 4).map(s => `${s.name} (${s.routes.join(' ')})`).join(', ')}.`)
   if (schools.length) bits.push(`${schools.length} public school${schools.length === 1 ? '' : 's'}.`)
   if (hospitals.length) bits.push(`${hospitals.length} hospital${hospitals.length === 1 ? '' : 's'}.`)

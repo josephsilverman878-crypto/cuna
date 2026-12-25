@@ -128,6 +128,11 @@ test('the section: in the renter\'s Inbox above the updates, read-only, Add to c
   // A failed requests read hides the section; it never says "none".
   assert.match(act, /if \(error\) \{ console\.error\('Tour requests did not load:', error\); return \}/)
   assert.match(act, /if \(!rows \|\| rows\.length === 0\) return null/)
+  // The rows show only with their homes: set on each of the three ways out,
+  // never before the homes are read (a row would say "no longer listed").
+  assert.equal((act.match(/setRows\(data\)/g) || []).length, 3)
+  assert.ok(act.indexOf('setRows(data)') > act.indexOf('const ids = '))
+  assert.match(act, /setHomes\(found\)\s*setRows\(data\)/)
   assert.doesNotMatch(act, /—/)
   const css = read('src/messaging.css')
   const hub = css.slice(css.indexOf('.ms-hub {'))
@@ -138,4 +143,11 @@ test('the section: in the renter\'s Inbox above the updates, read-only, Add to c
   const tour = read('src/components/RequestTour.jsx')
   assert.match(tour, /<Button variant="secondary" onClick=\{\(\) => \{ onClose\?\.\(\); navigate\(ROUTES\.updates\) \}\}>Open Inbox<\/Button>/)
   assert.equal(ROUTES.updates, '/inbox?tab=updates')
+  // A time that has already gone by is not added and not sent.
+  assert.match(tour, /if \(!draft \|\| draftBad \|\| isPast\(draft\) \|\| chosen\.length >= MAX_TIMES\) return/)
+  assert.match(tour, /if \(draftBad \|\| \(draft && isPast\(draft\)\)\) \{/)
+  assert.match(tour, /if \(chosen\.some\(isPast\)\) \{/)
+  assert.match(tour, /min=\{localNow\(\)\}/)
+  assert.match(tour, /'Pick a time in the future\.'/)
+  assert.doesNotMatch(tour.slice(tour.indexOf('function localNow'), tour.indexOf('// onSent')), /toISOString/)
 })

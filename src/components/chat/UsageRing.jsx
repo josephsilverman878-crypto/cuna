@@ -24,7 +24,7 @@ export function useUsage() {
   if (!AI_ENABLED || !usage) return null
   const percent = Math.max(0, Math.min(100, Math.round(Number(usage.percent) || 0)))
   const usedUp = Boolean(usage.paused) || usage.level === 'full' || percent >= 100
-  return { percent: usedUp ? 100 : percent, usedUp, near: !usedUp && (usage.level === 'near' || percent >= 80) }
+  return { percent: usedUp ? 100 : percent, usedUp, paused: Boolean(usage.paused), near: !usedUp && (usage.level === 'near' || percent >= 80) }
 }
 
 const R = 8
@@ -51,7 +51,7 @@ export default function UsageRing({ usage }) {
   if (!usage) return null
 
   const { percent, usedUp, near } = usage
-  const line = usedUp ? "Today's Ask Cuna is used up." : `${percent}% of today's Ask Cuna used.`
+  const line = usage.paused ? 'Ask Cuna is paused for today.' : usedUp ? "Today's Ask Cuna is used up." : `${percent}% of today's Ask Cuna used.`
   const tone = usedUp ? ' ck-ring-full' : near ? ' ck-ring-near' : ''
   const mouse = (on) => (e) => { if (e.pointerType === 'mouse') setHover(on) }
 
@@ -79,7 +79,7 @@ export default function UsageRing({ usage }) {
         <span className="ck-ring-tip" id={tipId} role="tooltip">
           <span className="ck-ring-tip-main">{line}</span>
           <span className="ck-ring-tip-sub">Resets at midnight, New York time.</span>
-          {!chat?.signedIn && <Button variant="text" size="sm" className="ck-ring-tip-link" onClick={signIn}>Sign up</Button>}
+          {!chat?.signedIn && !usage.paused && <Button variant="text" size="sm" className="ck-ring-tip-link" onClick={signIn}>Sign up</Button>}
         </span>
       )}
     </span>

@@ -4,8 +4,7 @@ import {
   AMENITY_OPTIONS, PETS_OPTIONS, BEDS_OPTIONS, BATHS_OPTIONS, PRICE_BASIS_OPTIONS, EMPTY_FILTERS, normalizeFilters,
 } from '../lib/search'
 import { groupByBorough } from '../lib/areas'
-import { LISTING_TYPES } from '../lib/listingTypes'
-import { Button, Chip, Field, Segmented, Sheet } from './ui'
+import { Button, Chip, Field, Sheet } from './ui'
 import '../styles/pages/browse.css'
 
 // The feed's filters, in a sheet (ui/Sheet: bottom sheet on a phone, dialog
@@ -131,13 +130,6 @@ export default function FilterSheet({ open, onClose, filters, neighborhoods, sel
       <p className="sr-only" role="status" aria-live="polite">
         {counting ? '' : count === null ? '' : count === 1 ? '1 home matches these filters' : `${count} homes match these filters`}
       </p>
-
-      <Section title="Looking to">
-        <Segmented
-          label="Rent or buy" block value={draft.listing_type} onChange={v => set('listing_type', v)}
-          options={LISTING_TYPES.map(t => ({ value: t.id, label: t.label }))}
-        />
-      </Section>
 
       <Section title={sale ? 'Price' : 'Monthly rent'}>
         <div className="fs-pair">

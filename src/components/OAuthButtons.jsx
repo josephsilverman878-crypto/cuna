@@ -27,9 +27,11 @@ export default function OAuthButtons({ next = '/', first = false }) {
           {busy === p ? 'Opening' : PROVIDERS[p].label}
         </Button>
       ))}
-      <p className="au-small">
-        New accounts still choose a role and accept the Terms and Privacy Policy on the next screen.
-      </p>
+      {first && (
+        <p className="au-small">
+          New accounts still choose a role and accept the Terms and Privacy Policy on the next screen.
+        </p>
+      )}
       {first && <div className="au-divider">or</div>}
     </div>
   )

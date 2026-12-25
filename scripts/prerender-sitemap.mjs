@@ -9,8 +9,7 @@
 //   /sitemap-pages.xml     written here at build: the public pages and one
 //                          line per neighborhood page that was written.
 //   /sitemap-listings.xml  answered live from the database (api/_share.js):
-//                          every live listing, and the agent page of each
-//                          person who posted one.
+//                          every live listing.
 //
 // Only pages anyone may read go in. Nothing signed-in, nothing under /api/.
 
@@ -20,7 +19,7 @@ import { resolve } from 'node:path'
 export const PAGES_SITEMAP = 'sitemap-pages.xml'
 
 // Public pages that exist whatever the flags say.
-export const STATIC_PATHS = ['/', '/feed', '/neighborhoods', '/market', '/help', '/what-cuna-does', '/new-to-ny', '/for-brokers', '/terms', '/privacy']
+export const STATIC_PATHS = ['/', '/feed', '/neighborhoods', '/market', '/help', '/what-cuna-does', '/for-brokers', '/terms', '/privacy']
 
 // Cuna has 209 neighborhoods (42-wave1-search.sql). A Production build that
 // writes fewer pages than this floor, or fewer than nine in ten of the

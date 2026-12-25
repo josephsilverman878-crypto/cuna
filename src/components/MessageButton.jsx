@@ -43,7 +43,7 @@ export default function MessageButton({ listing, className, style, label = 'Mess
   const reopened = useRef(false)
 
   // Back from creating an account: the message box they tapped opens again.
-  const canReopen = MESSAGING_ON && Boolean(listing?.id) && Boolean(user) && profile?.role === 'renter'
+  const canReopen = MESSAGING_ON && Boolean(listing?.id) && Boolean(user) && profile?.role === 'renter' && takesMessages(listing)
   useEffect(() => {
     if (!canReopen || reopened.current) return
     reopened.current = true
@@ -53,17 +53,11 @@ export default function MessageButton({ listing, className, style, label = 'Mess
   if (!MESSAGING_ON || !listing?.id) return null
   if (user && profile && profile.role !== 'renter') return null
   // start_conversation (53-growth.sql) only takes a new conversation on an
-  // active or in-contract listing. Say so on the button instead of letting
-  // someone write a message the database will refuse. A conversation that
-  // already exists still opens from the Inbox.
-  if (!takesMessages(listing)) {
-    return (
-      <button type="button" className={className || (style ? undefined : 'btn-secondary')} style={style} disabled
-        title="Off the market. No new messages.">
-        <MessageCircle size={iconSize} aria-hidden="true" />{label ? ' Messages closed' : null}
-      </button>
-    )
-  }
+  // active or in-contract listing. The button is left out rather than letting
+  // someone write a message the database will refuse; the status badge on
+  // the home already says why. A conversation that already exists still
+  // opens from the Inbox.
+  if (!takesMessages(listing)) return null
 
   async function start() {
     if (!user) {

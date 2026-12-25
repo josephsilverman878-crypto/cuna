@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
 import { CHAT_ENABLED, streamChat, titleFrom, loadTabChat, saveTabChat, clearTabChat, carryTabChat, readCarriedChat, dropCarriedChat, claimCarriedChat } from '../lib/chat'
 import * as store from '../lib/chatStore'
@@ -177,7 +178,7 @@ export function ChatProvider({ children }) {
       const empty = !m.content.trim() && m.cards.length === 0
       finished = failed && empty
         ? { ...m, streaming: false, error: true, notice: failed.limit ? 'limit' : 'error', content: failed.content }
-        : { ...m, streaming: false, stopped: stopped || undefined }
+        : { ...m, streaming: false, stopped: stopped || undefined, cutOff: (!stopped && Boolean(failed)) || undefined }
       return finished
     }))
     if (finished && !finished.error && (finished.content.trim() || finished.cards.length)) await persist(finished)
@@ -242,9 +243,13 @@ export function ChatProvider({ children }) {
     setLoadingChat(true)
     const { data, error } = await store.listMessages(id)
     setLoadingChat(false)
-    if (error) { console.error('Chat could not open:', error.code); return }
+    if (error) { console.error('Chat could not open:', error.code); toast.error('Could not open that chat. Please try again.'); return }
     chatIdRef.current = id; setChatId(id)
-    update(() => (data || []).map(m => ({ id: m.id, savedId: m.id, role: m.role, content: m.content, context: m.context, cards: m.cards || [], sources: m.sources || [] })))
+    // A confirmation card is not kept in a reopened chat: its answer was never
+    // saved, so it would ask again for something already done.
+    update(() => (data || [])
+      .map(m => ({ id: m.id, savedId: m.id, role: m.role, content: m.content || '', context: m.context, cards: (m.cards || []).filter(c => c?.type !== 'action'), sources: m.sources || [] }))
+      .filter(m => m.role !== 'assistant' || m.content.trim() || m.cards.length))
   }, [update])
 
   const renameChat = useCallback(async (id, title) => {

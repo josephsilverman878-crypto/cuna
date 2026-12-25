@@ -223,6 +223,12 @@ test('what the Inbox holds: a renter has Messages and Updates (Updates alone wit
   assert.equal(inboxOpensOn({ sections: both }), 'messages')
   assert.equal(inboxOpensOn({ sections: both, unreadUpdates: 2 }), 'updates')
   assert.equal(inboxOpensOn({ sections: both, unreadMessages: 1, unreadUpdates: 2 }), 'messages')
+  // No conversation at all: Updates, where a renter's sent requests are listed.
+  assert.equal(inboxOpensOn({ sections: both, conversations: 0 }), 'updates')
+  assert.equal(inboxOpensOn({ sections: both, conversations: 2 }), 'messages')
+  assert.equal(inboxOpensOn({ sections: both, conversations: 0, asked: 'messages' }), 'messages')
+  assert.equal(inboxOpensOn({ sections: ['messages'], conversations: 0 }), 'messages')
+  assert.equal(inboxOpensOn({ sections: agent, conversations: 0 }), 'requests', 'a poster still opens on Requests')
   assert.equal(inboxOpensOn({ sections: both, asked: 'updates', unreadMessages: 1 }), 'updates')
   assert.equal(inboxOpensOn({ sections: both, asked: 'nonsense', unreadMessages: 1 }), 'messages')
   assert.equal(inboxOpensOn({ sections: ['updates'], asked: 'messages' }), 'updates')
@@ -238,7 +244,7 @@ test('what the Inbox holds: a renter has Messages and Updates (Updates alone wit
   assert.doesNotMatch(inbox, /title=\{poster \? 'Messages'/)
   assert.match(inbox, /\{hasRequests && \(\s*<div className="ms-updates" hidden=\{tab !== 'requests'\}><div className="pd-body pd-body-wide"><LeadInbox onCounts=\{setLeadCounts\} \/><\/div><\/div>/)
   // New requests: counted by LeadInbox, shown on the switch, and they decide where the page opens.
-  assert.match(inbox, /inboxOpensOn\(\{ sections, unreadMessages, unreadUpdates, newRequests \}\)/)
+  assert.match(inbox, /inboxOpensOn\(\{ sections, unreadMessages, unreadUpdates, newRequests, conversations: failed \? undefined : rows\.length \}\)/)
   assert.match(inbox, /<Badge count=\{newRequests\} label="new" \/>/)
   assert.match(inbox, /\(!hasRequests \|\| leadCounts !== null\)/)
   const leadsList = readFileSync(new URL('../src/components/LeadInbox.jsx', import.meta.url), 'utf8')
@@ -372,17 +378,20 @@ test('"finish your profile" (signed in, no profile, not a public page) is quiet 
   const half = { user: { id: 'u3' }, profile: null }
   assert.equal(needsCompleteProfile({ ...half, pathname: '/feed' }), true)
   assert.equal(needsCompleteProfile({ ...half, pathname: '/alerts' }), true)
-  assert.equal(needsCompleteProfile({ ...half, pathname: '/listing/1' }), false)
+  // A listing is not public for someone signed in with no profile: they pick a role first.
+  assert.equal(needsCompleteProfile({ ...half, pathname: '/listing/1' }), true)
+  assert.equal(needsCompleteProfile({ user: null, profile: null, pathname: '/listing/1' }), false, 'a visitor still sees the listing')
+  assert.equal(needsCompleteProfile({ ...half, pathname: '/agent/1' }), false)
   assert.equal(needsCompleteProfile({ ...renter, pathname: '/feed' }), false)
   assert.equal(needsCompleteProfile({ user: null, profile: null, pathname: '/feed' }), false)
   assert.equal(isPublicPath('/neighborhoods/astoria'), true)
   const m = shellMode({ ...half, ...on, pathname: '/feed', desktop: false })
   assert.deepEqual([m.quiet, m.chrome, m.fab], [true, false, false])
   // On a public page a person with no profile yet is treated as a visitor: no bars.
-  assert.equal(shellMode({ ...half, ...on, pathname: '/listing/1', desktop: true }).chrome, false)
+  assert.equal(shellMode({ ...half, ...on, pathname: '/agent/4', desktop: true }).chrome, false)
   // Nor the visitor's top bar: its Sign in link is not for someone signed in.
   // They keep the page's public header with its "Finish your profile" link.
-  assert.equal(shellMode({ ...half, ...on, pathname: '/listing/1', desktop: true }).top, false)
+  assert.equal(shellMode({ ...half, ...on, pathname: '/agent/4', desktop: true }).top, false)
 })
 
 const admin = { user: { id: 'u4' }, profile: { role: 'renter', is_admin: true } }

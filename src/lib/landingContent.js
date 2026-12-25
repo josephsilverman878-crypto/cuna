@@ -102,6 +102,25 @@ export function landingMeta() {
   return { title: LANDING.title, description: LANDING.description }
 }
 
+// Browse, Market and Help: the tab title and the description a search
+// engine reads. The build writes them into each page's own file
+// (scripts/prerender-static.mjs). The Browse title is the one Feed.jsx sets
+// for rentals, so the tab does not change when the app loads.
+export const PAGE_META = {
+  '/feed': {
+    title: 'Browse rentals in New York City | Cuna',
+    description: 'Browse New York City rentals and homes for sale on Cuna. Filter by neighborhood, price and bedrooms, and see every fee on each listing.',
+  },
+  '/market': {
+    title: 'New York City prices by neighborhood | Cuna',
+    description: 'Median rents and sale prices by New York City neighborhood, from public sale records and the homes listed on Cuna.',
+  },
+  '/help': {
+    title: 'Help | Cuna',
+    description: 'Answers about finding a rental or a home to buy in New York City on Cuna, and about posting a listing.',
+  },
+}
+
 export function heroCopy() {
   return { headline: LANDING.headline, sub: LANDING.sub }
 }

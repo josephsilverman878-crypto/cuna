@@ -50,10 +50,9 @@
 //     Never an email address, a phone number, a license number or the bio.
 //   - The picture is their photo, else their newest home's first photo,
 //     else the brand card.
-//   - The sitemap names /agent/<id> for each poster with an Active or In
-//     contract listing (only a verified poster can publish one). It cannot
-//     tell an owner from an agent; the noindex above is what keeps an
-//     owner's page (and any page without a State badge) out of search.
+//   - The sitemap does not name /agent/<id>: it cannot tell an owner from
+//     an agent, and a page that says noindex must not be in a sitemap. A
+//     page with a State badge is found through links.
 //
 // Env: VITE_SUPABASE_URL / SUPABASE_URL, VITE_SUPABASE_ANON_KEY (or the
 // service key when the public one is missing), PUBLIC_BASE_URL (optional;
@@ -312,22 +311,17 @@ export function renderAgentGoneHtml(site = DEFAULT_SITE) {
 `
 }
 
-// rows: [{ id, updated_at, poster_id }]. One line per listing, then one
-// per poster of those listings (/agent/<id>). Pure.
+// rows: [{ id, updated_at }]. One line per listing, nothing else. Pure.
 export function listingsSitemap(rows, site = DEFAULT_SITE) {
   const lines = []
   const seen = new Set()
-  const posters = new Set()
   for (const r of rows || []) {
     const id = String(r?.id || '').toLowerCase()
     if (!UUID.test(id) || seen.has(id)) continue
     seen.add(id)
     const day = typeof r.updated_at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r.updated_at) ? r.updated_at.slice(0, 10) : ''
     lines.push(`  <url><loc>${site}/listing/${id}</loc>${day ? `<lastmod>${day}</lastmod>` : ''}</url>`)
-    const poster = String(r.poster_id || '').toLowerCase()
-    if (UUID.test(poster)) posters.add(poster)
   }
-  for (const poster of posters) lines.push(`  <url><loc>${site}/agent/${poster}</loc></url>`)
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}${lines.length ? '\n' : ''}</urlset>\n`
 }
 
@@ -408,7 +402,7 @@ async function answerSitemap(req, res, { supabase, site, head }) {
   if (!supabase) return send(res, 503, XML, listingsSitemap([], site), 'no-store', head)
   const rows = []
   for (let from = 0; from < SITEMAP_MAX; from += SITEMAP_PAGE) {
-    const { data, error } = await supabase.from('listings').select('id, updated_at, poster_id').in('status', SHARE_STATUSES)
+    const { data, error } = await supabase.from('listings').select('id, updated_at').in('status', SHARE_STATUSES)
       .order('id', { ascending: true }).range(from, from + SITEMAP_PAGE - 1)
     if (error) {
       // An empty sitemap would tell a search engine every listing is gone.

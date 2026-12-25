@@ -7,6 +7,7 @@ import PublicPage from '../components/public/PublicPage'
 import { Toc } from '../components/public/LegalPage'
 import { Link, useLocation } from 'react-router-dom'
 import { ROUTES } from '../lib/nav'
+import { PAGE_META } from '../lib/landingContent'
 
 // /help: plain-language answers for renters, buyers and posters, and the
 // one address to write to. Static: nothing here reads the database.
@@ -20,6 +21,7 @@ export default function Help() {
   // A link to one topic (/help#posters, from the agents page) opens there.
   // The page arrives after the browser looked for the anchor, so look again.
   const { hash } = useLocation()
+  useEffect(() => { document.title = PAGE_META['/help'].title }, [])
   useEffect(() => {
     if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView()
   }, [hash])

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { fetchDofMarket, cunaListingMedians, prettyDofName, DOF_GROUP_LABELS, BOROUGH_NAMES, BOROUGH_DIGITS, MIN_RECORDS } from '../lib/market'
 import { money } from '../lib/listingTypes'
+import { PAGE_META } from '../lib/landingContent'
 import { Button, Card, Chip, Field, Bone } from '../components/ui'
 import PublicPage, { InlineError, LinesSkeleton } from '../components/public/PublicPage'
 
@@ -31,6 +32,8 @@ export default function Market() {
   const [cuna, setCuna] = useState(undefined)
   const [dofTry, setDofTry] = useState(0)
   const [cunaTry, setCunaTry] = useState(0)
+
+  useEffect(() => { document.title = PAGE_META['/market'].title }, [])
 
   useEffect(() => {
     let cancelled = false

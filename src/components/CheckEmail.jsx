@@ -81,7 +81,11 @@ export default function CheckEmail({ email, next = '/', onWrongAddress, note }) 
             ? <button type="button" className="au-link au-link-row" onClick={onWrongAddress}>Go back and change it</button>
             : <Link to="/register" className="au-link au-link-row">Go back and change it</Link>}
         </span>
-        <span>Already confirmed? <Link to={loginHref} className="au-link au-link-row">Sign in</Link></span>
+        <span>
+          No email after a few minutes? You may already have an account.{' '}
+          <Link to={loginHref} className="au-link au-link-row">Sign in</Link> or{' '}
+          <Link to="/forgot-password" className="au-link au-link-row">reset your password</Link>
+        </span>
       </div>
     </ConfirmFrame>
   )

@@ -176,7 +176,8 @@ test('the note survives saving and reopening a chat: it is a card like any other
   assert.match(STORE_SRC, /columns: 'id, role, content, context, cards, sources, created_at'/)
   const context = read('src/context/ChatContext.jsx')
   assert.match(context, /else if \(e\.t === 'card'\) patch\(m => \(\{ \.\.\.m, cards: \[\.\.\.m\.cards, e\.card\] \}\)\)/)
-  assert.match(context, /cards: m\.cards \|\| \[\]/)
+  // Every card comes back but a confirmation (it would ask again for something already done).
+  assert.match(context, /cards: \(m\.cards \|\| \[\]\)\.filter\(c => c\?\.type !== 'action'\)/)
   // What comes back from the database (JSON) draws the same line.
   const back = JSON.parse(JSON.stringify(NOTE))
   assert.equal(await render(back), await render(NOTE))

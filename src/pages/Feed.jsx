@@ -165,6 +165,8 @@ export default function Feed() {
   const [party, setParty] = useState(false)
   // The pin that was pressed, when its home is shown as a small card on the map.
   const [peekId, setPeekId] = useState(null)
+  const peekIdRef = useRef(null)
+  peekIdRef.current = peekId
   // The map is created the first time it is shown and then kept, so its
   // pan and zoom survive switching to the list and back.
   const [mapEver, setMapEver] = useState(false)
@@ -289,7 +291,7 @@ export default function Feed() {
     if (savedId) {
       const { data: ss } = await getSavedSearch(uid, savedId)
       if (ss) {
-        next = criteriaFromState({ filters: ss.filters, sort: next.sort, neighborhood_ids: ss.neighborhood_ids, area: ss.area_geojson, view: ss.area_geojson || ss.neighborhood_ids?.length ? 'map' : next.view })
+        next = criteriaFromState({ filters: ss.filters, sort: next.sort, neighborhood_ids: ss.neighborhood_ids, area: ss.area_geojson, view: next.view })
         toast.success(`Showing "${ss.name}"`)
       }
     }
@@ -315,7 +317,7 @@ export default function Feed() {
     // The address says which view, as it does when the page is restored from
     // its cache: /feed?map=1 (the sidebar's "Map") opens on the map and /feed
     // (Browse) on the list, whichever one was used last time.
-    if (!savedId && !searchParams.get('hood')) next = { ...next, view: searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list' }
+    if (!searchParams.get('hood')) next = { ...next, view: searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list' }
 
     setCriteria(next)
     setReady(true)
@@ -484,7 +486,7 @@ export default function Feed() {
   }, [hasMore, loading, page, criteria, hiddenIds, sessionHidden, listings.length, moreError]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every criteria change: new search, and the state is remembered (debounced).
-  function applyCriteria(patch, { refetch = true } = {}) {
+  function applyCriteria(patch, { refetch = true, refit = false } = {}) {
     const next = { ...criteriaRef.current, ...patch }
     // "Net effective" means nothing for a sale: fall back to the default order.
     if (next.filters.listing_type === 'sale' && next.sort === 'net_asc') next.sort = DEFAULT_SORT
@@ -492,6 +494,11 @@ export default function Feed() {
     // The frozen list, read through its ref: toggleArea below keeps the first
     // render's copy of this function, and that render's `hiddenIds` is the
     // empty list from before init() read the real one.
+    // A search made with the filters moves the map to its new pins. A tap on
+    // a neighborhood or a drawn area leaves the map where the person put it.
+    // Only when new pins are on their way: with the same pins nothing would
+    // use the refit up, and a later neighborhood tap would move the map.
+    if (refit && pointsKeyOf(next) !== pointsKey.current) mapApi.current?.refit()
     if (refetch) runSearch(next, hiddenRef.current)
     // The last search is remembered on a renter's own profile. A visitor's
     // lives in this page only; nothing is written for them.
@@ -518,7 +525,7 @@ export default function Feed() {
         neighborhoodIds: Array.isArray(s.neighborhoodIds) ? s.neighborhoodIds.filter(id => neighborhoods.some(n => n.id === id)) : [],
         area: null,
         ...(SORTS.some(x => x.id === s.sort) ? { sort: s.sort } : {}),
-      })
+      }, { refit: true })
     }
     setSearchParams({}, { replace: true })
   }, [applyKey, ready]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -535,6 +542,8 @@ export default function Feed() {
   }, [wantsFilters, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleArea = useCallback((id) => {
+    // A tap on the map while a pin's card is open only closes the card.
+    if (peekIdRef.current) { setPeekId(null); mapApi.current?.select(null); return }
     const ids = criteriaRef.current.neighborhoodIds
     const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
     applyCriteria({ neighborhoodIds: next })
@@ -597,7 +606,7 @@ export default function Feed() {
   // state carry it too.
   function setListingType(listing_type) {
     if (listing_type === criteriaRef.current.filters.listing_type) return
-    applyCriteria({ filters: { ...criteriaRef.current.filters, listing_type } })
+    applyCriteria({ filters: { ...criteriaRef.current.filters, listing_type } }, { refit: true })
   }
 
   // The card handlers are the same functions on every render, so a card
@@ -666,10 +675,6 @@ export default function Feed() {
     toast('Sign up to save homes.')
     navigate(signUpDoor(here))
   }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
-  const askToHide = useCallback(() => {
-    toast('Sign up to hide homes.')
-    navigate(signUpDoor(feedAddress()))
-  }, [navigate]) // eslint-disable-line react-hooks/exhaustive-deps
   // The tour form is on the listing page, which opens it again once the
   // person is back (ListingDetail.jsx). It is never opened here for a visitor.
   const askToTour = useCallback((listing) => {
@@ -678,10 +683,11 @@ export default function Feed() {
     navigate(signUpDoor('/listing/' + listing.id))
   }, [navigate])
 
-  // What a card is given. A poster or an admin gets none of the three, and
+  // What a card is given. A visitor cannot hide a home, so their menu holds
+  // only Request a tour. A poster or an admin gets none of the three, and
   // the card then draws no heart and no menu.
   const onCardSave = isRenter ? toggleLike : visitor ? askToSave : undefined
-  const onCardHide = isRenter ? hideListing : visitor ? askToHide : undefined
+  const onCardHide = isRenter ? hideListing : undefined
   const onCardTour = isRenter ? openTour : visitor ? askToTour : undefined
   const canSaveSearch = isRenter || visitor
 
@@ -773,7 +779,7 @@ export default function Feed() {
   }, [sale])
   const summary = [sale ? 'Homes for sale' : 'Rentals', ...chips.map(c => c.label)].join(', ')
   const selectedSet = useMemo(() => new Set(criteria.neighborhoodIds), [criteria.neighborhoodIds])
-  const clearAll = () => applyCriteria(clearFiltersPatch(criteria.filters))
+  const clearAll = () => applyCriteria(clearFiltersPatch(criteria.filters), { refit: true })
   const sideBySide = wide && mapsEnabled()
   // An empty list with no filter on. "Cuna is new" is said only when that is
   // the reason: Rent is chosen and no home is being held back by a hide.
@@ -858,7 +864,7 @@ export default function Feed() {
         {ready && (
           <ActiveFilterChips
             className="br-chips" chips={chips}
-            onRemove={(patch) => applyCriteria(patch)} onClear={clearAll}
+            onRemove={(patch) => applyCriteria(patch, { refit: true })} onClear={clearAll}
           />
         )}
       </div>
@@ -866,7 +872,7 @@ export default function Feed() {
       <div className="br-split">
         <section className="br-list" aria-label={sale ? 'Homes for sale' : 'Homes for rent'}>
           {ready && !CHAT_ENABLED && isRenter && (
-            <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next)} />
+            <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next, { refit: true })} />
           )}
           {ready && !CHAT_ENABLED && isRenter && (
             <AssistantPanel
@@ -1030,7 +1036,7 @@ export default function Feed() {
         neighborhoods={neighborhoods}
         selectedIds={selectedSet}
         countFor={countFor}
-        onApply={({ filters, neighborhoodIds }) => applyCriteria({ filters, neighborhoodIds })}
+        onApply={({ filters, neighborhoodIds }) => applyCriteria({ filters, neighborhoodIds }, { refit: true })}
       />
 
       <Sheet

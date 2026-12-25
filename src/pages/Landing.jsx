@@ -77,7 +77,6 @@ export default function Landing() {
   return (
     <div className="lp">
       <PublicHeader>
-        <Link className="btn-text ck-only-wide" to="/for-brokers">For agents and owners</Link>
         <Link className="btn-text" to={ROUTES.login}>Sign in</Link>
         {/* Outlined: the one solid button on the first screen is Search, in the hero. */}
         <Link className="btn-secondary ck-top-cta" to={ROUTES.register}>{LANDING.signUp}</Link>

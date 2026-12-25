@@ -87,7 +87,9 @@ export function AskCunaEntry({ title, text, placeholder, suggestions = [], listi
   const ask = (value) => {
     const v = String(value || '').trim()
     chat.openPanel()
-    if (v) chat.send(v, { listingId })
+    // Cuna is still answering: the question waits in the panel's message box.
+    if (v && chat.busy) chat.setDraft(v)
+    else if (v) chat.send(v, { listingId })
     setQ('')
   }
   return (

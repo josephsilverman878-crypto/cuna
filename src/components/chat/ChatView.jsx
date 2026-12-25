@@ -67,18 +67,18 @@ function Dots() {
 // A visitor is offered a free account (a larger daily allowance). Everyone
 // but a poster is pointed to Browse, which needs no account: search and
 // filters still work there.
-function NextSteps({ onSignIn }) {
+function NextSteps({ onSignIn, paused }) {
   const { signedIn, role, closePanel } = useChat()
   if (signedIn && role === 'poster') return null
   return (
     <div className="ck-actions">
-      {!signedIn && <Button size="sm" onClick={onSignIn}>Sign up</Button>}
+      {!signedIn && !paused && <Button size="sm" onClick={onSignIn}>Sign up</Button>}
       <Link className="btn-text btn-sm" to={ROUTES.browse} onClick={closePanel}>Browse homes</Link>
     </div>
   )
 }
 
-function Answer({ m, last, busy, status, onRetry, onCard, onSignIn }) {
+function Answer({ m, last, busy, status, onRetry, onCard }) {
   const hasText = m.content.trim().length > 0
   if (m.error) {
     const limit = m.notice === 'limit'
@@ -88,7 +88,7 @@ function Answer({ m, last, busy, status, onRetry, onCard, onSignIn }) {
         <div className="ck-body">
           <div className={'ck-notice' + (limit ? ' ck-notice-limit' : '')} role="status">
             <p>{m.content}</p>
-            {limit ? <NextSteps onSignIn={onSignIn} /> : last && (
+            {!limit && last && (
               <div className="ck-actions"><Button variant="secondary" size="sm" icon={RotateCcw} onClick={onRetry}>Try again</Button></div>
             )}
           </div>
@@ -106,6 +106,7 @@ function Answer({ m, last, busy, status, onRetry, onCard, onSignIn }) {
         {status && <div className="ck-status" role="status"><Dots />{status}</div>}
         {!m.streaming && <Sources items={m.sources} />}
         {m.stopped && <div className="ck-fine ck-after">Stopped. Ask again whenever you like.</div>}
+        {m.cutOff && <div className="ck-fine ck-after">Cuna could not finish this answer. Ask again whenever you like.</div>}
         {!m.streaming && !m.local && hasText && (
           <div className="ck-tools">
             <CopyButton text={m.content} label="Copy the answer" />
@@ -219,7 +220,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
       {usedUp && (
         <div className="ck-notice ck-notice-limit ck-rest" role="status">
           <p>{CHAT_RESTING} {role === 'poster' ? 'Everything else on Cuna still works.' : signedIn ? 'You can still browse, save homes and request tours.' : 'You can still browse homes and neighborhoods.'}</p>
-          <NextSteps onSignIn={signIn} />
+          <NextSteps onSignIn={signIn} paused={Boolean(usage?.paused)} />
         </div>
       )}
       {context && (
@@ -304,7 +305,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
           ) : (
             <Answer
               key={m.id} m={m} last={m.id === lastId} busy={busy} status={m.id === lastId ? status : ''}
-              onRetry={() => retry({ listingId: context?.id })} onCard={markCard} onSignIn={signIn}
+              onRetry={() => retry({ listingId: context?.id })} onCard={markCard}
             />
           ))}
           {!loadingChat && !signedIn && !busy && messages.length >= 2 && (

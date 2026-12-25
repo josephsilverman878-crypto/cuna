@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { TrainFront, School, HeartPulse, Home, Landmark, SearchX } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { listNeighborhoods } from '../lib/areas'
-import { fetchSchoolsIn, fetchHospitalsIn, fetchStationsIn, fetchListingsIn, listingSummary, dofRowsFor, GROUP_LABELS, MIN_RECORDS, BOROUGH_DIGIT } from '../lib/neighborhoodPage'
+import { fetchSchoolsIn, fetchHospitalsIn, fetchStationsIn, fetchListingsIn, listingSummary, dofRowsFor, pageTitle, GROUP_LABELS, MIN_RECORDS, BOROUGH_DIGIT } from '../lib/neighborhoodPage'
 import { fetchDofMarket } from '../lib/market'
 import { money } from '../lib/listingTypes'
 import { ROUTES } from '../lib/nav'
@@ -69,7 +69,7 @@ export default function Neighborhood() {
       if (cancelled) return
       if (!h) { setHood(null); return }
       setHood(h)
-      document.title = `${h.name}, ${h.borough} | Cuna`
+      document.title = pageTitle(h)
       fetchListingsIn(supabase, h.id).then(put(setListings)).catch(fail(setListings))
       fetchDofMarket(BOROUGH_DIGIT[h.borough]).then(m => put(setDof)(dofRowsFor(h.name, m.rows || []))).catch(fail(setDof))
       const { data: geo, error } = await supabase.rpc('neighborhood_shape', { p_id: h.id })

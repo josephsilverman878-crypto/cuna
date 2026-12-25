@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_ENABLED } from '../../lib/ai'
 import { shellMode, pageBarHeight } from '../../lib/nav'
+import { landingMeta } from '../../lib/landingContent'
 import { ShellContext, useMediaQuery, DESKTOP_QUERY } from './ShellContext'
 import TabBar from './TabBar'
 import SideNav from './SideNav'
@@ -33,6 +34,16 @@ export default function AppShell({ children }) {
   const desktop = useMediaQuery(DESKTOP_QUERY)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [ownBar, setOwnBar] = useState(null)   // a page's own bottom bar height, when it says so
+
+  // A new page starts with the site's own tab title, so the last page's
+  // title never sticks. A layout effect runs before the pages' own effects,
+  // so a page that sets its title still wins. Not on first load: the title
+  // the page arrived with is already right.
+  const firstPage = useRef(true)
+  useLayoutEffect(() => {
+    if (firstPage.current) { firstPage.current = false; return }
+    document.title = landingMeta(CHAT_ENABLED).title
+  }, [pathname])
 
   const mode = shellMode({
     user, profile, loading, pathname, desktop,

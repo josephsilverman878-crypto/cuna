@@ -19,7 +19,7 @@ export default function CompleteProfile() {
   const location = useLocation()
   const [loading, setLoading] = useState(false)
   const [accepted, setAccepted] = useState(false)
-  const [form, setForm] = useState({ role: '', name: '' })
+  const [form, setForm] = useState({ role: '', name: user?.user_metadata?.full_name || user?.user_metadata?.name || '' })
   const [errors, setErrors] = useState({})
   const [problem, setProblem] = useState('')
   const roleRefs = useRef([])

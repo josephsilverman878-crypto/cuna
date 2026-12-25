@@ -39,12 +39,14 @@ export default function RequestsSection({ userId, title }) {
       // Feature-detected: without a read (no policy, no connection) the
       // section stays hidden rather than claiming there are no requests.
       if (error) { console.error('Tour requests did not load:', error); return }
-      setRows(data)
+      // The rows are shown only once their homes are read (every way out of
+      // here sets them), so a row never says "no longer listed" while its
+      // home is still on the way.
       const ids = [...new Set(data.map(r => r.listing_id).filter(Boolean))]
-      if (ids.length === 0) return
+      if (ids.length === 0) { setRows(data); return }
       const res = await listingsByIds(supabase, ids, HOME_COLUMNS)
       if (cancelled) return
-      if (res.error) { console.error('Homes for tour requests did not load:', res.error); setHomesFailed(true); return }
+      if (res.error) { console.error('Homes for tour requests did not load:', res.error); setHomesFailed(true); setRows(data); return }
       const found = new Map((res.data || []).map(l => [String(l.id), l]))
       // The table only shows live homes. A home that went off market, was
       // rented or sold is still there: ask get_listing_public() (the same
@@ -56,6 +58,7 @@ export default function RequestsSection({ userId, title }) {
       if (cancelled) return
       for (const l of extra) if (l?.id) found.set(String(l.id), l)
       setHomes(found)
+      setRows(data)
     })()
     return () => { cancelled = true }
   }, [userId])

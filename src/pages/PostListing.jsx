@@ -599,8 +599,11 @@ export default function PostListing() {
     costs: ['security_deposit', 'application_fee', 'move_in_fee', 'other_fees', 'lease_term_months', 'months_free', 'common_charges', 'maintenance', 'monthly_taxes', 'tax_deductible_pct', 'financing_allowed_pct'],
     amenities: ['pets_policy', 'doorman', 'elevator', 'gym', 'laundry', 'dishwasher', 'hardwood', 'roof_deck', 'central_air', 'washer_dryer', 'parking', 'storage'],
   }
+  // In a draft the fair housing box is not drawn, so Review is ticked once the
+  // other four parts are ready. Posting itself still needs the box.
+  const partsReady = ['details', 'costs', 'amenities', 'photos'].every(id => ready[id])
   const sections = sectionList(isSaleForm).map(s => ({
-    ...s, done: ready[s.id], marked: (FILLED_IN[s.id] || []).some(k => filled[k]),
+    ...s, done: gate && s.id === 'review' ? partsReady : ready[s.id], marked: (FILLED_IN[s.id] || []).some(k => filled[k]),
   }))
   const todo = sections.find(s => !s.done)
   const fees = { add: addOtherFee, change: updateOtherFee, remove: removeOtherFee }
