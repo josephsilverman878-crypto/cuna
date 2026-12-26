@@ -25,6 +25,8 @@ export const groups = {
   chat: () => import('./chat'),
   inbox: () => import('../pages/Inbox'),
   admin: () => import('../pages/Admin'),
+  // The options for review (/preview/...), routed only off the live site.
+  preview: () => import('./preview'),
 }
 
 // A group file already fetched before the app first draws (preloadGroup(),
@@ -84,6 +86,13 @@ export const Claim = page('guides', 'Claim')
 
 export const AskCuna = page('chat', 'AskCuna')
 export const ChatView = page('chat', 'ChatView')
+
+export const PreviewIndex = page('preview', 'PreviewIndex')
+export const HomeOptionA = page('preview', 'HomeOptionA')
+export const HomeOptionB = page('preview', 'HomeOptionB')
+export const HeaderOptionPage = page('preview', 'HeaderOptionPage')
+export const PostOptionA = page('preview', 'PostOptionA')
+export const PostOptionB = page('preview', 'PostOptionB')
 
 export const Inbox = lazy(() => withRetry(groups.inbox))
 export const Admin = lazy(() => withRetry(groups.admin))

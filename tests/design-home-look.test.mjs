@@ -172,7 +172,8 @@ test('the home page font is used on the home page only, at the weights that are 
   assert.equal(token('--font-home'), "'Lora', Georgia, serif")
   // Only the home page has the class, so /for-brokers (which shares .lp-h1 and .lp-h2) is not touched.
   const withClass = src.filter(f => /\.(jsx|js)$/.test(f) && read(f).includes('lp-home'))
-  assert.deepEqual(withClass, ['src/pages/Landing.jsx'])
+  // (The two home page options for review, /preview/home-a and /preview/home-b, are home pages too.)
+  assert.deepEqual(withClass, ['src/pages/Landing.jsx', 'src/pages/preview/HomeOptionA.jsx', 'src/pages/preview/HomeOptionB.jsx'])
   // 400 and 500 are loaded; 600 would be faked by the browser.
   const css = noComments(read('src/styles/landing.css'))
   assert.ok(css.includes('.lp-home .lp-h2 { font-weight: 500; }'))

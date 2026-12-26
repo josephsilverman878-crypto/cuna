@@ -1,0 +1,10 @@
+/* ------------------------------------------------------------------
+   /preview: the list of options for review
+   (src/pages/preview/PreviewIndex.jsx). Prefix pvi-. Tokens only.
+   ------------------------------------------------------------------ */
+.pvi-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.pvi-row { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.pvi-words { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.pvi-name { margin: 0; font-size: var(--text-md); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
+.pvi-line { margin: 0; font-size: var(--text-sm); color: var(--color-text-soft); }
+.pvi-open { flex-shrink: 0; }
