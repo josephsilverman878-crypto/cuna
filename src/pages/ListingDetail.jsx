@@ -11,7 +11,7 @@ import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { useChat } from '../context/ChatContext'
 import { CHAT_ENABLED, WEB_SEARCH_ENABLED } from '../lib/ai'
 import { PageHeader, SignInLink } from '../components/shell'
-import { Badge, Button, Celebration, EmptyState, Bone } from '../components/ui'
+import { Badge, Button, Celebration, EmptyState, Bone, IconButton } from '../components/ui'
 import { formatOpenHouse } from '../lib/openHouses'
 import FairHousingNotice from '../components/FairHousingNotice'
 import ListingMap from '../components/ListingMap'
@@ -45,7 +45,7 @@ import { markFirst } from '../lib/firsts'
 import { ROUTES, homePath } from '../lib/nav'
 import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
-import { Home as HomeIcon, WifiOff } from 'lucide-react'
+import { Heart, Home as HomeIcon, WifiOff } from 'lucide-react'
 import '../styles/pages/listing.css'
 
 // What the summary's facts line (factsLine(): type, beds, baths, size)
@@ -67,13 +67,14 @@ const POSTER_CANT = (what) => `Posting accounts can't ${what}`
 // /listing/:id, the one public page for a home. It is what emails link to.
 // Do not build a second listing view.
 //
-// Top to bottom: photos (and the full-screen gallery they open), the price
-// and actions (a bar along the bottom on a phone, a card that stays put on
-// the right on a desktop), facts, fees and total due at signing, amenities,
-// description, the agent, Ask Cuna, then three sections that start closed
-// (Fold.jsx; nothing inside loads until one is opened): getting around
-// (map, subway, commute), the building, price history. Then the fair
-// housing notice and similar homes.
+// Top to bottom: the header (the address, the heart, Share), photos (and
+// the full-screen gallery they open), the price, facts, fees and total due
+// at signing, amenities, description, the agent, Ask Cuna, then three
+// sections that start closed (Fold.jsx; nothing inside loads until one is
+// opened): getting around (map, subway, commute), the building, price
+// history. Then the fair housing notice, the safety line and Report, and
+// similar homes. Pinned along the bottom at every width: the bar with the
+// address, the price, Message and Request a tour (StickyActionBar.jsx).
 //
 // The page owns the work; the pieces under src/components/listing/detail
 // only draw. Saving goes through src/lib/swipes.js, and the ONE RequestTour
@@ -332,6 +333,15 @@ export default function ListingDetail() {
         right={(
           <>
             {!user && <SignInLink to={loginHref} className="btn-sm" />}
+            {/* The heart: a private save (handleToggleSave). A posting account cannot save, so it has none. */}
+            {viewer !== 'other' && (
+              <IconButton
+                icon={Heart} label="Save this Cuna" title={saved ? 'Saved. Press to remove' : 'Save this Cuna'}
+                aria-pressed={saved ? 'true' : 'false'}
+                className={['ld-save', saved && 'is-saved', justSaved && 'is-pop'].filter(Boolean).join(' ')}
+                onClick={handleToggleSave} disabled={saving}
+              />
+            )}
             <ShareButton
               title={`${listing.address} on Cuna`}
               text={[priceText(listing), facts, listing.neighborhood || listing.city].filter(Boolean).join(' · ')}
@@ -346,13 +356,11 @@ export default function ListingDetail() {
 
         <div className="ld-cols">
           {/* First in the page so the keyboard reaches the actions early;
-              the stylesheet places it (bottom bar on a phone, right column on a desktop). */}
+              the stylesheet pins it along the bottom at every width. */}
           <aside className="ld-side">
             <StickyActionBar
               listing={listing} viewer={viewer} isOwner={isOwner}
-              saved={saved} saving={saving} justSaved={justSaved} onToggleSave={handleToggleSave}
               canRequestTour={canRequestTour} onRequestTour={handleRequestTour} onAskQuestion={handleAskQuestion}
-              onReport={handleReport}
             />
           </aside>
 

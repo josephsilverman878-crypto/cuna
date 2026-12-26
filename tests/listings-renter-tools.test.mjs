@@ -272,7 +272,7 @@ test('a buyer is not told they need a renter account', () => {
   assert.doesNotMatch(profile, /value: isRenter \? 'Renter'/)
 })
 
-test('the listing page says the address once at the top', () => {
+test('the page says the address as its title; the bar along the bottom repeats it in its own class', () => {
   const detail = read('src/pages/ListingDetail.jsx')
   assert.doesNotMatch(detail, /className="ld-address"/)
   assert.doesNotMatch(detail, /subtitle=\{locationLine/)
@@ -280,4 +280,8 @@ test('the listing page says the address once at the top', () => {
   assert.match(detail, /const where = locationLine\(listing\)/)
   // On a phone the title may wrap to two lines instead of being cut short.
   assert.match(read('src/styles/pages/listing.css'), /\.ld-page \.page-header-title \{/)
+  // The bar's one clipped line is ld-actions-address, never ld-address.
+  const bar = read('src/components/listing/detail/StickyActionBar.jsx')
+  assert.doesNotMatch(bar, /className="ld-address"/)
+  assert.match(bar, /<span className="ld-actions-address">/)
 })

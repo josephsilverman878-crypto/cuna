@@ -37,6 +37,10 @@
    <Button variant="secondary" className="btn-neutral">. */
 .btn-secondary.btn-neutral { background: var(--color-surface); color: var(--color-text); border-color: var(--color-border-strong); }
 .btn-secondary.btn-neutral:hover { background: var(--color-surface-sunken); }
+/* Outlined in brick, filling on hover: two equal next steps side by side. */
+.btn-secondary.btn-brand { background: transparent; color: var(--color-primary-text); border-color: var(--color-primary); }
+.btn-secondary.btn-brand:hover { background: var(--color-primary-hover); border-color: var(--color-primary-hover); color: var(--color-on-primary); }
+.btn-secondary.btn-brand:disabled:hover { background: transparent; color: var(--color-primary-text); border-color: var(--color-primary); }
 .btn-text { background: transparent; color: var(--color-text-soft); font-weight: 500; padding: 10px 14px; }
 .btn-text:hover { background: var(--color-surface-sunken); color: var(--color-text); }
 /* "Sign in" with the person icon before it (shell/SignInLink.jsx). On the
@@ -229,6 +233,9 @@ button.chip:hover:not(:disabled) { border-color: var(--color-text); }
   .sheet { border-radius: var(--radius-xl); padding-bottom: 0; max-width: 480px; }
   .sheet-lg { max-width: 640px; }
   .sheet-sm { max-width: 400px; }
+  /* A wide window with a map beside a list (the neighborhood picker). On a
+     phone it is a normal sheet. */
+  .sheet-xl { max-width: min(1100px, 100%); height: min(820px, 100dvh - 2 * var(--space-6)); }
   .sheet-grip { display: none; }
   .sheet-head { padding-top: var(--space-4); }
   .sheet-foot { justify-content: flex-end; }
@@ -258,6 +265,54 @@ button.chip:hover:not(:disabled) { border-color: var(--color-text); }
 .menu-sep { height: 1px; margin: 6px 4px; background: var(--color-border); }
 @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (pointer: coarse) { .menu-item { min-height: 44px; } }
+
+/* ---------- Popover (ui/Popover.jsx): a button that opens a small panel of fields ----------
+   The panel is .pop-panel, not .pop: .pop is the "soft pop" animation below. */
+.pop-wrap { position: relative; display: inline-flex; max-width: 100%; }
+.pop-btn { gap: 6px; max-width: 100%; }
+/* A filter that is on: the neutral "chosen" look, as a chip has. */
+.btn-secondary.btn-neutral.pop-btn.is-on { background: var(--color-selected); border-color: var(--color-text); }
+.btn-secondary.btn-neutral.pop-btn.is-on:hover { background: var(--color-surface-sunken); }
+.pop-btn-text { display: block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-btn svg { flex-shrink: 0; transition: transform var(--duration) var(--ease); }
+.pop-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pop-panel {
+  position: absolute; top: calc(100% + var(--space-1)); z-index: var(--z-popover); display: flex; flex-direction: column;
+  width: 360px; max-width: min(360px, calc(100vw - 24px)); max-height: min(70vh, 560px);
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md); animation: menu-in var(--duration-fast) ease;
+}
+.pop-panel:focus, .pop-panel:focus-visible { outline: none; }
+.pop-panel.pop-lg { width: 440px; max-width: min(440px, calc(100vw - 24px)); }
+.pop-start { left: 0; }
+.pop-end { right: 0; }
+.pop-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
+.pop-foot { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--color-border); flex-shrink: 0; }
+.pop-done { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .pop-panel { animation: none; } .pop-btn svg { transition: none; } }
+
+/* ---------- Number box (ui/NumberBox.jsx): type a number, or step it with the arrows ---------- */
+.nbox-row { position: relative; display: flex; align-items: stretch; }
+.nbox-input { flex: 1; min-width: 0; width: 100%; padding-right: var(--space-7); font-variant-numeric: tabular-nums; }
+.nbox-row.has-prefix .nbox-input { padding-left: var(--space-6); }
+.nbox-prefix { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: var(--text-md); pointer-events: none; }
+.nbox-arrows { position: absolute; top: 1px; right: 1px; bottom: 1px; display: flex; flex-direction: column; width: var(--space-6); }
+.nbox-arrow {
+  flex: 1; display: flex; align-items: center; justify-content: center; padding: 0; background: transparent; color: var(--color-text-soft);
+  border-left: 1px solid var(--color-border); cursor: pointer;
+}
+.nbox-arrow:first-child { border-radius: 0 var(--radius-sm) 0 0; border-bottom: 1px solid var(--color-border); }
+.nbox-arrow:last-child { border-radius: 0 0 var(--radius-sm) 0; }
+.nbox-arrow:hover { background: var(--color-surface-sunken); color: var(--color-text); }
+/* On a touch screen the two arrows sit beside the box, each a full 44px target. */
+@media (pointer: coarse) {
+  .nbox-row { gap: var(--space-1); }
+  .nbox-input { padding-right: var(--space-3); }
+  .nbox-arrows { position: static; flex-direction: row; width: auto; gap: var(--space-1); }
+  .nbox-arrow, .nbox-arrow:first-child, .nbox-arrow:last-child {
+    flex: 0 0 var(--control-h); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm);
+  }
+}
 
 /* ---------- Empty state (src/components/ui/EmptyState.jsx) ---------- */
 .empty { text-align: center; padding: 56px 0; }

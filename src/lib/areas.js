@@ -13,6 +13,9 @@ import { supabase } from './supabase'
 const SHAPES_KEY = 'cuna:areas:v1'
 let shapesMemo = null
 let listMemo = null
+let codesMemo = null
+let codesAsking = null
+let codesFailed = 0
 
 export const BOROUGHS = ['Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island']
 
@@ -31,6 +34,43 @@ export async function listNeighborhoods() {
   if (error) throw error
   listMemo = (data || []).sort(byBoroughThenName)
   return listMemo
+}
+
+// The city's own area code of each neighborhood, { [id]: 'BK0601' }, for
+// grouping the list by planning district (src/lib/areaGroups.js). Only rows
+// that came from the city's 2020 file carry one; Cuna's own areas are placed
+// by name there.
+//
+// A SEPARATE read on purpose, so the shared list above can never break on
+// it. It never throws: any error gives null, and the list is then shown A
+// to Z with no groups. A good answer is kept for the page's life; a failed
+// read is tried once more at most.
+export async function listAreaCodes() {
+  if (codesMemo) return codesMemo
+  if (codesAsking) return codesAsking
+  if (codesFailed >= 2) return null
+  codesAsking = (async () => {
+    try {
+      const { data, error } = await supabase
+        .from('neighborhoods')
+        .select('id, source, source_id')
+        .eq('kind', 'neighborhood')
+      if (error) throw error
+      const codes = {}
+      for (const row of data || []) {
+        if (row && row.source === 'nyc_dcp_nta2020' && typeof row.source_id === 'string' && row.source_id) codes[row.id] = row.source_id
+      }
+      codesMemo = codes
+      return codes
+    } catch (error) {
+      codesFailed += 1
+      console.warn('listAreaCodes: the area codes did not load, so neighborhoods are listed A to Z', error?.message || error)
+      return null
+    } finally {
+      codesAsking = null
+    }
+  })()
+  return codesAsking
 }
 
 // { geojson, all, byId } with every kind; `all` is the properties list.

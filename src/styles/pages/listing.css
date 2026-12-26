@@ -7,15 +7,15 @@
    SaleDetails, RecordedSales, PastListings, ListingStats,
    NeighborhoodWriteup, VerifiedBadge).
 
-   Layout: one column on a phone with the actions as one row fixed along
-   the bottom; from 1024px wide, content on the left and the same element
-   as a 360px card (with the price) that stays put on the right.
+   Layout: one column at every width. A bar is fixed along the bottom at
+   every width too: the address and the price, then Message and Request a
+   tour (two rows on a phone, one row from 860px).
 
    The look: the photographs come first (a five-photo mosaic from 860px).
    Under them the words sit straight on the page, lined up on one left
    edge; a section is a sans heading over a hairline. The serif is the
    page's title (the address) and nothing else. The white surface is kept
-   for what floats: the bottom bar and the action card. Filled brick is
+   for what floats: the bottom bar. Filled brick is
    "Request a tour" and nothing else.
    ------------------------------------------------------------------ */
 
@@ -132,7 +132,7 @@
 /* ==================================================================
    The page
    ================================================================== */
-.ld-page { --ld-max: var(--page-max); --ld-side: 360px; --ld-header-h: 56px; min-height: 100%; background: var(--color-bg); padding-bottom: calc(var(--page-bar-h, 0px) + var(--space-6)); }
+.ld-page { --ld-max: var(--page-max); min-height: 100%; background: var(--color-bg); padding-bottom: calc(var(--page-bar-h, 0px) + var(--space-6)); }
 .ld-wrap { width: 100%; max-width: var(--ld-max); margin: 0 auto; padding: 0 var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); }
 .ld-cols { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .ld-main { min-width: 0; }
@@ -243,13 +243,12 @@
 .ld-foot { align-items: stretch; }
 .ld-foot .ld-report { align-self: flex-start; padding-left: 0; padding-right: 0; color: var(--text-muted); text-decoration: underline; text-underline-offset: var(--underline-offset); }
 .ld-foot .ld-report:hover { background: none; color: var(--color-text); }
-/* "Stay safe": one calm line and Report this listing (SafetyNote.jsx). On a
-   phone it sits in the foot; on a wide window in the actions card. */
+/* "Stay safe": one calm line and Report (SafetyNote.jsx), in the page's
+   foot at every width. */
 .ld-safety { display: flex; align-items: flex-start; gap: var(--space-2); max-width: var(--measure); margin: 0; font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted); }
 .ld-safety svg { flex-shrink: 0; margin-top: calc(var(--space-1) / 2); }
 .ld-safety .ld-report { display: inline; min-height: 0; padding: 0; font-size: inherit; color: var(--text-muted); text-decoration: underline; text-underline-offset: var(--underline-offset); }
 .ld-safety .ld-report:hover { background: none; color: var(--color-text); }
-.ld-actions .ld-safety { display: none; }
 
 /* Similar homes: a sideways row on a phone, a grid on a wide screen. */
 .ld-similar { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding-top: var(--space-3); }
@@ -286,7 +285,7 @@
 .ld-gallery-link:hover { color: var(--color-text-soft); }
 
 /* Wider than a phone: the page gets side room, the photos get corners, and
-   the words keep to one readable column until there is room for two. */
+   the words keep to one readable column. */
 @media (min-width: 860px) {
   .ld-wrap { padding: var(--space-5) var(--space-6) 0; }
   .ld-main { max-width: var(--page-narrow); }
@@ -357,88 +356,72 @@
 .ld-thumb[aria-current="true"] { opacity: 1; border-color: var(--color-primary); }
 .ld-thumb:focus-visible { outline-offset: 0; }
 
-/* ---------- Price and actions ----------
-   Phone and narrow windows: ONE row of buttons fixed along the bottom, on
-   top of the tab bar (--shell-bottom-h) and beside the sidebar
-   (--shell-side-w): the heart, Message, and Request a tour, which is the
-   only filled control on the page. The price is not repeated here; it is at
-   the top of the page. The shell is told the bar's real height
+/* ---------- The bar along the bottom ----------
+   Fixed at EVERY width, on top of the tab bar (--shell-bottom-h) and beside
+   the sidebar (--shell-side-w). It says which Cuna this is (the address on
+   one clipped line, and the price) and holds the two ways to reach the
+   person who posted it: Message, and Request a tour, which is the only
+   filled control on the page. The heart is not here: it is in the page's
+   header beside Share. The shell is told the bar's real height
    (StickyActionBar measures it), and the page keeps that much room clear
-   below its last section (--page-bar-h). */
+   below its last section (--page-bar-h).
+   Phone: two rows (address and price, then the buttons). From 860px: one
+   row, address and price on the left, buttons on the right. */
 .ld-side { display: contents; }
 .ld-actions {
   position: fixed; left: var(--shell-side-w, 0px); right: 0; bottom: var(--shell-bottom-h, 0px); z-index: var(--z-sticky);
-  display: flex; flex-direction: column; gap: var(--space-2);
-  padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--shell-safe-b, 0px));
+  padding: var(--space-3) 0 calc(var(--space-3) + var(--shell-safe-b, 0px));
   background: var(--color-surface); border-top: 1px solid var(--color-border); box-shadow: var(--shadow-up);
 }
-/* A posting account on someone else's home has no action here: no bar on a
-   phone. The wide layout below keeps the card (price and Report). */
+/* A posting account on someone else's Cuna has no action here: no bar, at any width. */
 .ld-actions.ld-actions-none { display: none; }
-.ld-actions-price { display: none; }
-.ld-actions-amount { font-family: var(--font-body); font-size: var(--text-xl); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); font-variant-numeric: tabular-nums; }
-.ld-actions-net { font-size: var(--text-sm); font-weight: 400; line-height: var(--leading-snug); color: var(--text-muted); }
-.ld-actions-row { display: flex; gap: var(--space-2); }
-/* Three buttons share a 375px phone: slightly smaller words, no icon on the
-   main one, and a long label may wrap to two lines instead of spilling out. */
+/* What is inside the bar is never wider than the page above it (--ld-max). */
+.ld-actions-in { display: flex; flex-direction: column; gap: var(--space-2); width: 100%; max-width: var(--ld-max); margin: 0 auto; padding: 0 var(--space-4); }
+/* The address gives way first: it is cut short with an ellipsis, the price never is. */
+.ld-actions-info { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); min-width: 0; overflow: hidden; }
+.ld-actions-address { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 600; line-height: var(--leading-snug); color: var(--color-text); }
+.ld-actions-amount { flex: none; font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: var(--leading-snug); color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The net effective rent (rentals only) joins the price when there is room: from 860px. */
+.ld-actions-net { display: none; flex: none; font-size: var(--text-sm); font-weight: 400; line-height: var(--leading-snug); color: var(--text-muted); white-space: nowrap; }
+.ld-actions-row { display: flex; gap: var(--space-2); min-width: 0; }
+/* Two buttons share a phone's width (one, on a Cuna that takes no messages,
+   fills it): slightly smaller words, no icon on the main one, and a long
+   label may wrap to two lines instead of spilling out. */
 .ld-actions-btn { min-width: 0; padding-left: var(--space-3); padding-right: var(--space-3); font-size: var(--text-sm); }
-/* The heart is a plain 44px square: no outline, the dark text colour. */
-.ld-actions-row .ld-save { order: 0; flex: 0 0 var(--control-h); width: var(--control-h); padding: 0; color: var(--color-text); }
-.ld-actions-row .ld-actions-msg { order: 1; flex: 1 1 auto; }
-.ld-actions-row .ld-actions-tour { order: 2; flex: 1.15 1 auto; }
+.ld-actions-row .ld-actions-msg { flex: 1 1 auto; }
+.ld-actions-row .ld-actions-tour { flex: 1.15 1 auto; }
 .ld-actions-row .ld-actions-tour svg { display: none; }
-.ld-save-text { display: none; }
+/* The heart in the page's header (ListingDetail.jsx): filled brick once saved. */
 .ld-save.is-saved svg { fill: var(--color-primary); color: var(--color-primary); }
 .ld-save.is-pop svg { animation: pop var(--duration-slow) var(--ease); }
-.ld-actions-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* The owner's own Cuna: one line saying what other people see here, and Edit Cuna. */
+.ld-actions-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
 .ld-actions-other .ld-fine { flex: 1 1 200px; }
 /* The narrowest phones: a little more room, so "Request a tour" stays on one line. */
 @media (max-width: 359px) {
-  .ld-actions { padding-left: var(--space-3); padding-right: var(--space-3); }
+  .ld-actions-in { padding-left: var(--space-3); padding-right: var(--space-3); }
   .ld-actions-row .ld-actions-msg svg { display: none; }
 }
-/* A wider window that still has the bar along the bottom: the bar lines up
-   with the words above it, and its buttons stop growing with the window. */
+/* From 860px: one row. The bar lines up with the words above it, the
+   address and price take the room on the left, and the buttons keep their
+   own width on the right (one button alone fills that side). */
 @media (min-width: 860px) {
-  .ld-actions { padding-left: var(--space-6); padding-right: var(--space-6); }
-  .ld-actions-row, .ld-actions-other { width: 100%; max-width: var(--measure); }
+  .ld-actions-in { flex-direction: row; align-items: center; gap: var(--space-5); padding: 0 var(--space-6); }
+  .ld-actions-info { flex: 1 1 0; justify-content: flex-start; }
+  .ld-actions-amount { font-size: var(--text-lg); }
+  .ld-actions-net { display: inline; }
+  .ld-actions-row { flex: 0 0 auto; min-width: calc(var(--measure) / 2); }
+  .ld-actions-row .ld-actions-btn { padding-left: var(--space-5); padding-right: var(--space-5); font-size: var(--text-md); }
+  .ld-actions-row .ld-actions-tour svg { display: inline; }
+  .ld-actions-other { flex: 0 1 auto; flex-wrap: nowrap; }
+  .ld-actions-other .ld-fine { flex: 0 1 auto; }
 }
 
-/* Wide: content on the left, and on the right the one white box on the
-   page: the actions under a small reminder of the price, staying put while
-   the page scrolls. */
+/* Wide: a larger price, and more air above the similar Cunas. The words
+   keep to one readable column (.ld-main above); nothing sits beside them. */
 @media (min-width: 1024px) {
-  .ld-page { padding-bottom: var(--space-8); }
-  .ld-cols { display: grid; grid-template-columns: minmax(0, 1fr) var(--ld-side); gap: var(--space-8); align-items: start; }
-  .ld-main { grid-column: 1; grid-row: 1; max-width: none; }
   .ld-price { font-size: var(--text-3xl); }
-  .ld-side { display: block; grid-column: 2; grid-row: 1; position: sticky; top: calc(var(--ld-header-h) + var(--space-4)); }
-  .ld-actions {
-    position: static; z-index: auto; gap: var(--space-4); padding: var(--space-6);
-    border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md);
-  }
-  .ld-actions.ld-actions-none { display: flex; }
-  /* The headline price is in the summary beside this card; here it is a
-     smaller reminder that stays in view next to the buttons. */
-  .ld-actions-price { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; }
-  .ld-actions-price:empty { display: none; }
-  .ld-actions-row, .ld-actions-other { max-width: none; }
   .ld-similar { padding-top: var(--space-7); }
-  .ld-actions-row { flex-direction: column; }
-  .ld-actions-row .ld-actions-btn { order: 0; flex: none; width: 100%; padding-left: var(--space-5); padding-right: var(--space-5); font-size: var(--text-md); }
-  .ld-actions-row .ld-actions-tour svg { display: inline; }
-  .ld-save-text { display: inline; }
-  .ld-actions-other { flex-direction: column; align-items: stretch; }
-  .ld-actions-other .ld-fine { flex: none; }
-  .ld-actions .ld-safety { display: flex; padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
-  .ld-foot .ld-safety { display: none; }
-}
-/* With the full sidebar open the content is 272px narrower: between 1024
-   and 1295px the card is a little narrower and the facts stay two across. */
-@media (min-width: 1024px) and (max-width: 1295px) {
-  .app-shell--side:not(.is-collapsed) .ld-page { --ld-side: 300px; }
-  .app-shell--side:not(.is-collapsed) .ld-cols { gap: var(--space-6); }
-  .app-shell--side:not(.is-collapsed) .ld-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -35,9 +35,11 @@
 }
 
 
-/* Wider screens: bottom left, away from the Ask Cuna button on the right. */
+/* Wider screens: bottom left, away from the Ask Cuna button on the right,
+   and above the tab bar and a page's own bottom bar (the Cuna page's bar
+   says the address and price on its left), on the same shell variables. */
 @media (min-width: 720px) {
-  .pw-card { left: var(--space-6); right: auto; bottom: var(--space-6); width: 360px; margin: 0; }
+  .pw-card { left: var(--space-6); right: auto; bottom: calc(var(--shell-bottom-h, 0px) + var(--page-bar-h, 0px) + var(--shell-safe-b, 0px) + var(--space-6)); width: 360px; margin: 0; }
 }
 
 /* index.html sets viewport-fit=cover so the installed app fills the screen.

@@ -27,9 +27,10 @@ const CHANGED = [
   ['listing/detail/SimilarHomes.jsx', 'No similar Cunas right now.', 'homes on Cuna'],
   ['listing/detail/StickyActionBar.jsx', "The agent for this Cuna can't be reached right now", 'for this listing'],
   ['listing/detail/StickyActionBar.jsx', '/>Edit Cuna</Link>', 'Edit listing'],
-  ['listing/detail/StickyActionBar.jsx', 'aria-label="Save this Cuna"', 'Save this home'],
+  // The heart moved from this bar to the Cuna page's header (item 34); its words are pinned in words-pages.test.mjs.
+  ['listing/detail/StickyActionBar.jsx', '/>Edit Cuna</Link>', 'Save this home'],
   ['ReportListing.jsx', 'title="Report this Cuna"', 'Report this listing'],
-  ['FilterSheet.jsx', "'Show Cunas for sale' : 'Show Cunas'", 'Show homes'],
+  ['FilterSheet.jsx', "return 'Show Cunas'", 'Show homes'],
   ['FilterSheet.jsx', "return 'Show 1 Cuna'", 'Show 1 home'],
   ['FilterSheet.jsx', "'1 Cuna matches these filters'", 'home matches'],
   ['SavedSearchesCard.jsx', "sale ? 'Cunas for sale' : 'Cunas for rent'", "'Rentals'"],
@@ -85,7 +86,11 @@ test('always a capital C, and plural helpers still work', () => {
   const sheet = read('FilterSheet.jsx')
   assert.ok(sheet.includes("`Show ${count.toLocaleString('en-US')} Cunas`"))
   assert.ok(sheet.includes('`${count} Cunas match these filters`'))
-  assert.ok(sheet.includes('hint="Cunas without a size still show."'))
+  // The size and date fields moved to the shared More fields, which the sheet and the wide bar both draw.
+  const more = read('search/fields/MoreFields.jsx')
+  assert.match(sheet, /import MoreFields[^\n]* from '\.\/search\/fields\/MoreFields'/)
+  assert.ok(more.includes('hint="Cunas without a size still show."'))
+  assert.ok(more.includes('hint="Cunas without a date still show."'))
 })
 
 test('the bell and Updates show a database sentence through cunaWords, and nothing else changed there', () => {

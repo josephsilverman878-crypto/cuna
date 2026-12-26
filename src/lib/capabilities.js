@@ -97,17 +97,18 @@ export const GROUPS = [
       // Cuna adds. With the chat on, the first cards under the heading are
       // still about homes, not about the AI.
       {
-        // src/pages/Feed.jsx and src/components/FilterSheet.jsx: filters, Rent or Buy.
+        // src/pages/Feed.jsx and src/components/search/SearchBar.jsx: the
+        // search bar's filters, Rent or Buy.
         id: 'browse',
         title: 'Browse and filter',
-        text: 'Filter by price, bedrooms, pets and amenities. Switch between Rent and Buy.',
+        text: 'Filter by neighborhood, price, bedrooms, baths, pets and amenities. Switch between Rent and Buy.',
         link: { to: '/feed', label: 'Browse Cunas', open: true },
       },
       {
         // src/components/FeedMap.jsx: pins and the draw-your-own-area mode.
         id: 'map', needs: 'maps',
         title: 'Search on the map',
-        text: 'See Cunas on a map, or draw your own area.',
+        text: 'See Cunas on a map with their prices, or draw your own area.',
         link: { to: '/feed?map=1', label: 'Open the map', open: true },
       },
       {

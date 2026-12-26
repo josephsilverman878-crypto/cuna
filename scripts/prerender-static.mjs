@@ -33,9 +33,9 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createClient } from '@supabase/supabase-js'
-import { LANDING, BROKERS, PAGE_META, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, pickGrid, hoodGroups, priceChoices, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
+import { LANDING, BROKERS, PAGE_META, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, pickGrid, hoodGroups, priceChoiceLabel, searchHref, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
 import { LISTING_TYPES } from '../src/lib/listingTypes.js'
-import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
+import { BEDS_OPTIONS, pricePresets } from '../src/lib/searchFilters.js'
 import { writePagesSitemap } from './prerender-sitemap.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -78,15 +78,20 @@ const LIST = 'list-style:none;padding:0;margin:0;font-size:18px;line-height:1.5'
 const CTA = 'display:inline-block;background:#9F4527;color:#FFFFFF;padding:13px 26px;border-radius:12px;font-weight:600;text-decoration:none'
 // The outlined button.
 const CTA_LINE = 'display:inline-block;padding:12px 24px;border:1.5px solid #2C2420;border-radius:12px;color:#2C2420;font-weight:600;text-decoration:none'
-// The search card's pickers: 52px tall, 16px text, as in the app.
-const LABEL = 'display:block;font-size:14px;font-weight:500;color:#6F625C;margin:0 0 6px'
-const SELECT = "width:100%;height:52px;padding:0 12px;font:inherit;font-size:16px;color:#2C2420;background:#FFFFFF;border:1px solid #8A7D77;border-radius:12px"
-// Three things inline styles cannot say, so they are one small style block:
-// Rent / Buy is two radio buttons drawn as one two-part switch (the checked
-// one is the white part); from 900px the hero is centred with more room
-// above it; and on a phone the hero and the card are a little tighter, so
-// the homes start on the first screen. All as in landing.css.
-const HERO_CSS = `<style>@media(min-width:900px){.cuna-hero{text-align:center;padding-top:72px!important}.cuna-hero h1,.cuna-hero>p{margin-left:auto!important;margin-right:auto!important}}@media(max-width:560px){.cuna-hero{padding-top:20px!important}.cuna-search{padding:16px!important;gap:12px!important}.cuna-seg{height:44px!important}.cuna-now{padding-top:32px!important}.cuna-box{padding:16px!important}}.cuna-seg{display:flex;padding:3px;gap:2px;height:52px;box-sizing:border-box;border-radius:12px;background:#F3EFEA}.cuna-seg label{flex:1;display:flex;cursor:pointer}.cuna-seg input{position:absolute;opacity:0;width:1px;height:1px}.cuna-seg span{flex:1;display:flex;align-items:center;justify-content:center;padding:0 20px;border-radius:10px;font-size:16px;font-weight:600;color:#6F625C}.cuna-seg input:checked+span{background:#FFFFFF;color:#2C2420;box-shadow:0 2px 8px rgba(44,36,32,0.08)}.cuna-seg input:focus-visible+span{outline:2px solid #8A3B20;outline-offset:2px}</style>`
+// The search card's pickers: 44px tall, 16px text, as the app's own bar is.
+const SELECT = "width:100%;height:44px;padding:0 12px;font:inherit;font-size:16px;color:#2C2420;background:#FFFFFF;border:1px solid #8A7D77;border-radius:12px"
+// What inline styles cannot say, so it is one small style block:
+// from 900px the hero is centred with more room above it; under 1024px the
+// plain form shows Rent / Buy, the neighborhood and the button only (the
+// price and bedroom pickers are hidden, as the app's bar folds its filters
+// into one button there) and the button takes a row of its own; on a phone
+// the hero and the card are a little tighter, so the homes start on the
+// first screen. Rent / Buy is two radio buttons drawn as one two-part
+// switch (the checked one is the white part; 50px tall on a touch screen,
+// as the app's own switch is). A picker's label is there for
+// a screen reader and is not drawn (.cuna-sr): the app's bar has none
+// either, so nothing moves when it takes over. All as in landing.css.
+const HERO_CSS = `<style>@media(min-width:900px){.cuna-hero{text-align:center;padding-top:72px!important}.cuna-hero h1,.cuna-hero>p{margin-left:auto!important;margin-right:auto!important}}@media(max-width:1023px){.cuna-wide{display:none!important}.cuna-go{flex:1 1 100%!important}}@media(max-width:560px){.cuna-hero{padding-top:20px!important}.cuna-search{padding:16px!important}.cuna-now{padding-top:32px!important}.cuna-box{padding:16px!important}}.cuna-seg{display:flex;padding:3px;gap:2px;height:44px;box-sizing:border-box;border-radius:12px;background:#F3EFEA}.cuna-seg label{flex:1;display:flex;cursor:pointer}.cuna-seg input{position:absolute;opacity:0;width:1px;height:1px}.cuna-seg span{flex:1;display:flex;align-items:center;justify-content:center;padding:0 16px;border-radius:10px;font-size:14px;font-weight:600;color:#6F625C}.cuna-seg input:checked+span{background:#FFFFFF;color:#2C2420;box-shadow:0 2px 8px rgba(44,36,32,0.08)}.cuna-seg input:focus-visible+span{outline:2px solid #8A3B20;outline-offset:2px}@media(pointer:coarse){.cuna-seg{height:50px}}.cuna-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>`
 
 function head(page, path) {
   const url = SITE + path
@@ -111,24 +116,30 @@ function footer() {
     </footer>`
 }
 
-// The search bar: the same form as src/components/landing/SearchBar.jsx.
+// The search bar as it stands before the app has loaded: a plain form with
+// four pickers, in a white card of the same outer size as the app's own bar
+// (src/components/landing/SearchBar.jsx: the same widest width, 20px
+// padding, 44px controls, never shorter than 84px), so nothing jumps when
+// the app swaps the full bar in. One row from 1024px; under that Rent / Buy
+// and the neighborhood, then the button (HERO_CSS).
 // Field names (type, hood, price_max, beds_min) are what Browse reads. It
 // is a plain GET, so an untouched picker arrives empty, which Browse takes
 // as not set. Without the app the price list cannot follow Rent / Buy, so
-// it is the rent list (Rent is the one checked).
+// it is the rent list (Rent is the one checked): pricePresets('rent'), the
+// same amounts the app's Price panel offers.
 // `hoods` is every neighborhood ({ slug, name, borough }); none is fine.
 function searchForm(hoods) {
-  const field = (basis, name, label, options) => `<label style="flex:${basis};min-width:0"><span style="${LABEL}">${esc(label)}</span><select name="${name}" style="${SELECT}">${options}</select></label>`
+  const field = (cls, basis, name, label, options) => `<label${cls ? ` class="${cls}"` : ''} style="position:relative;flex:${basis};min-width:0"><span class="cuna-sr">${esc(label)}</span><select name="${name}" style="${SELECT}">${options}</select></label>`
   const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`
   const hoodOptions = option('', LANDING.hoodAny) + hoodGroups(hoods).map(g => `<optgroup label="${esc(g.borough)}">${g.hoods.map(n => option(n.slug, n.name)).join('')}</optgroup>`).join('')
-  const priceOptions = option('', LANDING.priceAny) + priceChoices('rent').map(n => option(n, priceChoiceLabel(n))).join('')
+  const priceOptions = option('', LANDING.priceAny) + pricePresets('rent').map(n => option(n, priceChoiceLabel(n))).join('')
   const bedsOptions = BEDS_OPTIONS.map(o => option(o.value, o.label)).join('')
-  return `${HERO_CSS}<form action="/feed" method="get" role="search" aria-label="${esc(LANDING.searchLabel)}" class="cuna-search" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px;padding:20px;background:#FFFFFF;border:1px solid #E7E1DA;border-radius:16px;box-shadow:0 8px 24px rgba(44,36,32,0.12);text-align:left">
-            <div role="radiogroup" aria-label="${esc(LANDING.typeLabel)}" class="cuna-seg" style="flex:1 1 180px">${LISTING_TYPES.map((t, i) => `<label><input type="radio" name="type" value="${esc(t.id)}"${i === 0 ? ' checked' : ''} /><span>${esc(t.label)}</span></label>`).join('')}</div>
-            ${field('3 1 260px', 'hood', LANDING.hoodLabel, hoodOptions)}
-            ${field('1 1 130px', 'price_max', LANDING.priceLabel, priceOptions)}
-            ${field('1 1 130px', 'beds_min', LANDING.bedroomsLabel, bedsOptions)}
-            <button type="submit" style="flex:1 1 140px;height:52px;border:0;border-radius:12px;background:#9F4527;color:#FFFFFF;font:inherit;font-size:16px;font-weight:600;cursor:pointer">${esc(LANDING.searchCta)}</button>
+  return `${HERO_CSS}<form action="/feed" method="get" role="search" aria-label="${esc(LANDING.searchLabel)}" class="cuna-search" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;box-sizing:border-box;max-width:1120px;min-height:84px;margin:0 auto;padding:20px;background:#FFFFFF;border:1px solid #E7E1DA;border-radius:16px;box-shadow:0 8px 24px rgba(44,36,32,0.12);text-align:left">
+            <div role="radiogroup" aria-label="${esc(LANDING.typeLabel)}" class="cuna-seg" style="flex:0 0 auto">${LISTING_TYPES.map((t, i) => `<label><input type="radio" name="type" value="${esc(t.id)}"${i === 0 ? ' checked' : ''} /><span>${esc(t.label)}</span></label>`).join('')}</div>
+            ${field('', '1 1 120px', 'hood', LANDING.hoodLabel, hoodOptions)}
+            ${field('cuna-wide', '0 1 170px', 'price_max', LANDING.priceLabel, priceOptions)}
+            ${field('cuna-wide', '0 1 150px', 'beds_min', LANDING.bedroomsLabel, bedsOptions)}
+            <button type="submit" class="cuna-go" style="flex:0 0 auto;height:44px;padding:0 20px;border:0;border-radius:12px;background:#9F4527;color:#FFFFFF;font:inherit;font-size:16px;font-weight:600;cursor:pointer">${esc(LANDING.searchCta)}</button>
           </form>`
 }
 

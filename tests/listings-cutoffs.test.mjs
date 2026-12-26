@@ -498,7 +498,8 @@ test('every read of swipes is still in src/lib/swipes.js', () => {
 test('the feed still freezes its hidden list and pages with range, untouched', () => {
   const feed = read('src/pages/Feed.jsx')
   assert.equal((feed.match(/\bgetMySwipes\([^)]/g) || []).length, 2)
-  assert.match(feed, /mapPinNote\(points\.length, MAP_PIN_LIMIT, pointsCount\)/)
+  // The line beside the map: the pins on it, the read's own row count, and the database's count of the whole search.
+  assert.match(feed, /mapPinNote\(points\.length, MAP_PIN_LIMIT, pointsCount, total, \{ area: Boolean\(criteria\.area\) \}\)/)
   // The number kept is the read's own row count, taken before this visit's hidden homes come off.
   assert.match(feed, /setPointsCount\(\(data \|\| \[\]\)\.length\)/)
   assert.match(read('src/lib/search.js'), /export const MAP_PIN_LIMIT = 500/)

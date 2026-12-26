@@ -155,9 +155,9 @@ export default function Neighborhood() {
               : canSaveHere
                 ? 'Ask Cuna to look on other sites, or save a search to hear when one is posted here.'
                 : 'Cuna can look on other sites for you.'}>
-            {CHAT_ENABLED && <Button onClick={() => askCuna(hood.name)}>Ask Cuna to look in {hood.name}</Button>}
+            {CHAT_ENABLED && <Button variant="secondary" className="btn-brand" onClick={() => askCuna(hood.name)}>Ask Cuna to look in {hood.name}</Button>}
             {canSaveHere
-              ? <Link to={browseIn(hood.id)} className={CHAT_ENABLED ? 'btn-secondary' : 'btn-primary'}>Save a search</Link>
+              ? <Link to={browseIn(hood.id)} className="btn-secondary btn-brand">Save a search</Link>
               : !CHAT_ENABLED && <Link to={ROUTES.neighborhoods} className="btn-secondary">All neighborhoods</Link>}
           </EmptyState>
         ) : (

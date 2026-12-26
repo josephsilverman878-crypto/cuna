@@ -3,7 +3,7 @@ import { Pencil, Check, X, Eraser, Undo2 } from 'lucide-react'
 import MapView from './MapView'
 import { Button } from './ui'
 import '../styles/pages/browse.css'
-import { MAP_COLORS, ringToPolygon, bboxOf } from '../lib/mapbox'
+import { MAP_COLORS, ringToPolygon, bboxOf, pillImage } from '../lib/mapbox'
 import { loadAreaShapes } from '../lib/areas'
 import { shortMoney } from '../lib/listingTypes'
 
@@ -27,6 +27,12 @@ import { shortMoney } from '../lib/listingTypes'
 //   className     sizes the map (default: the fm-map class, 62vh tall)
 //   children      drawn over the map (the feed's small card for a pressed pin)
 //
+// Pins: a Cuna with a price is a white pill with the price on it, one with no
+// price a plain dot. Pins that would sit on top of each other are grouped into
+// a circle with a number; pressing it zooms in until it splits. The lit pin is
+// drawn from its own one-pin source, so it shows even when that Cuna is
+// inside a group.
+//
 // Through its ref the feed can light up one pin WITHOUT a render:
 //   mapRef.current.highlight(id | null)   the card under the pointer
 //   mapRef.current.select(id | null)      the pin that was pressed
@@ -37,6 +43,7 @@ import { shortMoney } from '../lib/listingTypes'
 
 const SRC_AREAS = 'cuna-areas'
 const SRC_PINS = 'cuna-pins'
+const SRC_LIT = 'cuna-lit'
 const SRC_DRAW = 'cuna-draw'
 const SRC_AREA = 'cuna-area'
 const EMPTY_FC = { type: 'FeatureCollection', features: [] }
@@ -46,10 +53,12 @@ function pinsToGeoJSON(points) {
     type: 'FeatureCollection',
     features: (points || [])
       .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng))
-      .map(p => ({
+      .map((p, rank) => ({
         type: 'Feature',
         id: p.id,
-        properties: { id: p.id, price: p.price, label: p.price ? (Number(p.price) < 10000 ? '$' + Number(p.price).toLocaleString() : shortMoney(p.price)) : '' },
+        // rank: the order pills are drawn in, so where two overlap each price
+        // stays on its own pill.
+        properties: { id: p.id, price: p.price, rank, label: p.price ? (Number(p.price) < 10000 ? '$' + Number(p.price).toLocaleString() : shortMoney(p.price)) : '' },
         geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
       })),
   }
@@ -68,7 +77,32 @@ function areaToGeoJSON(area) {
   return area ? { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: area }] } : EMPTY_FC
 }
 
-const NO_PIN = '__none__'
+// A group has point_count; a single Cuna does not.
+const ONE_CUNA = ['!', ['has', 'point_count']]
+const PRICED = ['all', ONE_CUNA, ['!=', ['get', 'label'], '']]
+const UNPRICED = ['all', ONE_CUNA, ['==', ['get', 'label'], '']]
+const PIN_LAYERS = ['pins', 'pins-dot']
+const PIN_FONT = ['DIN Pro Bold', 'Arial Unicode MS Bold']
+// How the 80 x 48 pill stretches: the round ends keep their shape, the middle
+// grows with the price.
+const PILL = { pixelRatio: 2, stretchX: [[24, 56]], stretchY: [[20, 28]], content: [16, 8, 64, 40] }
+
+// Puts one pill image on the map. False when it could not be made or added.
+function addPill(map, name, fill, stroke) {
+  const image = pillImage(fill, stroke)
+  if (!image) return false
+  try {
+    map.addImage(name, image, PILL)
+    return true
+  } catch (err) {
+    console.warn('The price pill could not be drawn:', err)
+    return false
+  }
+}
+
+function litToGeoJSON(feature) {
+  return feature ? { type: 'FeatureCollection', features: [feature] } : EMPTY_FC
+}
 
 const FeedMap = forwardRef(function FeedMap(
   { points, selectedIds, onToggleArea, area, onAreaChange, onClear, onOpenListing, onSelectPin, onHoverPin, quietHint = false, note, className = '', children }, ref) {
@@ -84,13 +118,22 @@ const FeedMap = forwardRef(function FeedMap(
   propsRef.current = { onToggleArea, onOpenListing, onSelectPin, onHoverPin, selectedIds }
   const fittedRef = useRef(false)
   const refitAsked = useRef(false)
+  // Every pin by id, so the lit one can be drawn by itself.
+  const pinsById = useRef(new Map())
 
-  // One pin drawn larger and darker: the one under the pointer (or whose
-  // card is), else the one that was pressed.
+  function keepPins(data) {
+    pinsById.current = new Map(data.features.map(f => [f.properties.id, f]))
+    return data
+  }
+
+  // One pin drawn dark, on top: the one under the pointer (or whose card
+  // is), else the one that was pressed. It has its own source, so it shows
+  // even while that Cuna is inside a group.
   function paintLit() {
-    const map = mapRef.current
-    if (!map?.getLayer('pins-lit')) return
-    map.setFilter('pins-lit', ['==', ['get', 'id'], hoverId.current ?? pressedId.current ?? NO_PIN])
+    const source = mapRef.current?.getSource(SRC_LIT)
+    if (!source) return
+    const id = hoverId.current ?? pressedId.current
+    source.setData(litToGeoJSON(id ? pinsById.current.get(id) : null))
   }
   useImperativeHandle(ref, () => ({
     highlight(id) { hoverId.current = id || null; paintLit() },
@@ -104,7 +147,8 @@ const FeedMap = forwardRef(function FeedMap(
     mapRef.current = map
     map.addSource(SRC_AREAS, { type: 'geojson', data: EMPTY_FC })
     map.addSource(SRC_AREA, { type: 'geojson', data: areaToGeoJSON(area) })
-    map.addSource(SRC_PINS, { type: 'geojson', data: pinsToGeoJSON(points) })
+    map.addSource(SRC_PINS, { type: 'geojson', data: keepPins(pinsToGeoJSON(points)), cluster: true, clusterRadius: 44, clusterMaxZoom: 15 })
+    map.addSource(SRC_LIT, { type: 'geojson', data: litToGeoJSON(pinsById.current.get(hoverId.current ?? pressedId.current)) })
     map.addSource(SRC_DRAW, { type: 'geojson', data: EMPTY_FC })
 
     // Parks, cemeteries, airports and special areas: drawn, never selectable.
@@ -166,65 +210,150 @@ const FeedMap = forwardRef(function FeedMap(
       filter: ['==', ['geometry-type'], 'Point'],
       paint: { 'circle-radius': 6, 'circle-color': MAP_COLORS.white, 'circle-stroke-color': MAP_COLORS.terracottaDark, 'circle-stroke-width': 2 },
     })
-    // Pins
+    // Groups: pins that would overlap become one circle with a number.
     map.addLayer({
-      id: 'pins', type: 'circle', source: SRC_PINS,
+      id: 'clusters', type: 'circle', source: SRC_PINS,
+      filter: ['has', 'point_count'],
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 9],
-        'circle-color': MAP_COLORS.terracotta, 'circle-stroke-color': MAP_COLORS.white, 'circle-stroke-width': 2,
+        'circle-radius': ['step', ['get', 'point_count'], 15, 10, 18, 50, 22],
+        'circle-color': MAP_COLORS.brick, 'circle-stroke-color': MAP_COLORS.white, 'circle-stroke-width': 2,
       },
     })
     map.addLayer({
-      id: 'pins-lit', type: 'circle', source: SRC_PINS,
-      filter: ['==', ['get', 'id'], hoverId.current ?? pressedId.current ?? NO_PIN],
+      id: 'cluster-count', type: 'symbol', source: SRC_PINS,
+      filter: ['has', 'point_count'],
+      layout: {
+        'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12, 'text-font': PIN_FONT,
+        'text-allow-overlap': true,
+      },
+      paint: { 'text-color': MAP_COLORS.white },
+    })
+    // A Cuna with no price: a plain dot.
+    map.addLayer({
+      id: 'pins-dot', type: 'circle', source: SRC_PINS,
+      filter: UNPRICED,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 8],
+        'circle-color': MAP_COLORS.brick, 'circle-stroke-color': MAP_COLORS.white, 'circle-stroke-width': 2,
+      },
+    })
+    // A Cuna with a price: the price on a white pill. If the pill cannot be
+    // made (no 2d canvas, or the map refuses the image) the pins are circles
+    // with the price above them, as before.
+    const pills = addPill(map, 'cuna-pill', MAP_COLORS.white, MAP_COLORS.warmGray)
+      && addPill(map, 'cuna-pill-dark', MAP_COLORS.charcoal, MAP_COLORS.white)
+    if (pills) {
+      map.addLayer({
+        id: 'pins', type: 'symbol', source: SRC_PINS,
+        filter: PRICED,
+        layout: {
+          'text-field': ['get', 'label'], 'text-size': 12, 'text-font': PIN_FONT,
+          'icon-image': 'cuna-pill', 'icon-text-fit': 'both',
+          'icon-allow-overlap': true, 'text-allow-overlap': true,
+          'symbol-sort-key': ['get', 'rank'],
+        },
+        paint: { 'text-color': MAP_COLORS.charcoal },
+      })
+    } else {
+      map.addLayer({
+        id: 'pins', type: 'circle', source: SRC_PINS,
+        filter: PRICED,
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 14, 9],
+          'circle-color': MAP_COLORS.brick, 'circle-stroke-color': MAP_COLORS.white, 'circle-stroke-width': 2,
+        },
+      })
+      map.addLayer({
+        id: 'pins-text', type: 'symbol', source: SRC_PINS, minzoom: 13,
+        filter: PRICED,
+        layout: {
+          'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, -1.4],
+          'text-font': PIN_FONT, 'text-allow-overlap': false,
+        },
+        paint: { 'text-color': MAP_COLORS.charcoal, 'text-halo-color': MAP_COLORS.white, 'text-halo-width': 1.4 },
+      })
+    }
+    // The lit pin, on top of everything. A dark dot when there are no pills
+    // or the Cuna has no price, otherwise a dark pill with the price in white.
+    map.addLayer({
+      id: 'pins-lit-dot', type: 'circle', source: SRC_LIT,
+      ...(pills ? { filter: ['==', ['get', 'label'], ''] } : {}),
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 8, 14, 13],
         'circle-color': MAP_COLORS.charcoal, 'circle-stroke-color': MAP_COLORS.white, 'circle-stroke-width': 3,
       },
     })
-    map.addLayer({
-      id: 'pins-label', type: 'symbol', source: SRC_PINS, minzoom: 13,
-      layout: {
-        'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, -1.4],
-        'text-font': ['DIN Pro Bold', 'Arial Unicode MS Bold'], 'text-allow-overlap': false,
-      },
-      paint: { 'text-color': MAP_COLORS.charcoal, 'text-halo-color': MAP_COLORS.white, 'text-halo-width': 1.4 },
-    })
+    if (pills) {
+      map.addLayer({
+        id: 'pins-lit', type: 'symbol', source: SRC_LIT,
+        filter: ['!=', ['get', 'label'], ''],
+        layout: {
+          'text-field': ['get', 'label'], 'text-size': 13, 'text-font': PIN_FONT,
+          'icon-image': 'cuna-pill-dark', 'icon-text-fit': 'both',
+          'icon-allow-overlap': true, 'text-allow-overlap': true,
+          'icon-ignore-placement': true, 'text-ignore-placement': true,
+        },
+        paint: { 'text-color': MAP_COLORS.white },
+      })
+    }
 
     map.on('click', e => {
       if (drawingRef.current) {
         setDraft(prev => [...prev, [e.lngLat.lng, e.lngLat.lat]])
         return
       }
-      const pin = map.queryRenderedFeatures(e.point, { layers: ['pins'] })[0]
+      // A single Cuna's pin. A group (it has point_count) is never a pin.
+      // A finger is not a point: what is right under it first, and if nothing
+      // is, a near miss on a pin or a group still counts (it must not fall
+      // through to the neighborhood shape underneath).
+      const near = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]]
+      const under = (layers) => {
+        const hit = map.queryRenderedFeatures(e.point, { layers })
+        return hit.length ? hit : map.queryRenderedFeatures(near, { layers })
+      }
+      const pin = under(PIN_LAYERS).find(f => !f.properties?.point_count)
       if (pin) {
         const { onSelectPin: pick, onOpenListing: open } = propsRef.current
         if (pick) pick(pin.properties.id)
         else open?.(pin.properties.id)
         return
       }
+      // A group: zoom in until it splits.
+      const group = under(['clusters'])[0]
+      if (group) {
+        const center = group.geometry.coordinates
+        map.getSource(SRC_PINS).getClusterExpansionZoom(group.properties.cluster_id, (err, zoom) => {
+          if (err || !Number.isFinite(zoom)) return
+          try { map.easeTo({ center, zoom }) } catch { /* the map is gone */ }
+        })
+        return
+      }
       const hood = map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })[0]
       if (hood) propsRef.current.onToggleArea?.(hood.properties.id)
     })
-    for (const layer of ['pins', 'areas-fill']) {
+    for (const layer of [...PIN_LAYERS, 'clusters', 'areas-fill']) {
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer' })
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = '' })
     }
     // The pin under the pointer lights up, and the feed is told so it can
-    // light up the matching card.
-    map.on('mousemove', 'pins', e => {
-      const id = e.features?.[0]?.properties?.id || null
-      if (id === hoverId.current) return
-      hoverId.current = id
-      paintLit()
-      propsRef.current.onHoverPin?.(id)
-    })
-    map.on('mouseleave', 'pins', () => {
-      if (hoverId.current === null) return
-      hoverId.current = null
-      paintLit()
-      propsRef.current.onHoverPin?.(null)
-    })
+    // light up the matching card. A group is not a pin.
+    for (const layer of PIN_LAYERS) {
+      map.on('mousemove', layer, e => {
+        const feature = e.features?.[0]
+        if (!feature || feature.properties?.point_count) return
+        const id = feature.properties?.id || null
+        if (id === hoverId.current) return
+        hoverId.current = id
+        paintLit()
+        propsRef.current.onHoverPin?.(id)
+      })
+      map.on('mouseleave', layer, () => {
+        if (hoverId.current === null) return
+        hoverId.current = null
+        paintLit()
+        propsRef.current.onHoverPin?.(null)
+      })
+    }
 
     loadAreaShapes()
       .then(({ geojson }) => { if (map.getSource(SRC_AREAS)) map.getSource(SRC_AREAS).setData(geojson) })
@@ -237,7 +366,8 @@ const FeedMap = forwardRef(function FeedMap(
   useEffect(() => {
     const map = mapRef.current
     if (!ready || !map?.getSource(SRC_PINS)) return
-    map.getSource(SRC_PINS).setData(pinsToGeoJSON(points))
+    map.getSource(SRC_PINS).setData(keepPins(pinsToGeoJSON(points)))
+    paintLit()
     if (!fittedRef.current && points?.length) {
       const b = bboxOf(points.filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng)).map(p => [p.lng, p.lat]))
       if (b) {
@@ -302,7 +432,7 @@ const FeedMap = forwardRef(function FeedMap(
       <div className="fm-tools">
         {!drawing ? (
           <>
-            <Button variant="secondary" size="sm" icon={Pencil} className="fm-btn" onClick={startDrawing}>Draw area</Button>
+            <Button variant="secondary" size="sm" icon={Pencil} className="fm-btn" onClick={startDrawing} aria-label="Draw your own search area">Draw</Button>
             {hasSelection && (
               <Button variant="secondary" size="sm" icon={Eraser} className="fm-btn" onClick={onClear} aria-label="Clear the chosen areas">Clear</Button>
             )}

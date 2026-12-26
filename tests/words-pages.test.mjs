@@ -29,6 +29,7 @@ const CHANGED = [
   ['Feed.jsx', 'aria-label="The Cuna at this pin"', 'home at this pin'],
   ['ListingDetail.jsx', "title={listing.address || 'A Cuna'}", 'Home on Cuna'],
   ['ListingDetail.jsx', 'label="Share this Cuna"', 'Share this listing'],
+  ['ListingDetail.jsx', 'label="Save this Cuna"', 'Save this home'],
   ['ListingDetail.jsx', 'title="Ask about this Cuna"', 'about this home'],
   ['ListingDetail.jsx', '<PageHeader title="Cuna" />', '<PageHeader title="Listing" />'],
   ['ListingDetail.jsx', '<h2 className="heading ld-h">About this Cuna</h2>', 'About this home'],

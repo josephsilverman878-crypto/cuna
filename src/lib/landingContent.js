@@ -24,7 +24,7 @@
 // Runs under plain Node (the pre-render script imports it), so it imports
 // only ./nav.js and ./searchFilters.js, both pure, with the .js ending.
 import { ROUTES } from './nav.js'
-import { BEDS_OPTIONS } from './searchFilters.js'
+import { BEDS_OPTIONS, pricePresets } from './searchFilters.js'
 
 export const CONTACT_EMAIL = 'team@hellocuna.com'
 
@@ -131,14 +131,14 @@ export function heroCopy() {
 }
 
 // ---------------------------------------------------------------- the search bar
-// Max price choices, whole dollars. A rent and an asking price are both
-// shown as a plain figure: nothing here says "/mo".
-export const PRICE_CHOICES = {
-  rent: [2000, 2500, 3000, 3500, 4000, 5000, 6000, 8000, 10000, 15000, 20000],
-  sale: [500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000],
-}
+// Price choices, whole dollars: the same amounts the search bar's Price
+// panel offers (pricePresets in searchFilters.js), so the plain form on the
+// pre-rendered page and the bar that replaces it show the same list. A rent
+// and an asking price are both shown as a plain figure: nothing here says
+// "/mo".
+export const PRICE_CHOICES = { rent: pricePresets('rent'), sale: pricePresets('sale') }
 export function priceChoices(type) {
-  return type === 'sale' ? PRICE_CHOICES.sale : PRICE_CHOICES.rent
+  return pricePresets(type)
 }
 export function priceChoiceLabel(n) {
   return '$' + String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')

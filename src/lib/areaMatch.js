@@ -26,10 +26,34 @@ export function foldText(s) {
 //   3. names that contain it anywhere          'ark'  -> Park Slope
 // Inside each group the order of `list` is kept. Nothing typed, or a list
 // that is not a list, gives []. A row without a name is skipped.
-export function findAreas(list, text, { limit = 8 } = {}) {
+//
+// { boroughs: true } also offers whole boroughs, FIRST: every borough the
+// list holds whose name starts with the text ('bro' or 'all bro' ->
+// 'All Brooklyn'), in the order the boroughs first appear in the list, as
+//   { id: 'boro:brooklyn', slug: 'brooklyn', name: 'All Brooklyn',
+//     borough: 'Brooklyn', whole: true, ids: [every neighborhood id in it] }
+// They count toward `limit`. Without the option the answer is what it
+// always was.
+export function findAreas(list, text, { limit = 8, boroughs = false } = {}) {
   if (!Array.isArray(list)) return []
   const q = foldText(text)
   if (!q) return []
+  const wholes = []
+  if (boroughs) {
+    const seen = new Map()
+    for (const row of list) {
+      if (!row?.borough || row.id === undefined || row.id === null) continue
+      if (row.kind && row.kind !== 'neighborhood') continue
+      if (!seen.has(row.borough)) seen.set(row.borough, [])
+      seen.get(row.borough).push(row.id)
+    }
+    for (const [borough, ids] of seen) {
+      const name = 'All ' + borough
+      if (!foldText(borough).startsWith(q) && !foldText(name).startsWith(q)) continue
+      const slug = String(borough).trim().toLowerCase().replace(/\s+/g, '-')
+      wholes.push({ id: 'boro:' + slug, slug, name, borough, whole: true, ids })
+    }
+  }
   const starts = []
   const words = []
   const holds = []
@@ -41,5 +65,5 @@ export function findAreas(list, text, { limit = 8 } = {}) {
     else if (name.includes(q)) holds.push(row)
   }
   const max = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0
-  return [...starts, ...words, ...holds].slice(0, max)
+  return [...wholes, ...starts, ...words, ...holds].slice(0, max)
 }

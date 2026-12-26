@@ -150,8 +150,10 @@ test('every reason code has words, and unknown codes are spelled out', () => {
 // ---------------------------------------------------------------- placement
 test('the safety line and the message note are where they should be', () => {
   const detail = read('src/pages/ListingDetail.jsx')
+  // Once, in the page's foot, at every width. The bar along the bottom has none.
   assert.match(detail, /<SafetyNote onReport=\{handleReport\} \/>/)
-  assert.match(read('src/components/listing/detail/StickyActionBar.jsx'), /<SafetyNote onReport=\{onReport\} \/>/)
+  assert.equal((detail.match(/<SafetyNote /g) || []).length, 1)
+  assert.doesNotMatch(read('src/components/listing/detail/StickyActionBar.jsx'), /SafetyNote/)
   assert.match(read('src/components/listing/detail/SafetyNote.jsx'), /Report this listing/)
   const tour = read('src/components/RequestTour.jsx')
   assert.equal((tour.match(/SAFETY_LINE/g) || []).length, 2)   // the import and one line

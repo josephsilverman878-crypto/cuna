@@ -97,6 +97,21 @@ test('names and typed text are compared the same way', () => {
   assert.deepEqual(names(findAreas([{ id: 1, slug: 'bed-stuy', name: 'Bedford-Stuyvesant', borough: 'Brooklyn' }], 'stuy')), ['Bedford-Stuyvesant'])
 })
 
+test('whole boroughs are offered only when asked for; the default answer is what it always was', () => {
+  // The header's quick search passes no option and never gets an "All ..." row.
+  assert.deepEqual(names(findAreas(AREAS, 'bro')), [])
+  assert.deepEqual(names(findAreas(AREAS, 'queens')), [])
+  assert.deepEqual(names(findAreas(AREAS, 'park', { boroughs: false })), ['Park Slope', 'Parkchester', 'Sunset Park'])
+  // With the option: the borough first, as one row that carries its neighborhoods' ids.
+  const rows = findAreas(AREAS, 'bro', { boroughs: true })
+  assert.deepEqual(names(rows), ['All Brooklyn', 'All Bronx'])
+  assert.deepEqual(rows[0], { id: 'boro:brooklyn', slug: 'brooklyn', name: 'All Brooklyn', borough: 'Brooklyn', whole: true, ids: [1, 3] })
+  assert.deepEqual(names(findAreas(AREAS, 'all q', { boroughs: true })), ['All Queens'])
+  assert.deepEqual(names(findAreas(AREAS, 'park', { boroughs: true })), ['Park Slope', 'Parkchester', 'Sunset Park'])
+  assert.deepEqual(names(findAreas(AREAS, 'b', { boroughs: true, limit: 1 })), ['All Brooklyn'], 'a borough counts toward the limit')
+  assert.equal(findAreas(AREAS, 'ast', { boroughs: true })[0], AREAS[3], 'neighborhoods are still the same row objects')
+})
+
 test('the two word helpers are pure: no imports, so they run anywhere', () => {
   for (const f of ['src/lib/cunaWords.js', 'src/lib/areaMatch.js']) {
     assert.doesNotMatch(read(f), /^\s*import\s/m, f)
