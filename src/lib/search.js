@@ -16,6 +16,7 @@ import { supabase } from './supabase'
 // ./searchFilters.js and are re-exported here.
 export * from './searchFilters.js'
 import { SORTS, filtersForServer } from './searchFilters.js'
+import { mergeIntoState } from './searchPrefs.js'
 
 function rpcParams({ filters, neighborhoodIds, area, exclude }) {
   const f = filtersForServer(filters)
@@ -122,4 +123,33 @@ export async function saveSearchState(userId, state) {
     .from('renter_profiles')
     .update({ search_state: state })
     .eq('id', userId)
+}
+
+// "Save this to your profile?" in Ask Cuna: the person's own tap, their own
+// row, ONE column. It is the same row and column Browse writes just above,
+// with one difference: it asks for the changed row back, so "no row was
+// changed" is never mistaken for a save. The row is never created here.
+// -> { error, noRow, replacedArea, state }
+//    error: the read or the write failed, or the search held nothing to save
+//    noRow: nothing failed and no row was changed (the profile is not set up)
+//    state: what was written, on success only
+export async function saveSearchPrefs(userId, search) {
+  const fail = (error) => ({ error, noRow: false, replacedArea: false, state: null })
+  if (!userId) return fail(new Error('Not signed in'))
+  try {
+    const old = await loadSearchState(userId)
+    if (old.error) return fail(old.error)
+    const { state, replacedArea } = mergeIntoState(old.state, search)
+    if (!state) return fail(new Error('Nothing to save'))
+    const { data, error } = await supabase
+      .from('renter_profiles')
+      .update({ search_state: state })
+      .eq('id', userId)
+      .select('id')
+    if (error) return fail(error)
+    if (!Array.isArray(data) || data.length === 0) return { error: null, noRow: true, replacedArea: false, state: null }
+    return { error: null, noRow: false, replacedArea, state }
+  } catch (error) {
+    return fail(error)
+  }
 }

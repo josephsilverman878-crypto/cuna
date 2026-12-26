@@ -74,6 +74,11 @@ export function toFilters(o) {
   if (pmax != null) f.price_max = String(Math.round(pmax))
   const beds = n(o.beds_min, 0, 10)
   if (beds != null) f.beds_min = String(Math.min(4, Math.floor(beds)))
+  // A top on bedrooms ("exactly 2" is beds_min = beds_max = 2). Only Ask Cuna
+  // passes one, and only with the saved search switched on; left out when it
+  // is below the fewest. Absent input: nothing changes.
+  const top = n(o.beds_max, 0, 20)
+  if (top != null && (f.beds_min === undefined || Math.floor(top) >= Number(f.beds_min))) f.beds_max = String(Math.floor(top))
   const baths = n(o.baths_min, 1, 10)
   if (baths != null) f.baths_min = String(baths >= 3 ? 3 : baths >= 2 ? 2 : baths >= 1.5 ? 1.5 : 1)
   const sqft = n(o.sqft_min, 100, 50_000)

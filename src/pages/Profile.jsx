@@ -471,7 +471,7 @@ export default function Profile() {
                 <Card className="ac-card">
                   <div>
                     <h2 className="ac-h">Search preferences</h2>
-                    <p className="ac-sub">Where Browse starts for Cunas for rent. Agents and owners never see these.</p>
+                    <p className="ac-sub">Your starting point for Cunas for rent. Once you search in Browse, Browse uses your last search instead. Agents and owners never see these.</p>
                   </div>
                   {renterLoad === 'loading' ? renterSkeleton : renterLoad === 'error' ? renterError : (
                     <>

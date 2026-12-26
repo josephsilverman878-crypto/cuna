@@ -169,10 +169,10 @@ export const GROUPS = [
         link: { to: '/new-to-ny', label: 'Start here', open: true },
       },
       {
-        // api/_chat-tools.js: search_cuna_listings.
+        // api/_chat-tools.js: search_cuna_listings; Feed.jsx askAboutSearch.
         id: 'find', flag: 'CHAT_ENABLED',
         title: 'Find a Cuna by describing it',
-        text: 'Say what you want in your own words, and see the Cunas that match.',
+        text: 'Say what you want in your own words, and see the Cunas that match. In Browse, "Ask Cuna about this search" starts from your filters.',
         prompt: '2 bed with a doorman in Tribeca',
       },
       {

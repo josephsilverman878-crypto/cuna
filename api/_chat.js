@@ -23,7 +23,7 @@
 //   { t: 'status', d }      what Cuna is doing ("Searching the web")
 //   { t: 'card', card }     a card built by the server: from Cuna's own
 //                           rows, from checked search results, or fixed text.
-//                           Three kinds are added by this file at the end of
+//                           Four kinds are added by this file at the end of
 //                           an answer, after the tools' own cards, in this
 //                           order:
 //                             note        one fixed line (ADVISORY_LINES) for
@@ -33,9 +33,18 @@
 //                                         when a Cuna search found no home,
 //                                         from the server's own reading of
 //                                         the criteria (alertCard)
+//                             prefs       "Save this to your profile?"
+//                                         (signed out: "Sign up to save this
+//                                         search."), from the server's own
+//                                         reading of the search that ran
+//                                         (prefsCard, api/_chat-profile.js)
 //                             streeteasy  "Search this on StreetEasy": the
 //                                         criteria only, the browser builds
 //                                         the link
+//   { t: 'profile', used, prefs }  sent before the answer, only with the
+//                           saved search switched on, for a signed-in
+//                           renter's message that asked to use it: whether
+//                           the server used the saved search, and what it is
 //   { t: 'sources', items } the web pages the answer cites
 //   { t: 'limit', message } the allowance is used up
 //   { t: 'done', context }  finished; `context` is the note kept for follow-ups
@@ -49,6 +58,8 @@ import { outsideOn } from './_outside.js'
 import { pageKind } from './_chat-pages.js'
 import { freshnessOn, ASK_EVERY_DAYS, ANSWER_WITHIN_DAYS } from './_freshness.js'
 import { FOUND_ELSEWHERE_OFF } from '../src/lib/chatNotes.js'
+import { prefsCard } from './_chat-profile.js'
+import { prefsBlock } from '../src/lib/searchPrefs.js'
 
 const MAX_ROUNDS = 6
 const TIME_BUDGET_MS = 50_000      // the function is cut off at 60 s
@@ -133,6 +144,8 @@ function situation(ctx, listing) {
     lines.push('The person is signed in as a Poster (an agent or owner who lists homes on Cuna). Help with posting: posting_help for how posting works, fill_from_notes when they paste notes about a home, draft_description, listing_checkup. They cannot save listings or request tours.')
   } else if (ctx.actor?.kind === 'user') {
     lines.push('The person is signed in as a renter or buyer.')
+    // Their saved search, read by the server for this message (runChat).
+    if (ctx.prefs) lines.push('\n' + prefsBlock(ctx.prefs))
   } else {
     lines.push('The person is not signed in. They can chat and see results; a confirmation card will ask them to create an account (or sign in) before anything is saved or sent, and this chat is kept while they do.')
   }
@@ -177,7 +190,9 @@ function echoable(content) {
 }
 
 // ctx: { env, client, store, actor, role, requestId, signal, db?, city? }
-// body: { messages: [{ role, content, context? }], listing_id? }
+// body: { messages: [{ role, content, context? }], listing_id?, use_profile? }
+// use_profile is read for one thing: `false` leaves the saved search out of
+// this message. No preference is ever taken from the body.
 export async function runChat(ctx, body, emit) {
   const env = ctx.env || process.env
   const cfg = FEATURES.chat
@@ -198,6 +213,9 @@ export async function runChat(ctx, body, emit) {
   // "Get an alert" is put under an answer once per chat: an earlier answer's
   // note says when one was already shown.
   ctx.alertShown = history.some(m => { const c = m.context || ''; return c.includes(ALERT_NOTE) || c.includes('confirmation card was offered: save_search') })
+  // The notes of the earlier answers: "Save this to your profile?" is not
+  // offered twice for the same thing (prefsCard).
+  ctx.pastNotes = history.map(m => m.context || '').join('\n')
   // Did they ask for something Cuna does not advise on, and is there
   // anything else to search on? Plain rules (api/_chat-intent.js).
   const intent = ctx.role === 'poster' ? { kind: 'none', topics: [], line: '' } : readIntent(ctx.lastUserText)
@@ -212,7 +230,19 @@ export async function runChat(ctx, body, emit) {
   }
 
   const listing = body?.listing_id ? await (ctx.listingContext ? ctx.listingContext(body.listing_id) : null) : null
-  const tools = toolsFor({ role: ctx.role, webSearch: ctx.webSearch, outside: ctx.outside })
+  // The saved search (api/_chat-profile.js), only with its switch on
+  // (ctx.searchPrefs is set by the route then), for a signed-in renter or
+  // buyer, unless this message asked to leave it out or is about one Cuna.
+  // Read here, after the allowance slot, so a refused message reads nothing.
+  ctx.prefs = null
+  ctx.prefsLoaded = false
+  if (ctx.searchPrefs && ctx.role !== 'poster' && ctx.actor?.kind === 'user' && body?.use_profile !== false && !body?.listing_id) {
+    const loaded = await ctx.searchPrefs()
+    ctx.prefsLoaded = Boolean(loaded?.ok)
+    ctx.prefs = loaded?.ok ? loaded.prefs : null
+    emit({ t: 'profile', used: Boolean(ctx.prefs), prefs: ctx.prefs })
+  }
+  const tools = toolsFor({ role: ctx.role, webSearch: ctx.webSearch, outside: ctx.outside, bedsMax: Boolean(ctx.profileOn) })
   const canShowWeb = tools.some(t => t.name === 'show_web_listings')
   const system = [
     { type: 'text', text: CHAT_RULES, cache_control: { type: 'ephemeral' } },
@@ -223,6 +253,8 @@ export async function runChat(ctx, body, emit) {
   const cited = new Set()   // figures that rest only on a cited web passage
   const known = knownNumbers(history.map(m => m.content + '\n' + (m.context || '')).join('\n'))
   if (listing) knownNumbers(listing.facts.join('\n'), known)
+  // The two saved prices, and nothing else of the saved search.
+  if (ctx.prefs) knownNumbers(String(ctx.prefs.price_min || '') + ' ' + String(ctx.prefs.price_max || ''), known)
 
   const usage = {}
   const cards = []
@@ -419,6 +451,10 @@ export async function runChat(ctx, body, emit) {
     // "Get an alert", by itself, when Cuna's own search found no home.
     const alert = alertCard(ctx)
     if (alert) extra.push(alert)
+    // "Save this to your profile?" (or, signed out, "Sign up to save this
+    // search."), when a Cuna search ran with something worth keeping.
+    const save = prefsCard(ctx, { stopped: status === 'stopped', cards: [...cards, ...extra] })
+    if (save) extra.push(save)
     const lastResort = lastResortCard(ctx)
     if (lastResort) extra.push(lastResort)
     for (const card of extra) { cards.push(card); emit({ t: 'card', card }) }

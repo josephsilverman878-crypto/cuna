@@ -175,7 +175,9 @@ test('the note survives saving and reopening a chat: it is a card like any other
   assert.deepEqual(cardsForSaving([NOTE]), [NOTE])
   assert.match(STORE_SRC, /columns: 'id, role, content, context, cards, sources, created_at'/)
   const context = read('src/context/ChatContext.jsx')
-  assert.match(context, /else if \(e\.t === 'card'\) patch\(m => \(\{ \.\.\.m, cards: \[\.\.\.m\.cards, e\.card\] \}\)\)/)
+  // (Only a second "Sign up to save this search." line in one chat is left out.)
+  assert.match(context, /else if \(e\.t === 'card'\) \{\n[^}]*\n\s+if \(!again\) patch\(m => \(\{ \.\.\.m, cards: \[\.\.\.m\.cards, e\.card\] \}\)\)\n\s+\}/)
+  assert.match(context, /const again = e\.card\?\.type === 'prefs' && e\.card\.visitor === true\n/)
   // Every card comes back but a confirmation (it would ask again for something already done).
   assert.match(context, /cards: \(m\.cards \|\| \[\]\)\.filter\(c => c\?\.type !== 'action'\)/)
   // What comes back from the database (JSON) draws the same line.

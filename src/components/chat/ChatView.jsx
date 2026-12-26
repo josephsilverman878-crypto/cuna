@@ -1,9 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { ArrowUp, Square, RotateCcw, X, MapPin } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_SMALL_PRINT, CHAT_FULL_PRINT, CHAT_WAITING, CHAT_RESTING, MAX_INPUT, STARTERS, POSTER_NOTES_STARTER } from '../../lib/chat'
 import { ROUTES } from '../../lib/nav'
+import { prefsLine } from '../../lib/searchPrefs'
 import { Button, IconButton, Sheet } from '../ui'
 import UsageRing, { useUsage } from './UsageRing'
 import ChatCard, { CopyButton, Sources, useSignIn } from './ChatCards'
@@ -134,6 +135,7 @@ function ThreadSkeleton() {
 export default function ChatView({ variant = 'page', starters, greeting, sub, focusOnMount = false }) {
   const chat = useChat()
   const signIn = useSignIn()
+  const navigate = useNavigate()
   const { messages, busy, statusLine, draft, setDraft, send, stop, retry, markCard, listing, role, signedIn, loadingChat, saving, returned } = chat
   const [useListing, setUseListing] = useState(true)
   const [about, setAbout] = useState(false)
@@ -148,6 +150,11 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
 
   const context = listing && useListing ? listing : null
   useEffect(() => { setUseListing(true) }, [listing?.id])
+
+  // The saved search: the server is asked whether it uses one, and which
+  // (ChatContext loadPrefs). Only a signed-in renter has one.
+  const { loadPrefs } = chat
+  useEffect(() => { if (signedIn && role === 'renter') loadPrefs() }, [signedIn, role, loadPrefs])
 
   // Stay at the bottom while an answer streams, unless the person scrolled up.
   // A card the person just asked for (Save, Request a tour) is always shown.
@@ -214,6 +221,33 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
   const working = busy && newest?.role === 'assistant' && newest.streaming
   const status = working ? (statusLine || (!newest.content && newest.cards.length === 0 ? CHAT_WAITING : '')) : ''
   const Hello = variant === 'panel' ? 'h2' : 'h1'
+  // "Sign up to save this search." is on screen under the newest answer:
+  // the chat's own sign-up hint steps aside, so two never stack.
+  const newestHasPrefs = Boolean(newest?.cards?.some(c => c?.type === 'prefs' && !c.dismissed && !c.done))
+
+  // One line at the top: what Ask Cuna is using, as the SERVER said it
+  // (never from a browser switch). Not for a visitor, a poster, a chat about
+  // one Cuna, or someone with no saved search. "Start fresh" only leaves the
+  // saved search out of this chat; nothing in the account changes.
+  const show = chat.profileOn && role === 'renter' && !context && chat.prefs
+  const usingLine = show ? prefsLine(chat.prefs) : ''
+  const mode = chat.profileMode === 'fresh' || chat.profileMode === 'search' ? chat.profileMode : 'saved'
+  const editSearch = () => { chat.closePanel(); navigate('/feed?filters=1') }
+  const prefsStrip = show && usingLine ? (
+    <div className={'ck-prefs' + (empty ? '' : ' ck-prefs-top')} role="status">
+      <span>
+        {mode === 'saved' ? usingLine
+          : mode === 'fresh' ? 'Starting fresh. Your saved search is not used in this chat.'
+            : 'Asking about the search you opened. Your saved search is not used in this chat.'}
+      </span>
+      {mode === 'saved' && <Button variant="text" size="sm" key="edit" onClick={editSearch}>Edit</Button>}
+      {/* One button under one key in one place: React keeps the same element
+          when its words change, so the keyboard stays on it. */}
+      {mode === 'saved'
+        ? <Button variant="text" size="sm" key="mode" onClick={() => chat.setProfileMode('fresh')}>Start fresh</Button>
+        : <Button variant="text" size="sm" key="mode" onClick={() => chat.setProfileMode('saved')}>Use my saved search</Button>}
+    </div>
+  ) : null
 
   const composer = (
     <form className="ck-composer" onSubmit={submit}>
@@ -271,6 +305,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
         <div className="ck-empty-inner">
           <Hello className="ck-hello">{hello}</Hello>
           <p className="ck-hello-sub">{helloSub}</p>
+          {prefsStrip}
           {composer}
           {/* A chat about one home, and a page with its own starters
               (/new-to-ny), keep the short list of starter cards. The general
@@ -298,6 +333,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
 
   return (
     <div className={`ck-view ck-${variant}`}>
+      {prefsStrip}
       <div className="ck-scroll" ref={scroller} onScroll={onScroll}>
         <div className="ck-thread" aria-live="polite" aria-busy={busy ? 'true' : undefined}>
           {loadingChat ? <ThreadSkeleton /> : shown.map(m => m.role === 'user' ? (
@@ -308,7 +344,7 @@ export default function ChatView({ variant = 'page', starters, greeting, sub, fo
               onRetry={() => retry({ listingId: context?.id })} onCard={markCard}
             />
           ))}
-          {!loadingChat && !signedIn && !busy && messages.length >= 2 && (
+          {!loadingChat && !signedIn && !busy && messages.length >= 2 && !newestHasPrefs && (
             <div className="ck-save-hint">
               <span>This chat is not saved.</span>
               <Button variant="text" size="sm" onClick={signIn}>Sign up to save it</Button>

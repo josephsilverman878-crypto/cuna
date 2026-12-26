@@ -50,6 +50,7 @@ export function matches(l, f, hoodIds) {
   if (n(f.price_max) != null && Number(l.price) > n(f.price_max)) return false
   if (n(f.price_min) != null && Number(l.price) < n(f.price_min)) return false
   if (n(f.beds_min) != null && Number(l.bedrooms) < n(f.beds_min)) return false
+  if (n(f.beds_max) != null && Number(l.bedrooms) > n(f.beds_max)) return false
   if (n(f.baths_min) != null && Number(l.bathrooms) < n(f.baths_min)) return false
   if (n(f.sqft_min) != null && !(Number(l.sqft) >= n(f.sqft_min))) return false
   if (f.amenities?.length && !f.amenities.every(a => (l.amenities || []).includes(a))) return false

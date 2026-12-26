@@ -25,6 +25,7 @@ import { readIntent } from './_chat-intent.js'
 import { cardToken, outsideOn, typedHomeUrl, isTypedUrl, nameTokens, TYPED_SITE } from './_outside.js'
 import { scanAssistantOutput } from '../src/lib/fairHousing.js'
 import { STREETEASY_LABEL, ASK_AVAILABLE_LABEL } from '../src/lib/chatNotes.js'
+import { PREFS_NOTE, prefsFromSearch, prefsLine } from '../src/lib/searchPrefs.js'
 import { nearbyFor, SCHOOL_LIST_SCHOOL_YEAR } from '../src/lib/neighborhoodNearby.js'
 import { checkupItems } from '../src/lib/listingCheckup.js'
 import { CONTACT } from '../src/lib/helpContent.js'
@@ -195,14 +196,39 @@ const LISTING_CHECKUP = {
   input_schema: { type: 'object', properties: { listing_id: { type: 'string' } }, additionalProperties: false },
 }
 
+// With the saved search switched on (AI_CHAT_PROFILE_ENABLED), the three
+// tools that take filters also take a top on bedrooms, so "exactly 2" from
+// Browse can be searched as exactly 2. These are COPIES, made once: the
+// tools above are never changed, and with the switch off the list holds the
+// very same objects as before.
+const BEDS_MAX = { type: 'number', description: 'Most bedrooms. Set it equal to beds_min for exactly that many. A studio is 0.' }
+function withBedsMax(props) {
+  const out = {}
+  for (const [k, v] of Object.entries(props)) { out[k] = v; if (k === 'beds_min') out.beds_max = BEDS_MAX }
+  return out
+}
+const filterPropsTop = withBedsMax(filterProps)
+const SEARCH_LISTINGS_TOP = { ...SEARCH_LISTINGS, input_schema: { ...SEARCH_LISTINGS.input_schema, properties: withBedsMax(SEARCH_LISTINGS.input_schema.properties) } }
+const SET_SEARCH_TOP = { ...SET_SEARCH, input_schema: { ...SET_SEARCH.input_schema, properties: withBedsMax(SET_SEARCH.input_schema.properties) } }
+const PROPOSE_ACTION_TOP = {
+  ...PROPOSE_ACTION,
+  input_schema: {
+    ...PROPOSE_ACTION.input_schema,
+    properties: { ...PROPOSE_ACTION.input_schema.properties, search: { ...PROPOSE_ACTION.input_schema.properties.search, properties: filterPropsTop } },
+  },
+}
+const WITH_BEDS_MAX = new Map([[SEARCH_LISTINGS, SEARCH_LISTINGS_TOP], [SET_SEARCH, SET_SEARCH_TOP], [PROPOSE_ACTION, PROPOSE_ACTION_TOP]])
+
 // The tool list for one kind of person. It is the same on every request of
 // that kind, in the same order, so the prompt cache holds.
 // `outside` (messaging agents on other sites is fully switched on, and the
 // person is not a poster) adds found_elsewhere.
-export function toolsFor({ role, webSearch, outside = false }) {
-  const tools = role === 'poster'
+// `bedsMax` (the saved search is switched on) swaps in the copies above.
+export function toolsFor({ role, webSearch, outside = false, bedsMax = false }) {
+  const base = role === 'poster'
     ? [POSTING_HELP, FILL_FROM_NOTES, DRAFT_DESCRIPTION, LISTING_CHECKUP, NEIGHBORHOOD_FACTS, SEARCH_LISTINGS]
     : [SEARCH_LISTINGS, NEIGHBORHOOD_FACTS, SET_SEARCH, PROPOSE_ACTION]
+  const tools = bedsMax ? base.map(t => WITH_BEDS_MAX.get(t) || t) : base
   if (outside && role !== 'poster') tools.push(FOUND_ELSEWHERE)
   if (webSearch) {
     tools.push(SHOW_WEB_LISTINGS)
@@ -263,7 +289,9 @@ function cardPhotos(photos) {
 async function readCriteria(ctx, input) {
   const city = ctx.city || await loadCity(ctx.env)
   ctx.city = city   // kept for this message: the Browse label checks an area against it
-  const filters = toFilters({ ...input, amenities: input.amenities || [], pets: input.pets || [] })
+  // A top on bedrooms is read only with the saved search switched on
+  // (ctx.profileOn); otherwise it is taken out, whatever the model sent.
+  const filters = toFilters({ ...input, beds_max: ctx.profileOn ? input.beds_max : undefined, amenities: input.amenities || [], pets: input.pets || [] })
   const { matched, unmatched } = matchNeighborhoods(names(input.neighborhoods), city.hoods)
   const lines = names(input.subway_lines).map(s => s.toUpperCase().replace(/\s*(TRAIN|LINE)$/, '').trim()).filter(s => /^[A-Z0-9]{1,3}$/.test(s))
   const lineHoods = lines.length ? city.hoods.filter(h => h.lines.some(l => lines.includes(l))) : []
@@ -276,7 +304,14 @@ function criteriaWords(c) {
   if (f.listing_type) out.push(f.listing_type === 'sale' ? 'to buy' : 'to rent')
   if (f.price_min) out.push(`at least ${money(f.price_min)}`)
   if (f.price_max) out.push(`up to ${money(f.price_max)}`)
-  if (f.beds_min !== undefined) out.push(f.beds_min === '0' ? 'studio or larger' : `${f.beds_min}+ bedrooms`)
+  if (f.beds_max !== undefined) {
+    // Only with the saved search switched on (readCriteria).
+    const top = Number(f.beds_max)
+    const rooms = (k) => `${k} bedroom${k === 1 ? '' : 's'}`
+    if (f.beds_min === undefined) out.push(top === 0 ? 'studio' : `up to ${rooms(top)}`)
+    else if (Number(f.beds_min) === top) out.push(top === 0 ? 'studio' : `exactly ${rooms(top)}`)
+    else out.push(`${f.beds_min === '0' ? 'studio' : f.beds_min} to ${rooms(top)}`)
+  } else if (f.beds_min !== undefined) out.push(f.beds_min === '0' ? 'studio or larger' : `${f.beds_min}+ bedrooms`)
   if (f.baths_min) out.push(`${f.baths_min}+ baths`)
   if (f.sqft_min) out.push(`${f.sqft_min}+ square feet`)
   if (f.amenities?.length) out.push(f.amenities.join(', '))
@@ -307,6 +342,10 @@ async function searchListings(ctx, input) {
   const turn = turnOf(ctx)
   turn.asked = true
   noteCriteria(ctx, c)
+  // What Cuna read for this search, kept for the "Save this to your
+  // profile?" card (api/_chat-profile.js). The matched names only, never the
+  // widening by subway line.
+  turn.last = { filters: c.filters, neighborhoods: c.matched }
   const db = ctx.db || publicClient(ctx.env)
   const { data, error } = await db.from('listings').select(LISTING_COLUMNS).eq('status', 'active').order('created_at', { ascending: false }).limit(300)
   if (error) return { text: 'The listings could not be read just now. Tell the person to try again in a moment.', cards: [] }
@@ -733,6 +772,7 @@ export function contextNote(cards) {
     else if (c.type === 'found_home') out.push(`A "Find the agent" card was shown for a home the person found elsewhere (${c.item.typed.address || c.item.typed.agent}). Nothing is looked up or sent unless they tap it and then tap Send.`)
     else if (c.type === 'streeteasy') out.push('A "Search this on StreetEasy" button was shown (a link only; Cuna reads nothing from StreetEasy).')
     else if (c.type === 'search') out.push('A search card was offered (applied only if they tapped it).')
+    else if (c.type === 'prefs' && !c.visitor) out.push(`${PREFS_NOTE}${prefsLine(prefsFromSearch(c.search), { lead: false })} (saved only if they tapped Save).`)
     else if (c.type === 'action' && c.action === 'save_search') out.push(`${ALERT_NOTE} for a search (an alert is set only if they tapped Confirm).`)
     else if (c.type === 'action') out.push(`A confirmation card was offered: ${c.action}${c.listing ? ' for ' + c.listing.address + ', id ' + c.listing.id : ''} (done only if they tapped Confirm).`)
     else if (c.type === 'fill') out.push('A fill-from-notes card was shown with the form values found.')

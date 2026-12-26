@@ -75,15 +75,18 @@ async function authHeader() {
 // Sends the conversation and reads the answer as it is written.
 //   messages   [{ role, content, context }]  (the last one is the person's)
 //   onEvent    called for each event from the server (api/_chat.js lists them)
+//   useProfile false leaves the person's saved search out of this message
+//              ("Start fresh"). It can only switch it OFF: the browser never
+//              sends a preference, the server reads the saved search itself.
 // Resolves when the stream ends. Never throws.
-export async function streamChat({ messages, listingId, signal, onEvent }) {
+export async function streamChat({ messages, listingId, useProfile = true, signal, onEvent }) {
   if (!CHAT_ENABLED) { onEvent({ t: 'error', message: GENERIC }); return }
   let res
   try {
     res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ messages, listing_id: listingId || undefined }),
+      body: JSON.stringify({ messages, listing_id: listingId || undefined, use_profile: useProfile === false ? false : undefined }),
       signal,
     })
   } catch (err) {
@@ -123,6 +126,31 @@ export async function streamChat({ messages, listingId, signal, onEvent }) {
     handle(buffer)
   } catch (err) {
     if (err?.name !== 'AbortError') onEvent({ t: 'error', message: GENERIC })
+  }
+}
+
+// Does Ask Cuna use this person's saved search, and which one? The server
+// decides and answers (POST /api/chat { action: 'saved_search' }): there is
+// no browser switch for it, so the line at the top of a chat can only say
+// what the server really does. Nothing is sent but the sign-in.
+// -> { on, prefs }. Signed out, the chat off, any failure: { on: false }.
+// Never throws.
+export async function fetchSavedSearch() {
+  const off = { on: false, prefs: null }
+  if (!CHAT_ENABLED) return off
+  try {
+    const auth = await authHeader()
+    if (!auth.Authorization) return off
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ action: 'saved_search' }),
+    })
+    const body = await res.json().catch(() => null)
+    if (body?.ok === true && body.on === true) return { on: true, prefs: body.prefs || null }
+    return off
+  } catch {
+    return off
   }
 }
 
