@@ -211,7 +211,9 @@
 
 /* ---------- The bare map box ---------- */
 .mv-root { position: relative; background: var(--color-surface-sunken); }
-.mv-canvas { position: absolute; inset: 0; }
+/* Two classes on purpose: the map library's own sheet loads later and sets
+   position: relative on this element, which left the map with no height. */
+.mv-root > .mv-canvas { position: absolute; inset: 0; }
 .mv-failed {
   display: flex; align-items: center; justify-content: center; padding: var(--space-4);
   font-size: var(--text-sm); line-height: var(--leading-normal); text-align: center; color: var(--text-muted);
