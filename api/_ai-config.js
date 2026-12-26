@@ -180,6 +180,12 @@ export function chatEnabled(env = process.env) {
   return aiEnabled(env) && env.AI_CHAT_ENABLED === 'true'
 }
 
+// The saved search inside Ask Cuna (api/_chat-profile.js). Server only: there is no browser twin, the
+// browser asks the server (POST /api/chat { action: 'saved_search' }). Off unless set.
+export function chatProfileEnabled(env = process.env) {
+  return chatEnabled(env) && env.AI_CHAT_PROFILE_ENABLED === 'true'
+}
+
 export function actionsEnabled(env = process.env) {
   return aiEnabled(env) && env.AI_ACTIONS_ENABLED === 'true'
 }

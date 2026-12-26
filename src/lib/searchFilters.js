@@ -463,13 +463,14 @@ export const OTHER_SITES_EMPTY_LABEL = 'Look on other sites'
 // Shown when the button is tapped while Cuna is still answering, so the
 // tap is never silently lost.
 export const OTHER_SITES_BUSY = 'Cuna is still answering. Try again in a moment.'
-export function otherSitesAsk(filters, names = []) {
+// The words both Ask Cuna sentences are made of (otherSitesAsk and
+// askCunaAsk below), so a search is put into words in ONE way: the bedrooms,
+// rent or sale, the place, and the list after the comma.
+function askPieces(filters, names) {
   const f = normalizeFilters(filters)
   const sale = f.listing_type === 'sale'
   const usd = (n) => '$' + Math.round(n).toLocaleString('en-US')
   const beds = bedsWords(f.beds_min, f.beds_max, 'ask')
-  const kind = sale ? 'homes for sale' : 'rentals'
-  const what = beds ? `${beds} ${kind}` : kind
   const hoods = (names || []).map(n => String(n || '').trim()).filter(Boolean)
   const list = hoods.length <= 3 ? hoods : [...hoods.slice(0, 3), `${hoods.length - 3} more`]
   const where = list.length === 0 ? 'New York City'
@@ -486,7 +487,27 @@ export function otherSitesAsk(filters, names = []) {
   if (f.move_in) parts.push(`available by ${moveInLabel(f.move_in)}`)
   for (const p of f.pets) parts.push((PETS_OPTIONS.find(o => o.value === p)?.label || p).toLowerCase())
   if (f.amenities.length) parts.push('with ' + f.amenities.map(a => a.toLowerCase()).join(', '))
+  return { sale, beds, where, parts }
+}
+export function otherSitesAsk(filters, names = []) {
+  const { sale, beds, where, parts } = askPieces(filters, names)
+  const kind = sale ? 'homes for sale' : 'rentals'
+  const what = beds ? `${beds} ${kind}` : kind
   return `Search other sites for ${what} in ${where}${parts.length ? ', ' + parts.join(', ') : ''}.`
+}
+
+// "Ask Cuna about this search", on Browse and on each saved search: the
+// search on screen as the person's own first message to Ask Cuna, about
+// Cuna's own places. The same words as the sentence above, in the same
+// order; facts about the place only.
+//   'Show me 2 bedroom Cunas for rent in Park Slope, up to $4,500.'
+// A drawn map area cannot be put in words, so it is left out, and where the
+// search has one the note below shows under the button.
+export const ASK_CUNA_LABEL = 'Ask Cuna about this search'
+export const ASK_CUNA_AREA_NOTE = 'Ask Cuna cannot use a drawn area. It asks about the rest of this search.'
+export function askCunaAsk(filters, names = []) {
+  const { sale, beds, where, parts } = askPieces(filters, names)
+  return `Show me ${beds ? beds + ' ' : ''}Cunas for ${sale ? 'sale' : 'rent'} in ${where}${parts.length ? ', ' + parts.join(', ') : ''}.`
 }
 
 // What "Clear all" applies: every filter off, Rent / Buy kept.

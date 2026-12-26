@@ -1,14 +1,15 @@
 import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Heart, CalendarCheck, ExternalLink, Search, BellPlus, Copy, Check, ClipboardPaste, ListChecks, Globe, FileText, LayoutList, MapPinned } from 'lucide-react'
+import { Heart, CalendarCheck, ExternalLink, Search, BellPlus, Bookmark, Copy, Check, ClipboardPaste, ListChecks, Globe, FileText, LayoutList, MapPinned } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { attachPosterContacts } from '../../lib/posterContacts'
 import { setLiked } from '../../lib/swipes'
 import { createSavedSearch } from '../../lib/savedSearches'
-import { EMPTY_FILTERS, normalizeFilters, describeFilters } from '../../lib/search'
+import { EMPTY_FILTERS, normalizeFilters, describeFilters, saveSearchPrefs } from '../../lib/search'
+import { prefsFromSearch, prefsLine } from '../../lib/searchPrefs'
 import { logAiAction } from '../../lib/aiActions'
 import { markFirst } from '../../lib/firsts'
 import { useListingExtras } from '../../lib/listingExtras'
@@ -447,6 +448,86 @@ function ActionCard({ card, onChange }) {
   )
 }
 
+// ---------------------------------------------------------------- save to profile
+// "Save this to your profile?": the search Ask Cuna just ran, offered as the
+// person's starting point. The card is built by the server from its own
+// reading of the search (never from the model's words), and NOTHING is
+// written until Save is tapped: then one column of the person's own row,
+// through saveSearchPrefs() in src/lib/search.js, the same one Browse
+// writes. A row is never created from here.
+//
+// Signed out it is ONE optional line, "Sign up to save this search.", and
+// nothing else. Who is signed in is read live (useAuth), not from the card,
+// so the same card offers Save once the person has an account.
+function PrefsCard({ card, onChange }) {
+  const { user, profile, loading, profileChecked, profileError } = useAuth()
+  const chat = useChat()
+  const join = useSignIn()
+  const [working, setWorking] = useState(false)
+  const [noRow, setNoRow] = useState(false)
+  const [fresh, setFresh] = useState(false)   // saved just now: the tick pops once
+  const line = prefsLine(prefsFromSearch(card.search), { lead: false })
+  if (!line || chat.role === 'poster') return null
+
+  if (card.done) {
+    return (
+      <div className="ck-confirm ck-done" role="status">
+        <span className={'ck-done-tick' + (fresh ? ' pop' : '')}><Check size={15} aria-hidden="true" /></span> {card.done}
+      </div>
+    )
+  }
+  if (card.dismissed) return null
+  if (!user) {
+    return (
+      <div className="ck-save-hint">
+        <Button variant="text" size="sm" onClick={join}>Sign up to save this search.</Button>
+      </div>
+    )
+  }
+  if (profile && profile.role !== 'renter') return null
+
+  async function save() {
+    if (working) return
+    setWorking(true)
+    const res = await saveSearchPrefs(user.id, card.search)
+    setWorking(false)
+    if (res.error) {
+      console.error('Chat save to profile failed:', res.error.code || res.error.message || 'error')
+      toast.error('That did not save. Please try again.')
+      return
+    }
+    // No row was changed, so nothing was saved: say so, never "Saved".
+    if (res.noRow) { setNoRow(true); return }
+    // Browse, if it is open under the chat, takes the saved search at once
+    // (Feed.jsx listens), and the line at the top of the chat is asked again.
+    try { window.dispatchEvent(new CustomEvent('cuna:search-saved', { detail: { state: res.state } })) } catch { /* no window events here */ }
+    chat.loadPrefs?.(true)
+    setFresh(true)
+    onChange({ done: res.replacedArea ? 'Saved to your profile. These neighborhoods replace the area you drew on the map.' : 'Saved to your profile.' })
+  }
+
+  const summary = line.charAt(0).toUpperCase() + line.slice(1)
+  const finish = <Link className="btn-secondary btn-sm" to={ROUTES.profile} onClick={chat.closePanel}>Finish your profile</Link>
+  return (
+    <Panel icon={Bookmark} title="Save this to your profile?" pending>
+      <p>
+        {summary}. {chat.profileOn
+          ? 'Browse and Ask Cuna start from it next time. Agents and owners never see it.'
+          : 'Browse starts from it next time. Agents and owners never see it.'}
+      </p>
+      {noRow && <p>Your profile is not set up yet.</p>}
+      <div className="ck-actions">
+        {!profile ? (
+          loading || !profileChecked || profileError ? null : finish
+        ) : noRow ? finish : (
+          <Button size="sm" loading={working} onClick={save}>Save</Button>
+        )}
+        <Button variant="text" size="sm" onClick={() => onChange({ dismissed: true })}>Not now</Button>
+      </div>
+    </Panel>
+  )
+}
+
 // ---------------------------------------------------------------- posters
 const FIELD_NAMES = {
   listing_type: 'Rent or sale', property_type: 'Property type', street_address: 'Address', unit: 'Unit', city: 'City', zip_code: 'ZIP',
@@ -535,6 +616,7 @@ export default function ChatCard({ card, onChange }) {
   if (card.type === 'streeteasy') return <StreetEasyCard card={card} />
   if (card.type === 'search') return <SearchCard card={card} />
   if (card.type === 'action') return <ActionCard card={card} onChange={onChange} />
+  if (card.type === 'prefs') return <PrefsCard card={card} onChange={onChange} />
   if (card.type === 'fill') return <FillCard card={card} />
   if (card.type === 'draft') return <DraftCard card={card} />
   if (card.type === 'checkup') return <CheckupCard card={card} />

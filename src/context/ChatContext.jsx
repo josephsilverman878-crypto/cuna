@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
-import { CHAT_ENABLED, streamChat, titleFrom, loadTabChat, saveTabChat, clearTabChat, carryTabChat, readCarriedChat, dropCarriedChat, claimCarriedChat } from '../lib/chat'
+import { CHAT_ENABLED, streamChat, fetchSavedSearch, titleFrom, loadTabChat, saveTabChat, clearTabChat, carryTabChat, readCarriedChat, dropCarriedChat, claimCarriedChat } from '../lib/chat'
 import * as store from '../lib/chatStore'
 
 // Ask Cuna: the one conversation the whole app shares. The chat page, the
@@ -16,6 +16,13 @@ import * as store from '../lib/chatStore'
 // with the email address is kept in this browser for up to 24 hours once the
 // visitor creates an account (src/lib/chatCarry.js). Only that account gets
 // it back; a signed-out tab never reads it. The server never holds it.
+//
+// The saved search (a signed-in renter's last search in Browse): the SERVER
+// reads it and says what it uses, `prefs` and `profileOn` only repeat that.
+// The browser never sends a preference. `profileMode` is this chat's choice,
+// in memory only: 'saved' (use it), 'fresh' (Start fresh) or 'search' (the
+// chat was opened with "Ask Cuna about this search"); anything but 'saved'
+// sends `use_profile: false`, which can only switch the saved search off.
 
 const ChatContext = createContext(null)
 let localId = 0
@@ -46,14 +53,23 @@ export function ChatProvider({ children }) {
   const [listing, setListing] = useState(null)     // { id, address } while a listing page is open
   const [draft, setDraft] = useState('')           // text waiting in the composer
   const [inline, setInline] = useState(0)          // how many full chat screens are showing
+  const [prefs, setPrefs] = useState(null)         // the saved search the server says it uses, or null
+  const [profileOn, setProfileOn] = useState(false) // the server said it uses saved searches
+  const [profileMode, setMode] = useState('saved') // 'saved' | 'fresh' | 'search', for the current chat
 
   const abortRef = useRef(null)
   const messagesRef = useRef(messages)
   const chatIdRef = useRef(chatId)
   const importedFor = useRef(null)
   const carriedId = useRef(start?.carriedId || null)
+  const modeRef = useRef('saved')                  // read by run(), so a message sent in the same tick follows
+  const userIdRef = useRef(userId)
+  const prefsAsk = useRef(null)                    // the request in flight: { promise, n }
+  const prefsOffFor = useRef(null)                 // the account the server answered "off" for
+  const prefsSeq = useRef(0)
   messagesRef.current = messages
   chatIdRef.current = chatId
+  userIdRef.current = userId
 
   const update = useCallback((fn) => {
     setMessages(prev => {
@@ -62,6 +78,33 @@ export function ChatProvider({ children }) {
       return next
     })
   }, [])
+
+  const setProfileMode = useCallback((mode) => {
+    const next = mode === 'fresh' || mode === 'search' ? mode : 'saved'
+    modeRef.current = next
+    setMode(next)
+  }, [])
+
+  // Asks the server whether it uses this person's saved search, and which.
+  // Called by the chat screen when it opens (ChatView), never at app start.
+  // One request at a time. An "off" answer is kept for this account for the
+  // life of the page and not asked again, unless `force` (after a save).
+  const isPoster = profile?.role === 'poster'
+  const loadPrefs = useCallback((force = false) => {
+    if (!CHAT_ENABLED || !userId || isPoster) return Promise.resolve()
+    if (!force && prefsOffFor.current === userId) return Promise.resolve()
+    if (!force && prefsAsk.current) return prefsAsk.current
+    const n = ++prefsSeq.current
+    const asked = fetchSavedSearch().then(answer => {
+      // A newer request, or another account by now: this answer is dropped.
+      if (n !== prefsSeq.current || userIdRef.current !== userId) return
+      prefsOffFor.current = answer.on ? null : userId
+      setProfileOn(Boolean(answer.on))
+      setPrefs(answer.on ? answer.prefs || null : null)
+    }).finally(() => { if (prefsAsk.current === asked) prefsAsk.current = null })
+    prefsAsk.current = asked
+    return asked
+  }, [userId, isPoster])
 
   // Signed out: the tab keeps the chat (finished messages only).
   useEffect(() => {
@@ -95,6 +138,9 @@ export function ChatProvider({ children }) {
       if (importedFor.current) { setMessages([]); setChatId(null); dropCarriedChat(); carriedId.current = null }
       importedFor.current = null
       setChats([]); setFolders([]); setSaving('unknown')
+      // The saved search belonged to the person who just left.
+      prefsSeq.current++; prefsAsk.current = null
+      setPrefs(null); setProfileOn(false); setProfileMode('saved')
       return
     }
     if (importedFor.current === userId) return
@@ -157,12 +203,23 @@ export function ChatProvider({ children }) {
     const patch = (fn) => update(prev => prev.map(m => (m.id === answerId ? fn(m) : m)))
     let failed = null
     await streamChat({
-      messages: forServer(history), listingId, signal: controller.signal,
+      messages: forServer(history), listingId, useProfile: modeRef.current === 'saved', signal: controller.signal,
       onEvent: (e) => {
         if (e.t === 'text') { setStatusLine(''); patch(m => ({ ...m, content: m.content + e.d })) }
         else if (e.t === 'reset') patch(m => ({ ...m, content: '' }))
         else if (e.t === 'status') setStatusLine(e.d)
-        else if (e.t === 'card') patch(m => ({ ...m, cards: [...m.cards, e.card] }))
+        else if (e.t === 'profile') {
+          // What the server used for THIS message: the line at the top of the
+          // chat shows exactly that, or goes away.
+          setProfileOn(true)
+          if (e.used) setPrefs(e.prefs || null)
+          else if (modeRef.current === 'saved') setPrefs(null)
+        } else if (e.t === 'card') {
+          // "Sign up to save this search." shows once in a chat.
+          const again = e.card?.type === 'prefs' && e.card.visitor === true
+            && messagesRef.current.some(m => (m.cards || []).some(c => c?.type === 'prefs'))
+          if (!again) patch(m => ({ ...m, cards: [...m.cards, e.card] }))
+        }
         else if (e.t === 'sources') patch(m => ({ ...m, sources: e.items || [] }))
         else if (e.t === 'done') patch(m => ({ ...m, context: e.context || '' }))
         else if (e.t === 'limit') failed = { content: e.message, limit: true }
@@ -202,6 +259,15 @@ export function ChatProvider({ children }) {
     await run(history, { listingId })
   }, [busy, userId, saving, refreshLists, update, persist, run])
 
+  // "Ask Cuna about this search" (Browse, Saved): the sentence goes into the
+  // CURRENT chat as the person's own message, and from here this chat leaves
+  // the saved search out, so two different searches are not mixed.
+  const askAbout = useCallback(async (text, opts) => {
+    if (!String(text || '').trim() || busy) return
+    setProfileMode('search')
+    await send(text, opts)
+  }, [busy, send, setProfileMode])
+
   const stop = useCallback(() => { abortRef.current?.abort() }, [])
 
   // Asks again for the last answer.
@@ -234,8 +300,9 @@ export function ChatProvider({ children }) {
     setChatId(null); chatIdRef.current = null
     setDraft('')
     setReturned(false)
+    setProfileMode('saved')
     if (!userId) { clearTabChat(); dropCarriedChat(); carriedId.current = null }
-  }, [update, userId])
+  }, [update, userId, setProfileMode])
 
   const openChat = useCallback(async (id) => {
     if (id === chatIdRef.current) return
@@ -245,12 +312,14 @@ export function ChatProvider({ children }) {
     setLoadingChat(false)
     if (error) { console.error('Chat could not open:', error.code); toast.error('Could not open that chat. Please try again.'); return }
     chatIdRef.current = id; setChatId(id)
+    setProfileMode('saved')
     // A confirmation card is not kept in a reopened chat: its answer was never
-    // saved, so it would ask again for something already done.
+    // saved, so it would ask again for something already done. The same goes
+    // for "Save this to your profile?" (a `prefs` card).
     update(() => (data || [])
-      .map(m => ({ id: m.id, savedId: m.id, role: m.role, content: m.content || '', context: m.context, cards: (m.cards || []).filter(c => c?.type !== 'action'), sources: m.sources || [] }))
+      .map(m => ({ id: m.id, savedId: m.id, role: m.role, content: m.content || '', context: m.context, cards: (m.cards || []).filter(c => c?.type !== 'action').filter(c => c?.type !== 'prefs'), sources: m.sources || [] }))
       .filter(m => m.role !== 'assistant' || m.content.trim() || m.cards.length))
-  }, [update])
+  }, [update, setProfileMode])
 
   const renameChat = useCallback(async (id, title) => {
     const t = String(title).trim().slice(0, 80)
@@ -270,18 +339,18 @@ export function ChatProvider({ children }) {
     const { error } = await store.deleteChat(id)
     if (error) return { error }
     setChats(prev => prev.filter(c => c.id !== id))
-    if (chatIdRef.current === id) { update(() => []); setChatId(null); chatIdRef.current = null }
+    if (chatIdRef.current === id) { update(() => []); setChatId(null); chatIdRef.current = null; setProfileMode('saved') }
     return { error: null }
-  }, [update])
+  }, [update, setProfileMode])
 
   const removeAllChats = useCallback(async () => {
     if (!userId) return { error: { message: 'Sign in first.' } }
     abortRef.current?.abort()
     const { error } = await store.deleteAllChats(userId)
     if (error) return { error }
-    setChats([]); update(() => []); setChatId(null); chatIdRef.current = null
+    setChats([]); update(() => []); setChatId(null); chatIdRef.current = null; setProfileMode('saved')
     return { error: null }
-  }, [userId, update])
+  }, [userId, update, setProfileMode])
 
   const addFolder = useCallback(async (name) => {
     const { data, error } = await store.createFolder(name)
@@ -312,11 +381,13 @@ export function ChatProvider({ children }) {
     messages, busy, statusLine, loadingChat, chatId, chats, folders,
     draft, setDraft,
     send, stop, retry, addLocalCard, markCard,
+    prefs, profileOn, profileMode, loadPrefs, setProfileMode, askAbout,
     newChat, openChat, renameChat, moveChat, removeChat, removeAllChats, addFolder, renameFolder, removeFolder,
     panelOpen, openPanel: () => setPanelOpen(true), closePanel: () => setPanelOpen(false), keepForSignUp,
     listing, setListing,
     inline: inline > 0, showInline: () => setInline(n => n + 1), hideInline: () => setInline(n => Math.max(0, n - 1)),
   }), [inline, profile?.role, userId, saving, returned, messages, busy, statusLine, loadingChat, chatId, chats, folders, draft, send, stop, retry, addLocalCard, markCard,
+    prefs, profileOn, profileMode, loadPrefs, setProfileMode, askAbout,
     newChat, openChat, renameChat, moveChat, removeChat, removeAllChats, addFolder, renameFolder, removeFolder, panelOpen, listing, keepForSignUp])
 
   return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>

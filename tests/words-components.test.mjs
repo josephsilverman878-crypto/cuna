@@ -77,7 +77,8 @@ test('the company and the place never meet in one sentence', () => {
   assert.ok(read('AskAboutListing.jsx').includes('Answers come from the details of this Cuna and the subway stations near it.'))
   // Never "Ask Cuna about this Cuna", "Cunas on Cuna" or "Cuna's" for a place, anywhere in the folder's own files.
   for (const [file] of CHANGED) {
-    const src = noComments(read(file))
+    // 'cuna:search-saved' is the name of a window event (code), not words on screen.
+    const src = noComments(read(file)).replaceAll("'cuna:search-saved'", '')
     assert.doesNotMatch(src, /Ask Cuna about this Cuna|Cunas? on Cuna\b|an Cuna\b|this Cuna's|\bcunas?\b(?![-.\w/'"])/, file)
   }
 })

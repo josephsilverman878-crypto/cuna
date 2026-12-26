@@ -123,6 +123,13 @@
 .ck-rest { margin-bottom: var(--space-2); font-size: var(--text-sm); }
 .ck-save-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-1); text-align: center; font-size: var(--text-sm); color: var(--text-muted); }
 .ck-save-hint .btn-text { color: var(--color-primary-text); font-weight: 600; }
+/* The one line at the top of a chat: the saved search Ask Cuna is using. */
+.ck-prefs { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-2); text-align: center; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); overflow-wrap: anywhere; }
+.ck-prefs .btn-text { color: var(--color-primary-text); font-weight: 600; }
+.ck-prefs-top { flex-shrink: 0; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border); }
+/* Pinned over a running chat it never takes more than three lines of words, so a long list of must-haves leaves room for the conversation. */
+.ck-prefs-top > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.ck-empty .ck-prefs { margin-bottom: var(--space-4); }
 /* A saved chat is opening. */
 .ck-sk { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-2) 0; }
 .ck-sk-bubble { align-self: flex-end; width: min(60%, 320px); height: 44px; border-radius: var(--radius-lg) var(--radius-lg) var(--space-1) var(--radius-lg); }

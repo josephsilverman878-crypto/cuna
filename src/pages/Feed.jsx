@@ -27,7 +27,7 @@ import {
   searchListings, searchListingPoints, countListings, loadSearchState, saveSearchState, filtersForServer,
   filtersForAlerts, alertsNote, resultsHeading, placeLabel, sameSearchAddress,
   activeFilterChips, clearFiltersPatch, hasSearchParams, searchFromParams, browsePath,
-  OTHER_SITES_LABEL, OTHER_SITES_EMPTY_LABEL, OTHER_SITES_BUSY, otherSitesAsk,
+  OTHER_SITES_LABEL, OTHER_SITES_EMPTY_LABEL, OTHER_SITES_BUSY, otherSitesAsk, ASK_CUNA_LABEL, ASK_CUNA_AREA_NOTE, askCunaAsk,
 } from '../lib/search'
 import { MAP_PIN_LIMIT, mapPinNote } from '../lib/search'
 import { listNeighborhoods, idsForNames } from '../lib/areas'
@@ -78,6 +78,9 @@ const NO_SAVED_STATE = { state: null, prefs: null, error: null }
 // must never be refreshed mid-session (see the note on hiddenIds below).
 const CACHE_MS = 30 * 60 * 1000
 let feedCache = null
+// "Save this to your profile?" in Ask Cuna wrote a new last search: the feed
+// that was left belongs to the search before it, so it is not put back.
+if (typeof window !== 'undefined') window.addEventListener('cuna:search-saved', () => { feedCache = null })
 
 function readCache(userId, params) {
   const c = feedCache
@@ -666,6 +669,25 @@ export default function Feed() {
   function clearAreas() { applyCriteria({ neighborhoodIds: [], area: null }, MAP_TAP) }
   function setView(view) { applyCriteria({ view }, { refetch: false, address: 'replace' }) }
 
+  // "Save this to your profile?" was tapped in Ask Cuna while Browse is on
+  // screen (the chat panel floats over it). The search just saved is applied
+  // here at once, so the next filter change in Browse cannot write the older
+  // search back over it. The view stays as it is. Like toggleArea, this keeps
+  // the first render's applyCriteria, which reads only refs; the frozen list
+  // of hidden Cunas is used as it is.
+  useEffect(() => {
+    const onSaved = (e) => {
+      const state = e.detail?.state
+      if (!isRenter || !snap.current?.ready || !state || typeof state !== 'object') return
+      const { filters, neighborhoodIds, area, sort } = criteriaFromState({ ...state, view: criteriaRef.current.view })
+      // 'replace': a tap in the chat adds no Browse step, so Back cannot
+      // bring the older search back and save it over this one.
+      applyCriteria({ filters, neighborhoodIds, area, sort }, { refit: true, address: 'replace' })
+    }
+    window.addEventListener('cuna:search-saved', onSaved)
+    return () => window.removeEventListener('cuna:search-saved', onSaved)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   // The address changed and this page did not write it: Back, Forward, the
   // menu's Browse or Map link, or a link opened while Browse is on screen.
   // (Only with the search kept in the address.)
@@ -995,6 +1017,20 @@ export default function Feed() {
     ? <Button variant={variant} size={size} onClick={askOtherSites}>{label}</Button>
     : null)
 
+  // "Ask Cuna about this search", under the results heading, for a visitor
+  // and a renter whenever the chat is on (it needs no web search). The same
+  // tap as the bridge: one plain sentence about the search on screen
+  // (askCunaAsk in src/lib/searchFilters.js) goes into the chat as the
+  // person's own message, then Ask Cuna opens. A drawn area cannot be put
+  // into words, so it is left out and the line under the button says so.
+  const askOn = Boolean(chat?.enabled) && (visitor || isRenter)
+  const askAboutSearch = () => {
+    const text = askCunaAsk(criteria.filters, chosenHoods.map(n => n.name))
+    if (chat.busy) toast(OTHER_SITES_BUSY)
+    else (chat.askAbout ? chat.askAbout : chat.send)(text)
+    navigate(ROUTES.ask)
+  }
+
   // "Save search" closes the search bar's row. A visitor is asked for an
   // account; a poster or an admin has no button.
   const saveButton = ready && canSaveSearch && (
@@ -1039,6 +1075,12 @@ export default function Feed() {
                 onChange={(sort) => applyCriteria({ sort })}
               />
             </div>
+          )}
+          {ready && askOn && (
+            <p className="br-ask">
+              <Button variant="text" size="sm" onClick={askAboutSearch}>{ASK_CUNA_LABEL}</Button>
+              {criteria.area && <span className="br-ask-note">{ASK_CUNA_AREA_NOTE}</span>}
+            </p>
           )}
           {ready && !CHAT_ENABLED && isRenter && (
             <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next, { refit: true })} />

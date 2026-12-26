@@ -57,6 +57,11 @@
 .br-results-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
 .br-count { flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-snug); color: var(--color-text); overflow-wrap: anywhere; }
 .br-results-head .br-sort { flex: 0 0 auto; }
+/* "Ask Cuna about this search", under the heading row; the fine line beside it shows only for a drawn area. */
+.br-ask { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: var(--space-1) 0 var(--space-3); font-size: var(--text-sm); line-height: var(--leading-normal); }
+/* The text button's words line up with the heading above it; its touch size is kept. */
+.br-ask .btn-text { margin-left: calc(var(--space-3) * -1); }
+.br-ask-note { font-size: var(--text-xs); color: var(--text-muted); }
 
 /* One column of content on a phone; the cards fall into as many columns as fit. */
 .br-split { display: block; }
@@ -231,6 +236,8 @@
 .ss-name { font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: var(--leading-snug); color: var(--color-text); overflow-wrap: anywhere; }
 .ss-summary { margin-top: var(--space-1); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
 .ss-row-actions { display: flex; flex-shrink: 0; }
+.ss-row-go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ss-ask-note { margin: 0; font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted); }
 .ss-card .ss-delete { color: var(--color-danger); }
 .ss-edit { display: flex; flex-direction: column; gap: var(--space-3); width: 100%; }
 .ss-edit-actions { display: flex; gap: var(--space-2); }
