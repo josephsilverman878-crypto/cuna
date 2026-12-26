@@ -1,162 +1,17 @@
-// Browsing without an account: the search written in the address (the front
-// page's search bar sends it, Browse reads it), and the wiring that keeps a
-// signed-out visitor from writing anything.  Run: npm run test:listings
+// Browsing without an account: the wiring that keeps a signed-out visitor
+// from writing anything, and how Browse reads a search written in the
+// address. The address contract itself (the fifteen names, there and back)
+// is tested in tests/listings-search-model.test.mjs; how Browse keeps the
+// address up to date is in tests/listings-browse-address.test.mjs.
+// Run: npm run test:listings
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import {
-  SEARCH_PARAMS, EMPTY_FILTERS, hasSearchParams, searchFromParams, searchToParams, browsePath, normalizeFilters, countActiveFilters,
-} from '../src/lib/searchFilters.js'
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8')
 const count = (src, re) => (src.match(re) || []).length
 
-const TRIBECA = '11111111-1111-4111-8111-111111111111'
-const PARK_SLOPE = '22222222-2222-4222-8222-222222222222'
-const HOODS = [
-  { id: TRIBECA, slug: 'tribeca', name: 'Tribeca', borough: 'Manhattan' },
-  { id: PARK_SLOPE, slug: 'park-slope', name: 'Park Slope', borough: 'Brooklyn' },
-]
-const from = (query) => searchFromParams(new URLSearchParams(query), HOODS)
-// What a search is expected to be, written short.
-const want = ({ type = 'rent', hood = null, price = '', beds = '' } = {}) => ({
-  filters: { ...EMPTY_FILTERS, listing_type: type, price_max: price, beds_min: beds },
-  neighborhoodIds: hood ? [hood] : [],
-})
-
-// ---------- the address contract ----------
-
-test('the contract is four names, in this order', () => {
-  assert.deepEqual(SEARCH_PARAMS, ['type', 'hood', 'price_max', 'beds_min'])
-})
-
-test('hasSearchParams: any of the four, with or without a value; nothing else', () => {
-  for (const q of ['type=rent', 'hood=tribeca', 'price_max=3000', 'beds_min=0', 'type=', 'type=rent&hood=&price_max=&beds_min=', 'map=1&hood=x']) {
-    assert.equal(hasSearchParams(new URLSearchParams(q)), true, q)
-  }
-  for (const q of ['', 'map=1', 'saved=abc', 'apply=123', 'view=browse', 'price_min=1000', 'beds=2']) {
-    assert.equal(hasSearchParams(new URLSearchParams(q)), false, q)
-  }
-  assert.equal(hasSearchParams(null), false)
-})
-
-test('no search in the address: Browse opens as it always has', () => {
-  for (const q of ['', 'map=1', 'saved=abc', 'apply=1&view=browse']) assert.equal(from(q), null, q)
-  assert.equal(searchFromParams(null, HOODS), null)
-})
-
-test('the front page: every row of the table', () => {
-  assert.deepEqual(from('type=rent'), want())
-  assert.deepEqual(from('type=sale'), want({ type: 'sale' }))
-  // A plain form submit with nothing chosen (no JavaScript): empty means not set.
-  assert.deepEqual(from('type=rent&hood=&price_max=&beds_min='), want())
-  assert.deepEqual(from('type=rent&hood=tribeca&price_max=6000&beds_min=2'), want({ hood: TRIBECA, price: '6000', beds: '2' }))
-  // Studio+ is 0, and 0 is a choice, not "nothing chosen".
-  assert.deepEqual(from('type=rent&beds_min=0'), want({ beds: '0' }))
-  assert.deepEqual(from('type=rent&price_max=3000'), want({ price: '3000' }))
-  assert.deepEqual(from('type=sale&hood=park-slope&price_max=1500000'), want({ type: 'sale', hood: PARK_SLOPE, price: '1500000' }))
-})
-
-test('older links send the neighborhood id, with or without rent / buy', () => {
-  assert.deepEqual(from('hood=' + TRIBECA), want({ hood: TRIBECA }))
-  assert.deepEqual(from('hood=' + TRIBECA + '&type=sale'), want({ type: 'sale', hood: TRIBECA }))
-  assert.deepEqual(from('hood=' + PARK_SLOPE + '&type=rent'), want({ hood: PARK_SLOPE }))
-})
-
-test('a value that is not understood is left out, never guessed', () => {
-  assert.equal(from('hood=nope'), null)
-  assert.equal(from('type=buy'), null)
-  assert.equal(from('type=Sale'), null, 'exactly "sale"')
-  assert.equal(from('type=rent%20'), null, 'exactly "rent"')
-  assert.deepEqual(from('type=rent&hood=nope&beds_min=2'), want({ beds: '2' }))
-  for (const bad of ['abc', '-5', '0', '000', '1.5', '1e6', ' 3000', '3,000', '$3000', '1234567890']) {
-    assert.equal(from('price_max=' + encodeURIComponent(bad)), null, 'price_max=' + bad)
-    assert.deepEqual(from('type=rent&price_max=' + encodeURIComponent(bad)), want(), 'type=rent&price_max=' + bad)
-  }
-  for (const bad of ['9', '5', '1.5', '-1', '01', 'two', ' 2']) {
-    assert.equal(from('beds_min=' + encodeURIComponent(bad)), null, 'beds_min=' + bad)
-    assert.deepEqual(from('type=sale&beds_min=' + encodeURIComponent(bad)), want({ type: 'sale' }), 'type=sale&beds_min=' + bad)
-  }
-  // A price alone, or bedrooms alone, is a search for rentals.
-  assert.deepEqual(from('price_max=4000'), want({ price: '4000' }))
-  assert.deepEqual(from('beds_min=3'), want({ beds: '3' }))
-  assert.deepEqual(from('price_max=0004000'), want({ price: '4000' }), 'leading zeros are dropped')
-  // A neighborhood with no list to look it up in is unknown.
-  assert.equal(searchFromParams(new URLSearchParams('hood=tribeca'), []), null)
-  assert.equal(searchFromParams(new URLSearchParams('hood=tribeca')), null)
-})
-
-test('only what the address names is applied: every other filter is off, and the form is the one the feed keeps', () => {
-  const s = from('type=rent&hood=tribeca&price_max=6000&beds_min=2')
-  assert.deepEqual(s.filters, normalizeFilters(s.filters))
-  assert.equal(countActiveFilters(s.filters, s.neighborhoodIds), 3)
-  for (const k of ['price_min', 'baths_min', 'sqft_min']) assert.equal(s.filters[k], '')
-  assert.deepEqual(s.filters.amenities, []); assert.deepEqual(s.filters.pets, [])
-  assert.equal(s.filters.price_basis, 'gross')
-  // The reader names no parameter the feed uses for something else.
-  for (const k of ['saved', 'apply', 'map', 'view']) assert.ok(!SEARCH_PARAMS.includes(k), k)
-})
-
-test('searchToParams: type always, then hood, price_max, beds_min, each only when set', () => {
-  assert.equal(searchToParams(null, HOODS), '')
-  assert.equal(searchToParams(undefined), '')
-  assert.equal(searchToParams({ filters: EMPTY_FILTERS, neighborhoodIds: [] }, HOODS), '?type=rent')
-  assert.equal(searchToParams({ filters: { ...EMPTY_FILTERS, listing_type: 'sale' }, neighborhoodIds: [] }, HOODS), '?type=sale')
-  assert.equal(searchToParams({ filters: { ...EMPTY_FILTERS, price_max: '6000', beds_min: '2' }, neighborhoodIds: [TRIBECA] }, HOODS), '?type=rent&hood=tribeca&price_max=6000&beds_min=2')
-  assert.equal(searchToParams({ filters: { ...EMPTY_FILTERS, beds_min: '0' }, neighborhoodIds: [] }, HOODS), '?type=rent&beds_min=0')
-  // One neighborhood only: several are left out, and so is one the list does not know.
-  assert.equal(searchToParams({ filters: EMPTY_FILTERS, neighborhoodIds: [TRIBECA, PARK_SLOPE] }, HOODS), '?type=rent')
-  assert.equal(searchToParams({ filters: EMPTY_FILTERS, neighborhoodIds: ['unknown'] }, HOODS), '?type=rent')
-  assert.equal(searchToParams({ filters: EMPTY_FILTERS, neighborhoodIds: [TRIBECA] }, []), '?type=rent')
-  // Filters the address has no name for are left out, and a strange value is never written.
-  const busy = { ...EMPTY_FILTERS, price_min: '2000', price_max: '5000', baths_min: '2', sqft_min: '700', amenities: ['Doorman'], pets: ['allowed'], price_basis: 'net' }
-  assert.equal(searchToParams({ filters: busy, neighborhoodIds: [], area: { type: 'Polygon', coordinates: [] } }, HOODS), '?type=rent&price_max=5000')
-  for (const bad of ['abc', '-5', '0', '12345678901']) {
-    assert.equal(searchToParams({ filters: { ...EMPTY_FILTERS, price_max: bad }, neighborhoodIds: [] }, HOODS), '?type=rent', bad)
-  }
-  assert.equal(searchToParams({ filters: { ...EMPTY_FILTERS, beds_min: '7' }, neighborhoodIds: [] }, HOODS), '?type=rent')
-  // Never "/mo", never a comma or a dollar sign in the address.
-  assert.doesNotMatch(searchToParams({ filters: { ...EMPTY_FILTERS, price_max: '15000' }, neighborhoodIds: [] }, HOODS), /mo|,|\$/)
-})
-
-test('there and back: the address a search writes reads as the same search', () => {
-  for (const q of [
-    '?type=rent', '?type=sale',
-    '?type=rent&hood=tribeca&price_max=6000&beds_min=2',
-    '?type=rent&beds_min=0', '?type=rent&price_max=3000',
-    '?type=sale&hood=park-slope&price_max=1500000',
-    '?type=sale&hood=tribeca', '?type=rent&hood=park-slope&beds_min=4',
-  ]) {
-    assert.equal(searchToParams(from(q.slice(1)), HOODS), q, q)
-    assert.deepEqual(from(searchToParams(from(q.slice(1)), HOODS).slice(1)), from(q.slice(1)), q)
-  }
-  // Addresses that are valid but not in the written form come back tidy.
-  assert.equal(searchToParams(from('type=rent&hood=&price_max=&beds_min='), HOODS), '?type=rent')
-  assert.equal(searchToParams(from('hood=' + TRIBECA), HOODS), '?type=rent&hood=tribeca')
-  assert.equal(searchToParams(from('beds_min=2&price_max=4000&type=sale'), HOODS), '?type=sale&price_max=4000&beds_min=2')
-})
-
 // ---------- wiring ----------
-test('browsePath: the way back to a search, and plain /feed when nothing was chosen', () => {
-  // Nothing chosen (Rent, and none of the other three): no search in the
-  // address. A search in the address replaces a renter's remembered search
-  // (init() in Feed.jsx), so a renter who signs in from an untouched Browse
-  // must come back to plain /feed and keep what they had.
-  assert.equal(browsePath({ filters: EMPTY_FILTERS, neighborhoodIds: [] }, HOODS), '/feed')
-  assert.equal(browsePath(null, HOODS), '/feed')
-  assert.equal(browsePath(undefined), '/feed')
-  assert.equal(searchFromParams(new URLSearchParams(browsePath({ filters: EMPTY_FILTERS, neighborhoodIds: [] }, HOODS).split('?')[1] || ''), HOODS), null, 'and Browse reads it as "no search asked for"')
-  // Filters the address has no name for do not make it a search either.
-  assert.equal(browsePath({ filters: { ...EMPTY_FILTERS, baths_min: '2', pets: ['allowed'] }, neighborhoodIds: [TRIBECA, PARK_SLOPE] }, HOODS), '/feed')
-  // Anything the person did choose is carried.
-  assert.equal(browsePath({ filters: { ...EMPTY_FILTERS, listing_type: 'sale' }, neighborhoodIds: [] }, HOODS), '/feed?type=sale')
-  assert.equal(browsePath({ filters: { ...EMPTY_FILTERS, price_max: '6000', beds_min: '2' }, neighborhoodIds: [TRIBECA] }, HOODS), '/feed?type=rent&hood=tribeca&price_max=6000&beds_min=2')
-  assert.equal(browsePath({ filters: { ...EMPTY_FILTERS, beds_min: '0' }, neighborhoodIds: [] }, HOODS), '/feed?type=rent&beds_min=0')
-  assert.equal(browsePath({ filters: EMPTY_FILTERS, neighborhoodIds: [PARK_SLOPE] }, HOODS), '/feed?type=rent&hood=park-slope')
-  // Always a path on this site that the sign-in pages will accept.
-  for (const c of [null, { filters: EMPTY_FILTERS, neighborhoodIds: [] }, { filters: { ...EMPTY_FILTERS, price_max: '3000' }, neighborhoodIds: [] }]) assert.match(browsePath(c, HOODS), /^\/feed(\?type=(rent|sale)(&[a-z_]+=[A-Za-z0-9%-]+)+|\?type=sale)?$/)
-})
-
 const main = read('src/main.jsx')
 const feed = read('src/pages/Feed.jsx')
 const search = read('src/lib/search.js')
@@ -289,7 +144,10 @@ test('Save this search: a visitor is asked for an account; a poster or admin has
   const body = feed.slice(feed.indexOf('function openSave()'), feed.indexOf('async function saveSearch()'))
   assert.match(body, /if \(visitor\) \{\n\s*toast\('Sign up to save searches and get alerts\.'\)\n\s*navigate\(signUpDoor\(feedAddress\(\)\)\)\n\s*return\n\s*\}\n\s*if \(!isRenter\) return/)
   assert.match(feed, /const canSaveSearch = isRenter \|\| visitor/)
-  assert.match(feed, /\{ready && activeCount > 0 && canSaveSearch && \(/)
+  // The button closes the search bar's row, with or without a filter on.
+  assert.match(feed, /const saveButton = ready && canSaveSearch && \(/)
+  assert.match(feed, /end=\{saveButton\}/)
+  assert.doesNotMatch(feed, /activeCount > 0 && canSaveSearch/)
 })
 
 test('back as a renter: the remembered heart is saved once, through swipes.js, touching only liked', () => {
@@ -303,13 +161,27 @@ test('back as a renter: the remembered heart is saved once, through swipes.js, t
   assert.doesNotMatch(feed, /searchParams\.get\('(action|tap|open|save|like)'\)/)
 })
 
-test('the search in the address is read once in init() and then taken out', () => {
-  assert.match(feed, /const fromAddress = searchFromParams\(searchParams, hoods\)/)
-  assert.match(feed, /filters: fromAddress\.filters, sort: next\.sort, neighborhood_ids: fromAddress\.neighborhoodIds, area: null, view: next\.view,/)
-  assert.match(feed, /if \(searchParams\.get\('saved'\) \|\| hasSearchParams\(searchParams\)\) setSearchParams\(\{\}, \{ replace: true \}\)/)
-  assert.match(feed, /if \(!searchParams\.get\('hood'\)\) next = \{ \.\.\.next, view: searchParams\.get\('map'\) === '1' && mapsEnabled\(\) \? 'map' : 'list' \}/)
-  // A restored feed never wins over an address that asks for a search.
-  assert.match(feed, /if \(params\.get\('saved'\) \|\| params\.get\('apply'\) \|\| hasSearchParams\(params\)\) return null/)
+test('the search in the address is read in init(); with URL_SYNC off it is then taken out, with it on the address is rewritten in its one form', () => {
+  const init = feed.slice(feed.indexOf('async function init()'), feed.indexOf('async function saveRememberedTap()'))
+  assert.match(init, /const fromAddress = searchFromParams\(searchParams, hoods\)/)
+  // Everything the address names is applied: the filters, the places, the drawn area and the order.
+  assert.match(init, /filters: fromAddress\.filters, sort: fromAddress\.sort \|\| \(URL_SYNC \? DEFAULT_SORT : next\.sort\),\n\s*neighborhood_ids: fromAddress\.neighborhoodIds, area: fromAddress\.area, view: next\.view,/)
+  // A named place that could not load is said, for a neighborhood or a whole borough.
+  assert.match(init, /if \(\(searchParams\.get\('hood'\) \|\| searchParams\.get\('boro'\)\) && hoods\.length === 0\) toast\(/)
+  // Off: used once, then cleared, exactly as before.
+  assert.match(init, /if \(!URL_SYNC\) \{\n\s*if \(searchParams\.get\('saved'\) \|\| hasSearchParams\(searchParams\)\) setSearchParams\(\{\}, \{ replace: true \}\)\n\s*\}/)
+  assert.equal(count(init, /setSearchParams\(/g), 1, 'the only wipe in init() is the one behind !URL_SYNC')
+  // On: no wipe. The address is replaced with the one form of the search,
+  // unless `apply` or `filters` is still to be handled.
+  assert.match(init, /if \(URL_SYNC && !searchParams\.get\('apply'\) && searchParams\.get\('filters'\) !== '1'\) writeAddress\(next, 'replace'\)/)
+  assert.ok(init.indexOf("writeAddress(next, 'replace')") > init.indexOf('setCriteria(next)'), 'after the search is settled')
+  assert.match(init, /if \(!searchParams\.get\('hood'\)\) next = \{ \.\.\.next, view: searchParams\.get\('map'\) === '1' && mapsEnabled\(\) \? 'map' : 'list' \}/)
+  // A restored feed never wins over a saved search or a search from the
+  // chat. Over a search written in the address it wins only with URL_SYNC
+  // on AND when that search is the very one that was left (back from a Cuna).
+  const cache = feed.slice(feed.indexOf('function readCache('), feed.indexOf('const pointsKeyOf ='))
+  assert.match(cache, /if \(params\.get\('saved'\) \|\| params\.get\('apply'\)\) return null/)
+  assert.match(cache, /if \(hasSearchParams\(params\) && !\(URL_SYNC && sameSearchAddress\(params, c\.criteria, c\.neighborhoods\)\)\) return null/)
   assert.match(feed, /readCache\(uid, searchParams\)/)
   assert.match(feed, /userId: uid, at: Date\.now\(\)/)
 })
@@ -369,7 +241,8 @@ test('the one-time tips keep exactly one anchor each', () => {
 test('a visitor gets the public header with the way back; nobody gets a second bottom bar', () => {
   assert.match(feed, /\{visitor && <PublicHeader next=\{browsePath\(criteria, neighborhoods\)\} \/>\}/)
   assert.match(feed, /import \{ PageHeader, PublicHeader, useShell, useMediaQuery \} from '\.\.\/components\/shell'/)
-  assert.match(feed, /title="Browse" back=\{false\} large sticky=\{false\} className="br-head"/)
+  // The header is the title alone: Rent / Buy is first in the search bar now.
+  assert.match(feed, /<PageHeader title="Browse" back=\{false\} large sticky=\{false\} className="br-head" \/>/)
   assert.doesNotMatch(feed, /TabBar|SideNav/)
 })
 
@@ -414,7 +287,7 @@ test('the other doors into Browse are open to everyone', () => {
   // A neighborhood with no homes: a visitor can open Browse on it and save
   // the search there (it asks for an account and keeps the place). A poster cannot save one.
   assert.match(hood, /const canSaveHere = next\.renter \|\| next\.signedOut\n/)
-  assert.match(hood, /\{canSaveHere\n\s*\? <Link to=\{browseIn\(hood\.id\)\} className=\{CHAT_ENABLED \? 'btn-secondary' : 'btn-primary'\}>Save a search<\/Link>/)
+  assert.match(hood, /\{canSaveHere\n\s*\? <Link to=\{browseIn\(hood\.id\)\} className="btn-secondary btn-brand">Save a search<\/Link>/)
   assert.doesNotMatch(hood, /\{next\.renter\n\s*\? <Link to=\{browseIn/)
 
   const notFound = read('src/pages/NotFound.jsx')
@@ -439,19 +312,26 @@ test('the Browse map: a tap closes an open pin card first, and only a filter sea
   assert.ok(area.indexOf('peekIdRef.current') < area.indexOf('applyCriteria('), 'the card closes before any search')
   // Tapping a neighborhood, drawing an area and clearing them never refit.
   assert.doesNotMatch(area, /refit/)
-  assert.match(feed, /function clearAreas\(\) \{ applyCriteria\(\{ neighborhoodIds: \[\], area: null \}\) \}/)
-  assert.match(feed, /onAreaChange=\{polygon => applyCriteria\(\{ area: polygon \}\)\}/)
+  // MAP_TAP only says what a tap does to the address (rewritten in place); it carries no refit.
+  assert.match(feed, /const MAP_TAP = \{ address: 'replace' \}\n/)
+  assert.match(area, /applyCriteria\(\{ neighborhoodIds: next \}, MAP_TAP\)/)
+  assert.match(feed, /function clearAreas\(\) \{ applyCriteria\(\{ neighborhoodIds: \[\], area: null \}, MAP_TAP\) \}/)
+  assert.match(feed, /onAreaChange=\{polygon => applyCriteria\(\{ area: polygon \}, MAP_TAP\)\}/)
   assert.match(feed, /if \(refit && pointsKeyOf\(next\) !== pointsKey\.current\) mapApi\.current\?\.refit\(\)\n\s*if \(refetch\) runSearch\(/)
-  assert.match(feed, /applyCriteria\(\{ filters, neighborhoodIds \}, \{ refit: true \}\)/)
+  // A search made with the bar (a filter, a place, Rent / Buy) does move the map.
+  assert.match(feed, /onChange=\{\(patch\) => applyCriteria\(patch, \{ refit: true \}\)\}/)
   assert.match(read('src/components/FeedMap.jsx'), /refit\(\) \{ fittedRef\.current = false; refitAsked\.current = true \}/)
   // A saved search opens on the list like any /feed; the address decides the view.
   assert.doesNotMatch(feed, /\? 'map' : next\.view/)
 })
 
-test('Filters does not repeat the Rent / Buy switch from the page header', () => {
+test('Rent / Buy is drawn once, by the search bar: not in the Filters sheet, not in the page header', () => {
   const sheet = read('src/components/FilterSheet.jsx')
   assert.doesNotMatch(sheet, /Looking to|LISTING_TYPES|Segmented/)
   assert.match(sheet, /listing_type: d\.listing_type/, 'Reset still keeps Rent / Buy')
+  // Browse draws no switch and no sheet of its own: both are the bar's.
+  assert.doesNotMatch(feed, /Segmented|LISTING_TYPES|setListingType|<FilterSheet|filtersOpen/)
+  assert.equal(count(read('src/components/search/SearchBar.jsx'), /<Segmented label="Rent or buy"/g), 1)
 })
 
 test('Ask Cuna paused for everyone: no Sign up offered; a cut-off answer says so', () => {

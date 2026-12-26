@@ -1,5 +1,5 @@
-import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
+import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
 import { attachPosterContacts } from '../lib/posterContacts'
 import { useAuth } from '../context/AuthContext'
 import SmartSearch from '../components/SmartSearch'
@@ -10,14 +10,14 @@ import { takeSearch } from '../lib/chat'
 import { useChat } from '../context/ChatContext'
 import RequestTour from '../components/RequestTour'
 import FairHousingNotice from '../components/FairHousingNotice'
-import FilterSheet from '../components/FilterSheet'
-import FeedMap from '../components/FeedMap'
+import SearchBar from '../components/search/SearchBar'
+import ChunkBoundary from '../components/ChunkBoundary'
 import ListingCard from '../components/listing/ListingCard'
 import ActiveFilterChips from '../components/ActiveFilterChips'
 import SortMenu from '../components/SortMenu'
 import { PageHeader, PublicHeader, useShell, useMediaQuery } from '../components/shell'
 import {
-  Badge, Button, Celebration, EmptyState, Field, IconButton, ListingListSkeleton, Segmented, Sheet, prefersReducedMotion,
+  Button, Celebration, EmptyState, Field, IconButton, ListingListSkeleton, Sheet, prefersReducedMotion,
 } from '../components/ui'
 import { getNextOpenHouses } from '../lib/openHouses'
 import { useListingExtras } from '../lib/listingExtras'
@@ -25,21 +25,30 @@ import { getMySwipes, setLiked, setHidden } from '../lib/swipes'
 import {
   SORTS, DEFAULT_SORT, EMPTY_FILTERS, normalizeFilters, countActiveFilters,
   searchListings, searchListingPoints, countListings, loadSearchState, saveSearchState, filtersForServer,
+  filtersForAlerts, alertsNote, resultsHeading, placeLabel, sameSearchAddress,
   activeFilterChips, clearFiltersPatch, hasSearchParams, searchFromParams, browsePath,
   OTHER_SITES_LABEL, OTHER_SITES_EMPTY_LABEL, OTHER_SITES_BUSY, otherSitesAsk,
 } from '../lib/search'
 import { MAP_PIN_LIMIT, mapPinNote } from '../lib/search'
 import { listNeighborhoods, idsForNames } from '../lib/areas'
-import { createSavedSearch, getSavedSearch } from '../lib/savedSearches'
+import { selectionChips } from '../lib/areaGroups'
+import { createSavedSearch, getSavedSearch, alertKeys } from '../lib/savedSearches'
 import { mapsEnabled } from '../lib/mapbox'
-import { LISTING_TYPES } from '../lib/listingTypes'
 import { markFirst } from '../lib/firsts'
 import { ROUTES } from '../lib/nav'
 import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
-import { SlidersHorizontal, Map as MapIcon, List, BookmarkPlus, CloudOff, X } from 'lucide-react'
+import { Map as MapIcon, List, BookmarkPlus, CloudOff, X } from 'lucide-react'
 import '../styles/pages/browse.css'
 import { savedSearchError } from '../lib/friendlyError'
+
+// The search is kept in the address (Back works, a link can be shared). Set to
+// false to go back to: read once on arrival, then cleared.
+const URL_SYNC = true
+
+// The map, its pins and the draw tool are downloaded when the map is first
+// shown, not with the list.
+const FeedMap = lazy(() => import('../components/FeedMap'))
 
 const PAGE = 10
 
@@ -48,6 +57,9 @@ const PAGE = 10
 // sees the same object on every render.
 const FIRST_CARD_TIPS = { heart: 'feed-heart' }
 const SAVE_SEARCH_TIP = { 'data-tip': 'feed-save-search' }
+// A tap on the map (a neighborhood, a drawn area, the map's Clear) rewrites
+// the address in place: Back should not have to undo every tap.
+const MAP_TAP = { address: 'replace' }
 // From this width up the list and the map sit side by side.
 const WIDE_QUERY = '(min-width: 1024px)'
 
@@ -70,10 +82,13 @@ let feedCache = null
 function readCache(userId, params) {
   const c = feedCache
   if (!c || c.userId !== userId || Date.now() - c.at > CACHE_MS) return null
-  // An address that asks for a particular search (a saved search, a search
-  // from the front page or a neighborhood, one handed over by the chat)
-  // always wins.
-  if (params.get('saved') || params.get('apply') || hasSearchParams(params)) return null
+  // An address that asks for a particular search (a saved search, one handed
+  // over by the chat) always wins.
+  if (params.get('saved') || params.get('apply')) return null
+  // So does a search written in the address, unless it is the very search
+  // that was left: with the search kept in the address, coming back from a
+  // Cuna lands on exactly that, and the list must be put back, not read again.
+  if (hasSearchParams(params) && !(URL_SYNC && sameSearchAddress(params, c.criteria, c.neighborhoods))) return null
   return c
 }
 
@@ -119,6 +134,8 @@ export default function Feed() {
   const isRenter = Boolean(user) && profile?.role === 'renter'
   const visitor = !user
   const navigate = useNavigate()
+  const location = useLocation()
+  const navigationType = useNavigationType()
   const chat = useChat()
   const shell = useShell()
   const wide = useMediaQuery(WIDE_QUERY)
@@ -156,8 +173,16 @@ export default function Feed() {
   const [neighborhoods, setNeighborhoods] = useState(() => cached?.neighborhoods || [])
   const [points, setPoints] = useState(() => cached?.points || [])
   const [pointsCount, setPointsCount] = useState(() => cached?.pointsCount ?? null)
-  const [filtersOpen, setFiltersOpen] = useState(false)
+  // How many Cunas the whole search has, by the database's own count. null
+  // until it is known (and when it could not be read): the heading then
+  // carries no number, never a guessed one.
+  const [total, setTotal] = useState(() => cached?.total ?? null)
+  // Going up by one asks the search bar for the filters (/feed?filters=1).
+  const [openSignal, setOpenSignal] = useState(0)
   const [saveOpen, setSaveOpen] = useState(false)
+  // Which of the newer filters saved-search alerts understand (alertKeys()
+  // in src/lib/savedSearches.js). null until a search that needs it is saved.
+  const [saveKeys, setSaveKeys] = useState(null)
   const [saveName, setSaveName] = useState('')
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -176,6 +201,8 @@ export default function Feed() {
   const loadingMoreRef = useRef(false)
   const sentinelRef = useRef(null)
   const requestSeq = useRef(0)
+  const totalSeq = useRef(0)
+  const totalWaiting = useRef(false)
   const persistTimer = useRef(null)
   const criteriaRef = useRef(criteria)
   const tourFromAssistant = useRef(null)
@@ -203,13 +230,26 @@ export default function Feed() {
   listingsRef.current = listings
   const hoodsRef = useRef(neighborhoods)
   hoodsRef.current = neighborhoods
+  // The address, for writeAddress() below. Refs, because toggleArea keeps the
+  // first render's copy of applyCriteria.
+  const navigateRef = useRef(navigate)
+  navigateRef.current = navigate
+  const locationRef = useRef(location)
+  locationRef.current = location
+  // The address this page last wrote, or last took a search from. A change
+  // of address that is not this one came from Back, Forward or a link.
+  const ownAddress = useRef(location.pathname + location.search)
   // Everything the cache needs, as of the last render.
   const snap = useRef(null)
-  snap.current = { listings, page, hasMore, likedIds, hiddenIds, sessionHidden, criteria, neighborhoods, points, pointsCount, ready, loading, loadError }
+  snap.current = { listings, page, hasMore, likedIds, hiddenIds, sessionHidden, criteria, neighborhoods, points, pointsCount, total, ready, loading, loadError }
 
   useEffect(() => {
-    if (cached) refreshSwipes()
-    else init()
+    if (cached) {
+      // Put back from the cache at an address without the search in it (the
+      // menu's Browse or Map link): the address is brought up to date.
+      if (URL_SYNC && searchParams.get('filters') !== '1') writeAddress(criteriaRef.current, 'replace')
+      refreshSwipes()
+    } else init()
     return () => {
       const s = snap.current
       // Left in the middle of a search: nothing whole to come back to.
@@ -221,7 +261,7 @@ export default function Feed() {
         pointsKey: typeof s.pointsCount === 'number' ? pointsKey.current : null,
         listings: s.listings, page: s.page, hasMore: s.hasMore, likedIds: s.likedIds,
         hiddenIds: s.hiddenIds, sessionHidden: s.sessionHidden, criteria: s.criteria,
-        neighborhoods: s.neighborhoods, points: s.points, pointsCount: s.pointsCount,
+        neighborhoods: s.neighborhoods, points: s.points, pointsCount: s.pointsCount, total: s.total,
       }
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -258,6 +298,23 @@ export default function Feed() {
     return () => watcher.disconnect()
   }, [])
 
+  // The ONE place the address is written. It reads only refs, so an older
+  // render's copy does the same thing. Nothing here spells the address by
+  // hand: browsePath() (src/lib/searchFilters.js) does, the same way for the
+  // front page's bar, the way back from sign-up and a shared link.
+  function writeAddress(crit, mode) {                 // mode 'push' | 'replace'
+    if (!URL_SYNC) return
+    const to = browsePath(crit, hoodsRef.current, { map: crit.view === 'map' && mapsEnabled() })
+    const here = locationRef.current.pathname + locationRef.current.search
+    if (to === here) return
+    ownAddress.current = to
+    navigateRef.current(to, { replace: mode !== 'push' })
+    // Until the next render reads the real one: a second write in the same
+    // moment must compare with where the address is about to be.
+    const at = to.indexOf('?')
+    locationRef.current = { ...locationRef.current, pathname: at < 0 ? to : to.slice(0, at), search: at < 0 ? '' : to.slice(at) }
+  }
+
   async function init() {
     setLoading(true)
 
@@ -269,6 +326,7 @@ export default function Feed() {
       isRenter ? loadSearchState(uid) : NO_SAVED_STATE,
     ])
     setNeighborhoods(hoods)
+    hoodsRef.current = hoods   // writeAddress() below runs before the next render
 
     setLikedIds(new Set((swipeRows || []).filter(s => s.liked).map(s => s.listing_id)))
     // Held in a local as well as state: the first fetchPage below needs it in
@@ -296,23 +354,29 @@ export default function Feed() {
       }
     }
 
-    // A search written in the address: the front page's search bar
-    // (/feed?type=rent&hood=tribeca&price_max=6000&beds_min=2), a
-    // neighborhood page's or the chat's older link (?hood=<id>), and the way
-    // back for a visitor who went to create an account. Only what the
-    // address names is applied; every other filter is off.
+    // A search written in the address: the search bar on the front page and
+    // here (/feed?type=rent&hood=tribeca&price_max=6000&beds_min=1&beds_max=2),
+    // a shared link, a neighborhood page's or the chat's older link
+    // (?hood=<id>), and the way back for a visitor who went to create an
+    // account. Only what the address names is applied; every other filter is
+    // off. With the search kept in the address, a link that names no order
+    // means the usual one; otherwise the order used last time stays.
     const fromAddress = searchFromParams(searchParams, hoods)
     if (fromAddress) {
       next = criteriaFromState({
-        filters: fromAddress.filters, sort: next.sort, neighborhood_ids: fromAddress.neighborhoodIds, area: null, view: next.view,
+        filters: fromAddress.filters, sort: fromAddress.sort || (URL_SYNC ? DEFAULT_SORT : next.sort),
+        neighborhood_ids: fromAddress.neighborhoodIds, area: fromAddress.area, view: next.view,
       })
     }
-    // The address named a neighborhood and the list of them did not load:
-    // say so, because the search is now wider than what was asked for.
-    if (searchParams.get('hood') && hoods.length === 0) toast("Neighborhoods didn't load, so this search covers all of New York City.")
+    // The address named a place and the list of them did not load: say so,
+    // because the search is now wider than what was asked for.
+    if ((searchParams.get('hood') || searchParams.get('boro')) && hoods.length === 0) toast("Neighborhoods didn't load, so this search covers all of New York City.")
 
-    // Each of these is used once and then taken out of the address.
-    if (searchParams.get('saved') || hasSearchParams(searchParams)) setSearchParams({}, { replace: true })
+    // Without the search in the address, each of these is used once and
+    // then taken out of it.
+    if (!URL_SYNC) {
+      if (searchParams.get('saved') || hasSearchParams(searchParams)) setSearchParams({}, { replace: true })
+    }
 
     // The address says which view, as it does when the page is restored from
     // its cache: /feed?map=1 (the sidebar's "Map") opens on the map and /feed
@@ -320,6 +384,12 @@ export default function Feed() {
     if (!searchParams.get('hood')) next = { ...next, view: searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list' }
 
     setCriteria(next)
+    criteriaRef.current = next
+    // With the search in the address: the address now says exactly this
+    // search, in its one form (a saved search's id, an older link's id and a
+    // name in another order are all rewritten). `apply` and `filters` are
+    // left for their own effects below, which write it when they are done.
+    if (URL_SYNC && !searchParams.get('apply') && searchParams.get('filters') !== '1') writeAddress(next, 'replace')
     setReady(true)
     await runSearch(next, hidden)
   }
@@ -367,6 +437,10 @@ export default function Feed() {
     setSessionHidden(prev => { const next = new Set(prev); fresh.forEach(id => next.add(id)); return next })
     setListings(prev => prev.filter(l => !fresh.includes(l.id)))
     setPoints(prev => prev.filter(p => !fresh.includes(p.id)))
+    // The number in the heading leaves these out too. Whether each one was
+    // part of this search is not known here, so the database is asked again.
+    sessionHiddenRef.current = new Set([...sessionHiddenRef.current, ...fresh])
+    readTotal(criteriaRef.current, hiddenRef.current)
   }
 
   async function fetchPage(pageNum, crit, hidden) {
@@ -405,6 +479,12 @@ export default function Feed() {
     setListings([])
     setPage(0)
     setHasMore(false)
+    // The number for the heading: asked beside the first page and not waited
+    // for. The pages and the pins take only the frozen list (`hidden`); the
+    // count also leaves out what was hidden in this visit, so it is the
+    // number of Cunas the list can show.
+    setTotal(null)
+    readTotal(crit, hidden)
     if (wantsPoints(crit)) ensurePoints(crit, hidden)
     const { rows, more, failed } = await fetchPage(0, crit, hidden)
     if (seq !== requestSeq.current) return
@@ -415,6 +495,25 @@ export default function Feed() {
     setLoading(false)
     if (failed) return
     window.scrollTo(0, 0)
+  }
+
+  // How many Cunas the search has (countListings in src/lib/search.js: the
+  // same search as the list, counted by the database). An answer that comes
+  // back after a newer search has started, or after a newer count was asked
+  // for, is dropped. It reads only refs, so any render's copy will do.
+  function readTotal(crit, hidden) {
+    const seq = requestSeq.current
+    const mine = ++totalSeq.current
+    totalWaiting.current = true
+    countListings({
+      filters: crit.filters, neighborhoodIds: crit.neighborhoodIds, area: crit.area,
+      exclude: [...hidden, ...sessionHiddenRef.current],
+    }).then(({ count, error }) => {
+      if (seq !== requestSeq.current || mine !== totalSeq.current) return
+      totalWaiting.current = false
+      if (error) console.error('Count failed:', error)
+      setTotal(!error && Number.isFinite(count) ? count : null)
+    })
   }
 
   // Pins for one set of criteria, asked once. An answer for criteria that
@@ -486,11 +585,20 @@ export default function Feed() {
   }, [hasMore, loading, page, criteria, hiddenIds, sessionHidden, listings.length, moreError]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every criteria change: new search, and the state is remembered (debounced).
-  function applyCriteria(patch, { refetch = true, refit = false } = {}) {
+  // `address` says what the change does to the address when the search is
+  // kept there: 'push' adds a step that Back undoes (a change made with the
+  // bar, a chip, Clear all, the sort, Rent / Buy), 'replace' rewrites the
+  // step in place (a tap on the map, List / Map), 'none' leaves it alone
+  // (the change came FROM the address).
+  function applyCriteria(patch, { refetch = true, refit = false, address = 'push' } = {}) {
     const next = { ...criteriaRef.current, ...patch }
     // "Net effective" means nothing for a sale: fall back to the default order.
     if (next.filters.listing_type === 'sale' && next.sort === 'net_asc') next.sort = DEFAULT_SORT
     setCriteria(next)
+    // At once, not at the next render: a second change in the same moment
+    // builds on this one, and writeAddress() reads it.
+    criteriaRef.current = next
+    if (address !== 'none') writeAddress(next, address)
     // The frozen list, read through its ref: toggleArea below keeps the first
     // render's copy of this function, and that render's `hiddenIds` is the
     // empty list from before init() read the real one.
@@ -525,17 +633,23 @@ export default function Feed() {
         neighborhoodIds: Array.isArray(s.neighborhoodIds) ? s.neighborhoodIds.filter(id => neighborhoods.some(n => n.id === id)) : [],
         area: null,
         ...(SORTS.some(x => x.id === s.sort) ? { sort: s.sort } : {}),
-      }, { refit: true })
+      }, { refit: true, address: 'none' })
     }
-    setSearchParams({}, { replace: true })
+    // `apply` leaves the address. With the search kept there, the step it
+    // arrived on becomes the search itself, so Back does not run it twice.
+    if (URL_SYNC) writeAddress(criteriaRef.current, 'replace')
+    else setSearchParams({}, { replace: true })
   }, [applyKey, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // /feed?filters=1 opens the filters once, so beds, area and
-  // budget come first. The param is then taken out of the address.
+  // /feed?filters=1 asks the search bar for the filters once, so beds, area
+  // and budget come first: on a phone the Filters sheet opens; on a wide
+  // screen nothing opens and the Location button takes the keyboard. The
+  // param is then taken out of the address.
   const wantsFilters = searchParams.get('filters') === '1'
   useEffect(() => {
     if (!wantsFilters || !ready) return
-    setFiltersOpen(true)
+    setOpenSignal(n => n + 1)
+    if (URL_SYNC) { writeAddress(criteriaRef.current, 'replace'); return }
     const rest = new URLSearchParams(searchParams)
     rest.delete('filters')
     setSearchParams(rest, { replace: true })
@@ -546,11 +660,43 @@ export default function Feed() {
     if (peekIdRef.current) { setPeekId(null); mapApi.current?.select(null); return }
     const ids = criteriaRef.current.neighborhoodIds
     const next = ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]
-    applyCriteria({ neighborhoodIds: next })
+    applyCriteria({ neighborhoodIds: next }, MAP_TAP)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  function clearAreas() { applyCriteria({ neighborhoodIds: [], area: null }) }
-  function setView(view) { applyCriteria({ view }, { refetch: false }) }
+  function clearAreas() { applyCriteria({ neighborhoodIds: [], area: null }, MAP_TAP) }
+  function setView(view) { applyCriteria({ view }, { refetch: false, address: 'replace' }) }
+
+  // The address changed and this page did not write it: Back, Forward, the
+  // menu's Browse or Map link, or a link opened while Browse is on screen.
+  // (Only with the search kept in the address.)
+  //   a search in the address        -> that search, and the view it names
+  //   none, by Back or Forward       -> Rent with nothing chosen
+  //   none, by a link                -> the search stays; only the view follows
+  // The list is read again only when the search or its order really differs.
+  // The frozen hidden list is used as it is. An address with `apply`, `saved`
+  // or `filters` is left to the code that handles those.
+  const here = location.pathname + location.search
+  useEffect(() => {
+    if (!URL_SYNC || !ready) return
+    if (here === ownAddress.current) return
+    // One of this page's own writes is on its way: wait for it to land.
+    if (here !== locationRef.current.pathname + locationRef.current.search) return
+    if (searchParams.get('apply') || searchParams.get('saved') || searchParams.get('filters') === '1') return
+    ownAddress.current = here
+    const now = criteriaRef.current
+    const hoods = hoodsRef.current
+    const view = searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list'
+    const asked = searchFromParams(searchParams, hoods)
+    const want = asked
+      ? { filters: asked.filters, neighborhoodIds: asked.neighborhoodIds, area: asked.area, sort: asked.sort || DEFAULT_SORT }
+      : navigationType === 'POP' ? { ...criteriaFromState(null) } : null
+    // Compared as addresses, the one form both are written in.
+    const changed = Boolean(want) && browsePath(want, hoods) !== browsePath(now, hoods)
+    const next = changed ? { ...want, view } : { ...now, view }
+    applyCriteria(next, { refetch: changed, refit: changed, address: 'none' })
+    writeAddress(next, 'replace')
+  }, [here, ready]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // The address and the view agree: /feed?map=1 is the map, /feed the list,
   // so the sidebar's Browse and Map both work and the right one is lit.
   // Pressing Map or Browse in the sidebar changes the address, and the view
@@ -560,6 +706,7 @@ export default function Feed() {
   const lastMapParam = useRef(mapParam)
   const mapShowing = criteria.view === 'map' && mapsEnabled()
   useEffect(() => {
+    if (URL_SYNC) return   // the effect above follows the whole address, the view included
     if (!ready) { lastMapParam.current = mapParam; return }
     if (lastMapParam.current === mapParam) return
     lastMapParam.current = mapParam
@@ -570,8 +717,11 @@ export default function Feed() {
   useEffect(() => {
     if (!ready || mapShowing === mapParam) return
     lastMapParam.current = mapShowing
-    // Every other parameter this page takes (saved, hood, apply) is used once
-    // and cleared, so the address is only ever /feed or /feed?map=1.
+    // With the search kept in the address, the one writer puts the view
+    // beside it, so the search is never wiped from here.
+    if (URL_SYNC) { writeAddress(criteriaRef.current, 'replace'); return }
+    // Otherwise every other parameter this page takes (saved, hood, apply)
+    // is used once and cleared, so the address is only ever /feed or /feed?map=1.
     setSearchParams(mapShowing ? { map: '1' } : {}, { replace: true })
   }, [mapShowing, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -601,13 +751,6 @@ export default function Feed() {
     const timer = setTimeout(() => mapApi.current?.resize(), 260)   // after the sidebar has finished sliding
     return () => clearTimeout(timer)
   }, [mapOnScreen, wide, shell.collapsed])
-
-  // Rent / Buy: part of the filters, so saved searches and the remembered
-  // state carry it too.
-  function setListingType(listing_type) {
-    if (listing_type === criteriaRef.current.filters.listing_type) return
-    applyCriteria({ filters: { ...criteriaRef.current.filters, listing_type } }, { refit: true })
-  }
 
   // The card handlers are the same functions on every render, so a card
   // (memoised) does not redraw, and lose its photo position, when another
@@ -656,6 +799,11 @@ export default function Feed() {
     setListings(prev => prev.filter(l => l.id !== listing.id))
     setPoints(prev => prev.filter(p => p.id !== listing.id))
     setPeekId(id => (id === listing.id ? null : id))
+    // One fewer in the heading. It was in the list, so it was in the count.
+    // A count still on its way was asked with this Cuna in it: asked again.
+    sessionHiddenRef.current = new Set(sessionHiddenRef.current).add(listing.id)
+    if (totalWaiting.current) readTotal(criteriaRef.current, hiddenRef.current)
+    else setTotal(n => (typeof n === 'number' && n > 0 ? n - 1 : n))
     toast.success('Hidden. Bring it back under Saved.')
   }, [uid])
 
@@ -722,14 +870,20 @@ export default function Feed() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const closePeek = useCallback(() => { setPeekId(null); mapApi.current?.select(null) }, [])
 
-  function openSave() {
+  async function openSave() {
     if (visitor) {
       toast('Sign up to save searches and get alerts.')
       navigate(signUpDoor(feedAddress()))
       return
     }
     if (!isRenter) return
-    setSaveName(summary.slice(0, 60))
+    // A search with a top number of bedrooms or a move-in date: ask once
+    // what alerts understand (alertKeys() makes the request, in
+    // src/lib/savedSearches.js), so the sheet says what will really be saved.
+    const asked = filtersForServer(criteria.filters)
+    const keys = asked.beds_max !== undefined || asked.move_in !== undefined ? await alertKeys() : saveKeys
+    setSaveKeys(keys)
+    setSaveName(summaryOf(activeFilterChips(filtersForAlerts(criteria.filters, keys), placeChips, criteria.area)).slice(0, 60))
     setSaveError('')
     setSaveOpen(true)
   }
@@ -757,10 +911,12 @@ export default function Feed() {
     toast.success('Search saved. Alerts are on.')
   }
 
-  // The live number on the filter sheet's button. Same search, same frozen
-  // hidden list as the pages of the feed, so the number is the list's own.
+  // The live number on the Filters sheet's button ("Show 42 Cunas"). The
+  // same search as the list, and the same exclude as the heading's number
+  // (the frozen hidden list plus what was hidden in this visit), so the two
+  // numbers agree.
   const countFor = useCallback(({ filters, neighborhoodIds }) => countListings({
-    filters, neighborhoodIds, area: criteriaRef.current.area, exclude: hiddenRef.current,
+    filters, neighborhoodIds, area: criteriaRef.current.area, exclude: [...hiddenRef.current, ...sessionHiddenRef.current],
   }), [])
 
   const extras = useListingExtras(listings, { openHouses: false })   // fetchPage already attached the open houses
@@ -769,7 +925,9 @@ export default function Feed() {
     () => criteria.neighborhoodIds.map(id => hoodById.get(id)).filter(Boolean).map(n => ({ id: n.id, name: n.name })),
     [criteria.neighborhoodIds, hoodById],
   )
-  const chips = useMemo(() => activeFilterChips(criteria.filters, chosenHoods, criteria.area), [criteria.filters, chosenHoods, criteria.area])
+  // The picked places as chips: a wholly picked borough is ONE chip, "All Brooklyn".
+  const placeChips = useMemo(() => selectionChips(criteria.neighborhoodIds, neighborhoods), [criteria.neighborhoodIds, neighborhoods])
+  const chips = useMemo(() => activeFilterChips(criteria.filters, placeChips, criteria.area), [criteria.filters, placeChips, criteria.area])
   const activeCount = countActiveFilters(criteria.filters, criteria.neighborhoodIds, criteria.area)
   const sale = criteria.filters.listing_type === 'sale'
   // The browser tab says which page this is (it is a public page now, and a
@@ -777,7 +935,15 @@ export default function Feed() {
   useEffect(() => {
     document.title = sale ? 'Cunas for sale in New York City | Cuna' : 'Cunas for rent in New York City | Cuna'
   }, [sale])
-  const summary = [sale ? 'Cunas for sale' : 'Cunas for rent', ...chips.map(c => c.label)].join(', ')
+  const summaryOf = (chips) => [sale ? 'Cunas for sale' : 'Cunas for rent', ...chips.map(c => c.label)].join(', ')
+  // The Save sheet describes the search as it will be STORED: what alerts
+  // cannot match yet is left out (filtersForAlerts), and one plain line says
+  // so (alertsNote). When alerts understand everything the two are the same.
+  const summary = summaryOf(activeFilterChips(filtersForAlerts(criteria.filters, saveKeys), placeChips, criteria.area))
+  const saveNote = alertsNote(criteria.filters, saveKeys)
+  // Over the list: "214 Cunas for rent in Brooklyn". No number until the
+  // database has given one, and none when the list itself did not load.
+  const heading = resultsHeading(loadError ? null : total, criteria.filters.listing_type, placeLabel(criteria.neighborhoodIds, neighborhoods, criteria.area))
   const selectedSet = useMemo(() => new Set(criteria.neighborhoodIds), [criteria.neighborhoodIds])
   const clearAll = () => applyCriteria(clearFiltersPatch(criteria.filters), { refit: true })
   const sideBySide = wide && mapsEnabled()
@@ -801,7 +967,7 @@ export default function Feed() {
   // not be). After that it is how many rows that read gave back; the line
   // counts the pins on the map right now (points).
   const mapNote = typeof pointsCount !== 'number' ? null
-    : mapPinNote(points.length, MAP_PIN_LIMIT, pointsCount)
+    : mapPinNote(points.length, MAP_PIN_LIMIT, pointsCount, total, { area: Boolean(criteria.area) })
 
   const pageClass = ['br-page', sideBySide && 'br-wide', shell.fab && 'br-has-fab'].filter(Boolean).join(' ')
 
@@ -829,36 +995,30 @@ export default function Feed() {
     ? <Button variant={variant} size={size} onClick={askOtherSites}>{label}</Button>
     : null)
 
+  // "Save search" closes the search bar's row. A visitor is asked for an
+  // account; a poster or an admin has no button.
+  const saveButton = ready && canSaveSearch && (
+    wide
+      ? <Button variant="text" size="sm" icon={BookmarkPlus} className="sb-end" onClick={openSave} {...SAVE_SEARCH_TIP}>Save search</Button>
+      : <IconButton label="Save this search" icon={BookmarkPlus} className="sb-end" onClick={openSave} {...SAVE_SEARCH_TIP} />
+  )
+
   return (
     <div ref={pageRef} className={pageClass} data-view={mapShowing ? 'map' : 'list'}>
       <div ref={headRef}>
         {/* A visitor on a phone: the one public header, carrying the way back to this search. On a desktop the shell's top bar is the header and this draws nothing. */}
         {visitor && <PublicHeader next={browsePath(criteria, neighborhoods)} />}
-        <PageHeader
-          title="Browse" back={false} large sticky={false} className="br-head"
-          right={(
-            <Segmented
-              label="Rent or buy" size="sm" value={criteria.filters.listing_type} onChange={setListingType}
-              options={LISTING_TYPES.map(t => ({ value: t.id, label: t.label }))}
-            />
-          )}
-        />
+        <PageHeader title="Browse" back={false} large sticky={false} className="br-head" />
       </div>
-      {/* A direct child of the page, so it stays stuck to the top all the way down the list. */}
+      {/* A direct child of the page, so it stays stuck to the top all the way down the list.
+          The ONE search bar, the same component the front page draws: Rent / Buy, the
+          filters, then Save search. Each change it hands over is one new search. */}
       <div ref={barRef} className="br-bar">
-        <Button variant="secondary" size="sm" className="btn-neutral" icon={SlidersHorizontal} aria-haspopup="dialog" onClick={() => setFiltersOpen(true)}>
-          Filters
-          {activeCount > 0 && <Badge tone="brand" className="br-bar-count"><span aria-hidden="true">{activeCount}</span><span className="sr-only">, {activeCount} on</span></Badge>}
-        </Button>
-        <SortMenu
-          value={criteria.sort} listingType={criteria.filters.listing_type} align="start" className="br-sort"
-          onChange={(sort) => applyCriteria({ sort })}
+        <SearchBar
+          criteria={criteria} neighborhoods={neighborhoods} wide={wide}
+          onChange={(patch) => applyCriteria(patch, { refit: true })}
+          countFor={countFor} openSignal={openSignal} end={saveButton}
         />
-        {ready && activeCount > 0 && canSaveSearch && (
-          wide
-            ? <Button variant="text" size="sm" icon={BookmarkPlus} className="br-bar-end" onClick={openSave} {...SAVE_SEARCH_TIP}>Save search</Button>
-            : <IconButton label="Save this search" icon={BookmarkPlus} className="br-bar-end" onClick={openSave} {...SAVE_SEARCH_TIP} />
-        )}
       </div>
       <div ref={chipsRef}>
         {ready && (
@@ -871,6 +1031,15 @@ export default function Feed() {
 
       <div className="br-split">
         <section className="br-list" aria-label={sale ? 'Cunas for sale' : 'Cunas for rent'}>
+          {ready && (
+            <div className="br-results-head">
+              <h2 className="br-count">{heading}</h2>
+              <SortMenu
+                value={criteria.sort} listingType={criteria.filters.listing_type} className="br-sort"
+                onChange={(sort) => applyCriteria({ sort })}
+              />
+            </div>
+          )}
           {ready && !CHAT_ENABLED && isRenter && (
             <SmartSearch currentType={criteria.filters.listing_type} currentSort={criteria.sort} onApply={(next) => applyCriteria(next, { refit: true })} />
           )}
@@ -985,6 +1154,9 @@ export default function Feed() {
 
         {mapsEnabled() && (mapEver || mapOnScreen) && (
           <aside className="br-map" aria-label="Map">
+            {/* Downloaded when the map is first shown. If that download fails, the list stays. */}
+            <ChunkBoundary compact className="br-map-box br-map-failed">
+            <Suspense fallback={<div className="br-map-box" />}>
             <FeedMap
               ref={mapApi}
               className="br-map-box"
@@ -992,7 +1164,7 @@ export default function Feed() {
               selectedIds={selectedSet}
               onToggleArea={toggleArea}
               area={criteria.area}
-              onAreaChange={polygon => applyCriteria({ area: polygon })}
+              onAreaChange={polygon => applyCriteria({ area: polygon }, MAP_TAP)}
               onClear={clearAreas}
               onSelectPin={selectPin}
               onHoverPin={sideBySide ? hoverPin : undefined}
@@ -1015,6 +1187,8 @@ export default function Feed() {
                 </div>
               )}
             </FeedMap>
+            </Suspense>
+            </ChunkBoundary>
           </aside>
         )}
       </div>
@@ -1029,16 +1203,6 @@ export default function Feed() {
         </div>
       )}
 
-      <FilterSheet
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        filters={criteria.filters}
-        neighborhoods={neighborhoods}
-        selectedIds={selectedSet}
-        countFor={countFor}
-        onApply={({ filters, neighborhoodIds }) => applyCriteria({ filters, neighborhoodIds }, { refit: true })}
-      />
-
       <Sheet
         open={saveOpen} onClose={() => setSaveOpen(false)} title="Save this search" size="sm" dismissable={!saving}
         footer={(
@@ -1049,6 +1213,7 @@ export default function Feed() {
         )}
       >
         <p className="br-save-text">{summary}. You get an alert when a new Cuna matches.</p>
+        {saveNote && <p className="br-save-text">{saveNote}</p>}
         <form onSubmit={e => { e.preventDefault(); saveSearch() }}>
           <Field
             label="Name" data-autofocus maxLength={80} placeholder="Two beds in Astoria"

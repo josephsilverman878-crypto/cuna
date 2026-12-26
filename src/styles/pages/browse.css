@@ -1,7 +1,6 @@
 /* ------------------------------------------------------------------
    Browse and Saved (group A of the design pass).
      br-  the Browse page (src/pages/Feed.jsx) and Saved (src/pages/SwipeHistory.jsx)
-     fs-  the filter sheet (src/components/FilterSheet.jsx)
      fm-  the feed's map (src/components/FeedMap.jsx)
      mv-  the bare map box (src/components/MapView.jsx)
      ss-  the saved searches card (src/components/SavedSearchesCard.jsx)
@@ -14,9 +13,13 @@
 
    The look: under the bar the first thing is a photograph. The words sit
    straight on the page, lined up with the photos' left edge. White is kept
-   for what floats: the bar, and the home shown for a map pin. Filters and
-   Sort are plain ink (.btn-neutral), so the accent colour is left for the
-   one main action on a screen.
+   for what floats: the bar, and the home shown for a map pin. The filter
+   buttons and Sort are plain ink (.btn-neutral), so the accent colour is
+   left for the one main action on a screen.
+
+   The search bar inside .br-bar and the Filters sheet are the sb- classes
+   in src/styles/search.css (src/components/search/SearchBar.jsx); nothing
+   here lays the bar's own row out.
    ------------------------------------------------------------------ */
 
 /* A page that fills the screen above the phone tab bar. */
@@ -34,23 +37,26 @@
    the bar's. */
 .page-header.br-head { border-bottom: 0; }
 
-/* Filters, sort, save search: stays at the top while the list scrolls. */
+/* The search bar (Rent / Buy, the filters, Save search): stays at the top
+   while the list scrolls. The bar lays its own row out (.sb in search.css)
+   and wraps to a second line when it must; Feed.jsx measures the height. */
 .br-bar {
   position: sticky; top: 0; z-index: var(--z-sticky);
-  display: flex; align-items: center; gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   background: var(--color-surface); border-bottom: 1px solid var(--color-border);
 }
-.br-bar > * { flex-shrink: 0; }
-.br-bar .br-bar-end { margin-left: auto; }
-.br-bar .br-bar-count { padding: 0 var(--space-2); }
-/* The sort button gives way first on a narrow phone: its words are cut
-   with an ellipsis instead of pushing the row sideways. */
-.br-bar .br-sort { flex: 0 1 auto; min-width: 0; }
-.br-bar .br-sort > button { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.br-bar .br-sort > button > svg { display: inline-block; vertical-align: -3px; margin-right: var(--space-2); }
 
+/* The filters that are on, as chips, under the bar on a phone and a tablet.
+   From 1024px every button of the bar says its own value, so the row goes. */
 .br-chips { padding: var(--space-3) var(--space-4) 0; }
+@media (min-width: 1024px) {
+  .br-chips { display: none; }
+}
+
+/* Over the list: how many Cunas the search has, and Sort beside it. */
+.br-results-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
+.br-count { flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-snug); color: var(--color-text); overflow-wrap: anywhere; }
+.br-results-head .br-sort { flex: 0 0 auto; }
 
 /* One column of content on a phone; the cards fall into as many columns as fit. */
 .br-split { display: block; }
@@ -79,6 +85,9 @@
    mounted; data-view on the page says which one shows). */
 .br-map { position: relative; isolation: isolate; min-width: 0; --fm-hint-bottom: calc(var(--control-h) + var(--space-7)); }
 .br-map .fm-map { height: 100%; border-radius: 0; }
+/* While the map is on its way, and when it could not be downloaded. */
+.br-map > .br-map-box { height: 100%; background: var(--color-surface-sunken); }
+.br-map > .br-map-failed { display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
 .br-page:not(.br-wide) .br-map { height: max(320px, calc(100dvh - var(--br-head-h) - var(--shell-bottom-h, 0px))); }
 .br-page:not(.br-wide)[data-view="map"] .br-list { display: none; }
 .br-page:not(.br-wide)[data-view="list"] .br-map { display: none; }
@@ -172,30 +181,6 @@
 }
 .br-recent-row > * { scroll-snap-align: start; }
 .br-recent-note { font-size: var(--text-xs); color: var(--text-muted); }
-
-/* ---------- Filter sheet ---------- */
-.fs-section { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
-.fs-section:last-of-type { border-bottom: none; padding-bottom: 0; }
-.fs-title { margin-bottom: var(--space-3); font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
-.fs-hint { margin-top: var(--space-2); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
-.fs-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
-.fs-chips li { display: inline-flex; max-width: 100%; }
-.fs-gap { margin-top: var(--space-3); }
-.fs-chosen { margin-bottom: var(--space-3); }
-.fs-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
-.fs-search { margin-bottom: var(--space-3); }
-.fs-search-box { position: relative; }
-.fs-search-box svg { position: absolute; left: var(--space-3); top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
-.fs-search-box input { padding-left: calc(var(--space-7) + var(--space-1)); }
-.fs-hoods { max-height: 260px; overflow-y: auto; padding: var(--space-1) 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
-.fs-borough { padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); }
-.fs-hood { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-h); padding: 0 var(--space-3); font-size: var(--text-sm); color: var(--color-text); cursor: pointer; }
-.fs-hood:hover { background: var(--color-bg); }
-.fs-hood.is-on { color: var(--color-primary-text); font-weight: 600; }
-.fs-hood input { flex-shrink: 0; width: 18px; height: 18px; padding: 0; accent-color: var(--color-inverse); }
-.fs-none { padding: var(--space-3); font-size: var(--text-sm); color: var(--text-muted); }
-/* The main button gets the room: "Show 42 homes". */
-.fs-sheet .sheet-foot .fs-apply { flex: 2 1 auto; }
 
 /* ---------- The feed's map ---------- */
 .fm-map { height: 62vh; border-radius: var(--radius-lg); overflow: hidden; }

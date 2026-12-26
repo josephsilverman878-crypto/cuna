@@ -185,12 +185,13 @@ test('a buyer is called a buyer on a lead card', () => {
   const bar = read('src/components/listing/detail/StickyActionBar.jsx')
   assert.match(bar, /listing\.listing_type === 'sale' \? 'Buyers' : 'Renters'/)
   assert.ok(!/for renter accounts/.test(bar))
-  // With no action to offer, the bar is not pinned over the page on a phone;
-  // the wide layout keeps the card. Never for the owner (Edit listing).
+  // With no action to offer, the bar is not pinned over the page, at any
+  // width (there is no card on a wide window any more). Never for the owner
+  // (Edit Cuna).
   assert.match(bar, /viewer === 'other' && !isOwner \? ' ld-actions-none' : ''/)
   const ldCss = read('src/styles/pages/listing.css')
   assert.match(ldCss, /\n\.ld-actions\.ld-actions-none \{ display: none; \}/)
-  assert.match(ldCss, /\n  \.ld-actions\.ld-actions-none \{ display: flex; \}/)
+  assert.doesNotMatch(ldCss, /\.ld-actions\.ld-actions-none \{ display: flex; \}/)
   const post = read('src/pages/PostListing.jsx')
   assert.ok(!/>Nice work\. Renters can find/.test(post), 'a sale is found by buyers')
 })

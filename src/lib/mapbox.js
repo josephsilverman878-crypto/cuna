@@ -36,6 +36,47 @@ export const MAP_COLORS = {
   water: '#D3DEDD',
   green: '#DCE3CD',
   likeGreen: '#4CAF7D',
+  // The brick of tokens.css (--brick, --brick-deep, --brick-dark): picked
+  // areas and price pins.
+  brick: '#B5532F',
+  brickDeep: '#9F4527',
+  brickDark: '#86391F',
+}
+
+// The white pill a price sits on (and its dark twin for the lit pin), drawn
+// once on a small canvas and handed to map.addImage(). 80 x 48 at pixelRatio 2,
+// so the middle can stretch to fit any price. Returns { width, height, data },
+// or null where a 2d canvas is not available: the caller then draws plain
+// circles, so a map never fails because of the pill.
+export function pillImage(fill, stroke) {
+  try {
+    if (typeof document === 'undefined') return null
+    const width = 80, height = 48, line = 2
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    // The outline is drawn inside the box, so nothing is cut off at the edge.
+    const inset = line / 2
+    const r = height / 2 - inset
+    ctx.beginPath()
+    ctx.moveTo(inset + r, inset)
+    ctx.arcTo(width - inset, inset, width - inset, height - inset, r)
+    ctx.arcTo(width - inset, height - inset, inset, height - inset, r)
+    ctx.arcTo(inset, height - inset, inset, inset, r)
+    ctx.arcTo(inset, inset, width - inset, inset, r)
+    ctx.closePath()
+    ctx.fillStyle = fill
+    ctx.fill()
+    ctx.lineWidth = line
+    ctx.strokeStyle = stroke
+    ctx.stroke()
+    const { data } = ctx.getImageData(0, 0, width, height)
+    return { width, height, data }
+  } catch {
+    return null
+  }
 }
 
 let loader = null

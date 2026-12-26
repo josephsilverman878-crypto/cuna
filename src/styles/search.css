@@ -1,0 +1,63 @@
+/* ------------------------------------------------------------------
+   The search bar (src/components/search/SearchBar.jsx) and the fields its
+   panels hold (src/components/search/fields/*): the sb- classes, built on
+   the tokens in tokens.css and the shared Popover, NumberBox, Chip, Field,
+   Segmented and Sheet in components.css. Imported by SearchBar.jsx, the
+   field components and FilterSheet.jsx.
+
+   The bar is ONE row that wraps: Rent / Buy, the filter buttons, "Clear
+   all", then whatever the page puts at the end (.sb-end, pushed right). It
+   never scrolls sideways and never cuts a button off; with every filter on
+   at a narrow desktop width it takes a second line. A button's words are
+   capped by .pop-btn-text (components.css).
+   ------------------------------------------------------------------ */
+.sb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+.sb > * { flex-shrink: 0; max-width: 100%; }
+.sb-end { margin-left: auto; }
+.sb-count { padding: 0 var(--space-2); }
+/* A phone: Rent / Buy, Location, Filters and a small button from the page
+   fit on one line at 375px because the buttons are a little tighter here.
+   The row still wraps when it has to; nothing is ever cut off. */
+.sb-narrow > .btn-sm { padding-left: var(--space-2); padding-right: var(--space-2); }
+.sb-narrow .seg-sm .seg-item { padding-left: var(--space-2); padding-right: var(--space-2); }
+
+/* ---------- Inside a panel or the Filters sheet ---------- */
+.sb-fields { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.sb-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.sb-group + .sb-group { margin-top: var(--space-2); }
+.sb-title { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
+.sb-hint { font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+.sb-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.sb-col { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.sb-col select { width: 100%; }
+.sb-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.sb-chips li { display: inline-flex; max-width: 100%; }
+
+/* ---------- Location: the matches under the field, the picks, the link ---------- */
+.sb-suggest { list-style: none; margin: 0; padding: var(--space-1) 0; max-height: calc(5 * var(--control-h)); overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.sb-suggest-row {
+  display: flex; align-items: baseline; gap: var(--space-2); width: 100%; min-height: var(--control-h-sm);
+  padding: var(--space-2) var(--space-3); background: none; border: 0; text-align: left;
+  font-family: var(--font-body); font-size: var(--text-sm); line-height: var(--leading-tight); color: var(--color-text); cursor: pointer;
+}
+.sb-suggest-row:hover, .sb-suggest-row:focus-visible { background: var(--color-surface-sunken); }
+.sb-suggest-name { font-weight: 500; }
+.sb-suggest-boro { font-size: var(--text-xs); color: var(--text-muted); }
+.sb-all { align-self: flex-start; margin-left: calc(var(--space-3) * -1); }
+@media (pointer: coarse) { .sb-suggest-row { min-height: var(--control-h); } }
+
+/* ---------- The Filters sheet (a phone): the same fields, one under the other ---------- */
+.sb-section { padding: var(--space-4) 0; border-bottom: 1px solid var(--color-border); }
+.sb-section:first-of-type { padding-top: var(--space-2); }
+.sb-section:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.sb-section-title { margin-bottom: var(--space-3); font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
+.sb-sheet .sheet-foot .sb-apply { flex: 2 1 auto; }
+/* On a touch screen the arrows of a number box are finger sized, so two
+   boxes side by side leave no room for the amount: one under the other. */
+@media (pointer: coarse) and (max-width: 559.98px) {
+  .sb-pair { grid-template-columns: minmax(0, 1fr); }
+}
+/* The same inside a panel of the wide bar (a tablet on its side). */
+@media (pointer: coarse) {
+  .pop-panel .sb-pair { grid-template-columns: minmax(0, 1fr); }
+}

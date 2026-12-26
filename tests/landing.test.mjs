@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path'
 import { LANDING, LANDING_PHOTOS, MAX_BAND_PHOTOS, BROKERS, PAGE_META, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, GRID_MAX, pickGrid, PRICE_CHOICES, priceChoices, priceChoiceLabel, BOROUGH_ORDER, hoodGroups, searchHref, AGENT_PITCH, AGENT_PITCH_OUTSIDE } from '../src/lib/landingContent.js'
 import { pickFeatured, fetchFeatured, FEATURED_MAX, FEATURED_READ, FEATURED_COLUMNS } from '../src/lib/featured.js'
 import { WHAT_CUNA_DOES_READY, ROUTES } from '../src/lib/nav.js'
-import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'
+import { BEDS_OPTIONS, pricePresets } from '../src/lib/searchFilters.js'
 import { LISTING_TYPES } from '../src/lib/listingTypes.js'
 import { signUpDoor } from '../src/lib/keepPlace.js'
 import { landingBody, brokersBody, shellFor } from '../scripts/prerender-static.mjs'
@@ -576,11 +576,17 @@ test('the static search bar is a real form that opens /feed with the four agreed
   // Neighborhood: "Any" first, then by borough in the fixed order, names A to Z, the slug as the value.
   assert.deepEqual(options('hood'), [['', 'Any neighborhood'], ['soho', 'SoHo &lt;b&gt;'], ['tribeca', 'Tribeca'], ['park-slope', 'Park Slope'], ['astoria', 'Astoria']])
   assert.deepEqual([...form.matchAll(/<optgroup label="([^"]+)">/g)].map(m => m[1]), ['Manhattan', 'Brooklyn', 'Queens'])
-  // Max price: the rent list (Rent is the one checked), whole numbers as values.
-  assert.deepEqual(options('price_max'), [['', 'No max'], ...PRICE_CHOICES.rent.map(n => [String(n), priceChoiceLabel(n)])])
+  // Max price: the rent list (Rent is the one checked), whole numbers as values. The same amounts the app's Price panel offers.
+  assert.deepEqual(options('price_max'), [['', 'No max'], ...pricePresets('rent').map(n => [String(n), priceChoiceLabel(n)])])
   assert.deepEqual(options('beds_min'), BEDS_OPTIONS.map(o => [o.value, o.label]))
-  // Each picker has its visible label, and the button says Search.
-  for (const label of ['Neighborhood', 'Max price', 'Bedrooms']) assert.ok(form.includes(`>${label}</span><select`), label)
+  // Each picker has its label (read out, not drawn: the app's bar has none either), and the button says Search.
+  for (const label of ['Neighborhood', 'Max price', 'Bedrooms']) assert.ok(form.includes(`<span class="cuna-sr">${label}</span><select`), label)
+  // The same white card as the app's bar, so nothing moves when the app takes over: one row of 44px controls.
+  assert.match(form, /^<form[^>]*style="[^"]*max-width:1120px;min-height:84px;[^"]*padding:20px;background:#FFFFFF;/)
+  assert.equal((form.match(/height:44px/g) || []).length, 4, 'three pickers and Search')
+  // Under 1024px the app draws Rent / Buy, Location and Filters: the price and bedroom pickers wait for a wider screen.
+  assert.equal((form.match(/<label class="cuna-wide"/g) || []).length, 2)
+  assert.ok(html.includes('@media(max-width:1023px){.cuna-wide{display:none!important}'))
   assert.match(form, /<button type="submit"[^>]*>Search Cunas<\/button>/)
   assert.ok(!/\/mo\b/.test(form))
   // With no neighborhoods read, the form is still whole.
@@ -631,30 +637,34 @@ test('Ask Cuna on the front page is one line with one link, after the neighborho
   assert.ok(!/chatOn|webOn|Ask|textarea/.test(hero), 'the chat is in the hero')
 })
 
-test('the search bar: Rent or Buy, a neighborhood, a top price, bedrooms and Search, as a real form', () => {
+test('the search bar: the same bar Browse has, in a real form that opens /feed', () => {
   const bar = read('src/components/landing/SearchBar.jsx')
   assert.ok(bar.includes('<form className="lp-search" action="/feed" method="get" role="search" aria-label={LANDING.searchLabel} onSubmit={submit}>'))
   assert.equal(LANDING.searchLabel, 'Search Cunas')
+  // ONE bar: this file is only the host of the shared one.
+  assert.ok(bar.includes("import Bar from '../search/SearchBar'"))
+  inOrder(bar, ['<Bar', 'criteria={criteria} neighborhoods={hoods} wide={wide} onChange={change}', 'end={('])
+  assert.ok(bar.includes("const WIDE_QUERY = '(min-width: 1024px)'") && bar.includes('useMediaQuery(WIDE_QUERY)'))
+  assert.doesNotMatch(bar, /<Segmented|<Field\b|<select|<option|hoodGroups|priceChoices|BEDS_OPTIONS/, 'a second set of pickers')
   // The app takes the submit over and goes to the same address the plain form would.
-  assert.ok(bar.includes('e.preventDefault()') && bar.includes('navigate(searchHref({ type, hood, priceMax, bedsMin }))'))
-  // Rent or Buy: the shared Segmented, Rent first, with the value in a hidden field.
-  assert.ok(bar.includes('<Segmented label={LANDING.typeLabel} options={TYPE_OPTIONS} value={type} onChange={pickType} block />'))
-  assert.ok(bar.includes('<input type="hidden" name="type" value={type} />'))
-  assert.ok(bar.includes("useState('rent')"))
+  assert.ok(bar.includes('e.preventDefault()') && bar.includes("navigate('/feed' + searchToParams(criteria, hoods))"))
+  // The choices ride in hidden fields written from that same address, so the names are the agreed ones.
+  assert.ok(bar.includes('const query = searchToParams(criteria, hoods)'))
+  assert.ok(bar.includes('{fields.map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}'))
+  assert.deepEqual([...bar.matchAll(/ name=("[^"]+"|\{[^}]+\})/g)].map(m => m[1]), ['{name}'])
   assert.equal(LANDING.typeLabel, 'Rent or buy')
   assert.deepEqual(LISTING_TYPES.map(t => [t.id, t.label]), [['rent', 'Rent'], ['sale', 'Buy']])
-  // Changing it starts the price list over, so a rent figure is never sent for a sale.
-  assert.match(bar, /function pickType\(next\) \{\s*setCleared\(next !== type && priceMax !== ''\)\s*setType\(next\)\s*setPriceMax\(''\)\s*\}/)
-  // A chosen price that is taken away is said aloud (the list changing is only seen), in a line that is not drawn.
+  // A chosen price that Rent / Buy takes away is said aloud, in a line that is not drawn.
   assert.equal(LANDING.priceCleared, 'Max price cleared')
+  assert.ok(bar.includes("setCleared(next.filters.listing_type !== now.filters.listing_type && (now.filters.price_min !== '' || now.filters.price_max !== ''))"))
   assert.ok(bar.includes('<span className="sr-only" role="status">{cleared ? LANDING.priceCleared : \'\'}</span>'))
-  // The three pickers: the shared Field as a select, the agreed names, visible labels.
-  inOrder(bar, ['name="type"', '<Field as="select" className="lp-search-hood" name="hood" label={LANDING.hoodLabel}', '<option value="">{LANDING.hoodAny}</option>', '<optgroup key={g.borough} label={g.borough}>', '<option key={n.slug} value={n.slug}>{n.name}</option>', '<Field as="select" name="price_max" label={LANDING.priceLabel}', '<option value="">{LANDING.priceAny}</option>', 'priceChoices(type).map(n => <option key={n} value={n}>{priceChoiceLabel(n)}</option>)', '<Field as="select" name="beds_min" label={LANDING.bedroomsLabel}', 'BEDS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)', '<Button type="submit" className="lp-search-go">{LANDING.searchCta}</Button>'])
+  // At the end of the row: Save search, then Search.
+  inOrder(bar, ['<div className="sb-end lp-search-end">', '<Button variant="text" size="sm" onClick={saveSearch}>Save search</Button>', '<Button type="submit" className="lp-search-go">{LANDING.searchCta}</Button>'])
+  // A visitor cannot keep a search yet: one line, then the sign-up page, and back to Browse with this search.
+  inOrder(bar, ["toast('Sign up to save searches and get alerts.')", 'navigate(signUpDoor(browsePath(criteria, hoods)))'])
   assert.deepEqual([LANDING.hoodLabel, LANDING.hoodAny, LANDING.priceLabel, LANDING.priceAny, LANDING.bedroomsLabel, LANDING.searchCta], ['Neighborhood', 'Any neighborhood', 'Max price', 'No max', 'Bedrooms', 'Search Cunas'])
-  assert.deepEqual([...bar.matchAll(/ name="([^"]+)"/g)].map(m => m[1]), ['type', 'hood', 'price_max', 'beds_min'])
   // It reads and writes nothing itself: the page hands it the list it already loaded.
   assert.ok(!/supabase|fetch\(|localStorage|sessionStorage|lucide-react/.test(bar))
-  assert.ok(bar.includes('hoodGroups(hoods)'))
   const jsx = read('src/pages/Landing.jsx')
   assert.ok(jsx.includes('listNeighborhoods().then(all => setAllHoods(all || []))'))
   assert.ok(jsx.includes('const hoods = useMemo(() => pickGrid(allHoods), [allHoods])'))
@@ -708,8 +718,10 @@ test('the search bar\'s choices: boroughs in a fixed order, prices low to high a
   assert.deepEqual(hoodGroups([{ slug: 'x', name: 'X', borough: 'Elsewhere' }, { slug: 'a', name: 'A', borough: 'Queens' }]).map(g => g.borough), ['Queens', 'Elsewhere'])
   for (const none of [null, undefined, [], 'nope']) assert.deepEqual(hoodGroups(none), [])
 
-  assert.deepEqual(PRICE_CHOICES.rent, [2000, 2500, 3000, 3500, 4000, 5000, 6000, 8000, 10000, 15000, 20000])
-  assert.deepEqual(PRICE_CHOICES.sale, [500000, 750000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000])
+  // The price list is the Price panel's own (pricePresets in searchFilters.js), not a second one.
+  assert.deepEqual(PRICE_CHOICES.rent, pricePresets('rent'))
+  assert.deepEqual(PRICE_CHOICES.sale, pricePresets('sale'))
+  assert.deepEqual([PRICE_CHOICES.rent[0], PRICE_CHOICES.rent.at(-1), PRICE_CHOICES.sale[0], PRICE_CHOICES.sale.at(-1)], [1000, 100000, 100000, 20000000])
   for (const list of Object.values(PRICE_CHOICES)) {
     assert.deepEqual([...list].sort((a, b) => a - b), list, 'low to high')
     assert.equal(new Set(list).size, list.length)
@@ -721,15 +733,14 @@ test('the search bar\'s choices: boroughs in a fixed order, prices low to high a
   }
   assert.equal(priceChoiceLabel(2000), '$2,000')
   assert.equal(priceChoiceLabel(10000000), '$10,000,000')
-  assert.equal(priceChoices('sale'), PRICE_CHOICES.sale)
-  assert.equal(priceChoices('rent'), PRICE_CHOICES.rent)
-  assert.equal(priceChoices('anything else'), PRICE_CHOICES.rent)
+  assert.deepEqual(priceChoices('sale'), PRICE_CHOICES.sale)
+  assert.deepEqual(priceChoices('rent'), PRICE_CHOICES.rent)
+  assert.deepEqual(priceChoices('anything else'), PRICE_CHOICES.rent)
   // A sale never says /mo, anywhere a person reads on these pages.
   for (const s of COPY) assert.ok(!/\/mo\b/.test(s), `"/mo" in: ${s}`)
   // Bedrooms are the feed's own list, not a second one.
   assert.deepEqual(BEDS_OPTIONS.map(o => [o.value, o.label]), [['', 'Any'], ['0', 'Studio+'], ['1', '1+'], ['2', '2+'], ['3', '3+'], ['4', '4+']])
-  assert.ok(read('src/components/landing/SearchBar.jsx').includes("import { BEDS_OPTIONS } from '../../lib/searchFilters'"))
-  assert.ok(read('scripts/prerender-static.mjs').includes("import { BEDS_OPTIONS } from '../src/lib/searchFilters.js'"))
+  assert.ok(read('scripts/prerender-static.mjs').includes("import { BEDS_OPTIONS, pricePresets } from '../src/lib/searchFilters.js'"))
   // landingContent.js still runs under plain Node: only pure imports, with the .js ending.
   assert.deepEqual([...read('src/lib/landingContent.js').matchAll(/^import .* from '([^']+)'/gm)].map(m => m[1]), ['./nav.js', './searchFilters.js'])
 })
@@ -740,10 +751,14 @@ test('one solid button on the first screen: Search. The header button is outline
   const hero = jsx.slice(jsx.indexOf("<section className={'lp-hero'"), jsx.indexOf('<FeaturedHomes '))
   inOrder(hero, ['<h1 id="lp-title" className="lp-h1">{hero.headline}</h1>', '<p className="lp-sub">{hero.sub}</p>', '<SearchBar hoods={allHoods} />', '<p className="lp-note">{LANDING.searchNote}</p>'])
   assert.ok(!/btn-|<Link\b|<Button\b|<button\b/.test(hero), 'a second button or a link in the hero')
-  // In the search bar the one button is the shared Button at its default, which is the solid one.
+  // In the search bar the one solid button is the shared Button at its default; "Save search" beside it is plain text.
   const bar = read('src/components/landing/SearchBar.jsx')
-  assert.equal((bar.match(/<Button\b/g) || []).length, 1)
-  assert.ok(!/variant=|btn-primary|btn-secondary|<button\b|<Link\b/.test(bar))
+  assert.equal((bar.match(/<Button\b/g) || []).length, 2)
+  assert.deepEqual([...bar.matchAll(/variant="([^"]+)"/g)].map(m => m[1]), ['text'])
+  assert.equal((bar.match(/<Button type="submit"/g) || []).length, 1)
+  assert.ok(!/btn-primary|btn-secondary|<button\b|<Link\b/.test(bar))
+  // The shared bar itself has no solid button in its row: Done lives inside a panel.
+  assert.ok(!/btn-primary|variant="primary"/.test(read('src/components/search/SearchBar.jsx')))
   assert.ok(/variant = 'primary'/.test(read('src/components/ui/Button.jsx')))
   // Nothing else on the page is solid: the featured buttons and the agents row are outlined.
   assert.ok(!jsx.includes('btn-primary'))
@@ -846,47 +861,44 @@ test('the tokens exist, and the hero is a light band with type only', () => {
   assert.match(rule('.lp-hero-photo::before'), /background: var\(--color-scrim\)/)
 })
 
-test('the search: a white card in two columns on a phone; from 900px a small Rent / Buy switch over one rounded bar; 16px pickers', () => {
+test('the search: ONE white card at every width, holding the shared bar; 44px controls; never shorter than one row', () => {
   const card = rule('.lp-search')
   assert.match(card, /background: var\(--color-surface\)/)
   assert.match(card, /color: var\(--color-text\)/, 'the card keeps dark type over a photo')
   assert.match(card, /border: 1px solid var\(--color-border\)/)
   assert.match(card, /border-radius: var\(--radius-lg\)/)
   assert.match(card, /box-shadow: var\(--shadow-md\)/)
-  // A phone: two columns. Rent / Buy, the neighborhood and Search take a row each; price and bedrooms share one.
-  assert.match(card, /display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/)
-  assert.match(rule('.lp-search-type, .lp-search-hood, .lp-search-go'), /grid-column: 1 \/ -1/)
-  // The large control size, and 16px text so an iPhone does not zoom in.
-  assert.match(rule('.lp-search .field-input'), /min-height: var\(--control-h-lg\); font-size: var\(--text-md\)/)
-  assert.match(rule('.lp-search .seg'), /min-height: var\(--control-h-lg\)/)
-  assert.match(rule('.lp-search-go'), /width: 100%; min-height: var\(--control-h-lg\)/)
-  // Visible labels above the pickers: small, in the muted colour.
-  assert.match(rule('.lp-search .field-label'), /font-size: var\(--text-sm\)/)
-  assert.match(rule('.lp-search .field-label'), /color: var\(--text-muted\)/)
-  assert.match(card, /align-items: end/)
-  // On a phone the bar's wrapper is not a box: its fields sit in the card's grid.
-  assert.match(rule('.lp-search-bar'), /display: contents/)
-  // From 900px: the form is no longer a card; Rent / Buy is a small switch above ONE rounded white bar
-  // (neighborhood the widest, hairlines between the parts, a round Search at its right end).
-  assert.match(wide(), /\.lp-search \{ display: flex; flex-direction: column; align-items: center;[^}]*background: none; border: 0; box-shadow: none; \}/)
-  assert.match(wide(), /\.lp-search \.seg\.seg-block \{ display: inline-flex; width: auto; min-height: var\(--control-h-sm\); \}/)
-  const pill = wide().match(/\.lp-search-bar \{([^}]*)\}/)[1]
-  assert.match(pill, /grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\) minmax\(0, 1fr\) auto/)
-  assert.match(pill, /background: var\(--color-surface\); border: 1px solid var\(--color-border\); border-radius: var\(--radius-full\); box-shadow: var\(--shadow-md\)/)
-  assert.match(wide(), /\.lp-search-bar \.field \+ \.field \{ border-left: 1px solid var\(--color-border\); \}/)
-  assert.match(wide(), /\.lp-search-bar \.field:focus-within \{ box-shadow: var\(--focus-ring\); \}/)
-  assert.match(wide(), /\.lp-search-bar \.field-input \{[^}]*font-size: var\(--text-md\)/)
-  assert.match(wide(), /\.lp-search-go \{[^}]*border-radius: var\(--radius-full\); \}/)
+  assert.match(card, /padding: var\(--space-5\)/)
+  // The card is white everywhere: no width takes its background, border or shadow away.
+  assert.doesNotMatch(css, /\.lp-search \{[^}]*(background: none|border: 0|box-shadow: none)/)
+  // Never shorter than one row of controls, so nothing moves when the app takes over from the pre-rendered form.
+  assert.match(card, /min-height: calc\(var\(--control-h\) \+ 2 \* var\(--space-5\)\)/)
+  // The bar lays itself out (the sb- classes): no grid here, and the old pill and its parts are gone.
+  assert.doesNotMatch(card, /display: grid|grid-template-columns/)
+  assert.doesNotMatch(css, /\.lp-search-bar|\.lp-search-type|\.lp-search-hood|\.lp-search \.field/)
+  // Every control in the card is the full 44px.
+  assert.match(rule('.lp-search .seg, .lp-search .pop-btn, .lp-search .sb > .btn-secondary, .lp-search .sb > .btn-text, .lp-search-end .btn-text, .lp-search-go'), /min-height: var\(--control-h\)/)
+  // Save search and Search sit together at the end; under 1024px they take a row and Search fills it.
+  assert.match(rule('.lp-search-end'), /display: flex; align-items: center; gap: var\(--space-2\)/)
+  const narrow = css.match(/@media \(max-width: 1023\.98px\) \{([\s\S]*?)\n\}/)[1]
+  assert.match(narrow, /\.lp-search-end \{ flex: 1 1 100%; \}/)
+  assert.match(narrow, /\.lp-search-go \{ flex: 1; \}/)
+  // The 900px block only centres the hero now.
+  assert.doesNotMatch(wide(), /lp-search/)
+  assert.match(wide(), /\.lp-hero-in \{ padding-top: var\(--space-9\); text-align: center; \}/)
+  // From 1024px the card is the page's width, centred.
+  const desk = css.match(/@media \(min-width: 1024px\) \{([\s\S]*?)\n\}/)[1]
+  assert.match(desk, /\.lp-search \{ max-width: var\(--page-max\); margin: 0 auto; \}/)
   // A phone: the hero and the card are a little tighter, so the homes under them start on the first screen.
   const phone = css.match(/@media \(max-width: 560px\) \{([\s\S]*?)\n\}/)[1]
   assert.match(phone, /\.lp-hero-in \{ padding-top: var\(--space-5\); \}/)
-  assert.match(phone, /\.lp-search \{ padding: var\(--space-4\); gap: var\(--space-3\); \}/)
+  assert.match(phone, /\.lp-search \{ padding: var\(--space-4\); \}/)
   assert.match(phone, /\.lp-hero \+ \.lp-section \{ padding-top: var\(--space-7\); \}/)
-  assert.ok(!/\.lp-search-go|\.field-input/.test(phone), 'Search and the pickers keep the large size and 16px text on a phone')
+  assert.ok(!/\.lp-search-go|\.field-input/.test(phone), 'Search keeps its size on a phone')
   // The classes the form uses are the ones styled here.
   const bar = read('src/components/landing/SearchBar.jsx')
-  for (const c of ['lp-search', 'lp-search-type', 'lp-search-bar', 'lp-search-hood', 'lp-search-go']) assert.ok(bar.includes(`"${c}"`), c)
-  inOrder(bar, ['<div className="lp-search-type">', '<div className="lp-search-bar">', 'className="lp-search-hood"', 'name="price_max"', 'name="beds_min"', 'className="lp-search-go"', '</div>'])
+  assert.deepEqual([...new Set([...bar.matchAll(/\blp-[a-z-]+/g)].map(m => m[0]))], ['lp-search', 'lp-search-end', 'lp-search-go'])
+  for (const c of ['lp-search', 'lp-search-end', 'lp-search-go']) assert.ok(css.includes(`.${c}`), c)
   // The muted label colour clears 4.5:1 on the white card.
   assert.ok(contrast(token('--text-muted'), token('--color-surface')) >= 4.5)
 })

@@ -225,6 +225,99 @@
   .pp-tile:hover { transform: none; }
 }
 
+/* ---------- Neighborhoods: the area map, the borough tabs and the list ----------
+   /neighborhoods and the "Select your neighborhood" window draw the same
+   three pieces: src/components/AreaMap.jsx, AreaBrowser.jsx and AreaPicker.jsx.
+   The window opens from the search bar, so those files import this sheet. */
+.pp-area { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+/* The borough tabs. On a phone the row scrolls sideways. */
+.pp-area-tabs { display: flex; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--color-border); }
+.pp-area-tabs::-webkit-scrollbar { display: none; }
+.pp-area-tab {
+  flex-shrink: 0; min-height: var(--control-h); padding: 0 var(--space-3); margin-bottom: -1px;
+  border: none; border-bottom: 2px solid transparent; border-radius: var(--radius-xs) var(--radius-xs) 0 0; background: none;
+  font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; color: var(--text-muted); white-space: nowrap; cursor: pointer;
+}
+.pp-area-tab:hover { color: var(--color-text); }
+.pp-area-tab:focus-visible { outline-offset: -2px; }
+.pp-area-tab[aria-selected="true"] { border-bottom-color: var(--color-text); color: var(--color-text); font-weight: 600; }
+.pp-area-panel { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+p.pp-area-all { padding: var(--space-1) var(--space-2); font-size: var(--text-sm); }
+/* The district groups, in as many columns as fit (three at most). A group
+   stays whole; one long A to Z list is allowed to run on into the next column. */
+.pp-area-groups { columns: 3 168px; column-gap: var(--space-5); }
+.pp-area-group { break-inside: avoid; padding-bottom: var(--space-4); }
+.pp-area-flat .pp-area-group { break-inside: auto; padding-bottom: 0; }
+.pp-area-list { margin: 0; padding: 0; list-style: none; }
+.pp-area-list li { break-inside: avoid; }
+.pp-area-found { max-width: 460px; }
+/* One neighborhood: a checkbox to tick (the window) or a link (the page). */
+.pp-area-row {
+  display: flex; align-items: center; gap: var(--space-2); min-height: var(--control-h-sm);
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs);
+  font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--color-text-soft); cursor: pointer;
+}
+.pp-area-row:hover { background: var(--color-surface-sunken); color: var(--color-text); }
+.pp-area-row.is-on { color: var(--color-text); }
+a.pp-area-row.is-on { background: var(--color-selected); }
+.pp-area-row input { flex-shrink: 0; width: 18px; height: 18px; margin: 0; padding: 0; accent-color: var(--color-inverse); }
+.pp-area-name { min-width: 0; overflow-wrap: anywhere; }
+.pp-area-sub { flex-shrink: 0; margin-left: auto; font-size: var(--text-xs); font-weight: 400; color: var(--text-muted); }
+.pp-area-head, .pp-area-row.pp-area-all { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; line-height: var(--leading-snug); color: var(--color-text); }
+h3.pp-area-head { margin: 0; padding: var(--space-2); }
+@media (pointer: coarse) { .pp-area-row { min-height: var(--control-h); } }
+
+/* The map. Its box is sized by whoever holds it; the map fills the box. */
+.pp-area-map { width: 100%; height: 100%; }
+.pp-area-win-map > .pp-area-map, .pp-area-page-map > .pp-area-map { position: absolute; inset: 0; height: auto; }
+.pp-area-map-wait { background: var(--color-surface-sunken); }
+.pp-area-hint {
+  position: absolute; z-index: 1; top: var(--space-3); left: 50%; transform: translateX(-50%);
+  max-width: calc(100% - var(--space-6)); padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+  background: var(--color-surface); color: var(--color-text-soft); box-shadow: var(--shadow-sm);
+  font-size: var(--text-xs); font-weight: 500; line-height: var(--leading-normal);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+}
+.pp-area-hint-error {
+  left: var(--space-3); right: var(--space-3); transform: none; max-width: none;
+  border-radius: var(--radius-sm); background: var(--color-danger-bg); color: var(--color-danger);
+  text-align: center; white-space: normal;
+}
+/* The small card for the area chosen on the map (/neighborhoods). It sits
+   clear of the map maker's mark in the bottom corner. */
+.pp-area-card {
+  position: absolute; z-index: 2; left: var(--space-3); right: var(--space-3); bottom: var(--space-8); max-width: 340px;
+  display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4);
+  border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-md);
+}
+.pp-area-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.pp-area-card-name { font-size: var(--text-md); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); overflow-wrap: anywhere; }
+.pp-area-card-sub { font-size: var(--text-xs); line-height: var(--leading-normal); color: var(--text-muted); }
+.pp-area-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pp-area-card-actions > * { flex: 1 1 auto; }
+
+/* /neighborhoods: the map first and the list under it; side by side when wide. */
+.pp-area-page { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.pp-area-page-map { position: relative; height: min(46dvh, 360px); border-radius: var(--radius-lg); overflow: hidden; }
+.pp-area-page-list { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+@media (min-width: 1000px) {
+  .pp-area-page { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--space-5); align-items: start; }
+  .pp-area-page-plain { grid-template-columns: minmax(0, 1fr); }
+  .pp-area-page-map { position: sticky; top: var(--pp-sticky-top, 72px); height: calc(100dvh - var(--pp-sticky-top, 72px) - var(--space-6)); }
+}
+
+/* The window: a short map that stays in view over the list on a phone; the
+   map beside a list that scrolls by itself on a desktop. */
+.pp-area-win { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.pp-area-win-map { position: sticky; top: 0; z-index: 1; flex-shrink: 0; height: min(200px, 28dvh); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface); }
+.pp-area-win-list { min-width: 0; }
+@media (min-width: 860px) {
+  .pp-area-sheet .sheet-body { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+  .pp-area-win { flex: 1; flex-direction: row; gap: var(--space-5); min-height: 0; }
+  .pp-area-win-map { position: relative; top: auto; flex: 0 0 42%; height: auto; margin-bottom: var(--space-4); }
+  .pp-area-win-list { flex: 1; overflow-y: auto; padding: 0 var(--space-2) var(--space-4) 0; }
+}
+
 /* ---------- Brokerage page: the broker and the agents ---------- */
 .pp-tiles.pp-people { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
 .pp-tile.pp-person { flex-direction: row; justify-content: flex-start; align-items: center; gap: var(--space-3); }
