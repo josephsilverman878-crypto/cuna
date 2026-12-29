@@ -19,7 +19,8 @@ import { createClient } from '@supabase/supabase-js'
 import {
   baseUrl, batchRules, fromLine, recipientFor, renderMessageEmail, replyAddress, replyByEmailOn, threadHeaders, unsubscribeUrl,
 } from './_messaging.js'
-import { resendErrorName, resendQuota, timedFetch } from './_outbound.js'
+import { countedSend, makeEmailCount, resendErrorName, resendQuota, timedFetch } from './_outbound.js'
+import { leadEmailV2On, leadSubjectV2, sharedMoveIn } from './_lead-email.js'
 
 // Service-role access. Everything here is a read, except: rows in
 // conversation_email_batches, an opt-out row, and a reply that arrived by
@@ -42,7 +43,7 @@ export function makeStore(env = process.env) {
     },
     conversation(id) {
       return one(db.from('conversations')
-        .select('id, listing_id, renter_id, poster_id, renter_blocked_at, poster_blocked_at').eq('id', id).maybeSingle())
+        .select('id, listing_id, renter_id, poster_id, renter_blocked_at, poster_blocked_at, created_at').eq('id', id).maybeSingle())
     },
     listing(id) {
       return one(db.from('listings').select('id, address, bedrooms, price, listing_type, status').eq('id', id).maybeSingle())
@@ -53,6 +54,11 @@ export function makeStore(env = process.env) {
     async profileIdByEmail(email) {
       const rows = await one(db.from('profiles').select('id').ilike('email', email.replace(/[%_\\]/g, '\\$&')).limit(2))
       return rows?.length === 1 ? rows[0].id : null
+    },
+    // LEAD_EMAIL_SHARE only (sharedMoveIn() in api/_lead-email.js does not
+    // call this with the flag off): the renter's own switch and date.
+    renterMoveIn(renterId) {
+      return one(db.from('renter_profiles').select('show_move_in, move_in_date').eq('id', renterId).maybeSingle())
     },
     async optedOut(userId) {
       const row = await one(db.from('email_opt_outs').select('user_id').eq('user_id', userId).eq('kind', 'messages').maybeSingle())
@@ -142,21 +148,34 @@ export function makeStore(env = process.env) {
 // not added" note uses it, api/inbound-email.js). A key already used for a
 // different email is refused by the provider with 409, which is ok: false
 // here like any other refusal.
-export function makeMailer(env = process.env, { fetchImpl, timeoutMs } = {}) {
+//
+// The daily email budget (api/_email-budget.js; null and without effect
+// unless EMAIL_BUDGET_ENABLED is true, `counter` is for the tests). send()
+// takes { email: { kind, ref, sendAt } }: what kind of email this is and the
+// row it is about. When Cuna's own count says the day is full, nothing is
+// handed to the provider and the answer is { ok: false, held: true }: the
+// caller keeps everything, and the daily job sends it the next day. That is
+// NOT a refusal by the provider and must not be treated as one (a first
+// email to an outside agent is not undone, api/_outside-store.js). A
+// scheduled email that is withdrawn gives its place in the day back.
+export function makeMailer(env = process.env, { fetchImpl, timeoutMs, counter } = {}) {
   if (!env.RESEND_API_KEY) return null
   const limit = { fetchImpl, timeoutMs, label: 'Resend' }
   const auth = { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }
+  const b = counter !== undefined ? counter : makeEmailCount(env)
   return {
-    async send(payload, { idempotencyKey = '' } = {}) {
-      const headers = idempotencyKey ? { ...auth, 'Idempotency-Key': idempotencyKey } : auth
-      const resp = await timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(payload) }, limit)
-      const out = await resp.json().catch(() => ({}))
-      if (!resp.ok) {
-        console.error('Message email failed:', resp.status, resendErrorName(out))
-        const quota = resendQuota(resp.status, out)
-        if (quota) console.error('Message email: the email provider says its ' + quota + ' quota is used up')
-      }
-      return { ok: resp.ok && !!out?.id, id: out?.id || null }
+    send(payload, { idempotencyKey = '', email = null } = {}) {
+      return countedSend(b, email, async () => {
+        const headers = idempotencyKey ? { ...auth, 'Idempotency-Key': idempotencyKey } : auth
+        const resp = await timedFetch('https://api.resend.com/emails', { method: 'POST', headers, body: JSON.stringify(payload) }, limit)
+        const out = await resp.json().catch(() => ({}))
+        if (!resp.ok) {
+          console.error('Message email failed:', resp.status, resendErrorName(out))
+          const quota = resendQuota(resp.status, out)
+          if (quota) console.error('Message email: the email provider says its ' + quota + ' quota is used up')
+        }
+        return { ok: resp.ok && !!out?.id, id: out?.id || null }
+      })
     },
     async cancel(id) {
       const resp = await timedFetch(`https://api.resend.com/emails/${encodeURIComponent(id)}/cancel`, { method: 'POST', headers: auth }, limit)
@@ -164,9 +183,18 @@ export function makeMailer(env = process.env, { fetchImpl, timeoutMs } = {}) {
         const out = await resp.json().catch(() => ({}))
         console.error('Cancelling a scheduled message email failed:', resp.status, resendErrorName(out))
       }
+      if (resp.ok && b) await b.release(id)
       return resp.ok
     },
   }
+}
+
+// When a conversation began, for the subject its emails keep: the row's own
+// time, or, for the very first email of a store that does not say, the
+// first message. Not known (null) means the old subject.
+export function conversationStart(conv, sent, messages) {
+  if (conv?.created_at) return conv.created_at
+  return Array.isArray(sent) && sent.length === 0 ? messages?.[0]?.created_at || null : null
 }
 
 const laterOf = (a, b) => (!a ? b : !b ? a : (Date.parse(a) >= Date.parse(b) ? a : b))
@@ -242,9 +270,19 @@ export const QUEUE_CHANGES_PER_HOUR = 120
 //   addressFor({ recipient, toSide, conv }) -> the address the email goes to
 //   compose({ conv, toSide, recipient, sender, listing, messages, row, sent })
 //     -> { from, subject, html, text, headers, reply_to? }
+//   emailKind(toSide) -> the kind of email for the daily budget
+//     (api/_email-budget.js). Left out: a message lead to the poster, a
+//     reply to the renter.
+//
+// The daily email budget: when the mailer answers `held` (the day is full),
+// the row reserved here is closed as cancelled with the reason 'held', so
+// its messages still count as not emailed, and the answer is
+// { queued: false, reason: 'held_for_tomorrow', heldForTomorrow: true }. The
+// daily job calls this function again the next day, which sends every
+// message that is by then neither emailed nor read. Nothing is lost.
 export async function queueNotification({ conversationId, recipientId }, {
   store, mail, env = process.env, now = () => Date.now(), sleep = (ms) => new Promise(r => setTimeout(r, ms)),
-  compose = null, addressFor = null,
+  compose = null, addressFor = null, emailKind = null,
 }) {
   // The hourly limit (rule 2 above) needs the store's count of queued
   // emails. A store without one is refused outright, so the limit cannot be
@@ -357,10 +395,19 @@ export async function queueNotification({ conversationId, recipientId }, {
       const threaded = replyByEmailOn(env)
       const replyTo = threaded ? replyAddress(conv.id, toSide, env) : sender?.email
       const unsubscribe = unsubscribeUrl(recipientId, env)
+      // LEAD_EMAIL_V2: the poster's email in the new design. Unset, the two
+      // lines below add nothing and the email is what it always was.
+      const v2 = leadEmailV2On(env) && toSide === 'poster'
+      const lead = v2 ? { v2: true, inboxUrl: `${baseUrl(env)}/inbox`, moveIn: await sharedMoveIn(store, conv.renter_id, env) } : {}
+      // The subject this conversation started with, whichever design the
+      // email is in today: a subject that changes splits the thread in the
+      // poster's mail app (LEAD_EMAIL_V2_SINCE, api/_lead-email.js).
+      const subjectV2 = toSide === 'poster' && leadSubjectV2(env, conversationStart(conv, sent, messages))
       const mailBody = renderMessageEmail({
-        to: toSide, listing, senderName: sender?.name, messages,
+        to: toSide, listing, senderName: sender?.name, messages, subjectV2,
         threadUrl: `${baseUrl(env)}/inbox/${conv.id}`, unsubscribe,
         replyMode: threaded && replyTo ? 'thread' : replyTo ? 'direct' : 'app',
+        ...lead,
       })
       const headers = {
         ...threadHeaders({ conversationId: conv.id, side: toSide, batchId: row.id, previousBatchIds: sent.map(b => b.id).reverse() }, env),
@@ -375,8 +422,18 @@ export async function queueNotification({ conversationId, recipientId }, {
     }
     if (!immediate) payload.scheduled_at = scheduledFor
 
+    // What the daily email budget is told: the kind, the conversation and,
+    // for a scheduled email, when it goes out. Never the payload.
+    const email = {
+      kind: emailKind ? emailKind(toSide) : (toSide === 'poster' ? 'message_lead' : 'message_reply'),
+      ref: conv.id, sendAt: immediate ? null : scheduledFor,
+    }
     let out
-    try { out = await mail.send(payload) } catch (err) { out = { ok: false }; console.error('Message email failed:', err.message) }
+    try { out = await mail.send(payload, { email }) } catch (err) { out = { ok: false }; console.error('Message email failed:', err.message) }
+    if (out?.held === true) {
+      await store.closeBatch(row.id, 'cancelled', 'held').catch(() => {})
+      return { queued: false, reason: 'held_for_tomorrow', heldForTomorrow: true, toSide, count: messages.length, sendOn: out.sendOn || null }
+    }
     if (!out?.ok) {
       await store.closeBatch(row.id, 'cancelled', 'send_failed').catch(() => {})
       return { queued: false, reason: 'send_failed' }

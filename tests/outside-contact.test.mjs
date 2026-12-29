@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   LISTING_PORTALS, addressBelongsTo, addressProblem, cardToken, checkCardToken, checkProof, emailsIn, isPortalHost, makeProof, namesAgent, nameTokens,
-  outsideLimits, outsideOn, outsideSubject, renderOutsideLeadEmail, verifyContact,
+  openAddress, outsideLimits, outsideOn, outsideSubject, renderOutsideLeadEmail, verifyContact,
 } from '../api/_outside.js'
 import { AGENT_CONTACT, alertFromWebCard, findAgentContact } from '../api/_chat-contact.js'
 import { runTool } from '../api/_chat-tools.js'
@@ -24,6 +24,12 @@ const LISTING = 'https://streeteasy.com/building/12-example-street/3a'
 const AGENT_PAGE = 'https://www.examplerealty.com/agents/jane-roe'
 const EMAIL = 'jane.roe@examplerealty.com'
 const NOW = Date.parse('2026-12-13T15:00:00Z')
+
+// What the browser gets for a found contact: no address, only `ref`, the
+// address sealed by the server. `shown` is the part a person can read;
+// `opened` is the contact as the server reads it back (for the proof).
+const shown = ({ ref, ...rest }) => rest
+const opened = ({ ref, rule, ...rest }) => ({ ...rest, email: openAddress(ref, ENV) })
 
 // ---------------------------------------------------------------- the switch
 test('the feature is on only when replies by email, the webhook, the chat and web search are all set up', () => {
@@ -149,7 +155,7 @@ const check = (over = {}) => verifyContact({ claim: CLAIM, citations: [LISTING_C
 test('accepted: the address stands in a cited passage of a returned page that names the agent, who is named on the listing', () => {
   const r = check()
   assert.equal(r.ok, true)
-  assert.deepEqual(r.contact, { name: 'Jane Roe', brokerage: 'Example Realty', email: EMAIL, source_url: AGENT_PAGE, source_site: 'examplerealty.com' })
+  assert.deepEqual(r.contact, { name: 'Jane Roe', brokerage: 'Example Realty', email: EMAIL, source_url: AGENT_PAGE, source_site: 'examplerealty.com', rule: 'personal' })
 })
 
 test('rejected: an address only the model wrote (in no cited passage) is never used', () => {
@@ -184,7 +190,10 @@ test('rejected: a portal relay address, a shared mailbox, a non-US domain', () =
     claim: { ...CLAIM, email }, citations: [LISTING_CITE, { ...AGENT_CITE, cited_text: 'Jane Roe ' + email }], results: BOTH, cardUrl: LISTING,
   })
   assert.deepEqual(withEmail('jane-roe-4411@reply.streeteasy.com'), { ok: false, why: 'portal_domain' })
-  assert.deepEqual(withEmail('info@examplerealty.com'), { ok: false, why: 'role_mailbox' })
+  // A shared mailbox that is not an inquiries inbox is refused wherever it stands.
+  for (const local of ['noreply', 'press', 'careers', 'legal', 'billing', 'support', 'admin', 'marketing', 'info2', 'webmaster']) {
+    assert.deepEqual(withEmail(local + '@examplerealty.com'), { ok: false, why: 'role_mailbox' }, local)
+  }
   assert.deepEqual(withEmail('jane@examplerealty.co.uk'), { ok: false, why: 'non_us' })
 })
 
@@ -329,8 +338,11 @@ test('lookup: found. Two calls, the contact search leaves every portal out, and 
   const s = setup()
   const r = await findAgentContact(s.ctx, s.card)
   assert.equal(r.ok, true)
-  assert.deepEqual(r.contact, { name: 'Jane Roe', brokerage: 'Example Realty', email: EMAIL, source_url: AGENT_PAGE, source_site: 'examplerealty.com' })
-  assert.equal(checkProof({ userId: RENTER, contact: r.contact, cardUrl: LISTING, expiresAt: r.expires_at, proof: r.proof }, ENV, s.ctx.now()), true)
+  // The browser gets the name, the brokerage, the page and the rule. Never the address.
+  assert.deepEqual(shown(r.contact), { name: 'Jane Roe', brokerage: 'Example Realty', source_url: AGENT_PAGE, source_site: 'examplerealty.com', rule: 'personal' })
+  assert.ok(!JSON.stringify(r).includes('@'), 'no address anywhere in the answer')
+  assert.equal(openAddress(r.contact.ref, ENV), EMAIL)
+  assert.equal(checkProof({ userId: RENTER, contact: opened(r.contact), cardUrl: LISTING, expiresAt: r.expires_at, proof: r.proof }, ENV, s.ctx.now()), true)
   assert.equal(s.client.calls.length, 2)
   // Search results only: the one tool is web search, there is no page-fetch tool.
   for (const call of s.client.calls) assert.deepEqual(call.tools.map(t => t.name), ['web_search'])
@@ -432,9 +444,11 @@ test('lookup: a confirmed address is reused with no search and no usage', async 
   const s = setup({ pre: { ok: true, reason: null, agent } })
   const r = await findAgentContact(s.ctx, s.card)
   assert.equal(r.ok, true); assert.equal(r.reused, true)
-  assert.equal(r.contact.email, EMAIL)
+  assert.equal(r.contact.email, undefined, 'a reused address is not handed to the browser either')
+  assert.ok(!JSON.stringify(r).includes('@'))
+  assert.equal(openAddress(r.contact.ref, ENV), EMAIL)
   assert.equal(s.client.calls.length, 0); assert.equal(s.store.slots.length, 0)
-  assert.equal(checkProof({ userId: RENTER, contact: r.contact, cardUrl: LISTING, expiresAt: r.expires_at, proof: r.proof }, ENV, s.ctx.now()), true)
+  assert.equal(checkProof({ userId: RENTER, contact: opened(r.contact), cardUrl: LISTING, expiresAt: r.expires_at, proof: r.proof }, ENV, s.ctx.now()), true)
 })
 
 test('lookup: the daily AI allowance applies; when it is used up nothing is searched', async () => {

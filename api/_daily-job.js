@@ -4,6 +4,15 @@
 //   1. keepalive        one small database read, whatever the flags say, so
 //                       the database is touched every day (a free Supabase
 //                       project pauses after a week with no activity).
+//      email_flush      only with EMAIL_BUDGET_ENABLED=true and script 74
+//                       applied: the email the daily email budget held
+//                       yesterday goes out now, leads first, before any
+//                       other stage sends (api/_email-budget.js,
+//                       api/_email-flush.js). It is not one of the four
+//                       stages: with the flag off or the script missing it
+//                       leaves no trace in the answer, and a flush that
+//                       fails is logged and never fails the job (what it
+//                       did not send stays held for tomorrow).
 //   2. digest           the saved-listing alert emails (ALERT_EMAILS_ENABLED).
 //                       First, because renters wait for these.
 //   3. freshness        "Is this still available?" (api/_freshness.js,
@@ -47,6 +56,8 @@ import { freshnessOn, runFromCron as runFreshness } from './_freshness.js'
 import { RECHECK_DEADLINE_MS, recheckOn, runFromCron as runLicenseRecheck } from './_verify-recheck.js'
 import { resendEmail } from './_outbound.js'
 import { jobReport, needsOwnerAlert, ownerAlertKey, ownerRecipient, renderOwnerAlert } from './_job-report.js'
+import { flushHeld, makeBudget, makeDrain } from './_email-budget.js'
+import { makeFlushHandlers } from './_email-flush.js'
 
 // The job's own clock. vercel.json gives api/alerts-digest.js 60 seconds, the
 // most the Hobby plan allows whether or not Fluid compute is on, so the job
@@ -71,6 +82,10 @@ export const RECORD_TIMEOUT_MS = 3000
 // for its first reads of the State's list (each may wait 8 seconds). It
 // would only time out and turn an ordinary busy day into a failed job.
 export const RECHECK_LAST_START = 0.92
+// The flush of held email: no new email is started after this share of the
+// budget, and the stage is given up on at the second.
+export const FLUSH_DEADLINE = 0.22
+export const FLUSH_HARD_END = 0.3
 // Not-yet-emailed rows read per run. A user with more gets the rest next run.
 export const DIGEST_ROWS = 500
 const CHUNK = 100
@@ -183,9 +198,15 @@ export async function runDigest({ store, send, env = process.env, now = Date.now
       const { subject, html, text } = renderDigest({ name: prof.name, groups, matches, base, savedUrl })
       const out = await send(
         { from: 'Cuna <team@hellocuna.com>', to: [testRecipient || prof.email], subject, html, text },
-        { idempotencyKey: digestEmailKey(userId, day, ids) },
+        // `email`: what the daily email budget is told. The kind and whose
+        // digest it is, never the payload.
+        { idempotencyKey: digestEmailKey(userId, day, ids), email: { kind: 'digest', ref: userId } },
       )
       if (out?.quota) { mail.quota = out.quota; held += 1; continue }
+      // Cuna's own count says the day is full. Like a quota, the rows stay
+      // unsent and tomorrow's run sends them; unlike a quota, the next
+      // person is still asked, so every held digest is counted.
+      if (out?.held) { held += 1; continue }
       // Refused, a repeat the provider would not take, or no answer: the rows
       // stay unsent and the next run tries again.
       if (!out?.ok) { failed += 1; continue }
@@ -260,14 +281,17 @@ export function makeDigestStore(env = process.env) {
   }
 }
 
-export function makeDigestMailer(env = process.env, { fetchImpl, timeoutMs = CRON_SEND_TIMEOUT_MS } = {}) {
+// `budget`: the daily email budget, shared with the flush. Left out, it is
+// made here; null (and without effect) unless EMAIL_BUDGET_ENABLED is true.
+export function makeDigestMailer(env = process.env, { fetchImpl, timeoutMs = CRON_SEND_TIMEOUT_MS, budget } = {}) {
   if (!env.RESEND_API_KEY) return null
+  const b = budget !== undefined ? budget : makeBudget(env)
   // `timeoutMs` per email is for the owner's email at the end of the job,
   // which has less time than the others; `label` names it in the log.
-  return async (payload, { idempotencyKey, timeoutMs: ms, label = 'Alert digest' } = {}) => {
-    const out = await resendEmail(payload, { apiKey: env.RESEND_API_KEY, idempotencyKey, timeoutMs: ms || timeoutMs, fetchImpl })
+  return async (payload, { idempotencyKey, timeoutMs: ms, label = 'Alert digest', email } = {}) => {
+    const out = await resendEmail(payload, { apiKey: env.RESEND_API_KEY, idempotencyKey, timeoutMs: ms || timeoutMs, fetchImpl, budget: b, email })
     // The status and the provider's error name. Never its message, never the address.
-    if (!out.ok) console.error(label + ' send failed:', out.status, out.name)
+    if (!out.ok && !out.held) console.error(label + ' send failed:', out.status, out.name)
     return out
   }
 }
@@ -304,6 +328,10 @@ async function isolated(name, hardEnd, now, work) {
 //     send             the digest mailer, or null
 //     freshness        (env, opts) -> what runFromCron of _freshness.js answers
 //     licenseRecheck   (env, deadlineMs) -> what runFromCron of _verify-recheck.js answers
+//     emailBudget      the daily email budget (makeBudget()), or null for off
+//     drainBudget      with the budget off: what sends email that is still
+//                      held (makeDrain()), or null for none
+//     flushHandlers    { [kind]: (row) -> 'sent' | 'held' | 'nothing' | 'failed' }
 //     now, budgetMs
 export async function runDaily({ env = process.env, now = Date.now, budgetMs = JOB_BUDGET_MS, ...deps } = {}) {
   const started = now()
@@ -315,13 +343,42 @@ export async function runDaily({ env = process.env, now = Date.now, budgetMs = J
   const fail = (name, code) => { stages[name] = 'failed'; errors[name] = code }
 
   const store = deps.store !== undefined ? deps.store : makeDigestStore(env)
-  const send = deps.send !== undefined ? deps.send : makeDigestMailer(env)
+  // null unless EMAIL_BUDGET_ENABLED is true: then nothing below is new.
+  const emailBudget = deps.emailBudget !== undefined ? deps.emailBudget : makeBudget(env)
+  const send = deps.send !== undefined ? deps.send : makeDigestMailer(env, { budget: emailBudget })
 
   // 1. The database is touched every day, whatever the flags say.
   if (!store) fail('keepalive', 'not_configured')
   else {
     const out = await isolated('keepalive', started + KEEPALIVE_TIMEOUT_MS + 1000, now, async () => { await store.ping(); return {} })
     if (out?.stageFailed) fail('keepalive', out.stageFailed); else stages.keepalive = 'ok'
+  }
+
+  // Yesterday's held email goes out before any other stage sends, leads
+  // first, so a lead never waits behind a digest for a place in the day.
+  // Silent when script 74 is missing.
+  // With the flag OFF the stage still runs, as a drain: email that was held
+  // while the flag was on is sent (by mailers that no longer count or hold
+  // anything), so switching the budget off never strands a held lead. With
+  // nothing held, or 74 not applied, it does nothing and says nothing.
+  const drain = emailBudget ? null
+    : deps.drainBudget !== undefined ? deps.drainBudget
+      : deps.emailBudget !== undefined ? null : makeDrain(env)
+  const flushWith = emailBudget || drain
+  if (flushWith) {
+    const out = await isolated('email_flush', at(FLUSH_HARD_END), now, () => flushHeld({
+      budget: flushWith, now, deadline: at(FLUSH_DEADLINE),
+      handlers: deps.flushHandlers || makeFlushHandlers(env, { timeoutMs: CRON_SEND_TIMEOUT_MS }),
+    }))
+    if (out?.stageFailed) {
+      // Not a failed job: what was not sent is still held, and tomorrow's
+      // run tries again. /admin -> Today shows how many are held.
+      answer.email_flush = { error: out.stageFailed }
+    } else if (out && (emailBudget || out.due > 0)) {
+      answer.email_flush = out
+    }
+    // Counts only.
+    if (answer.email_flush) console.log('Email flush:', JSON.stringify(answer.email_flush))
   }
 
   // 2. The alert digest. With nothing else switched on it may use the time

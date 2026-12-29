@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { loadAdminToday, todayView, needsClick, activityRows, shown } from '../../lib/adminToday'
+import { loadEmailBudget, emailBudgetView, leadEmailRows } from '../../lib/adminEmailBudget'
 import { aiFeature, loadUsage } from '../../lib/ai'
 import { VERIFY_ON } from '../../lib/verify'
 import { Button, Card, TileGridSkeleton } from '../ui'
@@ -9,7 +10,8 @@ import { PanelError, Stat, StatTable, usd } from './shared'
 
 // /admin → Today: the one screen the owner opens each morning.
 // Counts and states only, from ONE database function, admin_today()
-// (64-admin-today.sql). No name, no address and no message text can appear
+// (64-admin-today.sql), plus the email count and the lead email numbers
+// from a second, admin_email_budget() (74-email-budget-and-tracking.sql). No name, no address and no message text can appear
 // here: the function returns none.
 //
 // Until that script is run, the function is not in the database. The tab
@@ -33,6 +35,9 @@ const TAB_NAMES = { pending: VERIFY_ON ? 'Review' : 'Pending', reports: 'Reports
 export default function AdminToday({ tabIds = [], onOpenTab, onMissing }) {
   const [result, setResult] = useState(null)      // null while loading, then { state, data }
   const [aiServer, setAiServer] = useState(null)  // the daily cap, from the server; null when not known
+  // The email count (script 74). null until it answers, and whenever it is
+  // not in the database yet: the two cards are then not drawn at all.
+  const [emailBudget, setEmailBudget] = useState(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -42,11 +47,13 @@ export default function AdminToday({ tabIds = [], onOpenTab, onMissing }) {
       // The daily cap is a server setting, not in the database. Asked for
       // only when the AI admin tab exists; without it the page shows the
       // cost alone and says the cap is not known.
-      const [out, usage] = await Promise.all([
+      const [out, usage, budget] = await Promise.all([
         loadAdminToday(supabase),
         aiFeature('admin') ? loadUsage(true).catch(() => null) : Promise.resolve(null),
+        loadEmailBudget(supabase),
       ])
       if (cancelled) return
+      setEmailBudget(budget.state === 'ok' ? emailBudgetView(budget.data) : null)
       if (out.state === 'error') console.error('Today numbers failed to load')
       if (out.state === 'missing') onMissing?.()
       setAiServer(usage?.admin || null)
@@ -184,6 +191,44 @@ export default function AdminToday({ tabIds = [], onOpenTab, onMissing }) {
           </div>
         )}
       </Card>
+
+      {emailBudget && (
+        <Card padding="sm" className={'ad-section' + (emailBudget.alert ? ' ad-alert' : '')}>
+          <h2 className="ad-section-title">Emails today</h2>
+          <div className="ad-stats">
+            <Stat label={`Emails today, of ${shown(emailBudget.limit)}`} value={shown(emailBudget.used)} />
+            <Stat label="Held for tomorrow" value={shown(emailBudget.held)} />
+          </div>
+          <p className="ad-quiet">
+            Emails today: {shown(emailBudget.used)} of {shown(emailBudget.limit)}. Held for tomorrow: {shown(emailBudget.held)}.
+          </p>
+          {emailBudget.alert && (
+            <p className="ad-quiet">
+              <strong className="ad-alert-text">
+                More than {shown(emailBudget.alertAt)} emails went out today. Past the limit an email is held and goes out tomorrow morning, leads first. Nothing is lost.
+              </strong>
+            </p>
+          )}
+          <p className="ad-quiet">
+            The day is a New York day. Sign-in emails are sent for Cuna by Supabase and are not counted here, so a few places are always left for them.
+            {emailBudget.failedWeek > 0 ? ` ${shown(emailBudget.failedWeek)} emails could not be sent in the last 7 days.` : ''}
+          </p>
+        </Card>
+      )}
+
+      {emailBudget && (
+        <Card padding="sm" className="ad-section">
+          <h2 className="ad-section-title">Lead emails</h2>
+          <StatTable caption="Lead emails: sent, delivered, opened, replied and clicked, for the last 7 and 30 days" rowKey={r => r.id} rows={leadEmailRows(emailBudget)} columns={[
+            { label: 'What', cell: r => r.label },
+            { label: '7 days', cell: r => shown(r.week) },
+            { label: '30 days', cell: r => shown(r.month) },
+          ]} />
+          <p className="ad-quiet">
+            Counts only. Opened is counted only while open tracking is switched on for the sending domain at the email provider, and mail apps can hide or fake an open. Replied counts an answer in a Cuna conversation; a tour request answered by plain email is not counted.
+          </p>
+        </Card>
+      )}
 
       <Card padding="sm" className="ad-section">
         <h2 className="ad-section-title">Email</h2>

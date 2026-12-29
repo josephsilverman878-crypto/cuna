@@ -936,8 +936,10 @@ read at build time, so changing one needs a redeploy.
 | Web search in the chat | AI_WEB_SEARCH_ENABLED | VITE_AI_WEB_SEARCH_ENABLED (shows the "Look beyond Cuna" card on /what-cuna-does, the "Look on other sites" buttons in Browse and on the front page, and the line under the front page's search bar) |
 | Messaging | MESSAGING_ENABLED | VITE_MESSAGING_ENABLED |
 | Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |
-| Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox) | VITE_OUTSIDE_MESSAGING_ENABLED |
+| Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox; set to something that is not one address, the feature is OFF) | VITE_OUTSIDE_MESSAGING_ENABLED |
 | Add your photos (an outside agent claims a listing) | OUTSIDE_CLAIM_ENABLED | VITE_OUTSIDE_CLAIM_ENABLED |
+| Lead email, second design | LEAD_EMAIL_V2 (LEAD_EMAIL_V2_SINCE: the date and time the new SUBJECT starts for conversations; set once with the flag, never moved) | none |
+| Move-in date in a message lead | LEAD_EMAIL_SHARE (only with LEAD_EMAIL_V2; needs the Privacy sentence first) | none |
 | Phone verification | PHONE_VERIFY_ENABLED | VITE_PHONE_VERIFY_ENABLED |
 | Delete my account | none (the database function is the gate) | VITE_ACCOUNT_DELETE_ENABLED |
 | Availability check | LISTING_FRESHNESS_ENABLED | none |
@@ -949,6 +951,7 @@ read at build time, so changing one needs a redeploy.
 | Agent verification | POSTER_VERIFY_ENABLED | VITE_POSTER_VERIFY_ENABLED |
 | Work-email shortcut for agents | POSTER_WORK_EMAIL_ENABLED | VITE_POSTER_WORK_EMAIL_ENABLED |
 | Daily license re-check | LICENSE_RECHECK_ENABLED (dry run unless LICENSE_RECHECK_DRY_RUN=false) | none |
+| Daily email limit and lead tracking | EMAIL_BUDGET_ENABLED (EMAIL_DAILY_LIMIT 100, EMAIL_LEAD_LIMIT 90, EMAIL_OTHER_LIMIT 70; needs script 74) | none |
 
 `WHAT_CUNA_DOES_READY` in src/lib/nav.js is a constant, not an env flag: it
 is true now that /what-cuna-does exists, and every link to that page reads it.
@@ -1249,6 +1252,40 @@ One conversation per renter per listing; only a renter can start one.
   accept one spelling of each question (api/_query.js), and recorded sales
   are looked up only for a lot that has a home on Cuna (404 otherwise; the
   page then shows nothing).
+- The lead email, second design (LEAD_EMAIL_V2, server only, off): one shell
+  and its pieces in api/_lead-email.js, used by the POSTER's message email
+  (renderMessageEmail), the outside agent's (renderOutsideLeadEmail) and the
+  agent's tour request and question email (renderInquiryEmails). Subject
+  "New lead from Cuna: 2 bed at 123 Main St #4B"; "[First name] is
+  interested in [address]"; their words; ONE filled button "Reply to
+  [first name]" (class btn-primary); a poster then gets "See all your
+  leads". The logo is the word "cuna" as text: no <img>, no remote file,
+  and no "!" anywhere in the HTML (so no doctype line). The senders read the
+  flag and hand `v2` to the renderer; a renderer never reads the environment.
+  Unset, every email is byte for byte tests/fixtures/lead-email-v1.json (do
+  not regenerate that file). Emails to the renter are not changed by it.
+  "Or just hit reply" is printed only where a reply reaches the person
+  (replyMode thread or direct), never in app mode. The text part of the
+  outside agent's email has no button, so its line is "Just hit reply.".
+- A conversation keeps the SUBJECT it started with, in both designs: a
+  subject that changes splits the thread in the agent's mail app. The new
+  subject is used only for a conversation that began at or after
+  LEAD_EMAIL_V2_SINCE (leadSubjectV2() in api/_lead-email.js, read from
+  conversations.created_at / outside_conversations.created_at). Unset, or
+  for an older conversation, every email keeps "New lead: ... from Jane",
+  whatever LEAD_EMAIL_V2 says. Don't make the subject follow the flag. A
+  tour request and a question are one email each and follow the flag.
+- LEAD_EMAIL_SHARE (off, and only with LEAD_EMAIL_V2): a message lead may
+  add the renter's move-in date, read at send time by sharedMoveIn() from
+  renter_profiles (show_move_in exactly true, a real date). Off, nothing is
+  read from renter_profiles. A failed read leaves the line out and never
+  holds the email. A budget is NEVER shared: no switch exists, so do not add
+  a line. Tour requests keep showing the inquiries snapshot row only.
+- `node scripts/preview-lead-email.mjs` writes sample emails to
+  preview-emails/ (the folder ignores itself). Tests: tests/lead-email.test.mjs.
+- With EMAIL_BUDGET_ENABLED on, a message email on a full day is held
+  for the next morning (queueNotification() answers `held_for_tomorrow` and
+  closes its batch as cancelled/held). See "The daily email limit".
 - Messaging agents of listings found on the web is the next section.
 - Tests: `npm run test:growth`.
 
@@ -1279,6 +1316,39 @@ Design and status: docs/messaging-web-listings.md.
   costs a renter one message; a wrong "found" emails a stranger. Don't
   loosen it to raise the hit rate.
   ai_usage logs feature 'agent_contact' with counts and cost only.
+- ONE exception to "never a shared mailbox", by the owner's rule of
+  2026-12-29 ("only an address the broker or their brokerage publishes
+  publicly for inquiries about that place"): the brokerage's own inquiries
+  inbox (INQUIRY_MAILBOXES in api/_outside.js: info@, leasing@, rentals@ and
+  a few more, exact names only). It is kept only when ALL hold: the address
+  is at the domain of the page it was read on (inboxProblem(): never a
+  portal, a free-mail domain or a site many people publish on); the cited
+  passage itself, not the page title, names the listing's agent or the
+  brokerage as adjacent words; the page is that brokerage's own (its domain
+  or title carries the firm's name); and that brokerage is the one named on
+  the listing. Every other shared mailbox (noreply@, press@, careers@ ...)
+  stays refused. Don't add a mailbox to the list or drop one of the four
+  checks to raise the hit rate. An agent's name is still needed: a listing
+  that names only a brokerage is "not found".
+- Every contact carries `rule` ('personal' or 'brokerage_inbox') and
+  `source_url` (saved as outside_agents.source_url). The rule is always
+  worked out from the address (contactRule()), at the lookup, at send time
+  (sendFirstContact checks the address again under that rule) and for a
+  saved agent; it is never taken from a request. /admin has no count per
+  rule yet: admin_outside_stats() is SQL and was not changed.
+- The agent's address never goes to the browser. The lookup answers with
+  name, brokerage, source page, rule and `ref`, the address sealed with a
+  server-only key (sealAddress() / openAddress(), contactForBrowser()). The
+  card shows no address. Don't put `email` back into that answer.
+- No address found: nothing is sent, and the card's main button is "Contact
+  on the original site" (the listing's page, new tab); "Get an alert" is the
+  second one. A typed-in home with no page keeps the plain text.
+- No email reaches an outside agent without a renter's saved message behind
+  it. Only api/_outside-store.js can both read an agent's address and send:
+  the first email is built from the row outside_begin_send() saved, a later
+  one from messagesAfter() through queueNotification(), which sends nothing
+  when no message is waiting. tests/outside-no-orphan.test.mjs walks api/
+  for send sites and fails if a new one can see an agent's address.
 - Nothing is sent until the renter taps Send on the confirmation card
   (src/components/chat/AgentContact.jsx). The server sends only for a contact
   it verified itself (the signed proof) on a card it made (the card token,
@@ -1344,8 +1414,11 @@ Design and status: docs/messaging-web-listings.md.
   of queueNotification(). The agent sits in the "poster" seat as
   'agent:<id>' (batchStore() in api/_outside-store.js).
 - Outside Production mail goes only to INQUIRY_TEST_RECIPIENT.
-  OUTSIDE_DRY_RUN_TO does the same in Production. Dry runs count toward no
-  limit and no rate.
+  OUTSIDE_DRY_RUN_TO does the same in Production, and fails closed: a value
+  that is not one email address makes outsideOn() false (dryRunSettingOk()),
+  so a typing mistake never lets mail through to agents. Dry runs count toward no
+  outside limit and no bounce or complaint rate. They do count toward the
+  daily email limit (EMAIL_BUDGET_ENABLED): they are real emails.
 - /admin shows counts and the pause only (admin_outside_stats). No agent
   name, no address, no message text. Don't add one that does.
 - Client code: src/lib/outside.js, src/components/chat/AgentContact.jsx
@@ -1358,7 +1431,132 @@ Design and status: docs/messaging-web-listings.md.
   a tour.
 - Policy text: section 5B of src/pages/Privacy.jsx and src/pages/Terms.jsx,
   copied from docs/outside-messaging-policy.md. Keep the three in step.
+- The brokerage's inquiries inbox (rule 'brokerage_inbox', verifyContact()
+  rules 6 to 10): the page must be the brokerage's OWN website, decided by
+  the address's domain (firmOwnsPage()): the domain is made only of the
+  firm's words, in order, with trade words, and holds a word that is the
+  firm's own (place and trade words such as Manhattan, City, Homes, Living
+  are not); a short form (elliman.com) also needs the firm named in the
+  page's title. A title alone is never enough, and directories, franchise
+  platforms and data sites (DIRECTORY_HOSTS) are refused. The agent's NAME
+  on such a contact is kept only when the server read it on the listing or
+  on that firm's page; otherwise the contact carries the brokerage's name.
+  For a typed-in home the person's words are not evidence: the agent they
+  named must stand on the firm's page, or a returned page must hold the
+  street address and name the firm. Don't loosen any of it to raise the
+  hit rate.
+- An address is read from its first character only (EMAIL_IN_TEXT has a
+  left boundary): the tail of a longer address is not an address.
+- The send takes the agent's address ONLY from the sealed `contact.ref`. A
+  plain `email` in a request is ignored, and an empty or too long message is
+  answered before the contact is looked at, so the send cannot be used to
+  test guesses at the hidden address. Don't add a plain-address fallback.
+- With LEAD_EMAIL_V2 on (see Messaging), the agent's email is the second
+  design: the stop link, both List-Unsubscribe headers, the postal address
+  and "Cuna is not [name]'s agent or broker" stay, and a why line is added
+  ("You got this because your email address is published on [source site]
+  ..."; the site is worked out from outside_agents.source_url on the
+  server). Under the lead: "This renter found you through Cuna. Post your
+  listings free and get leads like this." and "Post your Cuna free", which
+  is the claim link in the first email when there is one and /for-brokers
+  otherwise. "This buyer" for a sale; a later email does not know rent or
+  sale, so it uses the first name. leadExtras() in api/_outside-store.js
+  gathers this and asks the database nothing with the flag off.
+  The pitch and the button are in EVERY outside email of the second design,
+  first and later, whatever OUTSIDE_CLAIM_ENABLED says (that flag only
+  decides where the button goes). Privacy 11 "Promotional emails" and
+  docs/claim-listing-policy.md do not say so yet: see
+  docs/policy-draft-2026-12-29.md before the flag goes on.
+- Policy sentences this round makes stale are listed, with replacements, in
+  docs/policy-draft-2026-12-29.md. Privacy.jsx, Terms.jsx and
+  docs/outside-messaging-policy.md were not edited. The owner's record of
+  the round (flags, script 74, the test) is docs/round-2026-12-29.md.
 - Tests: `npm run test:outside`.
+
+## The daily email limit and lead tracking (behind EMAIL_BUDGET_ENABLED, script 74)
+The email provider's free plan sends 100 emails a day. With the flag on,
+every email Cuna sends is counted per New York day, a full day HOLDS the
+email for the next morning instead of losing it, and lead emails are
+tracked (delivered, opened, replied, clicked). Off, or with
+sql/74-email-budget-and-tracking.sql not applied, every send is exactly
+as before: a missing function (PGRST202 / 42883) or a database error
+means "send, uncounted", never "do not send".
+
+- api/_email-budget.js is the whole rule set: makeBudget() (null when off),
+  budgetedSend() around each provider call, flushHeld(), the counted link.
+  All four mailers go through it: resendEmail() in api/_outbound.js (digest,
+  freshness), api/_messaging-store.js (messages, outside agents),
+  api/send-inquiry.js (tour requests and questions) and
+  api/_verify-email.js. A test lists the files that POST to the provider;
+  a new mailer must go through budgetedSend() too.
+- The files that build lead emails import it under neutral names from
+  api/_outbound.js (countedSend, makeEmailCount, emailCountOn) and use
+  `counter` / `heldForTomorrow`, because tests/lead-email.test.mjs bans the
+  word for a renter's money in those files. Don't loosen that test.
+- Limits (env): EMAIL_DAILY_LIMIT 100. Leads, replies and verification
+  codes go up to EMAIL_LEAD_LIMIT (90); the digest, the availability check
+  and a renter's copy stop at EMAIL_OTHER_LIMIT (70). The last ten are left
+  for sign-in emails, which Supabase sends and this code never sees.
+- A verification code is NEVER held: sent, or refused at once
+  (`skipped: 'budget'`). A few emails that cannot be built again (the
+  verification verdict, "your reply was not added", "now Off-market") are
+  counted and always sent (kind `note`).
+- email_log holds no address, subject or body, and has no column for one:
+  a kind, a priority, the id of the row the email is about, a status, the
+  New York day, the provider's id and times. A held email is REBUILT the
+  next day from the saved rows through the normal send path
+  (api/_email-flush.js: queueNotification, queueOutsideNotification,
+  flushInquiry), so every rule (blocked, read, opted out, do not contact,
+  the pause) is applied again. Don't store content to make the flush simpler.
+- The flush is a stage of the daily job (api/_daily-job.js, after the
+  keep-alive, before the digest): leads first, then replies, then the rest.
+  Its result is `email_flush` in the job's answer; it never fails the job.
+  A held row that fails on five days is marked failed, never deleted.
+- A held first email to an outside agent is NOT the refused path: the
+  conversation and message stay and the renter is told "tomorrow morning".
+  Don't route it to outside_abort_send. Its send row stays 'pending' with
+  the reason 'held' (heldFirst() in api/_outside-store.js) and is NOT
+  closed: the limits of script 57 count rows that are pending or sent, so a
+  held first message still counts (5 a day per renter, the site-wide cap,
+  3 a week to one agent). The next day it goes out on that same row, kind
+  'first', with the claim link made for it (claimLinkAgain() in
+  api/_claim.js works the link out again from outside_claims and checks its
+  hash) and "renter" or "buyer" from the claim row. While the feature is
+  paused the held lead is kept (the queue answers `paused`), not dropped.
+- Switching the budget OFF: set EMAIL_BUDGET_ENABLED to `false`, do not
+  delete it. With the setting present and not `true` the daily job still
+  runs the flush as a drain (makeDrain()): what is held is sent by mailers
+  that count and hold nothing. With the setting absent the job asks the
+  database nothing. Delete it only once /admin says "Held for tomorrow: 0".
+- flushHeld() reads the answer when it closes a held row and tries three
+  times; a row that still cannot be closed is counted as a try. Before a
+  tour request or question is rebuilt, budget.wentOut() looks in email_log
+  for an email of that kind about that row sent after it was held, so one
+  row is never emailed twice. Any doubt there means "send".
+- Days are New York days: nyDay() / nyDayAfter() in api/_email-budget.js on
+  nyParts() from src/lib/nyTime.js, and `at time zone 'America/New_York'`
+  in the SQL. A scheduled email counts on the day it goes out. Covered by
+  `npm run test:tz`.
+- Tracking: with the flag on, api/inbound-email.js takes the provider's
+  `email.delivered` and `email.opened` events (the same signed webhook) and
+  writes the time on the row. Opens are approximate. A click on "Post your
+  Cuna free" is counted on Cuna's side: the claim page's first check, or
+  the signed link /api/messages?lc=... which redirects only to
+  /for-brokers (CLICK_DESTINATIONS; never a destination from the link).
+  It is answered right after the stop link and before any flag.
+  Both clicks are counted only with the flag on. "Delivered" needs the
+  provider's webhook to send `email.delivered`; "Opened" also needs open
+  tracking switched on at the provider, which adds the provider's own
+  image to every email (the owner's switch; click tracking stays OFF,
+  docs/OPERATIONS.md section 3).
+- /admin, Today tab: "Emails today: N of 100. Held for tomorrow: N." (an
+  alert from 80%) and "Lead emails" (sent, delivered, opened, replied,
+  clicked; 7 and 30 days). Counts only, from admin_email_budget(), which
+  checks is_admin itself. The cards are not drawn until script 74 answers.
+  Client: src/lib/adminEmailBudget.js.
+- Tests: tests/email-budget.test.mjs (fake database in
+  tests/email-budget-fakes.mjs, which follows the SQL function by function;
+  change them together).
 
 ## Add your photos: an outside agent claims a listing (behind OUTSIDE_CLAIM_ENABLED / VITE_OUTSIDE_CLAIM_ENABLED)
 An agent who is not on Cuna got a lead through Cuna and turns that home
