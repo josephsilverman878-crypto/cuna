@@ -524,7 +524,7 @@ test('the shell and its pieces: the brand colours of tokens.css, one filled butt
   const shell = leadShell({ title: 'T <1>', preheader: 'P & Q', body: '<p style="margin:0">x</p>', foot: ['a', '', null, 'b'] })
   assert.equal(wellFormed(shell), '')
   assert.ok(shell.includes('<title>T &lt;1&gt;</title>') && shell.includes('>P &amp; Q</div>'))
-  assert.equal(count(shell, 'font-size:12px;line-height:1.6;color:#6F625C">'), 3, 'the foot cell and two foot lines; an empty line is left out')
+  assert.equal(count(shell, 'font-size:13px;line-height:1.65;color:#6F625C">'), 3, 'the foot cell and two foot lines; an empty line is left out')
   assert.ok(!shell.includes('!'), 'no doctype line and no conditional comment')
   // The file has no network and no database of its own.
   const code = src('api/_lead-email.js')
