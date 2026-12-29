@@ -804,11 +804,16 @@ test('the solid buttons on the first screen: Search, and the Ask Cuna box\'s sen
   assert.equal((read('src/components/landing/AskBox.jsx').match(/<IconButton primary\b/g) || []).length, 1)
   // Nothing else on the page is solid.
   assert.ok(!jsx.includes('btn-primary'))
-  assert.equal(LANDING.signUp, 'Sign up free')
-  assert.ok(jsx.includes('<Link className="btn-secondary ck-top-cta" to={ROUTES.register}>{LANDING.signUp}</Link>'))
+  // The header is the shared one, with nothing of the page's own in it: its
+  // "Sign up" is outlined on a desktop and a menu row on a phone, never solid.
+  assert.ok(jsx.includes('<PublicHeader />'))
   assert.ok(!jsx.includes('Get started'))
-  const header = jsx.slice(jsx.indexOf('<PublicHeader>'), jsx.indexOf('</PublicHeader>'))
-  assert.ok(!header.includes('btn-primary'))
+  for (const f of ['PublicHeader.jsx', 'TopBar.jsx']) {
+    const header = read('src/components/shell/' + f)
+    assert.ok(!header.includes('btn-primary'), f)
+    assert.ok(!header.includes('Get started'), f)
+  }
+  assert.ok(read('src/components/shell/TopBar.jsx').includes('<Link className="btn-secondary ck-top-cta" to={auth.register}>Sign up</Link>'))
 })
 
 // ---------------------------------------------------------------- the look

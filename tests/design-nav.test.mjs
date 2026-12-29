@@ -9,7 +9,7 @@ import {
   DEST, ROUTES, LEGAL_LINKS, WHAT_CUNA_DOES_READY, tabItems, sideItems, footerItems, legalLinks, headerButton,
   inboxCount, inboxSections, inboxOpensOn, homePath, isActive, countLabel,
   isQuietPath, isPublicPath, needsCompleteProfile, pageBarHeight, hidesTabBar, fabHiddenOn, shellMode,
-  topLinks, topActions, topActiveKey, authLinks, usesSidebar, pageRoleFor, afterCompleteProfile,
+  topLinks, topActions, topActiveKey, authLinks, headerBar, headerMenu, usesSidebar, pageRoleFor, afterCompleteProfile,
   posterMoreItems, redirectFor, newToNyShows, REDIRECTS, INBOX_SECTION_LABELS, SAVED_SUBTITLE,
 } from '../src/lib/nav.js'
 import { FIRST_KEYS, markFirst, hasFirst } from '../src/lib/firsts.js'
@@ -430,23 +430,45 @@ test('signed out: never a tab bar or a sidebar; the top bar on a desktop once th
   assert.equal(shellMode({ ...renter, loading: true, ...on, pathname: '/feed', desktop: true }).top, false)
 })
 
-test('the desktop top bar: the places to look on the left, a renter\'s own places or a visitor\'s account links on the right', () => {
-  // Market is in the footer, not in the top bar.
-  assert.deepEqual(labels(topLinks()), ['Browse', 'Neighborhoods'])
-  assert.deepEqual(paths(topLinks()), ['/feed', '/neighborhoods'])
-  assert.deepEqual(labels(topActions({ signedIn: true, chat: true })), ['Saved', 'Inbox', 'Ask Cuna', 'Profile'])
-  assert.deepEqual(labels(topActions({ signedIn: false, chat: true })), ['Ask Cuna', 'List a property'])
-  // With the chat off there is no Ask Cuna: /ask does not exist.
-  for (const signedIn of [true, false]) assert.equal(topActions({ signedIn, chat: false }).some(i => i.path === '/ask'), false)
+test('the header: Rent and Buy beside the logo, then Neighborhoods; a renter\'s own places or a visitor\'s account links on the right', () => {
+  // Rent and Buy replace the one Browse link. Market is in the footer, not in the header.
+  assert.deepEqual(labels(topLinks()), ['Rent', 'Buy', 'Neighborhoods'])
+  assert.deepEqual(paths(topLinks()), ['/feed?type=rent', '/feed?type=sale', '/neighborhoods'])
+  // The right side is a renter's own places, or nothing but Sign in and Sign up (authLinks) for a visitor.
+  for (const chat of [true, false]) {
+    assert.deepEqual(labels(topActions({ signedIn: true, chat })), ['Saved', 'Inbox', 'Profile'])
+    assert.deepEqual(topActions({ signedIn: false, chat }), [])
+    // Ask Cuna is the bar in the middle, never a link on the right.
+    for (const signedIn of [true, false]) assert.equal(topActions({ signedIn, chat }).some(i => i.path === '/ask'), false)
+  }
+  // "List a property" left the right side: it is in the header's menu for a
+  // visitor (and in the public footer as "For agents and owners").
+  assert.deepEqual(labels(headerMenu({ signedIn: false })), ['Neighborhoods', 'List a property'])
+  assert.deepEqual(labels(headerMenu({ signedIn: false, links: false })), ['List a property'])
+  assert.equal(headerMenu({ signedIn: false }).find(i => i.key === 'listProperty').path, '/for-brokers')
+  assert.deepEqual(labels(headerMenu({ signedIn: true, role: 'renter' })), ['Neighborhoods', 'Saved', 'Inbox', 'Profile'])
+  // A poster's menu keeps the way to "Post your Cuna".
+  assert.deepEqual(headerMenu({ signedIn: true, role: 'poster' }).map(i => i.label), ['Neighborhoods', 'Dashboard', 'Post your Cuna', 'Inbox', 'Profile'])
+  // Where the bar already shows a signed-in person's places, the menu holds only what did not fit.
+  assert.deepEqual(labels(headerMenu({ signedIn: true, role: 'renter', own: false })), ['Neighborhoods'])
+  assert.equal(headerMenu({ signedIn: true }).some(i => i.key === 'listProperty'), false)
   // The Inbox carries the one unread number; Profile is still one press away for a renter.
   assert.equal(topActions({ signedIn: true, chat: true }).find(i => i.key === 'inbox').count, 'inbox')
   assert.equal(DEST.listProperty.path, ROUTES.forBrokers)
   // The more exact link wins: a neighborhood lights Neighborhoods, not Browse as well.
   assert.equal(topActiveKey(topLinks(), '/neighborhoods/astoria', ''), 'neighborhoods')
-  assert.equal(topActiveKey(topLinks(), '/market', ''), 'browse')
-  assert.equal(topActiveKey(topLinks(), '/listing/1', ''), 'browse')
-  assert.equal(topActiveKey(topLinks(), '/feed', '?map=1'), 'browse')
-  assert.equal(topActiveKey(topLinks(), '/history', ''), null)
+  assert.equal(topActiveKey(topLinks(), '/neighborhoods', ''), 'neighborhoods')
+  // Rent and Buy are both Browse: Buy when the address says type=sale, otherwise Rent. Never both.
+  assert.equal(topActiveKey(topLinks(), '/feed', ''), 'rent')
+  assert.equal(topActiveKey(topLinks(), '/feed', '?type=rent'), 'rent')
+  assert.equal(topActiveKey(topLinks(), '/feed', '?map=1'), 'rent')
+  assert.equal(topActiveKey(topLinks(), '/feed', '?type=sale'), 'buy')
+  assert.equal(topActiveKey(topLinks(), '/feed', '?type=sale&hood=tribeca'), 'buy')
+  for (const [p, q] of [['/feed', ''], ['/feed', '?type=sale']]) {
+    assert.equal(topLinks().filter(i => isActive(i, p, q)).length, 1, p + q)
+  }
+  // A Cuna's own page can be either kind, so neither is lit there.
+  for (const p of ['/listing/1', '/market', '/history', '/']) assert.equal(topActiveKey(topLinks(), p, ''), null, p)
   // A visitor comes back to the page they were on, with its search; not from the front page.
   assert.deepEqual(authLinks('/feed', '?type=sale'), { login: '/login?next=%2Ffeed%3Ftype%3Dsale', register: '/register?next=%2Ffeed%3Ftype%3Dsale' })
   assert.deepEqual(authLinks('/', ''), { login: '/login', register: '/register' })
@@ -457,9 +479,9 @@ test('the desktop top bar: the places to look on the left, a renter\'s own place
 test('the top bar is the one logo header on a desktop, and its rules live in nav.js', () => {
   const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
   const bar = read('components/shell/TopBar.jsx')
-  for (const fn of ['topLinks()', 'topActions(', 'topActiveKey(', 'authLinks(']) assert.ok(bar.includes(fn), fn)
+  for (const fn of ['topLinks()', 'topActions(', 'topActiveKey(', 'authLinks(', 'headerBar(', 'headerMenu(']) assert.ok(bar.includes(fn), fn)
   assert.equal((bar.match(/className="ck-logo"/g) || []).length, 1)
-  assert.match(bar, /<Link className="btn-secondary ck-top-cta" to=\{auth\.register\}>Sign up free<\/Link>/)
+  assert.match(bar, /<Link className="btn-secondary ck-top-cta" to=\{auth\.register\}>Sign up<\/Link>/)
   // While the top bar shows, PublicHeader draws nothing: never two logo headers.
   const pubHead = read('components/shell/PublicHeader.jsx')
   assert.match(pubHead, /const \{ top, desktop \} = useShell\(\)/)
@@ -494,10 +516,19 @@ test('the floating Ask Cuna button', () => {
   assert.equal(fab({ ...renter, pathname: '/listing/1', desktop: false }), false)
   // A poster's tab bar has no Ask Cuna tab, so the button stays.
   assert.equal(fab({ ...poster, pathname: '/dashboard', desktop: false }), true)
-  // Desktop and signed-out visitors keep it.
-  assert.equal(fab({ ...renter, pathname: '/feed', desktop: true }), true)
+  // On a desktop the top bar's own Ask Cuna bar is the way in: no button beside it.
+  assert.equal(fab({ ...renter, pathname: '/feed', desktop: true }), false)
+  assert.equal(shellMode({ ...on, ...renter, pathname: '/feed', desktop: true }).askInTop, true)
+  for (const p of ['/feed', '/listing/1', '/neighborhoods', '/help', '/for-brokers', '/history']) {
+    assert.equal(fab({ user: null, profile: null, pathname: p, desktop: true }), false, p)
+    assert.equal(fab({ ...renter, pathname: p, desktop: true }), false, p)
+  }
+  // A phone keeps it for a signed-out visitor, as before.
   assert.equal(fab({ user: null, profile: null, pathname: '/listing/1', desktop: false }), true)
+  assert.equal(fab({ user: null, profile: null, pathname: '/feed', desktop: false }), true)
+  // The front page's header has no Ask Cuna bar (the hero has the box), so the button stays there.
   assert.equal(fab({ user: null, profile: null, pathname: '/', desktop: true }), true)
+  assert.equal(shellMode({ ...on, user: null, profile: null, pathname: '/', desktop: true }).askInTop, false)
   // Never on a full chat screen or with the chat off.
   assert.equal(fab({ ...renter, pathname: '/ask', desktop: true, inlineChat: true }), false)
   assert.equal(fab({ ...renter, pathname: '/feed', desktop: true, chat: false }), false)
@@ -550,14 +581,14 @@ test('Ask Cuna is one press away for everyone signed in, except inside one conve
       for (const p of ['/feed', '/dashboard', '/listing/1', '/inbox', '/history', '/admin', '/alerts', '/profile', '/help']) {
         const m = shellMode({ ...who, ...on, pathname: p, desktop })
         const inSide = m.side && sideItems({ role: who.profile.role, ...on }).some(i => i.path === '/ask')
-        const inTop = m.top && topActions({ signedIn: true, ...on }).some(i => i.path === '/ask')
+        const inTop = m.top && m.askInTop && headerBar({ ...on, pathname: p }) === 'ask'
         assert.ok(m.fab || m.askInTabs || inSide || inTop, `${who.profile.role} ${desktop ? 'desktop' : 'phone'} ${p}`)
       }
     }
   }
 })
 
-test('the shell draws what nav.js says: no sparkle, no small capitals, "Sign up free"', () => {
+test('the shell draws what nav.js says: no sparkle, no small capitals, Sign in and "Sign up"', () => {
   const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
   // Ask Cuna's icon is Cuna's own round "c" mark, not a sparkle.
   const icon = read('components/shell/NavIcon.jsx')
@@ -568,9 +599,11 @@ test('the shell draws what nav.js says: no sparkle, no small capitals, "Sign up 
   assert.doesNotMatch(css, /text-transform:\s*uppercase/)
   assert.doesNotMatch(css, /letter-spacing/)
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|rgba?\(/)
-  // The signed-out header: Sign in, then an outlined "Sign up free" that keeps the page to come back to.
+  // The signed-out phone header: Sign in in the bar, "Sign up" in the menu; both keep the page to come back to.
   const pub = read('components/shell/PublicHeader.jsx')
-  assert.match(pub, /<Link className="btn-secondary ck-top-cta" to=\{ROUTES\.register \+ back\}>Sign up free<\/Link>/)
+  assert.match(pub, /const auth = next \? \{ login: ROUTES\.login \+ back, register: ROUTES\.register \+ back \} : authLinks\(pathname, search\)/)
+  assert.match(pub, /!user && <SignInLink to=\{auth\.login\} \/>/)
+  assert.match(pub, /\{ key: 'signup', label: 'Sign up', onSelect: go\(auth\.register\) \}/)
   assert.doesNotMatch(pub, /Get started/)
   // The sidebar reads its lists by role, and "New chat" is the small button beside the chat list.
   const side = read('components/shell/SideNav.jsx')

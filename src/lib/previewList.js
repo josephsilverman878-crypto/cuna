@@ -2,13 +2,14 @@
 // per entry, and src/main.jsx has one route per address (a test keeps the two
 // in step). Loaded only with the preview pages. Pure.
 // The two home page options are no longer here: option A became the real
-// front page (src/pages/Landing.jsx) and option B was not picked.
+// front page (src/pages/Landing.jsx) and option B was not picked. The header
+// option is not here either: it became the real header (src/components/shell/
+// TopBar.jsx and PublicHeader.jsx).
 
 // Every option: its address, its name and one line about it. The index page
 // (/preview) lists these, and src/main.jsx has one route per row.
 export const PREVIEW_INDEX_PATH = '/preview'
 export const PREVIEW_OPTIONS = [
-  { key: 'header', path: '/preview/header', title: 'Header option', line: 'Rent and Buy as the main links, with an Ask Cuna bar at the top.' },
   { key: 'postA', path: '/preview/post-a', title: 'Post your Cuna, option A', line: 'One small step at a time, with a line that shows how far along you are.' },
   { key: 'postB', path: '/preview/post-b', title: 'Post your Cuna, option B', line: 'One page with every part closed, and a short summary beside it on a desktop.' },
 ]

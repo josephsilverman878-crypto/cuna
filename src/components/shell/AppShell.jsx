@@ -14,7 +14,9 @@ import TopBar from './TopBar'
 // person gets the tab bar on a phone, and on a desktop the top bar (a
 // renter) or the sidebar (a poster, an admin), on every page, public pages
 // included, so no page is a dead end. A signed-out visitor gets the top bar
-// on a desktop and the pages' own PublicHeader on a phone. The quiet pages
+// on a desktop and the pages' own PublicHeader on a phone. Both of those are
+// the one header: Rent and Buy beside the logo, the Ask Cuna bar, the
+// account side (TopBar.jsx, PublicHeader.jsx). The quiet pages
 // (sign in, sign up, password and email links, "finish your profile") get
 // no shell navigation. The rule is shellMode() in src/lib/nav.js.
 //

@@ -88,7 +88,6 @@ export const AskCuna = page('chat', 'AskCuna')
 export const ChatView = page('chat', 'ChatView')
 
 export const PreviewIndex = page('preview', 'PreviewIndex')
-export const HeaderOptionPage = page('preview', 'HeaderOptionPage')
 export const PostOptionA = page('preview', 'PostOptionA')
 export const PostOptionB = page('preview', 'PostOptionB')
 

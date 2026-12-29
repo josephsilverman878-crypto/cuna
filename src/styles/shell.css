@@ -80,15 +80,18 @@
 .tabbar-icon .badge-count { position: absolute; top: -3px; left: 24px; box-shadow: 0 0 0 2px var(--color-surface); }
 .tabbar-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---------- Desktop: the top bar (renters and visitors, TopBar.jsx) ----------
+/* ---------- The header: the desktop top bar (renters and visitors,
+   TopBar.jsx) and the phone visitor header (PublicHeader.jsx) ----------
    White, one hairline, 64px. It scrolls away with the page, so a page's own
    sticky header (PageHeader, the Browse filter bar) takes the top of the
    window as before and needs no offset. The logo is on the far left with
-   the quick search beside it; the links and the account buttons are pushed
-   to the right. Quiet links: soft text, no underline; the current one is
-   dark on the neutral selected fill. */
+   Rent and Buy beside it, then Neighborhoods; the middle is the Ask Cuna
+   bar (the quick search with the chat off); the account side is pushed to
+   the right. Rent and Buy are the main links: dark and a size up. The
+   others are quiet: soft text, no underline. The current one is dark on
+   the neutral selected fill. */
 .tb {
-  display: flex; align-items: center; gap: var(--space-6); flex-shrink: 0;
+  display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0;
   height: var(--top-bar-h); padding: 0 var(--space-6);
   background: var(--color-surface); border-bottom: 1px solid var(--color-border);
 }
@@ -96,32 +99,70 @@
    box than the links' words do. A little more box under the word lifts its
    letters onto the links' line. Only here; the shared .ck-logo is not touched. */
 .tb .ck-logo { display: inline-flex; align-items: center; padding-bottom: var(--space-2); }
-.tb-links { display: flex; align-items: center; gap: var(--space-1); min-width: 0; margin-left: auto; }
-.tb-end { display: flex; align-items: center; gap: var(--space-1); margin-left: var(--space-2); flex-shrink: 0; }
-.tb-link, .tb-act {
+.tb-links { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; margin-left: var(--space-4); }
+.tb-end { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; flex-shrink: 0; }
+.tb-link {
   position: relative; display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 0 var(--space-3);
   border-radius: var(--radius-full); color: var(--color-text-soft);
   font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; line-height: 1.2; white-space: nowrap;
   transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease);
 }
-.tb-link:hover, .tb-act:hover { background: var(--color-surface-sunken); color: var(--color-text); }
-.tb-link[aria-current="page"], .tb-act[aria-current="page"] { background: var(--color-selected); color: var(--color-text); font-weight: 600; }
+.tb-link-main { color: var(--color-text); font-size: var(--text-md); font-weight: 600; }
+.tb-link:hover { background: var(--color-surface-sunken); color: var(--color-text); }
+.tb-link[aria-current="page"] { background: var(--color-selected); color: var(--color-text); font-weight: 600; }
 /* The fill alone is too faint on white: a short dark bar under the words
    marks the page you are on. */
-.tb-link[aria-current="page"]::after, .tb-act[aria-current="page"]::after {
+.tb-link[aria-current="page"]::after {
   content: ''; position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-1);
   height: 2px; border-radius: var(--radius-full); background: var(--color-text);
 }
-.tb-icon { position: relative; display: inline-flex; align-items: center; justify-content: center; }
-.tb-icon svg { flex-shrink: 0; }
-.tb-icon .badge-count { position: absolute; top: -6px; left: 12px; box-shadow: 0 0 0 2px var(--color-surface); }
 .tb-profile { margin-left: var(--space-2); }
 .btn-icon.hd-profile.tb-profile[aria-current="page"] { background: var(--color-inverse); color: var(--color-on-inverse); }
 .tb .ck-top-cta { margin-left: var(--space-1); }
-/* The quick search (QuickSearch.jsx): a box beside the logo with its list
-   under it, 1100px and wider. Under that, and on a phone, it is the search
-   icon, and the same input and rows are drawn inside the shared Sheet. */
-.qs-bar { position: relative; flex: 0 1 280px; min-width: 180px; margin-left: var(--space-2); }
+/* The middle takes the room that is left, and what is in it sits in the
+   middle of that room, up to a line's comfortable length. It keeps its
+   place when it is empty (the front page), so the account side stays right. */
+.tb-mid { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; padding: 0 var(--space-3); }
+/* The Ask Cuna bar (AskBar.jsx). */
+.tb-ask { position: relative; display: flex; align-items: center; width: 100%; max-width: var(--measure); min-width: 0; }
+/* In the bar it never gets so short that the words and the send button meet. */
+.tb-mid .tb-ask { min-width: 200px; }
+.tb-ask-mark { position: absolute; top: 50%; left: var(--space-4); transform: translateY(-50%); color: var(--color-primary-text); pointer-events: none; }
+.tb-ask-input {
+  width: 100%; min-width: 0; min-height: var(--control-h);
+  padding: 0 calc(var(--control-h-sm) + var(--space-3)) 0 calc(var(--space-4) + var(--space-6));
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
+  background: var(--color-surface); color: var(--color-text);
+  font-family: var(--font-body); font-size: var(--text-sm); text-overflow: ellipsis;
+}
+.tb-ask-input::placeholder { color: var(--text-muted); }
+.tb-ask-input:hover { border-color: var(--color-control); }
+.tb-ask-input:focus-visible { outline: none; border-color: var(--color-focus); box-shadow: var(--focus-ring); }
+.tb-ask-send.btn-icon { position: absolute; top: 50%; right: var(--space-1); transform: translateY(-50%); border-radius: var(--radius-full); }
+/* A phone (PublicHeader.jsx): the bar is its own row under the logo row,
+   always open. 16px text, so an iPhone does not zoom the page when the
+   field is tapped. */
+.tb-row { padding: 0 max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-3) max(var(--space-4), env(safe-area-inset-left, 0px)); }
+.tb-row .tb-ask { max-width: none; }
+.tb-row .tb-ask-input { font-size: var(--text-md); }
+/* The phone visitor header is two rows: the logo row, then the Ask Cuna
+   row. The header itself is only the white box with the hairline. */
+.ck-top.ck-top-two { display: block; padding: 0; }
+.ck-top-bar {
+  display: flex; align-items: center; gap: var(--space-1); min-height: var(--top-bar-h);
+  padding: 0 max(var(--space-3), env(safe-area-inset-right, 0px)) 0 max(var(--space-4), env(safe-area-inset-left, 0px));
+}
+.ck-top-bar .ck-logo { display: inline-flex; align-items: center; flex-shrink: 0; padding-bottom: var(--space-2); }
+.ck-top-bar .tb-links { margin-left: var(--space-2); }
+.ck-top-bar .ck-top-nav { margin-left: auto; min-width: 0; }
+/* A page's own link (someone signed in, outside the shell) gives way before Rent and Buy do. */
+.ck-top-own { display: inline-flex; min-width: 0; overflow: hidden; }
+.ck-top-own > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The quick search (QuickSearch.jsx), the header's middle while the chat
+   is off: a box with its list under it, 1100px and wider. Under that, and
+   on a phone, it is the search icon, and the same input and rows are drawn
+   inside the shared Sheet. */
+.qs-bar { position: relative; flex: 0 1 280px; min-width: 180px; }
 .qs-glass { position: absolute; top: 50%; left: var(--space-3); transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
 .qs-input {
   min-height: var(--control-h); padding: 0 var(--space-4);
@@ -152,26 +193,24 @@
 .qs-sheet .qs-input { margin-bottom: var(--space-2); font-size: var(--text-md); }
 .qs-sheet .qs-row-title { font-size: var(--text-md); }
 .qs-sheet .qs-row-sub { font-size: var(--text-sm); }
-/* As an icon in the top bar it sits with the links, on the right. */
-.tb .qs-icon { margin-left: auto; }
-.tb .qs-icon + .tb-links { margin-left: 0; }
-/* A narrow desktop: the right-hand words become icons (the words stay for
-   screen readers and as a tooltip), "List a property" included, so a
-   visitor always has a way to the agents' page. Ask Cuna keeps its words
-   (tb-act-keep): a bare round "c" reads as a second logo. */
+/* In the top bar the box is as long as the Ask Cuna bar would be; as an
+   icon it sits with the account side, on the right. */
+.tb-mid .qs-bar { flex: 0 1 var(--measure); }
+.tb-mid .qs-icon { margin-left: auto; }
+/* A narrow desktop: less air, so the bar in the middle keeps its room. */
 @media (max-width: 1099.98px) {
-  .tb { gap: var(--space-3); padding: 0 var(--space-4); }
-  .tb-act-label:not(.tb-act-keep) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+  .tb { gap: var(--space-2); padding: 0 var(--space-4); }
+  .tb-links { margin-left: var(--space-2); }
 }
-
-/* The phone visitor header (PublicHeader.jsx) now holds the search icon
-   too. On a narrow phone the icon and "Sign in" take less room at their
-   sides, so the row still fits; the icon keeps its full height. */
+/* A narrow phone: Rent, Buy and "Sign in" take less room at their sides, so
+   the logo row still fits beside the menu. They keep their full height. */
 @media (max-width: 399.98px) {
+  .ck-top-bar .tb-link { padding: 0 var(--space-2); }
   .ck-top-nav .qs-icon { width: var(--control-h-sm); }
   .ck-top-nav .signin-link { padding-left: var(--space-2); padding-right: var(--space-2); }
 }
 @media (max-width: 359.98px) {
+  .ck-top-bar { gap: 0; }
   .ck-top-nav .signin-link { padding-left: var(--space-1); padding-right: var(--space-1); }
 }
 
@@ -217,7 +256,7 @@
 .sn-foot { flex-shrink: 0; padding: var(--space-2) var(--space-3) var(--space-3); border-top: 1px solid var(--color-border); }
 .sn-legal { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3) 0; font-size: var(--text-xs); color: var(--text-muted); }
 .sn-legal a:hover { color: var(--color-text); text-decoration: underline; }
-@media (prefers-reduced-motion: reduce) { .sn, .app-main, .tb-link, .tb-act { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sn, .app-main, .tb-link { transition: none; } }
 
 /* ---------- The page header: back arrow, title, room on the right ---------- */
 .page-header {

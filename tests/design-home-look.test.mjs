@@ -127,11 +127,12 @@ test('the home page: its own class, no boxes (the homes sit straight on the page
   // The picture band stays open too: no box in the hero.
   const hero = jsx.slice(jsx.indexOf("<section className={'lp-hero'"), jsx.indexOf('</section>'))
   assert.ok(!/<Card\b|lp-box/.test(hero))
-  // Sign in carries the shared person icon; the page itself imports no icon.
-  assert.ok(jsx.includes("import { PublicHeader, SignInLink } from '../components/shell'"))
-  assert.ok(jsx.includes('<SignInLink to={ROUTES.login} />'))
+  // The shared header draws Sign in with the person icon (and Sign up in its
+  // menu); the page passes it nothing and imports no icon itself.
+  assert.ok(jsx.includes("import { PublicHeader } from '../components/shell'"))
+  assert.ok(jsx.includes('<PublicHeader />'))
+  assert.ok(read('src/components/shell/PublicHeader.jsx').includes('<SignInLink to={auth.login} />'))
   assert.ok(!jsx.includes('lucide-react'))
-  assert.ok(jsx.includes('<PublicHeader>'))
   const css = noComments(read('src/styles/landing.css'))
   assert.ok(!css.includes('.lp-box'))
 })

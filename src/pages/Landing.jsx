@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useChat } from '../context/ChatContext'
 import { listNeighborhoods } from '../lib/areas'
 import { LANDING, landingMeta, landingPhotos, heroCopy } from '../lib/landingContent'
-import { ROUTES } from '../lib/nav'
-import { PublicHeader, SignInLink } from '../components/shell'
+import { PublicHeader } from '../components/shell'
 import SearchBar from '../components/landing/SearchBar'
 import AskBox from '../components/landing/AskBox'
 import MostDesirable from '../components/landing/MostDesirable'
@@ -64,11 +62,8 @@ export default function Landing() {
 
   return (
     <div className="lp lp-home">
-      <PublicHeader>
-        <SignInLink to={ROUTES.login} />
-        {/* Outlined: the solid buttons on the first screen are Search and the Ask Cuna box's send arrow, in the hero. */}
-        <Link className="btn-secondary ck-top-cta" to={ROUTES.register}>{LANDING.signUp}</Link>
-      </PublicHeader>
+      {/* The header's own menu has Sign in and Sign up; on this page it has no Ask Cuna row, since the hero has the box. */}
+      <PublicHeader />
 
       <main>
         <section className={'lp-hero' + (PHOTOS.hero ? ' lp-hero-photo' : '')} aria-labelledby="lp-title">

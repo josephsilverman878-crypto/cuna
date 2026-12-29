@@ -37,7 +37,7 @@ const CHANGED = [
   ['ListingDetail.jsx', "The agent for this Cuna can't be reached right now", 'for this listing'],
   ['ListingDetail.jsx', "'Answers come from this Cuna and nearby subway stations.'", 'from this listing'],
   ['ListingDetail.jsx', '>Browse Cunas</Button>', 'Browse homes'],
-  ['ForBrokers.jsx', 'to={ROUTES.registerPro}>Post your Cuna</Link>', 'Post a listing'],
+  ['ForBrokers.jsx', 'to={ROUTES.post}>{BROKERS.ctaPoster}</Link>', 'Post a listing'],
   ['PostListing.jsx', '<PageHeader title="Post your Cuna" fallback="/dashboard" />', 'Post a listing'],
   ['PostListing.jsx', "{submitting ? 'Posting...' : 'Post Cuna'}", "'Post listing'"],
   ['PostListing.jsx', "button: 'Open Cuna'", 'Open listing'],

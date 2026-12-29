@@ -104,17 +104,28 @@ One look, built from a few shared files. Read them before adding a style.
   bottom bar or second logo header; it uses PageHeader.
 - Which bar where: a phone has the tab bar (signed in) as before. On a
   desktop a renter and a signed-out visitor get the 64px top bar
-  (TopBar.jsx, the .tb classes, `--top-bar-h`): the logo, Browse and
-  Neighborhoods as quiet links (`topLinks()`; Market is in the footer, not
-  the top bar), and on the right
-  a renter's Saved, Inbox with its one unread number, Ask Cuna and the
-  round Profile button, or a visitor's Ask Cuna, "List a property", Sign in
-  and "Sign up free" (`topActions()`, `authLinks()`). A poster and an admin
+  (TopBar.jsx, the .tb classes, `--top-bar-h`): the logo, Rent and Buy
+  as the main links (/feed?type=rent and /feed?type=sale), then
+  Neighborhoods (`topLinks()`; Market is in the footer, not the top bar);
+  one bar in the middle; and on the right a renter's Saved, Inbox with its
+  one unread number and the round Profile button, or a visitor's Sign in
+  and "Sign up" (`topActions()`, `authLinks()`). The middle is
+  `headerBar()`: the Ask Cuna bar (shell/AskBar.jsx, the tb-ask classes; it
+  sends into the one shared chat and opens /ask), the quick search with the
+  chat off, and nothing on "/" (the hero has its own Ask Cuna box) or on a
+  full chat screen. "List a property" is not on the right side any more: it
+  is in the header's menu (`headerMenu()`, shown on a phone and under
+  1000px) and in the public footer. The floating Ask Cuna button is hidden
+  on a desktop wherever the top bar shows the Ask Cuna bar
+  (`shellMode().askInTop`). A poster and an admin
   (`usesSidebar()`) keep the sidebar. The top bar scrolls away with the
   page, so a page's own sticky header needs no offset. While it shows,
   PublicHeader draws nothing (the top bar is the visitor's header), so a
   visitor's PublicHeader only appears on a phone, and for someone signed
-  in with no profile yet.
+  in with no profile yet. On a phone it is the same header in two rows:
+  the logo, Rent, Buy, Sign in and one menu (Neighborhoods, "List a
+  property", Sign up), then the Ask Cuna bar as its own row, always open.
+  Tests: tests/design-header.test.mjs.
 - A renter's phone has four tabs: Browse, Saved, Inbox, Ask Cuna (no item
   is heavier than the others). A
   renter's home is /feed, with the chat on or off (`homePath()`). Profile is

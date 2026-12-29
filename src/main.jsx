@@ -25,7 +25,7 @@ import {
   ForBrokers, Help, WhatCunaDoes, Market, Neighborhoods, Neighborhood, Building, AgentPage,
   BrokeragePage,
   NeighborhoodGuide, Claim,
-  PreviewIndex, HeaderOptionPage, PostOptionA, PostOptionB,
+  PreviewIndex, PostOptionA, PostOptionB,
   preloadFor, preloadGroup,
 } from './routes'
 import { groupFor } from './lib/chunkLoad'
@@ -237,7 +237,6 @@ function AppRoutes() {
           not on the live site's own addresses: there PREVIEW_OPTIONS_ON is
           false and these fall through to "Page not found" below. */}
       {PREVIEW_OPTIONS_ON && <Route path="/preview" element={<PreviewIndex />} />}
-      {PREVIEW_OPTIONS_ON && <Route path="/preview/header" element={<HeaderOptionPage />} />}
       {PREVIEW_OPTIONS_ON && <Route path="/preview/post-a" element={<PostOptionA />} />}
       {PREVIEW_OPTIONS_ON && <Route path="/preview/post-b" element={<PostOptionB />} />}
 

@@ -5,7 +5,6 @@
 // is there while the page is open and goes when the person moves on.
 import { createElement, useEffect } from 'react'
 import PreviewIndexPage from '../pages/preview/PreviewIndex'
-import HeaderOptionPagePage from '../pages/preview/HeaderOptionPage'
 import PostOptionAPage from '../pages/preview/PostOptionA'
 import PostOptionBPage from '../pages/preview/PostOptionB'
 
@@ -30,6 +29,5 @@ const notIndexed = (Page, name) => {
 }
 
 export const PreviewIndex = notIndexed(PreviewIndexPage, 'PreviewIndex')
-export const HeaderOptionPage = notIndexed(HeaderOptionPagePage, 'HeaderOptionPage')
 export const PostOptionA = notIndexed(PostOptionAPage, 'PostOptionA')
 export const PostOptionB = notIndexed(PostOptionBPage, 'PostOptionB')

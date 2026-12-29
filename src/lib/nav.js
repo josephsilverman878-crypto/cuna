@@ -5,10 +5,6 @@
 // Pure on purpose (no React, no import.meta.env, no icons): the flags are
 // passed in, and `icon` is a key that src/components/shell/NavIcon.jsx turns
 // into a picture. That keeps this file testable: npm run test:design.
-//
-// The one import is the switch for the options for review (itself pure: it
-// only looks at the hostname, and is false under Node and on the live site).
-import { PREVIEW_OPTIONS_ON } from './previewOptions.js'
 
 // Set to true when the /what-cuna-does page exists. Until then no link to
 // it is shown anywhere.
@@ -17,6 +13,11 @@ export const WHAT_CUNA_DOES_READY = true
 export const ROUTES = {
   ask: '/ask',
   browse: '/feed',
+  // The header's two main links: Browse with the search in the address, the
+  // way searchHref() in src/lib/landingContent.js writes it (a test keeps
+  // the two in step). Browse reads it with searchFromParams().
+  rent: '/feed?type=rent',
+  buy: '/feed?type=sale',
   map: '/feed?map=1',
   saved: '/history',
   // Saved's two other views, each with its own address (SwipeHistory.jsx).
@@ -63,6 +64,9 @@ export const DEST = {
   ask: { key: 'ask', label: 'Ask Cuna', path: ROUTES.ask, icon: 'ask' },
   newChat: { key: 'newChat', label: 'New chat', path: ROUTES.ask, icon: 'newChat', action: 'newChat' },
   browse: { key: 'browse', label: 'Browse', path: ROUTES.browse, icon: 'browse' },
+  // The header's main links (topLinks). Both are Browse, for rent or for sale.
+  rent: { key: 'rent', label: 'Rent', path: ROUTES.rent, icon: 'browse' },
+  buy: { key: 'buy', label: 'Buy', path: ROUTES.buy, icon: 'browse' },
   // A renter's saved homes, saved searches and recently viewed homes.
   saved: { key: 'saved', label: 'Saved', path: ROUTES.saved, icon: 'saved' },
   inbox: { key: 'inbox', label: 'Inbox', path: ROUTES.inbox, icon: 'inbox', count: 'inbox' },
@@ -116,44 +120,75 @@ export function posterMoreItems({ isAdmin = false, side = false } = {}) {
   return pick('team', 'demand', 'bulk', 'alerts', isAdmin && !side && 'admin')
 }
 
-// The desktop top bar, for a renter and for a signed-out visitor (a poster
-// and an admin keep the sidebar; see shellMode). 64px, white, one hairline.
-//   left:  the logo, then the places to look as quiet text links (Market
-//          is in the footer, not here)
-//   right: a renter's Saved, Inbox (the one unread number), Ask Cuna and
-//          the round Profile button; a visitor's Ask Cuna, "List a
-//          property", Sign in and an outlined "Sign up free" (authLinks()).
-// Ask Cuna only with the chat on (/ask does not exist without it).
+// The header: the desktop top bar (TopBar.jsx: a renter and a signed-out
+// visitor; a poster and an admin keep the sidebar, see shellMode) and the
+// phone visitor header (PublicHeader.jsx). 64px, white, one hairline.
+//   left:   the logo, then Rent and Buy as the main links, then Neighborhoods
+//           (Market is in the footer, not here)
+//   middle: one bar that asks Cuna a question (headerBar below)
+//   right:  a renter's Saved, Inbox (the one unread number) and the round
+//           Profile button; a visitor's Sign in and "Sign up" (authLinks()).
+// Where there is no room for all of it (a phone, a narrow desktop) Rent and
+// Buy stay beside the logo and one menu holds the rest (headerMenu below).
 export function topLinks() {
-  return pick('browse', 'neighborhoods')
+  return pick('rent', 'buy', 'neighborhoods')
 }
-export function topActions({ signedIn = false, chat = false } = {}) {
-  if (signedIn) return pick('saved', 'inbox', chat && 'ask', 'profile')
-  return pick(chat && 'ask', 'listProperty')
+// `chat` is still accepted (the callers pass it) but Ask Cuna is not an item
+// here any more: it is the bar in the middle.
+export function topActions({ signedIn = false } = {}) {
+  if (signedIn) return pick('saved', 'inbox', 'profile')
+  return []
 }
 
-// Where the quick search is drawn (src/components/shell/QuickSearch.jsx).
-// The desktop top bar has the box ('bar'; under 1100px the component shows
-// its icon instead). The phone visitor header has the icon that opens the
-// sheet ('sheet'). A page's own header has none: null. A signed-in phone
-// has no logo header at all, so no quick search.
+// The header's one menu, top to bottom. `links` are the main links that did
+// not fit in the bar (Neighborhoods, on a phone and a narrow desktop).
+// A signed-in person: their own places, when the bar does not already show
+// them (`own`). A visitor: "List a property", the way to the agents' page
+// now that it is not a link on the right side of the bar (the footer of the
+// public pages has it too, as "For agents and owners"); the header adds
+// Sign in and Sign up under it where the bar has no room for them.
+export function headerMenu({ signedIn = false, role, links = true, own = true } = {}) {
+  const mine = role === 'poster' ? ['dashboard', 'post', 'inbox', 'profile'] : ['saved', 'inbox', 'profile']
+  return pick(links && 'neighborhoods', ...(signedIn ? (own ? mine : []) : ['listProperty']))
+}
+
+// What the bar in the middle of the header is.
+//   'ask'     the Ask Cuna bar: what is typed goes into the one shared
+//             conversation and Ask Cuna opens (src/components/shell/AskBar.jsx)
+//   'search'  with the chat off there is no /ask, so it is the quick search
+//             (an address or a neighborhood), as before: never a dead box
+//   null      nothing: on the front page, whose hero already has an Ask Cuna
+//             box, and on a full chat screen (`inlineChat`), which is itself
+//             the place to type. Never two Ask Cuna inputs stacked.
+export function headerBar({ chat = false, pathname = '', inlineChat = false } = {}) {
+  if (!chat) return 'search'
+  if (pathname === '/' || inlineChat) return null
+  return 'ask'
+}
+
+// Where the quick search is drawn when the header has it (headerBar() says
+// 'search'; src/components/shell/QuickSearch.jsx). The desktop top bar has
+// the box ('bar'; under 1100px the component shows its icon instead). The
+// phone visitor header has the icon that opens the sheet ('sheet'). A
+// page's own header has none: null. A signed-in phone has no logo header at
+// all, so no quick search.
 export function quickSearchSpot({ bar } = {}) {
   if (bar === 'top') return 'bar'
   if (bar === 'public') return 'sheet'
   return null
 }
 
-// Which link of the top bar is lit. isActive() lights Browse on its inner
-// pages (a listing, a neighborhood, the market); in the top bar the more
-// exact link wins, so /neighborhoods lights Neighborhoods, not both.
+// Which link of the header is lit. Rent and Buy are both Browse: Buy when
+// the address says type=sale, otherwise Rent. Neither is lit on an inner
+// page (a listing can be either kind). /neighborhoods lights Neighborhoods.
 export function topActiveKey(items = [], pathname = '', search = '') {
   const hits = items.filter(i => isActive(i, pathname, search))
-  return (hits.find(i => i.key !== 'browse') || hits[0])?.key || null
+  return hits[0]?.key || null
 }
 
 // A visitor's Sign in and Sign up links in the top bar. Both come back to
 // the page they were on (?next=, the address with its search), except from
-// the front page. On the agents' page "Sign up free" opens the agent sign-up.
+// the front page. On the agents' page "Sign up" opens the agent sign-up.
 export function authLinks(pathname = '', search = '') {
   const here = pathname + (search || '')
   const back = pathname && pathname !== '/' ? `?next=${encodeURIComponent(here)}` : ''
@@ -303,6 +338,8 @@ export function isActive(item, pathname = '', search = '', { role } = {}) {
   const inside = (...bases) => bases.some(b => pathname === b || pathname.startsWith(b + '/'))
   switch (item.key) {
     case 'ask': case 'newChat': return inside('/ask', '/new-to-ny') || (role !== 'poster' && pathname === ROUTES.whatCunaDoes)
+    case 'rent': return pathname === ROUTES.browse && q.get('type') !== 'sale'
+    case 'buy': return pathname === ROUTES.browse && q.get('type') === 'sale'
     case 'browse': return inside('/feed', '/listing', '/building', '/agent', '/brokerage', '/neighborhoods', '/market')
     case 'inbox': return role === 'poster' ? inside('/inbox') : inside('/inbox', '/alerts')
     case 'neighborhoods': return inside('/neighborhoods')
@@ -341,22 +378,9 @@ export function isPublicPath(pathname = '') {
 
 // The options for review live under /preview (src/lib/previewOptions.js;
 // routed only off the live site). Anyone can open them, signed in or not,
-// with or without a finished profile. They keep the normal bars, except
-// /preview/header: that page draws a header of its own to be looked at, so
-// the desktop top bar stays away there (never two logo headers). The
-// sidebar and the phone tab bar are not headers and stay.
+// with or without a finished profile. They keep the normal bars.
 export function isPreviewPath(pathname = '') {
   return under(pathname, '/preview')
-}
-export const PREVIEW_HEADER_PATH = '/preview/header'
-export function hidesTopBar(pathname = '') {
-  return pathname === PREVIEW_HEADER_PATH
-}
-// Only where the options are routed at all. On the live site's own
-// addresses /preview/header does not exist, and "Page not found" there keeps
-// the top bar like any other unknown address.
-export function previewHidesTopBar(pathname = '', previewOn = PREVIEW_OPTIONS_ON) {
-  return Boolean(previewOn) && hidesTopBar(pathname)
 }
 // Signed in but no profile row yet: the "finish your profile" screen shows
 // instead of the page (on every page that is not public).
@@ -409,10 +433,12 @@ export function hidesTabBar(pathname = '') {
 //   - the quiet pages;
 //   - inside one conversation (/inbox/<id>): the Send button lives in that
 //     corner and own messages line up on that side;
-//   - /admin and the inbox on a desktop, where the sidebar or the top bar
-//     beside them already has Ask Cuna (`side`). A poster's sidebar has no
-//     Ask Cuna item, so shellMode passes side: false for a poster and the
-//     button stays.
+//   - /admin and the inbox on a desktop, where the sidebar beside them
+//     already has Ask Cuna (`side`). A poster's sidebar has no Ask Cuna
+//     item, so shellMode passes side: false for a poster and the button
+//     stays;
+//   - on a desktop wherever the top bar shows its Ask Cuna bar (shellMode):
+//     the bar is the way in, so the button would only say it twice.
 // On a phone the inbox list and /admin keep the button unless the tab bar
 // has an Ask Cuna tab, so Ask Cuna stays one press away.
 export function fabHiddenOn(pathname = '', { side = false } = {}) {
@@ -431,24 +457,26 @@ export function usesSidebar(profile) {
 //   chrome: signed-in shell navigation (the tab bar, the sidebar or the top bar)
 //   side:   the desktop sidebar (a poster, an admin)
 //   top:    the desktop top bar (a renter; a signed-out visitor too, whose
-//           pages then draw no PublicHeader of their own); never on
-//           /preview/header where the options are on (previewHidesTopBar)
+//           pages then draw no PublicHeader of their own)
 //   tabs:   the phone tab bar        fab: the floating Ask Cuna button
+//   askInTop: the top bar is showing its Ask Cuna bar (then no button)
 // A visitor's top bar waits for the sign-in check (`loading`), and someone
 // signed in with no profile yet keeps the public header (it has their
 // "Finish your profile" link), so no Sign in link is shown to them.
-export function shellMode({ user, profile, loading = false, pathname = '', desktop = false, chat = false, inlineChat = false, previewOn = PREVIEW_OPTIONS_ON } = {}) {
+export function shellMode({ user, profile, loading = false, pathname = '', desktop = false, chat = false, inlineChat = false } = {}) {
   const quiet = isQuietPath(pathname) || needsCompleteProfile({ user, profile, pathname })
   const signedIn = Boolean(user && profile)
   const chrome = signedIn && !loading && !quiet
   const side = chrome && desktop && usesSidebar(profile)
   const visitorTop = !user && !loading && !quiet && desktop
-  const top = ((chrome && desktop && !side) || visitorTop) && !previewHidesTopBar(pathname, previewOn)
+  const top = (chrome && desktop && !side) || visitorTop
   const tabs = chrome && !desktop && !hidesTabBar(pathname)
   const tabList = chrome ? tabItems({ role: profile?.role, chat }) : []
   const askInTabs = tabs && tabList.some(t => t.key === 'ask')
   // Is Ask Cuna already an item of the desktop navigation? Not for a poster.
   const askInNav = (side || top) && profile?.role !== 'poster'
-  const fab = chat && !quiet && !loading && !inlineChat && !fabHiddenOn(pathname, { side: askInNav }) && !askInTabs
-  return { quiet, chrome, side, top, tabs, fab, askInTabs }
+  // The top bar's own Ask Cuna bar: the floating button is not needed beside it.
+  const askInTop = top && headerBar({ chat, pathname, inlineChat }) === 'ask'
+  const fab = chat && !quiet && !loading && !inlineChat && !fabHiddenOn(pathname, { side: askInNav }) && !askInTabs && !askInTop
+  return { quiet, chrome, side, top, tabs, fab, askInTabs, askInTop }
 }
