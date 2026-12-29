@@ -225,8 +225,8 @@ One look, built from a few shared files. Read them before adding a style.
   (didn't, can't, you're). One idea per line. The assistant is "Cuna", the
   entry point is "Ask Cuna". The line is "Find your home in New York City":
   Cuna is a place to find a home first, and AI is a helper, not the
-  headline. The front page's headline is "Find your home. No broker to
-  hire." No page title, heading, install prompt or first screen opens
+  headline. The front page's headline is "Find your Cuna in New York
+  City" (`LANDING.headline`). No page title, heading, install prompt or first screen opens
   with "AI". The honest labels stay ("Cuna is an AI and can be wrong", the
   AI label on an answer). Never call Cuna a broker or an agent.
 - No words about money for Cuna itself: not "free", "no cost", "Cuna
@@ -236,8 +236,8 @@ One look, built from a few shared files. Read them before adding a style.
   "Post your listings free of charge. Cuna markets them, sends you the
   leads and keeps your pipeline organized in one Inbox." (`AGENT_PITCH` in
   landingContent.js). The pitch is allowed on three agent-facing surfaces
-  only: the front page's one-line agent link, the /for-brokers hero and
-  Help's agent section; a test holds it to those. Privacy and Terms keep
+  only: the /for-brokers hero, the "Add your photos" page and Help's agent
+  section; a test holds it to those. Privacy and Terms keep
   their required wording; /admin may show
   dollars. tests/landing.test.mjs scans src/ and the prerender scripts.
 - Tests: `npm run test:design`.
@@ -944,7 +944,7 @@ read at build time, so changing one needs a redeploy.
 | AI features | AI_ENABLED (AI_FEATURES allowlist) | VITE_AI_ENABLED (VITE_AI_FEATURES) |
 | Ask Cuna chat | AI_CHAT_ENABLED | VITE_CHAT_ENABLED |
 | Ask Cuna starts from the saved search | AI_CHAT_PROFILE_ENABLED (needs the Privacy sentence in section 8F) | none (the browser asks the server) |
-| Web search in the chat | AI_WEB_SEARCH_ENABLED | VITE_AI_WEB_SEARCH_ENABLED (shows the "Look beyond Cuna" card on /what-cuna-does, the "Look on other sites" buttons in Browse and on the front page, and the line under the front page's search bar) |
+| Web search in the chat | AI_WEB_SEARCH_ENABLED | VITE_AI_WEB_SEARCH_ENABLED (shows the "Look beyond Cuna" card on /what-cuna-does, the "Look on other sites" buttons in Browse, and "and the wider web" in the sentence over the front page's Ask Cuna box) |
 | Messaging | MESSAGING_ENABLED | VITE_MESSAGING_ENABLED |
 | Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |
 | Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox) | VITE_OUTSIDE_MESSAGING_ENABLED |
@@ -1613,32 +1613,41 @@ Linked from the bottom of a poster's sidebar (nav.js), Help, Profile (inside
 a renter's "More settings") and under the chat's example prompts. It is not
 in the public footer any more. When a feature is added or removed, update
 capabilities.js in the same change. Tests: `npm run test:capabilities`.
-The landing page is src/pages/Landing.jsx, src/components/landing/* and
+The front page is src/pages/Landing.jsx, src/components/landing/* and
 src/lib/landingContent.js (`npm run test:landing`). It is short on purpose
 (a first-time visitor is never overwhelmed). Top to bottom: the headline and
-the search bar, "On Cuna now", ONE row of neighborhoods (six names at most,
-`pickGrid()`; it scrolls sideways on a phone and may wrap from 860px; "All
-neighborhoods" sits beside the heading, never inside the row), one line with one link
-for Ask Cuna (chat on only), one line with one link for agents and owners,
-then the footer. There are no "How Cuna helps" steps, no chat box and no
-example searches on it any more; don't add sections. The public footer
-(SiteFooter.jsx, `FOOTER_LINKS` and `FOOTER_MORE_LINKS`, the same in the
-static pages) is Help, Terms, Privacy, Contact (mailto), For agents and
-owners, Market, Neighborhoods. There is no example
-chat and no made-up home on it. `LANDING_PHOTOS` in landingContent.js is the
-one photo slot: the owner's own or licensed photos only, empty until he adds
-them, and the page looks finished without. "On Cuna now" (src/lib/featured.js)
-draws Cuna's own active rentals that have a photo, highest rent first, through
-ListingCard. It always shows its heading: homes when there are some; "Cuna is
-new..." with two buttons only when fetchFeatured() answers an empty list (no
-active home at all); otherwise one plain line and the two links, the same as
-the pre-rendered page. The search bar (src/components/landing/SearchBar.jsx)
-opens /feed with type, hood, price_max, beds_min (SEARCH_PARAMS in
-src/lib/searchFilters.js). The way back to Browse is always browsePath(); it
-writes plain /feed when nothing was chosen, so a renter keeps their remembered
-search. Renter cards on /what-cuna-does lead with the plain things; cards that
-need the chat come last. scripts/prerender-static.mjs writes the
-static copy from the same landingContent.js; keep the two in step.
+the search bar; right under it the Ask Cuna box (AskBox.jsx: one sentence,
+one field, a send button; chat on only, nothing at all with it off);
+"Most desirable"; one line about how Cuna started; the footer. Don't add
+sections: no neighborhoods row, no "How Cuna helps" steps, no example
+searches, no example chat, no agent line (agents have the footer link).
+- The Ask Cuna box is NOT a second chat: what is typed goes into the one
+  shared conversation (chat.send(), or the draft while an answer is being
+  written) and /ask opens. Its sentence is askBoxLine(): it says "and the
+  wider web" only with the chat's web search on for the browser. While the
+  box shows, the floating Ask Cuna button and the header's Ask Cuna bar
+  stay away from "/".
+- "Most desirable" (MostDesirable.jsx) is up to four of Cuna's own active
+  rentals with a photo, highest rent first, through ListingCard with no
+  actions. The read is fetchFeatured() in src/lib/featured.js; which four
+  is pickMostDesirable() in src/lib/mostDesirable.js (pure, tested in
+  tests/landing-home.test.mjs). Placeholders while it reads; with no Cuna
+  to show the section draws NOTHING. Never a made-up home.
+- `LANDING_PHOTOS` in landingContent.js is the photo slot: today the
+  skyline drawing behind the headline (`HERO_SKYLINE` switches it off);
+  otherwise the owner's own or licensed photos only.
+- The search bar (src/components/landing/SearchBar.jsx) opens /feed with
+  type, hood, price_max, beds_min (SEARCH_PARAMS in
+  src/lib/searchFilters.js). The way back to Browse is always browsePath();
+  it writes plain /feed when nothing was chosen, so a renter keeps their
+  remembered search.
+- The public footer (SiteFooter.jsx, `FOOTER_LINKS` and
+  `FOOTER_MORE_LINKS`, the same in the static pages) is Help, Terms,
+  Privacy, Contact (mailto), For agents and owners, Market, Neighborhoods.
+- scripts/prerender-static.mjs writes the static copy from the same
+  landingContent.js; keep the two in step.
+Renter cards on /what-cuna-does lead with the plain things; cards that
+need the chat come last.
 
 ## iPhone app
 The iOS project in ios/ is a thin wrapper around hellocuna.com (see
@@ -1679,8 +1688,7 @@ Parts, partRules.js, ListingSections, FormBits, formHelpers.js,
 listingColumns.js). The rules below are pure and tested; keep them out of
 the pages.
 
-- The layout (it was option B at /preview; the options for review and their
-  switch are gone): four parts on one page (The Cuna; Fees and lease, or
+- The layout: four parts on one page (The Cuna; Fees and lease, or
   Sale details; Pets and amenities; Photos and media), closed up with a
   one-line summary and a Ready / "N to do" mark, one open at a time
   (Parts.jsx, `useParts`). Edit Cuna has a first part, "Status and open
@@ -1746,9 +1754,9 @@ the pages.
 - Bridge to other sites: `otherSitesAsk()` and `OTHER_SITES_LABEL`
   (src/lib/searchFilters.js) build the "Look on other sites too" sentence.
   Browse shows that button in every empty state and at the end of the list;
-  the front page shows it under an empty "On Cuna now" and says nothing
-  else about other sites (homes from other sites show only when someone
-  asks). All only with the chat AND web search on
+  the front page has no such button: its only words about other sites are
+  in the Ask Cuna box's sentence (homes from other sites show only when
+  someone asks). All only with the chat AND web search on
   (WEB_SEARCH_ENABLED in src/lib/ai.js). A tap sends the sentence into Ask
   Cuna and opens /ask; nothing sends by itself.
 - Web cards: `webCards()` takes `now` (passed by showWebListings). A rental
