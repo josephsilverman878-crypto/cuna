@@ -6,7 +6,7 @@ import { CHAT_ENABLED } from '../../lib/ai'
 import { useUnreadMessages } from '../../lib/messaging'
 import { useOutsideUnread } from '../../lib/outside'
 import { useAlertsCount } from '../../lib/alertsCount'
-import { topLinks, topActions, topActiveKey, isActive, authLinks, inboxCount, homePath, quickSearchSpot, headerBar, headerMenu } from '../../lib/nav'
+import { topLinks, topActions, topActiveKey, isActive, authLinks, inboxCount, homePath, quickSearchSpot, headerBar, headerMenu, linkState } from '../../lib/nav'
 import Badge from '../ui/Badge'
 import Menu from '../ui/Menu'
 import AskBar from './AskBar'
@@ -25,8 +25,10 @@ import { useMediaQuery } from './ShellContext'
 // neighborhood), so the header never shows a dead box; nothing on the front
 // page, whose hero has its own Ask Cuna box, or on a full chat screen.
 //
-// On a narrow desktop (under 1000px) Neighborhoods moves into one menu; a
-// visitor's menu also has "List a property" there. It is the ONE logo
+// A visitor also has "List a property" (the way to the agents' page): a
+// quiet link before Sign in from 1000px, and in the menu under that.
+// On a narrow desktop (under 1000px) Neighborhoods moves into that one menu
+// too. Rent and Buy change only the kind of the search (linkState). It is the ONE logo
 // header on a desktop: PublicHeader draws nothing while it shows. The lists
 // live in src/lib/nav.js (topLinks, topActions, headerMenu, authLinks).
 export default function TopBar() {
@@ -37,7 +39,7 @@ export default function TopBar() {
   const roomy = useMediaQuery('(min-width: 1000px)')
   const signedIn = Boolean(user && profile)
   const links = topLinks().filter(l => roomy || l.key !== 'neighborhoods')
-  const actions = topActions({ signedIn, chat: CHAT_ENABLED })
+  const actions = topActions({ signedIn, chat: CHAT_ENABLED, roomy })
   // Conversations with agents who are not on Cuna count too (0 unless outside messaging is on).
   const messages = useUnreadMessages(user?.id)
   const outside = useOutsideUnread(user?.id)
@@ -49,7 +51,8 @@ export default function TopBar() {
   const middle = headerBar({ chat: CHAT_ENABLED, pathname, inlineChat: Boolean(chat?.inline) })
   const spot = quickSearchSpot({ bar: 'top' })
   // The bar already shows a signed-in person's own places, so the menu holds only what did not fit.
-  const menu = roomy ? [] : headerMenu({ signedIn, role: profile?.role, own: false })
+  // On a wide desktop everything is in the bar, "List a property" included.
+  const menu = headerMenu({ signedIn, role: profile?.role, own: false, links: !roomy, listInBar: roomy })
     .map(item => ({ key: item.key, label: item.label, onSelect: () => navigate(item.path) }))
 
   return (
@@ -57,7 +60,7 @@ export default function TopBar() {
       <Link to={homePath(profile?.role)} className="ck-logo" aria-label="Cuna, home">cuna</Link>
       <nav className="tb-links" aria-label="Main">
         {links.map(item => (
-          <Link key={item.key} to={item.path} className={item.key === 'neighborhoods' ? 'tb-link' : 'tb-link tb-link-main'} aria-current={lit === item.key ? 'page' : undefined}>{item.label}</Link>
+          <Link key={item.key} to={item.path} state={linkState(item)} className={item.key === 'neighborhoods' ? 'tb-link' : 'tb-link tb-link-main'} aria-current={lit === item.key ? 'page' : undefined}>{item.label}</Link>
         ))}
       </nav>
       <div className="tb-mid">

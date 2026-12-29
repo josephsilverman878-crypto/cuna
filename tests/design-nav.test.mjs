@@ -472,7 +472,7 @@ test('the header: Rent and Buy beside the logo, then Neighborhoods; a renter\'s 
   // A visitor comes back to the page they were on, with its search; not from the front page.
   assert.deepEqual(authLinks('/feed', '?type=sale'), { login: '/login?next=%2Ffeed%3Ftype%3Dsale', register: '/register?next=%2Ffeed%3Ftype%3Dsale' })
   assert.deepEqual(authLinks('/', ''), { login: '/login', register: '/register' })
-  // On the agents' page, "Sign up free" is the agent sign-up.
+  // On the agents' page, "Sign up" is the agent sign-up.
   assert.equal(authLinks('/for-brokers', '').register, '/register/pro')
 })
 
@@ -484,7 +484,7 @@ test('the top bar is the one logo header on a desktop, and its rules live in nav
   assert.match(bar, /<Link className="btn-secondary ck-top-cta" to=\{auth\.register\}>Sign up<\/Link>/)
   // While the top bar shows, PublicHeader draws nothing: never two logo headers.
   const pubHead = read('components/shell/PublicHeader.jsx')
-  assert.match(pubHead, /const \{ top, desktop \} = useShell\(\)/)
+  assert.match(pubHead, /const \{ top, desktop, chrome \} = useShell\(\)/)
   assert.match(pubHead, /if \(top\) return null/)
   // While the sign-in check runs on a desktop it holds the top bar's height, so nothing jumps.
   assert.match(pubHead, /if \(desktop && loading\) return <div className="tb-wait" aria-hidden="true" \/>/)
@@ -579,13 +579,19 @@ test('Ask Cuna is one press away for everyone signed in, except inside one conve
   for (const who of [renter, poster, admin]) {
     for (const desktop of [true, false]) {
       for (const p of ['/feed', '/dashboard', '/listing/1', '/inbox', '/history', '/admin', '/alerts', '/profile', '/help']) {
-        const m = shellMode({ ...who, ...on, pathname: p, desktop })
+        // As the pages really set it: the Inbox of anyone but a poster holds the
+        // floating button off its message box (Inbox.jsx calls showInline()).
+        const inlineChat = p === '/inbox' && who.profile.role !== 'poster'
+        const m = shellMode({ ...who, ...on, pathname: p, desktop, inlineChat })
         const inSide = m.side && sideItems({ role: who.profile.role, ...on }).some(i => i.path === '/ask')
-        const inTop = m.top && m.askInTop && headerBar({ ...on, pathname: p }) === 'ask'
+        const inTop = m.top && m.askInTop && headerBar({ ...on, pathname: p, inlineChat }) === 'ask'
         assert.ok(m.fab || m.askInTabs || inSide || inTop, `${who.profile.role} ${desktop ? 'desktop' : 'phone'} ${p}`)
       }
     }
   }
+  // Inside one conversation on a desktop a renter still has the header's bar.
+  const inside = shellMode({ ...renter, ...on, pathname: '/inbox/abc', desktop: true, inlineChat: true })
+  assert.equal(inside.top && inside.askInTop && headerBar({ ...on, pathname: '/inbox/abc', inlineChat: true }) === 'ask', true)
 })
 
 test('the shell draws what nav.js says: no sparkle, no small capitals, Sign in and "Sign up"', () => {
@@ -602,7 +608,8 @@ test('the shell draws what nav.js says: no sparkle, no small capitals, Sign in a
   // The signed-out phone header: Sign in in the bar, "Sign up" in the menu; both keep the page to come back to.
   const pub = read('components/shell/PublicHeader.jsx')
   assert.match(pub, /const auth = next \? \{ login: ROUTES\.login \+ back, register: ROUTES\.register \+ back \} : authLinks\(pathname, search\)/)
-  assert.match(pub, /!user && <SignInLink to=\{auth\.login\} \/>/)
+  assert.match(pub, /const signIn = !own && !user\n/)
+  assert.match(pub, /signIn && !signInInMenu && <SignInLink to=\{auth\.login\} \/>/)
   assert.match(pub, /\{ key: 'signup', label: 'Sign up', onSelect: go\(auth\.register\) \}/)
   assert.doesNotMatch(pub, /Get started/)
   // The sidebar reads its lists by role, and "New chat" is the small button beside the chat list.

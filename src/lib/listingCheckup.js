@@ -3,20 +3,27 @@
 // photo count, the fair-housing scan and Cuna's reference price table, and
 // returns a list the page shows under its four parts, with one-tap fixes.
 //
-//   checkupItems({ form, photoCount, neighborhoodName, videoOk, tourOk })
+//   checkupItems({ form, photoCount, neighborhoodName, videoOk, tourOk, typeTab })
 //     -> [{ id, level, title, detail, fixes }]
 //   level  'must'   the form will refuse to post until it is fixed
 //          'should' worth fixing; posting is still allowed
-//   fixes  [{ label, tab }]                 open that step of the form
+//   fixes  [{ label, tab }]                 open that part of the form
 //          [{ label, set: { field: value } }] fill a field (the poster's tap)
 //          [{ label, reword: true }]        ask the assistant to rewrite the
 //                                           description without the wording
 //
 // The "must" items mirror what handleSubmit and src/lib/listingQuality.js
 // enforce; nothing here adds a new rule, and nothing here saves anything.
+//
+// A button that opens a part is named after that part ("Open Fees and
+// lease"), with the part's own label from partList() in
+// src/components/post/partRules.js, so the words always match the page.
+// `typeTab` is the part that holds a sale's property type: 0 (The Cuna) on
+// Post your Cuna, 1 (Sale details) on Edit Cuna, which passes it.
 import { scanDescription } from './fairHousing.js'
 import { MIN_PHOTOS, priceProblem } from './listingQuality.js'
 import { NEIGHBORHOODS as REFERENCE } from './neighborhoods.js'
+import { partList } from '../components/post/partRules.js'
 
 export const REFERENCE_PERIOD = 'Oct 2025–Sep 2026'
 
@@ -80,9 +87,13 @@ const FEES = [
   ['move_in_fee', 'Move-in fee'],
 ]
 
-export function checkupItems({ form, photoCount = 0, neighborhoodName = '', videoOk = true, tourOk = true, reference = REFERENCE }) {
+export function checkupItems({ form, photoCount = 0, neighborhoodName = '', videoOk = true, tourOk = true, typeTab = 0, reference = REFERENCE }) {
   const items = []
   const sale = form.listing_type === 'sale'
+  const parts = partList(sale)
+  const name = (tab) => parts[tab].label
+  const open = (tab) => ({ label: `Open ${name(tab)}`, tab })
+  const typeIn = typeTab === 1 ? 1 : 0
   const add = (id, level, title, detail, fixes) => items.push({ id, level, title, detail, fixes })
 
   // Photos
@@ -92,7 +103,7 @@ export function checkupItems({ form, photoCount = 0, neighborhoodName = '', vide
 
   // Price
   const p = priceProblem(form.listing_type, form.price)
-  if (p) add('price', 'must', 'Check the price', p, [{ label: 'Open Details', tab: 0 }])
+  if (p) add('price', 'must', 'Check the price', p, [open(0)])
   else {
     const far = priceVsArea(form, neighborhoodName, reference)
     if (far) add('price_area', 'should', `The price is well ${far.direction} the usual range`, `${far.text} ${far.source} If the price is right, leave it.`, [{ label: 'Check the price', tab: 0 }])
@@ -103,26 +114,26 @@ export function checkupItems({ form, photoCount = 0, neighborhoodName = '', vide
     for (const [key, label] of FEES) {
       if (!filled(form[key])) {
         add('fee_' + key, 'must', `${label} is blank`, 'FARE Act: every fee the tenant pays must be filled in. If there is none, the answer is $0.',
-          [{ label: 'There is none: set $0', set: { [key]: '0' } }, { label: 'Open Costs & Fees', tab: 1 }])
+          [{ label: 'There is none: set $0', set: { [key]: '0' } }, open(1)])
       } else if (Number(form[key]) < 0) {
-        add('fee_' + key, 'must', `${label} cannot be negative`, 'Enter 0 or more.', [{ label: 'Open Costs & Fees', tab: 1 }])
+        add('fee_' + key, 'must', `${label} cannot be negative`, 'Enter 0 or more.', [open(1)])
       }
     }
     const rent = Number(form.price)
     if (filled(form.security_deposit) && rent > 0 && Number(form.security_deposit) > rent) {
       add('deposit_cap', 'must', 'The security deposit is over one month of rent', 'New York caps the security deposit at one month’s rent.',
-        [{ label: `Set it to ${money(rent)}`, set: { security_deposit: String(Math.round(rent)) } }, { label: 'Open Costs & Fees', tab: 1 }])
+        [{ label: `Set it to ${money(rent)}`, set: { security_deposit: String(Math.round(rent)) } }, open(1)])
     }
   } else if (!form.property_type) {
-    add('property_type', 'must', 'Choose a property type', 'A Cuna for sale needs one: co-op, condo, house, multi-family or townhouse.', [{ label: 'Open Details', tab: 0 }])
+    add('property_type', 'must', 'Choose a property type', 'A Cuna for sale needs one: co-op, condo, house, multi-family or townhouse.', [open(typeIn)])
   }
 
   // Pets policy
-  if (!form.pets_policy) add('pets', 'must', 'Choose a pets policy', 'Pets allowed, cats only, or no pets.', [{ label: 'Open Amenities', tab: 2 }])
+  if (!form.pets_policy) add('pets', 'must', 'Choose a pets policy', 'Pets allowed, cats only, or no pets.', [open(2)])
 
   // Links
-  if (!videoOk) add('video', 'must', 'The video link is not a YouTube or Vimeo link', 'Fix the link or clear the box.', [{ label: 'Open Photos', tab: 3 }, { label: 'Clear the link', set: { video_url: '' } }])
-  if (!tourOk) add('tour', 'must', 'The 3D tour link is not a Matterport link', 'Fix the link or clear the box.', [{ label: 'Open Photos', tab: 3 }, { label: 'Clear the link', set: { tour_3d_url: '' } }])
+  if (!videoOk) add('video', 'must', 'The video link is not a YouTube or Vimeo link', 'Fix the link or clear the box.', [open(3), { label: 'Clear the link', set: { video_url: '' } }])
+  if (!tourOk) add('tour', 'must', 'The 3D tour link is not a Matterport link', 'Fix the link or clear the box.', [open(3), { label: 'Clear the link', set: { tour_3d_url: '' } }])
 
   // Wording (src/lib/fairHousing.js)
   const scan = scanDescription(form.description || '')
@@ -137,9 +148,9 @@ export function checkupItems({ form, photoCount = 0, neighborhoodName = '', vide
   }
 
   // Weak, not missing
-  if (!filled(form.sqft)) add('sqft', 'should', 'Square footage is missing', 'Add it if you know it. Leave it out if you do not: never estimate.', [{ label: 'Open Details', tab: 0 }])
+  if (!filled(form.sqft)) add('sqft', 'should', 'Square footage is missing', 'Add it if you know it. Leave it out if you do not: never estimate.', [open(0)])
   if (!String(form.description || '').trim()) {
-    add('description', 'should', 'There is no description', 'A few plain sentences about the Cuna. “Draft description” on the Details step writes one from the fields you entered.', [{ label: 'Open Details', tab: 0 }])
+    add('description', 'should', 'There is no description', `A few plain sentences about the Cuna. “Draft description” in ${name(0)} writes one from the fields you entered.`, [open(0)])
   }
 
   return items

@@ -65,8 +65,10 @@ export const DEST = {
   newChat: { key: 'newChat', label: 'New chat', path: ROUTES.ask, icon: 'newChat', action: 'newChat' },
   browse: { key: 'browse', label: 'Browse', path: ROUTES.browse, icon: 'browse' },
   // The header's main links (topLinks). Both are Browse, for rent or for sale.
-  rent: { key: 'rent', label: 'Rent', path: ROUTES.rent, icon: 'browse' },
-  buy: { key: 'buy', label: 'Buy', path: ROUTES.buy, icon: 'browse' },
+  // `kind`: the link changes only Rent / Buy and keeps the rest of the
+  // person's search (KIND_ONLY below).
+  rent: { key: 'rent', label: 'Rent', path: ROUTES.rent, icon: 'browse', kind: 'rent' },
+  buy: { key: 'buy', label: 'Buy', path: ROUTES.buy, icon: 'browse', kind: 'sale' },
   // A renter's saved homes, saved searches and recently viewed homes.
   saved: { key: 'saved', label: 'Saved', path: ROUTES.saved, icon: 'saved' },
   inbox: { key: 'inbox', label: 'Inbox', path: ROUTES.inbox, icon: 'inbox', count: 'inbox' },
@@ -133,23 +135,42 @@ export function posterMoreItems({ isAdmin = false, side = false } = {}) {
 export function topLinks() {
   return pick('rent', 'buy', 'neighborhoods')
 }
+// The header's Rent and Buy are written as a search in the address
+// (/feed?type=rent), so they work as plain links, opened in a new tab or
+// read by a crawler. Pressed inside the app they mean less than that: "show
+// me rentals" (or homes for sale), with the rest of the search left as it
+// is. The two headers pass this as the link's `state`, and Browse
+// (src/pages/Feed.jsx) then changes only the kind: the neighborhoods, beds
+// and the rest stay, and pressing the link that is already lit changes
+// nothing. Without it (a typed or shared address) Browse applies exactly
+// what the address names, as before.
+export const KIND_ONLY = Object.freeze({ kindOnly: true })
+export function linkState(item) {
+  return item?.kind ? KIND_ONLY : undefined
+}
+export function isKindOnly(state) {
+  return Boolean(state && state.kindOnly === true)
+}
 // `chat` is still accepted (the callers pass it) but Ask Cuna is not an item
 // here any more: it is the bar in the middle.
-export function topActions({ signedIn = false } = {}) {
+// A visitor on a wide desktop keeps "List a property" as a quiet link beside
+// Sign in (`roomy`: 1000px and wider); where there is less room it is in the
+// menu instead (headerMenu). Never both.
+export function topActions({ signedIn = false, roomy = false } = {}) {
   if (signedIn) return pick('saved', 'inbox', 'profile')
-  return []
+  return roomy ? pick('listProperty') : []
 }
 
 // The header's one menu, top to bottom. `links` are the main links that did
 // not fit in the bar (Neighborhoods, on a phone and a narrow desktop).
 // A signed-in person: their own places, when the bar does not already show
 // them (`own`). A visitor: "List a property", the way to the agents' page
-// now that it is not a link on the right side of the bar (the footer of the
-// public pages has it too, as "For agents and owners"); the header adds
-// Sign in and Sign up under it where the bar has no room for them.
-export function headerMenu({ signedIn = false, role, links = true, own = true } = {}) {
+// wherever the bar has no room for it as a link (`listInBar` says the bar
+// shows it: the wide desktop, topActions); the header adds Sign in and
+// Sign up under it where the bar has no room for them.
+export function headerMenu({ signedIn = false, role, links = true, own = true, listInBar = false } = {}) {
   const mine = role === 'poster' ? ['dashboard', 'post', 'inbox', 'profile'] : ['saved', 'inbox', 'profile']
-  return pick(links && 'neighborhoods', ...(signedIn ? (own ? mine : []) : ['listProperty']))
+  return pick(links && 'neighborhoods', ...(signedIn ? (own ? mine : []) : [!listInBar && 'listProperty']))
 }
 
 // What the bar in the middle of the header is.
@@ -160,9 +181,13 @@ export function headerMenu({ signedIn = false, role, links = true, own = true } 
 //   null      nothing: on the front page, whose hero already has an Ask Cuna
 //             box, and on a full chat screen (`inlineChat`), which is itself
 //             the place to type. Never two Ask Cuna inputs stacked.
+// The Inbox also sets `inlineChat`, only to keep the floating button off its
+// message box. It is not a chat screen, so the bar stays there: it is the
+// one way to Ask Cuna from a renter's Inbox on a desktop.
 export function headerBar({ chat = false, pathname = '', inlineChat = false } = {}) {
   if (!chat) return 'search'
-  if (pathname === '/' || inlineChat) return null
+  if (pathname === '/') return null
+  if (inlineChat && !under(pathname, ROUTES.inbox)) return null
   return 'ask'
 }
 
@@ -453,7 +478,11 @@ export function usesSidebar(profile) {
 //   top:    the desktop top bar (a renter; a signed-out visitor too, whose
 //           pages then draw no PublicHeader of their own)
 //   tabs:   the phone tab bar        fab: the floating Ask Cuna button
-//   askInTop: the top bar is showing its Ask Cuna bar (then no button)
+//   askInTop: the top bar is showing its Ask Cuna bar (then no button
+//           while that bar is on screen)
+//   fabLater: the button is held back only because of that bar. The bar
+//           scrolls away with the page, so the button comes back once it
+//           has (fabShows below).
 // A visitor's top bar waits for the sign-in check (`loading`), and someone
 // signed in with no profile yet keeps the public header (it has their
 // "Finish your profile" link), so no Sign in link is shown to them.
@@ -471,6 +500,26 @@ export function shellMode({ user, profile, loading = false, pathname = '', deskt
   const askInNav = (side || top) && profile?.role !== 'poster'
   // The top bar's own Ask Cuna bar: the floating button is not needed beside it.
   const askInTop = top && headerBar({ chat, pathname, inlineChat }) === 'ask'
-  const fab = chat && !quiet && !loading && !inlineChat && !fabHiddenOn(pathname, { side: askInNav }) && !askInTabs && !askInTop
-  return { quiet, chrome, side, top, tabs, fab, askInTabs, askInTop }
+  const allowed = chat && !quiet && !loading && !inlineChat && !fabHiddenOn(pathname, { side: askInNav }) && !askInTabs
+  const fab = allowed && !askInTop
+  const fabLater = allowed && askInTop
+  return { quiet, chrome, side, top, tabs, fab, fabLater, askInTabs, askInTop }
+}
+
+// The phone visitor header (PublicHeader.jsx) draws its Ask Cuna row only for
+// someone with no shell navigation around the page. A signed-in person there
+// (a poster beside the sidebar, a renter over the tab bar) already has their
+// own way to Ask Cuna, so the row would be a second one.
+export function publicAskRow({ chrome = false, chat = false, pathname = '', inlineChat = false } = {}) {
+  return !chrome && headerBar({ chat, pathname, inlineChat }) === 'ask'
+}
+
+// Is the floating Ask Cuna button on screen right now? One Ask Cuna entry at
+// a time: while a header's Ask Cuna bar is in view (the desktop top bar, or
+// the phone visitor header's row: `rowAsk`) the button stays away, and it
+// comes back once the page has scrolled that header out of view (`scrolled`),
+// so Ask Cuna is one press away at any scroll position.
+export function fabShows(mode = {}, { rowAsk = false, scrolled = false } = {}) {
+  if (scrolled) return Boolean(mode.fab || mode.fabLater)
+  return Boolean(mode.fab) && !rowAsk
 }

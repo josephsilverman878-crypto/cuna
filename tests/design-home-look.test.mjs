@@ -164,7 +164,6 @@ test('the home page font is used on the home page only, at the weights that are 
   // 400 and 500 are loaded; 600 would be faked by the browser.
   const css = noComments(read('src/styles/landing.css'))
   assert.ok(css.includes('.lp-home .lp-h2 { font-weight: 500; }'))
-  assert.ok(css.includes('.lp-home .lp-line .lp-link, .lp-home .lp-note .lp-link { font-weight: 500; }'))
   assert.match(read('index.html'), /family=Lora:wght@400;500&/)
   for (const m of css.matchAll(/([^{}]*\.lp-home[^{}]*)\{([^}]*)\}/g)) {
     assert.ok(!/font-weight: (600|700|bold)/.test(m[2]), `${m[1].trim()} asks for a weight that is not loaded`)

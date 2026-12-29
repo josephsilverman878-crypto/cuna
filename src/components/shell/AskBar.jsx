@@ -15,6 +15,11 @@ import { useMediaQuery } from './ShellContext'
 // (chat.setDraft), so a question is never dropped. It reads and writes
 // nothing itself.
 //
+// On a listing page (chat.listing is set while one is open) the page stays:
+// the question opens the Ask Cuna panel beside it and goes with that
+// listing's id, as the page's own "Ask Cuna" box does (AskCunaEntry), so
+// "is this one pet friendly?" is about the home on screen.
+//
 // Drawn by the two headers (TopBar.jsx in the bar, PublicHeader.jsx as its
 // own row on a phone: `row`), and only where headerBar() in src/lib/nav.js
 // says 'ask'. With the chat off there is no /ask, and the headers draw the
@@ -39,12 +44,14 @@ export default function AskBar({ row = false }) {
   function onSubmit(e) {
     e.preventDefault()
     const words = text.trim()
+    const listingId = chat.listing?.id
+    const open = () => { if (listingId) chat.openPanel(); else navigate(ROUTES.ask) }
     // Nothing typed: Ask Cuna opens, empty.
-    if (!words) { navigate(ROUTES.ask); return }
+    if (!words) { open(); return }
     if (chat.busy) chat.setDraft(words)
-    else chat.send(words)
+    else chat.send(words, listingId ? { listingId } : undefined)
     setText('')
-    navigate(ROUTES.ask)
+    open()
   }
 
   return (

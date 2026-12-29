@@ -36,6 +36,9 @@ import { createClient } from '@supabase/supabase-js'
 import { LANDING, BROKERS, PAGE_META, landingMeta, landingPhotos, brokersMeta, heroCopy, brokersSub, askBoxLine, hoodGroups, priceChoiceLabel, FOOTER_LINKS, FOOTER_MORE_LINKS, FOOTER_COPYRIGHT, FOOTER_CONTACT, CONTACT_EMAIL, demandSections } from '../src/lib/landingContent.js'
 import { LISTING_TYPES } from '../src/lib/listingTypes.js'
 import { BEDS_OPTIONS, pricePresets } from '../src/lib/searchFilters.js'
+import { topLinks } from '../src/lib/nav.js'
+import { fetchFeatured } from '../src/lib/featured.js'
+import { pickMostDesirable } from '../src/lib/mostDesirable.js'
 import { writePagesSitemap } from './prerender-sitemap.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -100,8 +103,14 @@ function head(page, path) {
     <meta property="og:site_name" content="Cuna" />`
 }
 
+// The header as it stands before the app has loaded: the logo with Rent and
+// Buy beside it, the two main links of the app's own header (topLinks() in
+// src/lib/nav.js; Neighborhoods is in the footer here, as it is in the phone
+// header's menu). Plain links, so the page always has a way into Browse for
+// a visitor and for a crawler.
 function topBar() {
-  return `<p style="margin:0;padding:14px 20px;background:#FFFFFF;border-bottom:1px solid #E7E1DA"><a href="/" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:600;color:#B5532F;text-decoration:none">cuna</a></p>`
+  const main = topLinks().filter(l => l.kind)
+  return `<nav aria-label="Main" style="display:flex;align-items:center;gap:4px;margin:0;padding:14px 20px;background:#FFFFFF;border-bottom:1px solid #E7E1DA"><a href="/" aria-label="Cuna, home" style="font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;font-weight:600;color:#B5532F;text-decoration:none;margin-right:8px">cuna</a>${main.map(l => `<a href="${esc(l.path)}" style="padding:8px 12px;font-size:16px;font-weight:600;color:#2C2420;text-decoration:none">${esc(l.label)}</a>`).join('')}</nav>`
 }
 
 function footer() {
@@ -147,13 +156,17 @@ function bandPhoto(p) {
 // arrow, in the same place and at the same size. It is a plain form that
 // opens /ask. The field has no name, so nothing typed is ever put into an
 // address; the app takes the box over as soon as it loads and sends the
-// words into the chat itself. Written only when the chat is on for this
+// words into the chat itself. Words typed before that are not lost: the app
+// carries them, and the cursor, into its own box (src/lib/staticPage.js),
+// and while there are words in the field the plain form does not leave the
+// page (ASK_WAIT), since /ask could not receive them. Written only when the chat is on for this
 // build; `webOn` adds "and the wider web" (askBoxLine in landingContent.js).
 const ARROW_UP = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>'
+const ASK_WAIT = "return !this.querySelector('input').value.trim()"
 function askBox(webOn, onPhoto) {
   return `<div class="cuna-ask" style="margin:20px 0 0;text-align:left">
             <p id="lp-ask-line" style="font-family:${HOME_FONT};font-size:16px;line-height:1.5;margin:0 0 8px;${onPhoto ? '' : 'color:#4A3F3A'}">${esc(askBoxLine(webOn))}</p>
-            <form action="/ask" method="get" aria-label="${esc(LANDING.askLabel)}" style="position:relative;display:flex;align-items:center;width:100%;min-width:0">
+            <form action="/ask" method="get" onsubmit="${ASK_WAIT}" aria-label="${esc(LANDING.askLabel)}" style="position:relative;display:flex;align-items:center;width:100%;min-width:0">
               <input type="text" autocomplete="off" maxlength="500" aria-label="${esc(LANDING.askLabel)}" aria-describedby="lp-ask-line" placeholder="${esc(LANDING.askPlaceholder)}" style="flex:1;width:100%;min-width:0;height:52px;box-sizing:border-box;padding:0 56px 0 20px;font:inherit;font-size:16px;text-align:left;color:#2C2420;background:#FFFFFF;border:1px solid #E7E1DA;border-radius:999px;box-shadow:0 8px 24px rgba(44,36,32,0.12)" />
               <button type="submit" class="cuna-send" aria-label="${esc(LANDING.askSend)}" style="position:absolute;top:50%;right:8px;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:999px;background:#9F4527;color:#FFFFFF;cursor:pointer">${ARROW_UP}</button>
             </form>
@@ -165,15 +178,20 @@ function askBox(webOn, onPhoto) {
 // switched on for this build) the Ask Cuna box, over the skyline drawing
 // while it is switched on; "Most desirable"; one line about how Cuna
 // started. The page's own words are Lora, as in the app.
-// "Most desirable": the heading, its one line and four soft blocks in the
-// cards' grid are written here, exactly what the app shows until it has
-// read the Cunas, so nothing moves when it takes over. The Cunas themselves
-// are live data and are drawn by the app only (the build reads no listing).
+// "Most desirable" (`most`): the build asks once whether there is a Cuna to
+// show there (mostToShow below, the app's own read). When there is, the
+// heading, its one line and four soft blocks in the cards' grid are written
+// here, exactly what the app shows until it has read the Cunas, so nothing
+// moves when it takes over. When there is none, or the build could not
+// read, the section is left out, and the app leaves it out too while it
+// reads (src/lib/staticPage.js), so the page never claims Cunas over empty
+// boxes. The Cunas themselves are live data and are drawn by the app only.
+// (`most` is true unless a caller says otherwise; the build always says.)
 // `allHoods` is every neighborhood ({ slug, name, borough }), for the search
 // bar's picker; none is fine. `photos` is landingPhotos(): nothing is drawn
 // for none. `webOn` is the chat's web search, for the Ask Cuna sentence.
 const WAITING_CARD = '<div><div style="aspect-ratio:3/2;border-radius:12px;background:#F3EFEA"></div><div style="height:74px"></div></div>'
-export function landingBody(allHoods = [], chatOn = true, photos = landingPhotos(), webOn = false) {
+export function landingBody(allHoods = [], chatOn = true, photos = landingPhotos(), webOn = false, most = true) {
   const hero = heroCopy(chatOn)
   const onPhoto = Boolean(photos.hero)
   return `<div style="${WRAP}">${topBar()}
@@ -188,11 +206,11 @@ export function landingBody(allHoods = [], chatOn = true, photos = landingPhotos
           <p style="font-family:${HOME_FONT};font-size:14px;line-height:1.5;margin:12px 0 0;${onPhoto ? '' : 'color:#6F625C'}">${esc(LANDING.searchNote)}</p>
         </div>
       </div>
-      <div class="cuna-most" style="${COL.replace('padding:72px 20px 0', 'padding:48px 20px 0')}">
+      ${most ? `<div class="cuna-most" style="${COL.replace('padding:72px 20px 0', 'padding:48px 20px 0')}">
         <h2 style="${HOME_H2.replace('margin:0 0 24px', 'margin:0 0 8px')}">${esc(LANDING.mostTitle)}</h2>
         <p style="${HOME_P};margin:0 0 24px">${esc(LANDING.mostLead)}</p>
         <div class="cuna-most-grid" aria-hidden="true" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:24px 16px;align-items:start">${WAITING_CARD.repeat(4)}</div>
-      </div>
+      </div>` : ''}
       ${photos.bands.slice(0, 1).map(bandPhoto).join('')}
       <div class="cuna-story" style="${COL.replace('padding:72px 20px 0', photos.bands.length > 1 ? 'padding:72px 20px 0' : 'padding:72px 20px')}">
         <p style="font-family:${HOME_FONT};font-size:18px;line-height:1.5;color:#4A3F3A;max-width:560px;margin:0 auto;text-align:center">${esc(LANDING.story)}</p>
@@ -226,6 +244,14 @@ export function brokersBody(sections, chatOn = true) {
           : filled.map(s => `<h3 style="${H3}">${esc(s.title)}</h3><ul style="${P};margin:0">${s.rows.slice(0, 8).map(r => `<li>${esc(r.label)}${r.sub ? ' (' + esc(r.sub) + ')' : ''}: ${r.count} saved searches</li>`).join('')}</ul>`).join('')}
       </div>
     </main>${footer()}</div>`
+}
+
+// Is there a Cuna for "Most desirable" right now? The same anonymous read
+// and the same rule as the app (fetchFeatured, pickMostDesirable). Any
+// failure, and no client at all, is "no": the section is then left out.
+export async function mostToShow(client) {
+  if (!client) return false
+  try { return pickMostDesirable(await fetchFeatured(client)).length > 0 } catch { return false }
 }
 
 // A signed-in visitor is redirected by the app as soon as it loads; hiding
@@ -264,7 +290,7 @@ async function main() {
   try { writePagesSitemap(DIST, SITE) } catch (err) { console.warn('[prerender-static] sitemap-pages.xml not written:', err.message) }
   if (process.env.PRERENDER === '0') { console.log('[prerender-static] shell copied; pages skipped (PRERENDER=0)'); return }
 
-  let allHoods = [], demand = null
+  let allHoods = [], demand = null, most = false
   const url = process.env.VITE_SUPABASE_URL, key = process.env.VITE_SUPABASE_ANON_KEY
   if (url && key) {
     try {
@@ -275,14 +301,15 @@ async function main() {
       const d = await supabase.rpc('demand_buckets_public')
       if (d.error) console.warn('[prerender-static] demand counts unreadable:', d.error.message)
       else demand = d.data
+      most = await mostToShow(supabase)
     } catch (err) { console.warn('[prerender-static] data fetch failed:', err.message) }
   } else console.warn('[prerender-static] no Supabase env: pages written without the neighborhoods or demand counts')
 
   try {
-    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(allHoods, chatOn, landingPhotos(), webOn), HIDE_FOR_SIGNED_IN))
+    writeFileSync(templatePath, page(template, head(landingMeta(chatOn), '/'), landingBody(allHoods, chatOn, landingPhotos(), webOn, most), HIDE_FOR_SIGNED_IN))
     mkdirSync(resolve(DIST, 'for-brokers'), { recursive: true })
     writeFileSync(resolve(DIST, 'for-brokers', 'index.html'), page(template, head(brokersMeta(chatOn), '/for-brokers'), brokersBody(demandSections(demand), chatOn)))
-    console.log(`[prerender-static] landing and /for-brokers written (neighborhoods ${allHoods.length}, demand ${demand ? 'read' : 'not read'})`)
+    console.log(`[prerender-static] landing and /for-brokers written (neighborhoods ${allHoods.length}, demand ${demand ? 'read' : 'not read'}, most desirable ${most ? 'shown' : 'left out'})`)
   } catch (err) {
     // Leave a working site behind: the untouched shell at /.
     writeFileSync(templatePath, template)

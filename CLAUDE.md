@@ -113,11 +113,19 @@ One look, built from a few shared files. Read them before adding a style.
   `headerBar()`: the Ask Cuna bar (shell/AskBar.jsx, the tb-ask classes; it
   sends into the one shared chat and opens /ask), the quick search with the
   chat off, and nothing on "/" (the hero has its own Ask Cuna box) or on a
-  full chat screen. "List a property" is not on the right side any more: it
-  is in the header's menu (`headerMenu()`, shown on a phone and under
-  1000px) and in the public footer. The floating Ask Cuna button is hidden
-  on a desktop wherever the top bar shows the Ask Cuna bar
-  (`shellMode().askInTop`). A poster and an admin
+  full chat screen. The Inbox is not a chat screen: it keeps the bar. On a
+  listing page the bar opens the Ask Cuna panel with that listing, not
+  /ask. Rent and Buy pressed in the header change only the kind of the
+  search (`linkState()`, `isKindOnly()`, `kindOnlySearch()`; Feed.jsx); a
+  typed or shared /feed?type=... address still applies exactly what it
+  names. A visitor's "List a property" is a quiet link before Sign in from
+  1000px, and under that (and on a phone) in the header's menu
+  (`topActions({ roomy })`, `headerMenu()`); it is in the public footer
+  too. One Ask Cuna entry on a screen: the floating button waits while a
+  header's Ask Cuna bar is in view (the top bar, or the phone visitor
+  header's row) and comes back once the page has scrolled it away
+  (`fabShows()`, decided in AppShell.jsx; `publicAskRow()` gives no row to
+  someone signed in inside the shell). A poster and an admin
   (`usesSidebar()`) keep the sidebar. The top bar scrolls away with the
   page, so a page's own sticky header needs no offset. While it shows,
   PublicHeader draws nothing (the top bar is the visitor's header), so a
@@ -231,8 +239,7 @@ One look, built from a few shared files. Read them before adding a style.
   AI label on an answer). Never call Cuna a broker or an agent.
 - No words about money for Cuna itself: not "free", "no cost", "Cuna
   charges nothing" or any price of Cuna's. Dollar amounts and fees are for
-  listings only. Two exceptions: the plain "Sign up free" button label,
-  and the agent pitch, stated positively and with no competitor or price:
+  listings only. One exception: the agent pitch, stated positively and with no competitor or price:
   "Post your listings free of charge. Cuna markets them, sends you the
   leads and keeps your pipeline organized in one Inbox." (`AGENT_PITCH` in
   landingContent.js). The pitch is allowed on three agent-facing surfaces
@@ -1632,7 +1639,13 @@ searches, no example chat, no agent line (agents have the footer link).
   actions. The read is fetchFeatured() in src/lib/featured.js; which four
   is pickMostDesirable() in src/lib/mostDesirable.js (pure, tested in
   tests/landing-home.test.mjs). Placeholders while it reads; with no Cuna
-  to show the section draws NOTHING. Never a made-up home.
+  to show the section draws NOTHING. Never a made-up home. The build asks
+  the same question once (`mostToShow()` in scripts/prerender-static.mjs)
+  and writes the section into the static page only when the answer is
+  yes; the app follows the static page while it reads
+  (src/lib/staticPage.js), so no heading ever stands over empty boxes.
+  The same file carries words typed into the static Ask Cuna field into
+  the app's own box.
 - `LANDING_PHOTOS` in landingContent.js is the photo slot: today the
   skyline drawing behind the headline (`HERO_SKYLINE` switches it off);
   otherwise the owner's own or licensed photos only.

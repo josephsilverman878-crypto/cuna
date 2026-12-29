@@ -23,7 +23,7 @@ export const POSTING_RULES = [
   'The address is checked on a map. When it is found, the neighborhood comes from the map location and cannot be typed. The building number you type must be the one the map finds, in the borough you chose; a number that does not exist on that street is not found. When it is not found you can type the neighborhood.',
   'Price range: a rental must be between $500 and $50,000 a month. A sale must be between $50,000 and $100,000,000.',
   'Rental fees (FARE Act): security deposit, application fee and move-in fee must each be filled in. 0 is an answer; blank is not. Fees cannot be negative. The security deposit cannot be more than one month of rent. Other fees can be added; each needs both a name and an amount. There is no tenant-paid broker fee option on Cuna.',
-  'The Costs & Fees step shows the total due at signing: first month of rent plus the deposit and every fee.',
+  'The total due at signing of a rental is first month of rent plus the deposit and every fee. It is shown in the Fees and lease part and in the summary, Your Cuna so far.',
   'Lease term must be 1 to 36 months. Free months must be fewer than the lease term. With free months the listing shows the net effective rent next to the gross rent.',
   'For a sale, a co-op takes monthly maintenance; other property types take monthly common charges and monthly taxes. Tax deductible percent and financing allowed percent are optional.',
   'Pets policy is required: Pets allowed, Cats only (no dogs), or No pets. Assistance animals and emotional support animals are not pets and must be permitted whatever the setting.',

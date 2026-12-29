@@ -10,6 +10,8 @@ import {
   FILLED_IN, PART_FIELDS, PART_IDS, cardListing, partFields, partForTab, partList, partMark, partSummary, partTodo, todoRows, todoSentence,
 } from '../src/components/post/partRules.js'
 import { fieldErrors } from '../src/components/post/formHelpers.js'
+import { checkupItems } from '../src/lib/listingCheckup.js'
+import { POSTING_RULES } from '../api/_ai-help.js'
 import { validateListing } from '../src/lib/listingQuality.js'
 import { priceText } from '../src/lib/listingTypes.js'
 
@@ -303,4 +305,44 @@ test('the words: no promise of posting by itself, no em dashes, never a broker o
   // The FARE Act line in the summary, and no broker fee field anywhere in the layout.
   assert.ok(read('src/components/post/Parts.jsx').includes('The renter is never charged a broker fee.'))
   for (const f of files) assert.doesNotMatch(read(f), /broker_fee|brokerFee|tenant_fee/, f)
+})
+
+// ------------------------------------------------ the checkup's buttons
+test('a checkup button that opens a part is named after that part, and opens the part that holds the field', () => {
+  const rent = { listing_type: 'rent', price: '3000', security_deposit: '', application_fee: '-1', move_in_fee: '0', pets_policy: '', sqft: '', description: '' }
+  const items = checkupItems({ form: rent, photoCount: 0, videoOk: false, tourOk: false })
+  const opens = items.flatMap(i => i.fixes).filter(f => f.tab !== undefined && /^Open /.test(f.label))
+  const labels = Object.fromEntries(partList(false).map(p => [p.tab, 'Open ' + p.label]))
+  assert.ok(opens.length >= 7)
+  for (const f of opens) assert.equal(f.label, labels[f.tab])
+  assert.deepEqual([...new Set(opens.map(f => f.label))].sort(), ['Open Fees and lease', 'Open Pets and amenities', 'Open Photos and media', 'Open The Cuna'])
+  // No word of the old steps anywhere a poster can read.
+  const words = JSON.stringify(items) + JSON.stringify(checkupItems({ form: { listing_type: 'sale', price: '900000' }, photoCount: 3 }))
+  assert.doesNotMatch(words, /Open Details|Costs & Fees|Open Amenities|Open Photos"|Details step|\bstep\b/)
+  assert.match(items.find(i => i.id === 'description').detail, /“Draft description” in The Cuna writes one/)
+  // A sale with no property type. Post your Cuna keeps the type in The Cuna; Edit Cuna keeps it in Sale details.
+  const sale = { listing_type: 'sale', price: '900000', pets_policy: 'no_pets', sqft: '700', description: 'A quiet one bedroom.' }
+  const type = (opts) => checkupItems({ form: sale, photoCount: 3, ...opts }).find(i => i.id === 'property_type').fixes
+  assert.deepEqual(type({}), [{ label: 'Open The Cuna', tab: 0 }])
+  assert.deepEqual(type({ typeTab: 1 }), [{ label: 'Open Sale details', tab: 1 }])
+  assert.equal(partForTab(1), 'costs')
+  assert.ok(partFields('costs', 'costs').includes('property_type') && !partFields('details', 'costs').includes('property_type'))
+  // Edit Cuna says so, the same way it tells partTodo(); Post your Cuna keeps the default.
+  const edit = read('src/pages/EditListing.jsx'), post = read('src/pages/PostListing.jsx')
+  assert.match(edit, /<ListingCheckup [^>]*\n?[^>]*typeTab=\{1\} \/>/)
+  assert.match(edit, /typeIn: 'costs'/)
+  assert.doesNotMatch(post, /typeTab=/)
+  assert.match(read('src/components/ListingCheckup.jsx'), /checkupItems\(\{ form, photoCount, neighborhoodName, videoOk, tourOk, typeTab \}\)/)
+})
+
+test('Posting help names the parts the page has: no rule sends a poster to a step that is gone', () => {
+  const rules = POSTING_RULES.join('\n')
+  assert.doesNotMatch(rules, /Costs & Fees|Details step|Amenities step|Photos step|\bstep\b/)
+  for (const p of partList(false)) assert.ok(rules.includes(p.label), p.label)
+  const total = POSTING_RULES.find(r => /total due at signing/i.test(r))
+  assert.match(total, /Fees and lease/)
+  assert.match(total, /Your Cuna so far/)
+  // Both places really show it.
+  assert.match(read('src/components/post/Parts.jsx'), /<span>Total due at signing<\/span>/)
+  assert.match(read('src/components/post/ListingSections.jsx'), /Total due at signing/)
 })

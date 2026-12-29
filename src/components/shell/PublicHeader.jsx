@@ -1,11 +1,11 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Menu as MenuIcon } from 'lucide-react'
-import { ROUTES, authLinks, quickSearchSpot, topLinks, topActiveKey, headerBar, headerMenu } from '../../lib/nav'
+import { ROUTES, authLinks, quickSearchSpot, topLinks, topActiveKey, headerBar, headerMenu, linkState, publicAskRow } from '../../lib/nav'
 import { CHAT_ENABLED } from '../../lib/ai'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import Menu from '../ui/Menu'
-import { useShell } from './ShellContext'
+import { useShell, useHeaderAsk, useMediaQuery } from './ShellContext'
 import AskBar from './AskBar'
 import QuickSearch from './QuickSearch'
 import SignInLink from './SignInLink'
@@ -19,6 +19,11 @@ import SignInLink from './SignInLink'
 // off there is no row and the bar has the quick search's icon instead (the
 // same address or neighborhood search, in a sheet); on the front page and on
 // a full chat screen there is no row either, since the page has its own box.
+// While the row is in view the floating Ask Cuna button stays away
+// (useHeaderAsk; fabShows() in nav.js), and someone signed in inside the
+// shell gets no row at all (publicAskRow): one Ask Cuna entry on a screen.
+// With the chat off the search icon takes room in the logo row, so under
+// 430px "Sign in" moves into the menu (above Sign up) and nothing wraps.
 //
 // (A signed-in person gets the app shell instead.) On a desktop the shell's
 // top bar (TopBar.jsx) is the visitor's header, so this draws nothing there:
@@ -30,11 +35,16 @@ import SignInLink from './SignInLink'
 // a desktop it holds the top bar's height instead, so the header does not
 // jump when the top bar takes over.
 export default function PublicHeader({ next, children }) {
-  const { top, desktop } = useShell()
+  const { top, desktop, chrome } = useShell()
+  const narrow = useMediaQuery('(max-width: 429.98px)')
   const { user, loading } = useAuth()
   const chat = useChat()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
+  const inlineChat = Boolean(chat?.inline)
+  const middle = top ? null : headerBar({ chat: CHAT_ENABLED, pathname, inlineChat })
+  const askRow = !top && !(desktop && loading) && publicAskRow({ chrome, chat: CHAT_ENABLED, pathname, inlineChat })
+  useHeaderAsk(askRow)
   if (top) return null
   if (desktop && loading) return <div className="tb-wait" aria-hidden="true" />
   const back = next ? `?next=${encodeURIComponent(next)}` : ''
@@ -42,13 +52,17 @@ export default function PublicHeader({ next, children }) {
   // Rent and Buy stay in the bar; Neighborhoods is in the menu.
   const links = topLinks().filter(l => l.key !== 'neighborhoods')
   const lit = topActiveKey(links, pathname, search)
-  const middle = headerBar({ chat: CHAT_ENABLED, pathname, inlineChat: Boolean(chat?.inline) })
   const own = Boolean(children)
+  const searchIcon = middle === 'search' && quickSearchSpot({ bar: 'public' }) === 'sheet'
+  const signIn = !own && !user
+  // No room for the words beside the search icon on a small phone.
+  const signInInMenu = signIn && searchIcon && narrow
   const go = (path) => () => navigate(path)
   const items = [
     ...headerMenu({ signedIn: Boolean(user), own: false }).map(item => ({ key: item.key, label: item.label, onSelect: go(item.path) })),
     ...(own || user ? [] : [
       { separator: true, key: 'sep' },
+      ...(signInInMenu ? [{ key: 'signin', label: 'Sign in', onSelect: go(auth.login) }] : []),
       { key: 'signup', label: 'Sign up', onSelect: go(auth.register) },
     ]),
   ]
@@ -58,16 +72,16 @@ export default function PublicHeader({ next, children }) {
         <Link to="/" className="ck-logo" aria-label="Cuna, home">cuna</Link>
         <nav className="tb-links" aria-label="Main">
           {links.map(item => (
-            <Link key={item.key} to={item.path} className="tb-link tb-link-main" aria-current={lit === item.key ? 'page' : undefined}>{item.label}</Link>
+            <Link key={item.key} to={item.path} state={linkState(item)} className="tb-link tb-link-main" aria-current={lit === item.key ? 'page' : undefined}>{item.label}</Link>
           ))}
         </nav>
         <nav className="ck-top-nav" aria-label="Account">
-          {middle === 'search' && quickSearchSpot({ bar: 'public' }) === 'sheet' && <QuickSearch variant="sheet" />}
-          {own ? <span className="ck-top-own">{children}</span> : !user && <SignInLink to={auth.login} />}
+          {searchIcon && <QuickSearch variant="sheet" />}
+          {own ? <span className="ck-top-own">{children}</span> : signIn && !signInInMenu && <SignInLink to={auth.login} />}
           <Menu label="Menu" icon={MenuIcon} items={items} />
         </nav>
       </div>
-      {middle === 'ask' && (
+      {askRow && (
         <div className="tb-row">
           <AskBar row />
         </div>

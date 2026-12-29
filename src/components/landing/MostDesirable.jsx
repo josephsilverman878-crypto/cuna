@@ -4,6 +4,7 @@ import { fetchFeatured } from '../../lib/featured'
 import { netEffective } from '../../lib/netEffective'
 import { pickMostDesirable } from '../../lib/mostDesirable'
 import { LANDING } from '../../lib/landingContent'
+import { staticMost } from '../../lib/staticPage'
 import ListingCard from '../listing/ListingCard'
 import { ListingCardSkeleton } from '../ui'
 
@@ -19,7 +20,10 @@ import { ListingCardSkeleton } from '../ui'
 // While the read is on its way (`found` is undefined) the heading stands
 // over four soft placeholders in the same grid, so the page under it does
 // not jump when the Cunas arrive; the pre-rendered page draws the same
-// (scripts/prerender-static.mjs). With no Cuna to show (none posted, or the
+// (scripts/prerender-static.mjs) when the build found a Cuna for it. When
+// the build found none, the pre-rendered page leaves the section out, and so
+// does this while it reads (staticMost() is false): a front page with no
+// Cuna to show never flashes a heading over empty boxes. With no Cuna to show (none posted, or the
 // read failed) this draws NOTHING: no heading, no box, no line, and never a
 // stand-in home.
 const ACTIONS = { save: false, hide: false, message: false, tour: false }
@@ -43,6 +47,7 @@ export default function MostDesirable() {
   const reading = found === undefined
 
   if (!reading && rows.length === 0) return null
+  if (reading && staticMost() === false) return null
   return (
     <section className="lp-section lp-most" aria-labelledby="lp-most" aria-busy={reading ? 'true' : undefined}>
       <h2 id="lp-most" className="lp-h2 lp-most-title">{LANDING.mostTitle}</h2>

@@ -632,7 +632,7 @@ export default function EditListing() {
         last={(
           <Group id="review" title="Check and save">
             <ListingCheckup form={form} photoCount={totalPhotos} neighborhoodName={neighborhoodName}
-              videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} />
+              videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} typeTab={1} />
             <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="saving" />
             {saveError && !submitting && (
               <Notice tone="danger" role="alert" title="Not saved">

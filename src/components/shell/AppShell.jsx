@@ -1,9 +1,9 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useChat } from '../../context/ChatContext'
 import { CHAT_ENABLED } from '../../lib/ai'
-import { shellMode, pageBarHeight } from '../../lib/nav'
+import { shellMode, fabShows, pageBarHeight } from '../../lib/nav'
 import { landingMeta } from '../../lib/landingContent'
 import { ShellContext, useMediaQuery, DESKTOP_QUERY } from './ShellContext'
 import TabBar from './TabBar'
@@ -24,6 +24,9 @@ import TopBar from './TopBar'
 // on its wrapper (see src/styles/shell.css) and pads the page so nothing
 // hides under a bar.
 const COLLAPSE_KEY = 'cuna_sidenav_collapsed'
+// How far the page has to scroll before a header with an Ask Cuna bar is out
+// of view: the desktop top bar is one row, the phone visitor header two.
+const HEADER_GONE = { desktop: 64, phone: 128 }
 
 function readCollapsed() {
   try { return localStorage.getItem(COLLAPSE_KEY) === '1' } catch { return false }
@@ -36,6 +39,8 @@ export default function AppShell({ children }) {
   const desktop = useMediaQuery(DESKTOP_QUERY)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [ownBar, setOwnBar] = useState(null)   // a page's own bottom bar height, when it says so
+  const [rowAsk, setRowAskOn] = useState(false) // the phone visitor header's Ask Cuna row is drawn
+  const [scrolled, setScrolled] = useState(false)
 
   // A new page starts with the site's own tab title, so the last page's
   // title never sticks. A layout effect runs before the pages' own effects,
@@ -58,11 +63,27 @@ export default function AppShell({ children }) {
     })
   }, [])
   const setPageBar = useCallback((px) => setOwnBar(px), [])
+  const setRowAsk = useCallback((on) => setRowAskOn(Boolean(on)), [])
+
+  // A header's Ask Cuna bar scrolls away with the page. Only then does the
+  // floating button show (fabShows), so the two are never on screen together
+  // and Ask Cuna is still one press away far down a page. Watched only while
+  // such a header is there.
+  const watch = mode.fabLater || (mode.fab && rowAsk)
+  useEffect(() => {
+    if (!watch) { setScrolled(false); return }
+    const limit = desktop ? HEADER_GONE.desktop : HEADER_GONE.phone
+    const read = () => setScrolled(window.scrollY > limit)
+    read()
+    window.addEventListener('scroll', read, { passive: true })
+    return () => window.removeEventListener('scroll', read)
+  }, [watch, desktop, pathname])
+  const fab = fabShows(mode, { rowAsk, scrolled })
 
   const ctx = useMemo(() => ({
-    chrome: mode.chrome, side: mode.side, top: mode.top, tabs: mode.tabs, fab: mode.fab, quiet: mode.quiet,
-    desktop, collapsed: mode.side && collapsed, setPageBar,
-  }), [mode.chrome, mode.side, mode.top, mode.tabs, mode.fab, mode.quiet, desktop, collapsed, setPageBar])
+    chrome: mode.chrome, side: mode.side, top: mode.top, tabs: mode.tabs, fab, quiet: mode.quiet,
+    desktop, collapsed: mode.side && collapsed, setPageBar, setRowAsk,
+  }), [mode.chrome, mode.side, mode.top, mode.tabs, fab, mode.quiet, desktop, collapsed, setPageBar, setRowAsk])
 
   const pageBar = ownBar ?? pageBarHeight(pathname)
   const cls = ['app-shell', mode.side && 'app-shell--side', mode.top && 'app-shell--top', mode.tabs && 'app-shell--tabs', mode.side && collapsed && 'is-collapsed']

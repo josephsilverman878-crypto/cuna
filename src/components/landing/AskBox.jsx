@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
 import { WEB_SEARCH_ENABLED } from '../../lib/ai'
 import { LANDING, askBoxLine } from '../../lib/landingContent'
 import { ROUTES } from '../../lib/nav'
+import { staticAsk, forgetStaticAsk } from '../../lib/staticPage'
 import { IconButton } from '../ui'
 
 // The Ask Cuna box under the front page's search bar: one sentence, one
@@ -17,11 +18,18 @@ import { IconButton } from '../ui'
 // says "and the wider web" only while the chat's web search is on for the
 // browser (WEB_SEARCH_ENABLED); see askBoxLine() in landingContent.js.
 // The pre-rendered page draws the same box (scripts/prerender-static.mjs).
-// It reads and writes nothing itself.
+// Words typed into that static field before the app loaded are carried into
+// this one, with the cursor (src/lib/staticPage.js), so nothing typed is lost
+// when the app takes the page over. It reads and writes nothing itself.
+//
+// Sending with nothing typed opens Ask Cuna, empty. That is on purpose: the
+// arrow is named "Ask Cuna", and it never starts a chat with no words.
 export default function AskBox() {
   const chat = useChat()
   const navigate = useNavigate()
-  const [text, setText] = useState('')
+  const [carried] = useState(staticAsk)
+  const [text, setText] = useState(carried?.text || '')
+  useEffect(() => { forgetStaticAsk() }, [])
   if (!chat?.enabled) return null
 
   function onSubmit(e) {
@@ -44,7 +52,7 @@ export default function AskBox() {
         <input
           type="text" className="lp-ask-input" autoComplete="off" enterKeyHint="send" maxLength={500}
           aria-label={LANDING.askLabel} aria-describedby="lp-ask-line" placeholder={LANDING.askPlaceholder}
-          value={text} onChange={(e) => setText(e.target.value)}
+          value={text} onChange={(e) => setText(e.target.value)} autoFocus={Boolean(carried?.focused)}
         />
         <IconButton primary size="sm" type="submit" className="lp-ask-send" label={LANDING.askSend} icon={ArrowUp} />
       </form>

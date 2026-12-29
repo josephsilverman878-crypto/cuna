@@ -85,7 +85,6 @@ export const LANDING = {
   mostLead: 'The highest priced Cunas for rent on Cuna right now.',
   // One line about how Cuna started, alone under the homes.
   story: 'Cuna was started by a New Yorker who thought finding a home should feel easier.',
-  signUp: 'Sign up free',
 }
 
 // The page title and description, and the hero's two lines. The pages and

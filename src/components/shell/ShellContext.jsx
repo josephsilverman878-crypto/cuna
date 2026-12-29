@@ -7,11 +7,12 @@ import { createContext, useCallback, useContext, useEffect, useRef, useSyncExter
 //   top        the desktop top bar is showing (a renter, or a signed-out
 //              visitor: then PublicHeader draws nothing)
 //   tabs       the phone tab bar is showing
-//   fab        the floating Ask Cuna button may show
+//   fab        the floating Ask Cuna button shows now (fabShows() in
+//              src/lib/nav.js: not while a header's Ask Cuna bar is in view)
 //   quiet      a sign-in / sign-up page, or "finish your profile"
 //   desktop    the window is 860px wide or more
 //   collapsed  the sidebar is an icon rail
-const NONE = { chrome: false, side: false, top: false, tabs: false, fab: true, quiet: false, desktop: false, collapsed: false, setPageBar: () => {} }
+const NONE = { chrome: false, side: false, top: false, tabs: false, fab: true, quiet: false, desktop: false, collapsed: false, setPageBar: () => {}, setRowAsk: () => {} }
 export const ShellContext = createContext(NONE)
 export const useShell = () => useContext(ShellContext)
 
@@ -25,6 +26,17 @@ export function useBottomBar(height = 0) {
     setPageBar(height || 0)
     return () => setPageBar(null)
   }, [height, setPageBar])
+}
+
+// The phone visitor header tells the shell while its Ask Cuna row is drawn,
+// so the floating Ask Cuna button is not a second entry on the same screen.
+export function useHeaderAsk(showing = false) {
+  const { setRowAsk } = useShell()
+  useEffect(() => {
+    if (!showing) return
+    setRowAsk(true)
+    return () => setRowAsk(false)
+  }, [showing, setRowAsk])
 }
 
 // The same, measured: put the returned ref on the bar itself and the shell
