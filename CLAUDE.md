@@ -932,6 +932,7 @@ read at build time, so changing one needs a redeploy.
 |---|---|---|
 | AI features | AI_ENABLED (AI_FEATURES allowlist) | VITE_AI_ENABLED (VITE_AI_FEATURES) |
 | Ask Cuna chat | AI_CHAT_ENABLED | VITE_CHAT_ENABLED |
+| Ask Cuna starts from the saved search | AI_CHAT_PROFILE_ENABLED (needs the Privacy sentence in section 8F) | none (the browser asks the server) |
 | Web search in the chat | AI_WEB_SEARCH_ENABLED | VITE_AI_WEB_SEARCH_ENABLED (shows the "Look beyond Cuna" card on /what-cuna-does, the "Look on other sites" buttons in Browse and on the front page, and the line under the front page's search bar) |
 | Messaging | MESSAGING_ENABLED | VITE_MESSAGING_ENABLED |
 | Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |

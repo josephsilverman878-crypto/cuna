@@ -577,6 +577,7 @@ export default function Privacy() {
             <li><strong>the conversation so far.</strong> So that Ask Cuna can follow a conversation, each new message is sent together with the earlier messages and answers in that same chat;</li>
             <li>facts from Cuna's own data that the answer is built from: neighborhood names, subway lines, schools, hospitals, published price ranges, the public details of listings (address, price, size, amenities, pet policy, dates, fees, the listing's description), and for posting questions the text of our Help page and posting rules;</li>
             <li>if you open Ask Cuna on a listing page, that listing's public details, so it can answer about that home;</li>
+            <li>if you are signed in as a Renter: your saved search settings (rent or buy, price, bedrooms, bathrooms, neighborhoods, pets policy, amenities and move-in date), so Ask Cuna does not ask for them again. Nothing else from your profile is sent. You can switch this off for any chat with Start fresh;</li>
             <li>for a Poster who asks Ask Cuna to check one of their listings: that Poster's own listings (address, status, price) and what the checkup found;</li>
             <li>for a description draft, the listing details the Poster gave. From the button on the listing form the street address is not sent;</li>
             <li>for the "Listing checkup" wording fix, the description the Poster wrote.</li>
