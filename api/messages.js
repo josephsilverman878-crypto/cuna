@@ -63,6 +63,8 @@ import { checkUnsubscribe, esc, isUuid, messagingOn } from './_messaging.js'
 import { cancelPending, makeMailer, makeStore, queueNotification } from './_messaging-store.js'
 import { checkOutsideStop, outsideNo, outsideOn } from './_outside.js'
 import { claimCheck, claimFinish, claimNo, claimOn, makeClaimStore, readClaimToken } from './_claim.js'
+import { makeBudget, readLeadClick } from './_email-budget.js'
+import { baseUrl, safeEqual, sign } from './_links.js'
 import {
   cancelOutsidePending, makeOutsideStore, queueOutsideNotification, resolveMxDefault, sendFirstContact, stopAgent,
 } from './_outside-store.js'
@@ -162,8 +164,9 @@ export async function outsideAction(action, body, userId, { outside, mail, env =
     // Email is the only way a message reaches an agent who is not on Cuna,
     // so "no email is going out" is told to the renter, not just logged.
     // ('nothing_unsent' is fine: an email already holds this message.)
-    const delivered = out.queued || out.reason === 'nothing_unsent'
-    return { status: 200, json: { ok: true, queued: !!out.queued, delivered, reason: out.reason || null, held: !!out.held } }
+    // Held by the daily email budget: an email IS on its way, tomorrow.
+    const delivered = out.queued || out.reason === 'nothing_unsent' || out.heldForTomorrow === true
+    return { status: 200, json: { ok: true, queued: !!out.queued, delivered, reason: out.reason || null, held: !!out.held, ...(out.heldForTomorrow ? { tomorrow: true } : {}) } }
   }
   // outside_read, outside_closed
   const conv = await outside.conversation(body.conversationId)
@@ -177,7 +180,11 @@ export async function outsideAction(action, body, userId, { outside, mail, env =
 // or the email provider: a link in an email that already went out must keep
 // working while OUTSIDE_CLAIM_ENABLED is on, and stop when it is off.
 //   deps: { claims, env, now }   claims: makeClaimStore(), or null
-export async function claimAction(action, body, bearer, { claims, env = process.env, now } = {}) {
+//         budget: the daily email budget, or null. With it, the first
+//         look at a claim link counts as a click on "Post your Cuna free"
+//         for that conversation's lead email (counted once, by Cuna's own
+//         server; no link of another company is involved).
+export async function claimAction(action, body, bearer, { claims, env = process.env, now, budget = null } = {}) {
   if (!claimOn(env)) return { status: 404, json: { error: 'Not found' } }
   const deps = { claims, env }
   if (now) deps.now = now
@@ -187,12 +194,37 @@ export async function claimAction(action, body, bearer, { claims, env = process.
   // costs no database read and no sign-in lookup.
   const read = readClaimToken(token, env, now ? now() : Date.now())
   if (!read.ok) return { status: 200, json: claimNo(read.reason) }
-  if (action === 'claim_check') return claimCheck({ token }, deps)
+  if (action === 'claim_check') {
+    // Never in the way of the page: a count that fails is only not counted.
+    if (budget) await Promise.resolve().then(() => budget.click(read.conversationId)).catch(() => false)
+    return claimCheck({ token }, deps)
+  }
   const userId = claims ? await claims.userFromToken(bearer) : null
   if (!userId) return { status: 401, json: claimNo('sign_in') }
   return claimFinish({ token, listingId: String(body?.listing_id || ''), userId, authorized: body?.authorized === true }, deps)
 }
 const CLAIM_ACTIONS = ['claim_check', 'claim_finish']
+
+// "Post your Cuna free" in an email to an outside agent, when it leads to
+// /for-brokers. GET /api/messages?lc=<conversation>&d=brokers&s=<signature>
+// counts the click and sends the browser on. Where it goes is one of a
+// fixed list (CLICK_DESTINATIONS in api/_email-budget.js), chosen by a short
+// word the signature covers: the link cannot be made to lead anywhere else.
+// A link that does not check out still lands on the same page, uncounted,
+// so a mangled link in an old email is never a dead end. Works with every
+// flag off, like the stop link: the email is already in someone's inbox.
+export async function leadClick(req, res, { env = process.env, budget } = {}) {
+  const read = readLeadClick(req.query, { signFn: sign, safeEqualFn: safeEqual, env })
+  if (read) {
+    const b = budget !== undefined ? budget : makeBudget(env)
+    if (b) await Promise.resolve().then(() => b.click(read.ref)).catch(() => false)
+  }
+  res.statusCode = 302
+  res.setHeader('Location', baseUrl(env) + (read ? read.path : '/for-brokers'))
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  return res.end()
+}
 
 const OUTSIDE_ACTIONS = {
   outside_send: (b) => !!b.card && !!b.contact && typeof b.message === 'string',
@@ -208,12 +240,17 @@ export default async function handler(req, res) {
     if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).end()
     return outsideStop(req, res)
   }
+  // "Post your Cuna free" from a lead email: counted, then sent on.
+  if (req.query?.lc) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).end()
+    return leadClick(req, res)
+  }
   // "Add your photos": its own flag, checked inside. Nothing is read from the
   // address bar here, only from a POST body.
   if (req.method === 'POST' && CLAIM_ACTIONS.includes(String(req.body?.action || ''))) {
     try {
       const auth = String(req.headers?.authorization || '')
-      const out = await claimAction(req.body.action, req.body, auth.startsWith('Bearer ') ? auth.slice(7).trim() : null, { claims: claimOn() ? makeClaimStore() : null })
+      const out = await claimAction(req.body.action, req.body, auth.startsWith('Bearer ') ? auth.slice(7).trim() : null, { claims: claimOn() ? makeClaimStore() : null, budget: claimOn() ? makeBudget() : null })
       res.setHeader('Cache-Control', 'no-store')
       return res.status(out.status).json(out.json)
     } catch (err) {
@@ -275,7 +312,7 @@ export default async function handler(req, res) {
     await cancelPending({ userId, conversationId: conv.id, reason: 'read' }, { store, mail })
     const recipientId = userId === conv.renter_id ? conv.poster_id : conv.renter_id
     const out = await queueNotification({ conversationId: conv.id, recipientId }, { store, mail })
-    return res.status(200).json({ ok: true, queued: out.queued, reason: out.reason, held: !!out.held })
+    return res.status(200).json({ ok: true, queued: out.queued, reason: out.reason, held: !!out.held, ...(out.heldForTomorrow ? { tomorrow: true } : {}) })
   } catch (err) {
     console.error('Message email step failed:', action, err.message)
     return res.status(500).json({ error: 'Could not queue the email', queued: false })

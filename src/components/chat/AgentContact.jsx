@@ -56,6 +56,8 @@ export default function AgentContact({ web, typed = false, linked = true }) {
   const [error, setError] = useState('')
   const [sentId, setSentId] = useState(null)
   const [dryRun, setDryRun] = useState(false)
+  // True when the server kept the message to email tomorrow (the day's email limit was reached).
+  const [tomorrow, setTomorrow] = useState(false)
   const [intent, setIntent] = useState('')
   // The button pressed last, read when a lookup that is already running comes back.
   const latestIntent = useRef('')
@@ -115,6 +117,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
     }
     setSentId(out.conversationId)
     setDryRun(!!out.dryRun)
+    setTomorrow(out.tomorrow === true)
     setPhase('sent')
   }
 
@@ -248,7 +251,9 @@ export default function AgentContact({ web, typed = false, linked = true }) {
           <>
             {dryRun
               ? <p className="ms-sub" role="status">Test mode: this went to Cuna's test inbox, not to {contact?.name || 'the agent'}. The agent did not get it.</p>
-              : <p className="ms-sub">Sent to {contact?.name || 'the agent'}. A reply lands in your Inbox.</p>}
+              : tomorrow
+                ? <p className="ms-sub" role="status">Saved. Cuna emails it to {contact?.name || 'the agent'} tomorrow morning. A reply lands in your Inbox.</p>
+                : <p className="ms-sub">Sent to {contact?.name || 'the agent'}. A reply lands in your Inbox.</p>}
             <div className="ms-oc-actions">
               <Link className="btn-primary" to={sentId ? '/inbox/' + sentId : '/inbox'} onClick={close}>Open Inbox</Link>
               <Button variant="text" onClick={close}>Close</Button>

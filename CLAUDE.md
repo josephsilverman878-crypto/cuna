@@ -951,6 +951,7 @@ read at build time, so changing one needs a redeploy.
 | Agent verification | POSTER_VERIFY_ENABLED | VITE_POSTER_VERIFY_ENABLED |
 | Work-email shortcut for agents | POSTER_WORK_EMAIL_ENABLED | VITE_POSTER_WORK_EMAIL_ENABLED |
 | Daily license re-check | LICENSE_RECHECK_ENABLED (dry run unless LICENSE_RECHECK_DRY_RUN=false) | none |
+| Daily email limit and lead tracking | EMAIL_BUDGET_ENABLED (EMAIL_DAILY_LIMIT 100, EMAIL_LEAD_LIMIT 90, EMAIL_OTHER_LIMIT 70; needs script 74) | none |
 
 `WHAT_CUNA_DOES_READY` in src/lib/nav.js is a constant, not an env flag: it
 is true now that /what-cuna-does exists, and every link to that page reads it.
@@ -1273,6 +1274,9 @@ One conversation per renter per listing; only a renter can start one.
   a line. Tour requests keep showing the inquiries snapshot row only.
 - `node scripts/preview-lead-email.mjs` writes sample emails to
   preview-emails/ (the folder ignores itself). Tests: tests/lead-email.test.mjs.
+- With EMAIL_BUDGET_ENABLED on, a message email on a full day is held
+  for the next morning (queueNotification() answers `held_for_tomorrow` and
+  closes its batch as cancelled/held). See "The daily email limit".
 - Messaging agents of listings found on the web is the next section.
 - Tests: `npm run test:growth`.
 
@@ -1429,6 +1433,68 @@ Design and status: docs/messaging-web-listings.md.
   sale, so it uses the first name. leadExtras() in api/_outside-store.js
   gathers this and asks the database nothing with the flag off.
 - Tests: `npm run test:outside`.
+
+## The daily email limit and lead tracking (behind EMAIL_BUDGET_ENABLED, script 74)
+The email provider's free plan sends 100 emails a day. With the flag on,
+every email Cuna sends is counted per New York day, a full day HOLDS the
+email for the next morning instead of losing it, and lead emails are
+tracked (delivered, opened, replied, clicked). Off, or with
+sql/74-email-budget-and-tracking.sql not applied, every send is exactly
+as before: a missing function (PGRST202 / 42883) or a database error
+means "send, uncounted", never "do not send".
+
+- api/_email-budget.js is the whole rule set: makeBudget() (null when off),
+  budgetedSend() around each provider call, flushHeld(), the counted link.
+  All four mailers go through it: resendEmail() in api/_outbound.js (digest,
+  freshness), api/_messaging-store.js (messages, outside agents),
+  api/send-inquiry.js (tour requests and questions) and
+  api/_verify-email.js. A test lists the files that POST to the provider;
+  a new mailer must go through budgetedSend() too.
+- The files that build lead emails import it under neutral names from
+  api/_outbound.js (countedSend, makeEmailCount, emailCountOn) and use
+  `counter` / `heldForTomorrow`, because tests/lead-email.test.mjs bans the
+  word for a renter's money in those files. Don't loosen that test.
+- Limits (env): EMAIL_DAILY_LIMIT 100. Leads, replies and verification
+  codes go up to EMAIL_LEAD_LIMIT (90); the digest, the availability check
+  and a renter's copy stop at EMAIL_OTHER_LIMIT (70). The last ten are left
+  for sign-in emails, which Supabase sends and this code never sees.
+- A verification code is NEVER held: sent, or refused at once
+  (`skipped: 'budget'`). A few emails that cannot be built again (the
+  verification verdict, "your reply was not added", "now Off-market") are
+  counted and always sent (kind `note`).
+- email_log holds no address, subject or body, and has no column for one:
+  a kind, a priority, the id of the row the email is about, a status, the
+  New York day, the provider's id and times. A held email is REBUILT the
+  next day from the saved rows through the normal send path
+  (api/_email-flush.js: queueNotification, queueOutsideNotification,
+  flushInquiry), so every rule (blocked, read, opted out, do not contact,
+  the pause) is applied again. Don't store content to make the flush simpler.
+- The flush is a stage of the daily job (api/_daily-job.js, after the
+  keep-alive, before the digest): leads first, then replies, then the rest.
+  Its result is `email_flush` in the job's answer; it never fails the job.
+  A held row that fails on five days is marked failed, never deleted.
+- A held first email to an outside agent is NOT the refused path: the
+  conversation and message stay, the send row closes as cancelled/held,
+  the renter is told "tomorrow morning". Don't route it to outside_abort_send.
+- Days are New York days: nyDay() / nyDayAfter() in api/_email-budget.js on
+  nyParts() from src/lib/nyTime.js, and `at time zone 'America/New_York'`
+  in the SQL. A scheduled email counts on the day it goes out. Covered by
+  `npm run test:tz`.
+- Tracking: with the flag on, api/inbound-email.js takes the provider's
+  `email.delivered` and `email.opened` events (the same signed webhook) and
+  writes the time on the row. Opens are approximate. A click on "Post your
+  Cuna free" is counted on Cuna's side: the claim page's first check, or
+  the signed link /api/messages?lc=... which redirects only to
+  /for-brokers (CLICK_DESTINATIONS; never a destination from the link).
+  It is answered right after the stop link and before any flag.
+- /admin, Today tab: "Emails today: N of 100. Held for tomorrow: N." (an
+  alert from 80%) and "Lead emails" (sent, delivered, opened, replied,
+  clicked; 7 and 30 days). Counts only, from admin_email_budget(), which
+  checks is_admin itself. The cards are not drawn until script 74 answers.
+  Client: src/lib/adminEmailBudget.js.
+- Tests: tests/email-budget.test.mjs (fake database in
+  tests/email-budget-fakes.mjs, which follows the SQL function by function;
+  change them together).
 
 ## Add your photos: an outside agent claims a listing (behind OUTSIDE_CLAIM_ENABLED / VITE_OUTSIDE_CLAIM_ENABLED)
 An agent who is not on Cuna got a lead through Cuna and turns that home

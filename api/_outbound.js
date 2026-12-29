@@ -18,6 +18,17 @@
 // error name, never its message (which can repeat an address) and never a
 // payload. A leading underscore keeps Vercel from exposing this file as a route.
 
+import { budgetedSend } from './_email-budget.js'
+
+// The same things under plain names, for the files that build lead emails
+// (api/_messaging-store.js, api/_outside-store.js). Those files must never
+// hold the word for what a renter can spend, in any spelling, and a test
+// reads them for it (tests/lead-email.test.mjs). So they take the daily
+// email count from here.
+export {
+  budgetedSend as countedSend, makeBudget as makeEmailCount, budgetOn as emailCountOn, leadClickUrl,
+} from './_email-budget.js'
+
 export const RESEND_TIMEOUT_MS = 10000
 export const OPEN_DATA_TIMEOUT_MS = 10000
 
@@ -89,7 +100,25 @@ export function resendQuota(status, body) {
 //   noAnswer   a timeout or a dropped connection. Not a "no": the email may
 //              have gone out.
 //   name       the provider's error name, or 'timeout' / 'no_answer'.
-export async function resendEmail(payload, { apiKey, idempotencyKey = '', timeoutMs = RESEND_TIMEOUT_MS, fetchImpl = fetch } = {}) {
+//
+// The daily email budget (api/_email-budget.js), only when the caller hands
+// one in: `budget` (makeBudget(), null when it is off) and `email`
+// ({ kind, ref }). Then two more answers are possible, both with ok: false
+// and nothing handed to the provider:
+//   held       Cuna's own count says the day is full. A row is kept and the
+//              email goes out with the next daily job. name is 'held'.
+//   full       the same, for an email that is never held. name is 'full'.
+// Without a budget this function is exactly what it was.
+export async function resendEmail(payload, { budget = null, email = null, ...opts } = {}) {
+  if (!budget) return resendNow(payload, opts)
+  const out = await budgetedSend(budget, email, () => resendNow(payload, opts))
+  if (out?.held || out?.full) {
+    return { ok: false, id: null, status: 0, name: out.held ? 'held' : 'full', quota: null, duplicate: false, noAnswer: false, ...out }
+  }
+  return out
+}
+
+async function resendNow(payload, { apiKey, idempotencyKey = '', timeoutMs = RESEND_TIMEOUT_MS, fetchImpl = fetch } = {}) {
   const failed = (status, name, extra = {}) => ({ ok: false, id: null, status, name, quota: null, duplicate: false, noAnswer: false, ...extra })
   let resp
   try {

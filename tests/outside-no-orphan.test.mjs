@@ -65,7 +65,7 @@ test('the first email: the renter\'s message is saved, read back, and only then 
   const begin = at(/begun = await outside\.beginSend\(\{ userId, contact, card, message, limits, dryRun \}\)/)
   const saved = at(/const saved = await outside\.message\(begun\.message_id\)/)
   const built = at(/messages: \[\{ body: saved\.body, created_at: saved\.created_at \}\]/)
-  const send = at(/out = await mail\.send\(\{ \.\.\.payload, to: \[to\] \}\)/)
+  const send = at(/out = await mail\.send\(\{ \.\.\.payload, to: \[to\] \}, \{ email: \{ kind: 'outside_lead', ref: begun\.conversation_id \} \}\)/)
   assert.ok(empty < begin && begin < saved && saved < built && built < send, 'empty check, save, read back, build, send: in this order')
   // The email's words come from the row, never from the request.
   assert.doesNotMatch(body.slice(begin), /body: (?:message|input\.message)\b/)
@@ -94,7 +94,7 @@ test('a later email: it goes through the shared queue, which sends nothing when 
   const fn = queue.slice(queue.indexOf('export async function queueNotification('))
   const none = fn.indexOf("if (!messages.length) return { queued: false, reason: 'nothing_unsent' }")
   const read = fn.indexOf('const messages = await store.messagesAfter(conv.id, senderId,')
-  const send = fn.indexOf('out = await mail.send(payload)')
+  const send = fn.indexOf('out = await mail.send(payload, { email })')
   assert.ok(read > 0 && none > read && send > none)
   assert.equal(count(fn, /\bmail\.send\(/g), 1)
   // For an agent the sender is always the renter: the store reads the renter's rows.
@@ -124,4 +124,30 @@ test('nothing else writes to an agent: an agent\'s reply, a bounce, a complaint 
     if (SRC[f] === undefined) continue
     assert.doesNotMatch(SRC[f], /outside_agents|outside_conversations|outside_messages|_outside-store|_outside\.js/, f)
   }
+})
+
+test('the next-day send of a held email (the daily email budget) adds no way to reach an agent', () => {
+  // api/_email-flush.js sends yesterday's held email with the daily job. For
+  // an outside conversation it has one way in, the same shared queue as a
+  // follow-up: queueOutsideNotification(), which emails only when a saved
+  // renter message is waiting and applies every rule (the switch, do not
+  // contact, the pause, a dry run).
+  const flush = SRC['_email-flush.js']
+  assert.ok(flush, 'api/_email-flush.js is there')
+  assert.equal(SEND_SITE.test(flush), false, 'it hands nothing to the provider itself')
+  assert.equal(AGENT_ADDRESS.test(flush), false, 'it cannot read an agent\'s address')
+  assert.equal(count(flush, /\bqueueOutsideNotification\(/g), 1)
+  assert.match(flush, /queueOutsideNotification\(\{ conversationId: row\.ref, toSide \}, \{ outside: outside\(\), mail: mail\(\), env, \.\.\.clock \}\)/)
+  // Nothing else of the outside store is used there.
+  assert.match(flush, /import \{ makeOutsideStore, queueOutsideNotification \} from '\.\/_outside-store\.js'/)
+  assert.doesNotMatch(flush, /sendFirstContact|leadEmail\(|renderOutsideLeadEmail|outside\(\)\.(?!$)/)
+  // A first email the budget held is not sent by a second path: its send row
+  // is closed and the message waits for that queue.
+  const store = SRC['_outside-store.js']
+  const first = store.slice(store.indexOf('export async function sendFirstContact('), store.indexOf('export async function stopAgent('))
+  assert.match(first, /if \(out\?\.held === true\) \{[\s\S]{0,200}closeSend\(begun\.send_id, 'cancelled', 'held'\)/)
+  // The daily job itself still names no outside table and no outside file.
+  assert.doesNotMatch(SRC['_daily-job.js'], /outside_agents|outside_conversations|outside_messages|_outside-store|_outside\.js/)
+  // And the budget's own file knows nothing of agents at all.
+  assert.doesNotMatch(SRC['_email-budget.js'], /outside_agents|outside_conversations|outside_messages|_outside|\bmail\b/)
 })

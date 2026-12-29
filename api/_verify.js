@@ -253,6 +253,8 @@ export async function workEmailSend({ user, email }, deps) {
       to: address,
       ...renderCode({ code, licenseTail: String(row.dos_license_number || '').slice(-4), minutes: Math.round(s.codeTtlSeconds / 60) }),
       idempotencyKey: `verify-code-${user.id}-${codeHash.slice(0, 16)}`,
+      // Never held for tomorrow: a code works for minutes (api/_email-budget.js).
+      email: { kind: 'verify_code' },
     })
     sent = !!out?.ok
   } catch { sent = false }

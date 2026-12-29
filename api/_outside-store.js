@@ -12,12 +12,13 @@
 // details only (name, brokerage, email, the page it was read on, a status).
 
 import { createClient } from '@supabase/supabase-js'
-import { baseUrl, recipientFor } from './_links.js'
+import { baseUrl, recipientFor, sign } from './_links.js'
+import { emailCountOn, leadClickUrl } from './_outbound.js'
 import { ATTACHMENT_LINE, bareEmail, fromLine, htmlToText, threadHeaders, unsubscribeUrl } from './_messaging.js'
 import { cleanReply, hasRealAttachment } from './_reply-clean.js'
 import { cancelPending, queueNotification } from './_messaging-store.js'
 import {
-  MAX_FIRST_MESSAGE, addressProblem, checkCardToken, checkProof, cleanCard, contactRule, hostOf, inboxProblem, openAddress, outsideLimits, outsideNo,
+  MAX_FIRST_MESSAGE, OUTSIDE_MESSAGES, addressProblem, checkCardToken, checkProof, cleanCard, contactRule, hostOf, inboxProblem, openAddress, outsideLimits, outsideNo,
   outsideOn, outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail, sourceSiteOf,
 } from './_outside.js'
 import { urlKey } from './_chat-check.js'
@@ -250,9 +251,15 @@ export async function leadExtras({ conv, agentId, kind = '' }, { outside, env = 
     const sourceUrl = typeof outside?.agentSourceUrl === 'function' ? await outside.agentSourceUrl(agentId) : ''
     sourceSite = sourceUrl ? sourceSiteOf(sourceUrl) : ''
   } catch { sourceSite = '' }
+  // With the daily email budget on, the link to /for-brokers goes through
+  // Cuna's own server once, so the click can be counted (leadClick() in
+  // api/messages.js). It holds the conversation's id and a signature, and
+  // can lead nowhere but /for-brokers. Off, it is the plain link.
+  const plain = `${baseUrl(env)}/for-brokers`
+  const counted = emailCountOn(env) ? leadClickUrl({ ref: conv?.id, base: baseUrl(env), signFn: sign, env }) : ''
   return {
     v2: true, kind, sourceSite,
-    brokersUrl: `${baseUrl(env)}/for-brokers`,
+    brokersUrl: counted || plain,
     moveIn: await sharedMoveIn(outside, conv?.renter_id, env),
   }
 }
@@ -290,6 +297,8 @@ export async function queueOutsideNotification({ conversationId, toSide }, { out
   if (sleep) deps.sleep = sleep
   return queueNotification({ conversationId, recipientId }, {
     ...deps,
+    // For the daily email budget: the agent's email is a lead, the renter's a reply.
+    emailKind: (seat) => (seat === 'poster' ? 'outside_lead' : 'outside_reply'),
     addressFor: ({ recipient, toSide: seat }) => (seat === 'poster' ? agentAddress(c, recipient?.email, env) : recipientFor(recipient?.email, env)),
     compose: async ({ toSide: seat, sender, listing, messages, row, sent }) => {
       const previousIds = sent.map(b => b.id).reverse()
@@ -410,7 +419,7 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
 
   let out = null
   let threw = false
-  try { out = await mail.send({ ...payload, to: [to] }) } catch (err) {
+  try { out = await mail.send({ ...payload, to: [to] }, { email: { kind: 'outside_lead', ref: begun.conversation_id } }) } catch (err) {
     threw = true
     console.error('Outside first email: no answer from the provider:', String(err?.message || '').slice(0, 120))
   }
@@ -422,6 +431,16 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
     // which is the honest state: Cuna does not know.
     await outside.closeSend(begun.send_id, 'failed', 'unconfirmed').catch(e => console.error('Outside send could not be marked:', String(e?.message || '').slice(0, 120)))
     return outsideNo('unconfirmed', { conversation_id: begun.conversation_id })
+  }
+  if (out?.held === true) {
+    // Cuna's own daily email budget is full (api/_email-budget.js). That is
+    // not a refusal: NOTHING is undone. The conversation and the message
+    // stay, this send row is closed as cancelled with the reason 'held' (so
+    // the message still counts as not emailed), and the daily job emails the
+    // agent tomorrow through queueOutsideNotification(), like any message
+    // that is waiting. The renter is told so.
+    await outside.closeSend(begun.send_id, 'cancelled', 'held').catch(e => console.error('Outside send could not be marked:', String(e?.message || '').slice(0, 120)))
+    return { ok: true, conversationId: begun.conversation_id, dryRun, tomorrow: true, message: OUTSIDE_MESSAGES.tomorrow }
   }
   if (!out?.ok) {
     // The provider answered and refused: nothing left Cuna. The conversation

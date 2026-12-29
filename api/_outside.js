@@ -1040,6 +1040,8 @@ export const OUTSIDE_MESSAGES = {
   no_recipient: 'Email to agents is switched off on this test site, so nothing was sent.',
   send_failed: 'Your message could not be sent just now. Nothing was sent. Please try again.',
   unconfirmed: 'Cuna could not confirm that your message went out. It is saved in your Inbox, and if the agent answers, the reply shows up there.',
+  // Not a "no": the daily email budget was full (api/_email-budget.js).
+  tomorrow: 'Your message is saved. Cuna emails it to the agent tomorrow morning, and a reply shows up in your Inbox.',
   empty: 'Write a message first.',
   too_long: 'That message is too long. Keep it under 1,500 characters.',
   error: 'That did not work just now. Please try again.',

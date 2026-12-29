@@ -489,6 +489,32 @@ Cuna shows you comes from a public web page ... Check it before you send"
 (no address is shown now), and any sentence that says only an agent's own
 address is used (a brokerage's published inquiries inbox may be used).
 
+### Round 2026-12-29 (broker leads), the daily email limit and tracking
+
+Behind EMAIL_BUDGET_ENABLED (off) and sql/74-email-budget-and-tracking.sql
+(not applied). With either missing, nothing here changes.
+
+- A first email to an agent on a day that has reached the limit is held,
+  not refused: the conversation and the message stay, the send row closes
+  as cancelled/held, and the renter reads "Your message is saved. Cuna
+  emails it to the agent tomorrow morning". The next daily job sends it
+  through queueOutsideNotification(), so do not contact, the pause and the
+  dry run are all applied again at that moment. A held first email does not
+  go through sendFirstContact() again, so the email that goes out is the
+  follow-up form of the lead email.
+- A follow-up or a reply to the renter on a full day is held the same way.
+- Dry-run emails count toward the day's limit (they are real emails).
+- Tracking of the first email: delivered and opened come from the
+  provider's webhook; replied is an agent message in the conversation;
+  "Post your Cuna free" is counted when the claim page checks its link, or
+  through the signed link /api/messages?lc=... to /for-brokers. /admin
+  shows totals only.
+- email_log never holds the agent's address, a name, a subject or any text.
+
+**Policy sentences this makes stale** (not edited in this branch): the
+privacy text does not yet say that Cuna records whether a lead email was
+delivered, opened and whether its button was followed.
+
 ## 12. Going live
 
 Joseph's steps are marked J.

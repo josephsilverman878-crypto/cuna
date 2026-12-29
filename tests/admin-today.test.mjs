@@ -310,12 +310,17 @@ test('the page says so plainly when the numbers are missing or refused, before i
   assert.match(c, /<PanelError what="the Today numbers" onRetry=/)
 })
 
-test('the page reads one database function and no table, and shows no person', () => {
+test('the page reads two database functions and no table, and shows no person', () => {
   const c = src('src/components/admin/AdminToday.jsx')
   const lib = src('src/lib/adminToday.js')
   assert.equal((lib.match(/\.rpc\(/g) || []).length, 1)
   assert.match(lib, /client\.rpc\('admin_today'\)/)
-  for (const text of [c, lib]) {
+  // The second one: the email count and the lead email numbers (script 74).
+  const budget = src('src/lib/adminEmailBudget.js')
+  assert.equal((budget.match(/\.rpc\(/g) || []).length, 1)
+  assert.match(budget, /client\.rpc\('admin_email_budget'\)/)
+  assert.equal((c.match(/\.rpc\(/g) || []).length, 0)
+  for (const text of [c, lib, budget]) {
     assert.doesNotMatch(text, /\.from\(/)
     assert.doesNotMatch(text, /import\.meta\.env/)
     // (.email and .phone are the names of two groups of counts, so they are not in this list.)
@@ -324,7 +329,7 @@ test('the page reads one database function and no table, and shows no person', (
 })
 
 test('copy: no em dash, and never "Cuna\'s assistant"', () => {
-  for (const f of ['src/components/admin/AdminToday.jsx', 'src/lib/adminToday.js']) {
+  for (const f of ['src/components/admin/AdminToday.jsx', 'src/lib/adminToday.js', 'src/lib/adminEmailBudget.js']) {
     const text = src(f)
     assert.doesNotMatch(text, /—/, f)
     assert.doesNotMatch(text, /Cuna's assistant/, f)

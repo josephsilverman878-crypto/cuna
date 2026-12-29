@@ -1566,3 +1566,61 @@ test('the brokerage inbox rule at send time, in the full world: an inquiries inb
     assert.equal(x.mail.sent.length, 0); assert.equal(x.agents.length, 0)
   }
 })
+
+// ---------------------------------------------------------------- the daily email budget
+// (api/_email-budget.js.) A first message on a day that is already full is
+// HELD, which is not a refusal by the provider: nothing is undone.
+test('the day\'s email limit is reached: a first message is held, the conversation stays, the renter is told, and the agent is emailed the next day', async () => {
+  const { budgetedSend, flushHeld, makeBudget } = await import('../api/_email-budget.js')
+  const { makeFlushHandlers } = await import('../api/_email-flush.js')
+  const { fakeEmailDb } = await import('./email-budget-fakes.mjs')
+  const w = world({ EMAIL_BUDGET_ENABLED: 'true', EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '1', EMAIL_OTHER_LIMIT: '1' })
+  const db = fakeEmailDb({ now: w.now })
+  const budget = makeBudget(w.env, { client: db, now: w.now })
+  // The mailer of this world, behind the budget as the real one is.
+  const plain = w.mail.send
+  w.mail.send = (p, opts) => budgetedSend(budget, opts?.email, () => plain(p, opts))
+  // Today's one place is taken.
+  assert.equal((await budget.reserve({ kind: 'note' })).decision, 'send')
+
+  const out = await send(w)
+  assert.equal(out.ok, true)
+  assert.equal(out.tomorrow, true)
+  assert.equal(out.message, 'Your message is saved. Cuna emails it to the agent tomorrow morning, and a reply shows up in your Inbox.')
+  assert.equal(w.mail.sent.length, 0, 'nothing was handed to the provider')
+  // NOT the abort path: the conversation and the message are kept.
+  assert.equal(w.convs.length, 1); assert.equal(w.messages.length, 1)
+  assert.equal(out.conversationId, w.convs[0].id)
+  assert.deepEqual(w.sends.map(s => [s.kind, s.status, s.reason, s.conversation_id]), [['first', 'cancelled', 'held', w.convs[0].id]])
+  assert.deepEqual(db.rows.filter(r => r.status === 'held').map(r => [r.kind, r.priority, r.ref_id]), [['outside_lead', 1, w.convs[0].id]])
+  // The renter cannot send the same thing twice meanwhile.
+  assert.equal((await send(w)).ok, false)
+  assert.equal(w.convs.length, 1)
+
+  // The next morning's flush: the agent gets the lead, built from the saved message.
+  w.t += DAY
+  const flushed = await flushHeld({ budget, now: w.now, handlers: makeFlushHandlers(w.env, { outside: w.outside, mail: w.mail, now: w.now }) })
+  assert.deepEqual(flushed, { due: 1, sent: 1, held: 0, nothing: 0, failed: 0, deferred: 0 })
+  assert.equal(w.mail.sent.length, 1)
+  const m = w.mail.sent[0]
+  assert.deepEqual(m.to, ['jane.roe@examplerealty.com'])
+  assert.match(m.text, /Hi, is this still available\? I could see it on Saturday\./)
+  assert.equal(m.reply_to, outsideReplyAddress(w.convs[0].id, 'agent', w.env))
+  assert.equal(m.headers['List-Unsubscribe'], `<${outsideStopUrl(w.agents[0].id, w.env)}>`)
+  assert.equal(db.rows.filter(r => r.status === 'held').length, 0)
+  assert.deepEqual(db.rows.filter(r => r.kind === 'outside_lead').map(r => [r.status, r.provider_id]), [['cancelled', null], ['sent', 'em_1']])
+
+  // An agent who asked not to be contacted in between gets nothing, and the held row is closed.
+  const w2 = world({ EMAIL_BUDGET_ENABLED: 'true', EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '1', EMAIL_OTHER_LIMIT: '1' })
+  const db2 = fakeEmailDb({ now: w2.now })
+  const budget2 = makeBudget(w2.env, { client: db2, now: w2.now })
+  const plain2 = w2.mail.send
+  w2.mail.send = (p, opts) => budgetedSend(budget2, opts?.email, () => plain2(p, opts))
+  await budget2.reserve({ kind: 'note' })
+  assert.equal((await send(w2)).tomorrow, true)
+  await stopAgent({ agentId: w2.agents[0].id, reason: 'asked' }, { outside: w2.outside, mail: w2.mail })
+  w2.t += DAY
+  const none = await flushHeld({ budget: budget2, now: w2.now, handlers: makeFlushHandlers(w2.env, { outside: w2.outside, mail: w2.mail, now: w2.now }) })
+  assert.deepEqual([none.sent, none.nothing], [0, 1])
+  assert.equal(w2.mail.sent.length, 0)
+})

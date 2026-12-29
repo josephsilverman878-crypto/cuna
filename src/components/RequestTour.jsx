@@ -327,9 +327,12 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
       const result = await resp.json().catch(() => ({}))
       if (mounted.current) setCopySent(result?.renterCopy !== false)
 
+      // `held`: the day's email limit was reached, so the agent's email goes
+      // out tomorrow. The request is saved and the agent sees it on Cuna
+      // now, which is what the "saved" screen says.
       // The done screen's check mark is the only fanfare: no celebration
       // on top of it.
-      setSent('sent')
+      setSent(result?.held === true ? 'saved' : 'sent')
     } catch (err) {
       console.error('Tour request failed:', err)
       if (saved) setSent('saved')

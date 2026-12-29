@@ -437,7 +437,10 @@ export async function sendInquiryEmails({ caller, body }, deps) {
   }
 }
 
-async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env = process.env }) {
+// `part` is for the daily email budget's next-day send (flushInquiry()
+// below): 'copy' sends the renter's copy alone, because the agent's email
+// already went out. Left out, both go, the agent's first, as always.
+async function emailClaimed({ caller, inquiry, inquiryId, part = 'both' }, { store, mail, env = process.env }) {
   const listing = inquiry.listing_id ? await store.listing(inquiry.listing_id) : null
   if (!listing || !listing.address) return no(422, 'no_listing', 'This Cuna can no longer be contacted')
   // The agent is the listing's own poster, and the row must name the same
@@ -473,16 +476,21 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
   const brokerTo = testRecipient || poster.email
   const renterTo = testRecipient || caller.email
 
-  let brokerOk = false
+  let brokerOk = part === 'copy'
   let duplicate = false
-  try {
+  if (part !== 'copy') try {
     const r = await mail.send({
       // "Jane Roe via Cuna": the agent sees a person's name in the inbox.
       // Reply-To is that person's own confirmed address, so "Reply to this
       // email" reaches them and nobody else.
       from: inquiryFrom(me?.name), to: [brokerTo], reply_to: caller.email,
       subject: emails.broker.subject, html: emails.broker.html, text: emails.broker.text,
-    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'agent') })
+    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'agent'), email: { kind: 'inquiry_lead', ref: inquiryId } })
+    // The daily email budget is full (api/_email-budget.js): nothing was
+    // handed to the provider. The request is saved and the agent sees it on
+    // Cuna now; the email goes out with tomorrow's daily job, and the
+    // renter's copy with it. Said as it is: saved, not emailed yet.
+    if (r?.held === true) return { status: 200, json: { ok: true, held: true, renterCopy: false } }
     brokerOk = !!r?.ok
     duplicate = !brokerOk && !!r?.duplicate
   } catch (err) {
@@ -497,15 +505,43 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
   }
 
   let renterCopy = false
+  let copyHeld = false
   try {
     const r = await mail.send({
       from: INQUIRY_FROM, to: [renterTo], reply_to: poster.email,
       subject: emails.renter.subject, html: emails.renter.html, text: emails.renter.text,
-    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'renter') })
+    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'renter'), email: { kind: 'inquiry_copy', ref: inquiryId } })
     renterCopy = !!r?.ok
+    // Held by the daily email budget: the copy goes out tomorrow.
+    copyHeld = r?.held === true
   } catch (err) {
     console.error('Renter confirmation failed (agent email sent):', err?.message)
   }
-  if (!renterCopy) console.error('Renter confirmation failed (agent email sent)')
-  return { status: 200, json: { ok: true, renterCopy } }
+  if (!renterCopy && !copyHeld) console.error('Renter confirmation failed (agent email sent)')
+  return { status: 200, json: { ok: true, renterCopy, ...(copyHeld ? { copyHeld: true } : {}) } }
+}
+
+// The daily email budget's next-day send for one saved tour request or
+// question (api/_email-flush.js). No caller and no age limit: the renter
+// asked yesterday, the row is the proof, and the email is built from the
+// rows exactly as it would have been then. Everything else is checked as
+// always (the listing, its poster, the poster's confirmed address).
+//   part  'both' (the agent's email was held, so nothing went) or 'copy'
+// -> 'sent' | 'held' | 'nothing' | 'failed' (see flushHeld())
+export async function flushInquiry({ inquiryId, part = 'both' }, { store, mail, env = process.env }) {
+  if (!isUuid(inquiryId)) return 'nothing'
+  const inquiry = await store.inquiry(inquiryId)
+  if (!inquiry?.renter_id) return 'nothing'
+  // The renter's own confirmed sign-in address, read now.
+  const who = await store.signIn(inquiry.renter_id)
+  if (!who?.email || !who.emailConfirmed) return 'nothing'
+  const out = await emailClaimed(
+    { caller: { id: inquiry.renter_id, email: who.email, emailConfirmed: true }, inquiry, inquiryId, part: part === 'copy' ? 'copy' : 'both' },
+    { store, mail, env },
+  )
+  if (out.json?.held || (part === 'copy' && out.json?.copyHeld)) return 'held'
+  if (out.status === 200) return part === 'copy' && out.json?.renterCopy === false ? 'failed' : 'sent'
+  // The home or its poster is gone: there is nobody to email any more.
+  if (out.status === 422) return 'nothing'
+  return 'failed'
 }
