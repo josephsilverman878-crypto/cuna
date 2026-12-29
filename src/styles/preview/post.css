@@ -1,0 +1,172 @@
+/* Layout previews of "Post your Cuna" (/preview/post-a and /preview/post-b).
+   Review pages only. Prefix pvp-. Tokens only: no colours or sizes of its
+   own beyond the three widths named on .pvp-page. The cards inside are the
+   real form's (pl- classes in src/styles/pages/post.css), untouched. */
+
+.pvp-page {
+  --pvp-col: 680px;
+  --pvp-rail: 360px;
+  --pvp-mark: 28px;
+  /* Option B asks how wide the PAGE is, not the window: with the sidebar
+     showing, the page is much narrower than the window. */
+  container-type: inline-size;
+}
+
+/* ---------- Shared ---------- */
+.pvp-col {
+  width: 100%; max-width: calc(var(--pvp-col) + var(--space-4) * 2); margin: 0 auto;
+  display: flex; flex-direction: column; gap: var(--space-5); min-width: 0;
+  padding: var(--space-4) var(--space-4) var(--space-8);
+  scroll-margin-top: var(--top-bar-h);
+}
+.pvp-switches { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.pvp-link {
+  display: inline-flex; align-items: center; min-height: var(--control-h-sm);
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-primary-text);
+  text-decoration: underline; text-underline-offset: var(--underline-offset); border-radius: var(--radius-xs);
+}
+.pvp-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pvp-list { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
+.pvp-mark {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--pvp-mark); height: var(--pvp-mark); border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-control); background: var(--color-surface);
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-text-soft);
+}
+.is-done > .pvp-mark, .is-done .pvp-acc-btn > .pvp-mark { border-color: var(--color-success); background: var(--color-success-bg); color: var(--color-success); }
+.pvp-look { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.pvp-more { min-width: 0; }
+.pvp-more > summary {
+  display: inline-flex; align-items: center; min-height: var(--control-h); cursor: pointer;
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-primary-text); border-radius: var(--radius-xs);
+}
+.pvp-more > summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pvp-more[open] > summary { margin-bottom: var(--space-2); }
+
+/* ---------- The bar along the bottom ---------- */
+.pvp-bar {
+  position: sticky; bottom: var(--shell-bottom-h, 0px); z-index: var(--z-sticky);
+  background: var(--color-surface); border-top: 1px solid var(--color-border); box-shadow: var(--shadow-up);
+  padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--shell-safe-b, 0px));
+}
+.pvp-bar-in {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4);
+  width: 100%; max-width: var(--pvp-col); margin: 0 auto;
+}
+.pvp-bar-text { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-muted); }
+.pvp-bar-text strong { color: var(--color-text); font-weight: 600; }
+.pvp-bar-fine { font-size: var(--text-xs); color: var(--text-muted); }
+.pvp-bar-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); flex: 1 1 100%; }
+.pvp-bar-btns > .btn-primary { flex: 1; }
+@media (min-width: 560px) {
+  .pvp-bar-text { flex: 1 1 0; }
+  .pvp-bar-btns { flex: 0 0 auto; }
+  .pvp-bar-btns > .btn-primary { flex: 0 0 auto; }
+}
+.pvp-page:has(.pvp-b) .pvp-bar-in { max-width: calc(var(--pvp-col) + var(--pvp-rail) + var(--space-7)); }
+
+/* ---------- Option A: one step at a time ---------- */
+.pvp-progress { display: flex; flex-direction: column; gap: var(--space-2); }
+.pvp-progress-text { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); color: var(--text-muted); }
+.pvp-progress-text strong { color: var(--color-text); font-weight: 600; }
+.pvp-meter {
+  appearance: none; -webkit-appearance: none; display: block; width: 100%; height: var(--space-2);
+  border: none; border-radius: var(--radius-full); overflow: hidden;
+  background: var(--color-surface-sunken); color: var(--color-primary-solid);
+}
+.pvp-meter::-webkit-progress-bar { background: var(--color-surface-sunken); border-radius: var(--radius-full); }
+.pvp-meter::-webkit-progress-value { background: var(--color-primary-solid); border-radius: var(--radius-full); transition: width var(--duration) var(--ease); }
+.pvp-meter::-moz-progress-bar { background: var(--color-primary-solid); border-radius: var(--radius-full); }
+.pvp-step { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.pvp-step-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.pvp-step-title { font-family: var(--font-body); font-size: var(--text-2xl); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
+.pvp-step-title:focus { outline: none; }
+.pvp-step-title:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 4px; border-radius: var(--radius-xs); }
+.pvp-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pvp-steps-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--color-border); min-width: 0; }
+.pvp-steps-row:first-child { border-top: none; }
+.pvp-steps-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pvp-steps-name { font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.pvp-steps-state { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-muted); overflow-wrap: anywhere; }
+@media (min-width: 860px) {
+  .pvp-col { padding: var(--space-6) var(--space-4) var(--space-8); }
+  .pvp-step-title { font-size: var(--text-3xl); }
+}
+
+/* ---------- Option B: closed parts and a summary beside them ---------- */
+.pvp-b {
+  width: 100%; max-width: calc(var(--pvp-col) + var(--space-4) * 2); margin: 0 auto;
+  display: flex; flex-direction: column; gap: var(--space-5); min-width: 0;
+  padding: var(--space-4) var(--space-4) var(--space-8);
+}
+.pvp-b-main { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.pvp-b-last { min-width: 0; }
+.pvp-acc { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.pvp-acc-item {
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  min-width: 0; scroll-margin-top: calc(var(--top-bar-h) + var(--space-4));
+}
+.pvp-acc-item.is-open { border-color: var(--color-border-strong); box-shadow: var(--shadow-sm); }
+.pvp-acc-h { margin: 0; font: inherit; }
+.pvp-acc-btn {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--control-h-lg);
+  padding: var(--space-4); border: none; border-radius: var(--radius-lg); background: transparent;
+  font-family: var(--font-body); text-align: left; color: var(--color-text); cursor: pointer;
+}
+.pvp-acc-btn:hover { background: var(--color-surface-sunken); }
+.pvp-acc-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pvp-acc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pvp-acc-title { font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); }
+.pvp-acc-sum { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-muted); overflow-wrap: anywhere; }
+.pvp-acc-btn > .badge { flex-shrink: 0; }
+.pvp-acc-chev { flex-shrink: 0; color: var(--text-muted); transition: transform var(--duration) var(--ease); }
+.pvp-acc-btn[aria-expanded="true"] .pvp-acc-chev { transform: rotate(180deg); }
+.pvp-acc-body {
+  display: flex; flex-direction: column; gap: var(--space-4); min-width: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4); border-top: 1px solid var(--color-border);
+}
+/* Inside an open part the real cards sit flat: the part is already the box. */
+.pvp-acc-body > .pl-card { box-shadow: none; padding: var(--space-4) 0 0; border-radius: 0; }
+.pvp-acc-body > .pl-card + .pl-card { border-top: 1px solid var(--color-border); }
+.pvp-acc-foot { display: flex; justify-content: flex-end; }
+@media (max-width: 479px) {
+  .pvp-acc-btn { flex-wrap: wrap; }
+  .pvp-acc-text { flex-basis: calc(100% - var(--pvp-mark) - var(--space-3)); }
+  .pvp-acc-btn > .badge { margin-left: calc(var(--pvp-mark) + var(--space-3)); }
+  .pvp-acc-chev { margin-left: auto; }
+}
+
+.pvp-rail { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.pvp-rail-card { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.pvp-rail-title { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
+.pvp-rail-block { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.pvp-rail-h { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.pvp-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.pvp-todo-btn {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: var(--control-h);
+  padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); font-family: var(--font-body); text-align: left; cursor: pointer;
+}
+.pvp-todo-btn:hover { background: var(--color-surface-sunken); }
+.pvp-todo-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pvp-todo-name { font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.pvp-todo-what { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-muted); overflow-wrap: anywhere; }
+.pvp-total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); color: var(--color-text-soft); }
+.pvp-total strong { font-size: var(--text-price); font-weight: 600; color: var(--color-text); }
+.pvp-rail .pvp-more .pl-card { box-shadow: none; padding: 0; }
+
+@container (min-width: 1000px) {
+  .pvp-b {
+    max-width: calc(var(--pvp-col) + var(--pvp-rail) + var(--space-7) + var(--space-6) * 2);
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--pvp-rail); align-items: start; gap: var(--space-5) var(--space-7);
+    padding: var(--space-6) var(--space-6) var(--space-8);
+  }
+  .pvp-b-main { grid-column: 1; grid-row: 1; }
+  .pvp-b-last { grid-column: 1; grid-row: 2; }
+  .pvp-rail { grid-column: 2; grid-row: 1 / span 2; }
+  .pvp-rail { position: sticky; top: calc(var(--top-bar-h) + var(--space-4)); max-height: calc(100dvh - var(--top-bar-h) - var(--space-10)); overflow-y: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pvp-acc-chev, .pvp-meter::-webkit-progress-value { transition: none; }
+}

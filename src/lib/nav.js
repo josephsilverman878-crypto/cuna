@@ -5,6 +5,10 @@
 // Pure on purpose (no React, no import.meta.env, no icons): the flags are
 // passed in, and `icon` is a key that src/components/shell/NavIcon.jsx turns
 // into a picture. That keeps this file testable: npm run test:design.
+//
+// The one import is the switch for the options for review (itself pure: it
+// only looks at the hostname, and is false under Node and on the live site).
+import { PREVIEW_OPTIONS_ON } from './previewOptions.js'
 
 // Set to true when the /what-cuna-does page exists. Until then no link to
 // it is shown anywhere.
@@ -332,7 +336,27 @@ export function isQuietPath(pathname = '') {
 export const PUBLIC_PATHS = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/help', '/what-cuna-does', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm', '/claim']
 export const PUBLIC_PREFIXES = ['/agent/', '/brokerage/', '/building/', '/neighborhoods/']
 export function isPublicPath(pathname = '') {
-  return PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some(p => pathname.startsWith(p))
+  return PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some(p => pathname.startsWith(p)) || isPreviewPath(pathname)
+}
+
+// The options for review live under /preview (src/lib/previewOptions.js;
+// routed only off the live site). Anyone can open them, signed in or not,
+// with or without a finished profile. They keep the normal bars, except
+// /preview/header: that page draws a header of its own to be looked at, so
+// the desktop top bar stays away there (never two logo headers). The
+// sidebar and the phone tab bar are not headers and stay.
+export function isPreviewPath(pathname = '') {
+  return under(pathname, '/preview')
+}
+export const PREVIEW_HEADER_PATH = '/preview/header'
+export function hidesTopBar(pathname = '') {
+  return pathname === PREVIEW_HEADER_PATH
+}
+// Only where the options are routed at all. On the live site's own
+// addresses /preview/header does not exist, and "Page not found" there keeps
+// the top bar like any other unknown address.
+export function previewHidesTopBar(pathname = '', previewOn = PREVIEW_OPTIONS_ON) {
+  return Boolean(previewOn) && hidesTopBar(pathname)
 }
 // Signed in but no profile row yet: the "finish your profile" screen shows
 // instead of the page (on every page that is not public).
@@ -407,18 +431,19 @@ export function usesSidebar(profile) {
 //   chrome: signed-in shell navigation (the tab bar, the sidebar or the top bar)
 //   side:   the desktop sidebar (a poster, an admin)
 //   top:    the desktop top bar (a renter; a signed-out visitor too, whose
-//           pages then draw no PublicHeader of their own)
+//           pages then draw no PublicHeader of their own); never on
+//           /preview/header where the options are on (previewHidesTopBar)
 //   tabs:   the phone tab bar        fab: the floating Ask Cuna button
 // A visitor's top bar waits for the sign-in check (`loading`), and someone
 // signed in with no profile yet keeps the public header (it has their
 // "Finish your profile" link), so no Sign in link is shown to them.
-export function shellMode({ user, profile, loading = false, pathname = '', desktop = false, chat = false, inlineChat = false } = {}) {
+export function shellMode({ user, profile, loading = false, pathname = '', desktop = false, chat = false, inlineChat = false, previewOn = PREVIEW_OPTIONS_ON } = {}) {
   const quiet = isQuietPath(pathname) || needsCompleteProfile({ user, profile, pathname })
   const signedIn = Boolean(user && profile)
   const chrome = signedIn && !loading && !quiet
   const side = chrome && desktop && usesSidebar(profile)
   const visitorTop = !user && !loading && !quiet && desktop
-  const top = (chrome && desktop && !side) || visitorTop
+  const top = ((chrome && desktop && !side) || visitorTop) && !previewHidesTopBar(pathname, previewOn)
   const tabs = chrome && !desktop && !hidesTabBar(pathname)
   const tabList = chrome ? tabItems({ role: profile?.role, chat }) : []
   const askInTabs = tabs && tabList.some(t => t.key === 'ask')

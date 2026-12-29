@@ -1,0 +1,64 @@
+/* ------------------------------------------------------------------
+   The two home page options for review (/preview/...): the pvh- classes.
+   Imported by src/pages/preview/HomeOptionA.jsx, HomeOptionB.jsx and
+   src/components/preview/MostDesirable.jsx, and by nothing on the live
+   site. Tokens only.
+
+   Both pages stand on today's home page classes (.lp, .lp-home, the lp-
+   type, the hero, the search card, the footer, all in landing.css), so
+   the type, the home page serif and the search bar are the same ones.
+   This file only adds what differs: more air, the "Most desirable"
+   grids, and where the one line about how Cuna started sits.
+   Every rule starts with .pvh, so nothing here can reach the live page.
+   ------------------------------------------------------------------ */
+
+/* ---------- The reviewer's way back to the list of options ---------- */
+.pvh .pvh-back { margin: 0; padding: var(--space-2) var(--lp-gutter) 0; text-align: center; font-size: var(--text-sm); }
+
+/* ---------- Most desirable (both options) ----------
+   Straight on the page background, no box. */
+.pvh .pvh-most-title { margin-bottom: var(--space-2); }
+.pvh .pvh-most-lead { margin: 0 0 var(--space-6); }
+/* Option A: small cards, two a row on a phone that has room, four on a desktop. */
+.pvh .pvh-most-row { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--space-6) var(--space-4); }
+/* Option B: large cards, one a row on a phone, two from 720px. */
+.pvh .pvh-most-large { grid-template-columns: minmax(0, 1fr); gap: var(--space-8) var(--space-7); }
+@media (min-width: 720px) {
+  .pvh .pvh-most-large { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .pvh .pvh-most-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* ---------- The line about how Cuna started (both options) ---------- */
+.pvh .pvh-story-line { max-width: var(--measure); margin: 0 auto; font-size: var(--text-lg); line-height: var(--leading-normal); text-align: center; text-wrap: balance; }
+
+/* ---------- Option A: search first ----------
+   The picture band fills most of the first screen; the line about Cuna
+   sits alone in a lot of space under the homes. */
+.pvh-a .pvh-a-hero.lp-hero-photo { min-height: min(78dvh, 720px); }
+.pvh-a .pvh-a-hero .lp-hero-in { padding-top: var(--space-8); padding-bottom: var(--space-8); }
+.pvh-a main > .pvh-story:last-child { padding-top: var(--space-9); padding-bottom: var(--space-9); }
+@media (min-width: 860px) {
+  .pvh-a main > .pvh-story:last-child { padding-top: var(--space-10); padding-bottom: var(--space-10); }
+}
+
+/* ---------- Option B: Cunas first ----------
+   A short headline on the plain page, the homes, then the search, then
+   the skyline as a low band behind the line about Cuna. */
+.pvh-b .pvh-b-intro { padding-top: var(--space-7); }
+.pvh-b .pvh-b-intro .lp-h1 { font-size: clamp(var(--text-2xl), 4vw, var(--text-3xl)); margin-bottom: var(--space-3); }
+.pvh-b .pvh-b-intro .lp-sub { color: var(--color-text-soft); margin-bottom: 0; }
+.pvh-b .pvh-b-intro + .pvh-most { padding-top: var(--space-7); }
+.pvh-b .pvh-b-find .lp-h2 { margin-bottom: var(--space-5); }
+.pvh-b .pvh-b-note .lp-link { display: inline; min-height: 0; }
+
+.pvh-b .pvh-b-story { position: relative; margin-top: var(--lp-gap); padding: var(--space-9) var(--lp-gutter); }
+.pvh-b .pvh-b-story .pvh-story-line { position: relative; z-index: 2; }
+/* With the drawing: white words over the same scrim the home page's picture band has. */
+.pvh-b .pvh-b-story-photo { display: flex; align-items: center; min-height: min(40dvh, 360px); color: var(--color-on-inverse); }
+.pvh-b .pvh-b-story-photo .pvh-story-line { color: var(--color-on-inverse); }
+.pvh-b .pvh-b-story-photo::before { content: ''; position: absolute; inset: 0; z-index: 1; background: var(--color-scrim); }
+.pvh-b .pvh-b-story-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+/* The band runs to the footer's own space, not past it. */
+.pvh-b main > .pvh-b-story:last-child { padding-bottom: var(--space-9); margin-bottom: var(--space-6); }

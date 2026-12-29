@@ -1,0 +1,91 @@
+/* ------------------------------------------------------------------
+   An option for review: the header at /preview/header
+   (src/components/preview/HeaderOption.jsx) and its review page
+   (src/pages/preview/HeaderOptionPage.jsx). Prefix pvt-. Tokens only.
+   The live header's styles are in shell.css and are not touched.
+   ------------------------------------------------------------------ */
+.pvt-head { flex-shrink: 0; background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.pvt-bar {
+  display: flex; align-items: center; gap: var(--space-2);
+  min-height: var(--top-bar-h);
+  padding: 0 max(var(--space-4), env(safe-area-inset-right, 0px)) 0 max(var(--space-4), env(safe-area-inset-left, 0px));
+}
+/* The logo's serif sits low in its box; a little room under it lifts the
+   letters onto the links' line (the same fix the live top bar has). */
+.pvt-logo { display: inline-flex; align-items: center; flex-shrink: 0; padding-bottom: var(--space-2); }
+
+.pvt-links { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; margin-left: var(--space-2); }
+.pvt-link {
+  position: relative; display: inline-flex; align-items: center; min-height: var(--control-h); padding: 0 var(--space-3);
+  border-radius: var(--radius-full); color: var(--color-text);
+  font-family: var(--font-body); font-size: var(--text-md); font-weight: 600; line-height: var(--leading-tight); white-space: nowrap;
+  transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease);
+}
+.pvt-link:hover { background: var(--color-surface-sunken); }
+.pvt-link-quiet { color: var(--color-text-soft); font-size: var(--text-sm); font-weight: 500; }
+.pvt-link-quiet:hover { color: var(--color-text); }
+.pvt-link[aria-current="page"] { background: var(--color-selected); color: var(--color-text); }
+.pvt-link[aria-current="page"]::after {
+  content: ''; position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-1);
+  height: 2px; border-radius: var(--radius-full); background: var(--color-text);
+}
+
+/* The middle: the Ask Cuna bar takes the room that is left, up to a line's
+   comfortable length, and sits in the middle of it. */
+.pvt-mid { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; padding: 0 var(--space-3); }
+.pvt-mid .qs-bar { flex: 0 1 var(--measure); margin-left: 0; }
+.pvt-mid .qs-icon { margin-left: auto; }
+.pvt-ask { position: relative; display: flex; align-items: center; width: 100%; max-width: var(--measure); min-width: 0; }
+/* In the bar it never gets so short that the words and the send button meet. */
+.pvt-mid .pvt-ask { min-width: 240px; }
+.pvt-ask-mark { position: absolute; top: 50%; left: var(--space-4); transform: translateY(-50%); color: var(--color-primary-text); pointer-events: none; }
+.pvt-ask-input {
+  width: 100%; min-width: 0; min-height: var(--control-h);
+  padding: 0 calc(var(--control-h-sm) + var(--space-3)) 0 calc(var(--space-4) + var(--space-6));
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-full);
+  background: var(--color-surface); color: var(--color-text);
+  font-family: var(--font-body); font-size: var(--text-sm); text-overflow: ellipsis;
+}
+.pvt-ask-input::placeholder { color: var(--text-muted); }
+.pvt-ask-input:hover { border-color: var(--color-control); }
+.pvt-ask-input:focus-visible { outline: none; border-color: var(--color-focus); box-shadow: var(--focus-ring); }
+.pvt-ask-send.btn-icon { position: absolute; top: 50%; right: var(--space-1); transform: translateY(-50%); border-radius: var(--radius-full); }
+
+.pvt-end { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; margin-left: auto; }
+.pvt-signup { padding: 10px 18px; font-size: var(--text-sm); margin-left: var(--space-1); }
+.btn-icon.pvt-profile { margin-left: var(--space-2); border-radius: var(--radius-full); background: var(--color-surface-sunken); color: var(--color-text); }
+.btn-icon.pvt-profile:hover { background: var(--color-border-strong); }
+
+/* A phone: the bar is its own row under the header, always open. 16px
+   text, so an iPhone does not zoom the page when the field is tapped. */
+.pvt-row { padding: 0 max(var(--space-4), env(safe-area-inset-right, 0px)) var(--space-3) max(var(--space-4), env(safe-area-inset-left, 0px)); }
+.pvt-row .pvt-ask { max-width: none; }
+.pvt-row .pvt-ask-input { font-size: var(--text-md); }
+
+@media (min-width: 900px) {
+  .pvt-bar { gap: var(--space-3); padding: 0 var(--space-6); }
+  .pvt-links { margin-left: var(--space-4); }
+  .pvt-row { padding: 0 var(--space-6) var(--space-3); }
+}
+
+/* ---------- The review page under the header ---------- */
+.pvt-page { flex: 1; display: flex; flex-direction: column; min-height: 100dvh; background: var(--color-bg); }
+.pvt-body {
+  width: 100%; max-width: var(--page-max); margin: 0 auto;
+  padding: var(--space-7) var(--space-4) var(--space-9);
+  display: flex; flex-direction: column; gap: var(--space-7);
+}
+.pvt-tag { font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.pvt-h1 { font-size: var(--text-2xl); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); margin-top: var(--space-2); }
+.pvt-lead { max-width: var(--measure); margin-top: var(--space-3); font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text-soft); }
+.pvt-note { max-width: var(--page-narrow); }
+.pvt-h2 { font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
+.pvt-changes { margin-top: var(--space-3); padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text); }
+.pvt-small { margin-top: var(--space-3); font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
+.pvt-back { color: var(--color-primary-text); font-weight: 600; text-decoration: underline; }
+.pvt-sample { display: flex; flex-direction: column; gap: var(--space-5); }
+.pvt-cta { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+@media (min-width: 900px) {
+  .pvt-body { padding: var(--space-8) var(--space-6) var(--space-10); }
+  .pvt-h1 { font-size: var(--text-3xl); }
+}

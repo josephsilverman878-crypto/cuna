@@ -49,7 +49,7 @@ test('every page file is routed: first download, or exactly one group', () => {
 
 test('the groups are few: the service worker keeps at most 40 saved files', () => {
   const groups = [...routes.matchAll(/^  (\w+): \(\) => import\(/gm)].map(m => m[1])
-  assert.deepEqual(groups, ['signin', 'account', 'poster', 'legal', 'guides', 'chat', 'inbox', 'admin'])
+  assert.deepEqual(groups, ['signin', 'account', 'poster', 'legal', 'guides', 'chat', 'inbox', 'admin', 'preview'])
   assert.match(read('public/sw.js'), /const ASSET_LIMIT = 40/)
   // No page is imported on its own anywhere else in src/routes/.
   assert.equal((routes.match(/import\(/g) || []).length, groups.length)
@@ -64,6 +64,8 @@ test('an address maps to the group that holds its page', () => {
     '/terms': 'legal', '/privacy': 'legal',
     '/for-brokers': 'guides', '/help': 'guides', '/what-cuna-does': 'guides', '/market': 'guides', '/neighborhoods': 'guides', '/neighborhoods/astoria': 'guides', '/building/123': 'guides', '/agent/7': 'guides', '/brokerage/7': 'guides',
     '/ask': 'chat', '/inbox': 'inbox', '/inbox/42': 'inbox', '/admin': 'admin',
+    // The options for review.
+    '/preview': 'preview', '/preview/home-a': 'preview', '/preview/header': 'preview', '/preview/post-b': 'preview',
     // Old addresses that only redirect belong to no group: the page they land on asks for its own.
     '/application': null, '/leads': null, '/messages': null, '/new-to-ny/classic': null, '/new-to-ny/results': null,
     '/helpful': null, '/administrator': null,
