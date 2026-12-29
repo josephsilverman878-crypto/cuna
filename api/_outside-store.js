@@ -22,6 +22,7 @@ import {
 } from './_outside.js'
 import { urlKey } from './_chat-check.js'
 import { claimLinkFor } from './_claim.js'
+import { leadEmailV2On, sharedMoveIn } from './_lead-email.js'
 import { FREE_MAIL } from '../src/lib/emailDomainCheck.js'
 
 // A database function refused, with a sentence written for the person.
@@ -113,6 +114,16 @@ export function makeOutsideStore(env = process.env) {
     },
     agent(id) {
       return one(db.from('outside_agents').select('id, name, brokerage, email, email_domain, status').eq('id', id).maybeSingle())
+    },
+    // LEAD_EMAIL_V2 only: the page the agent's address was read on, for the
+    // "You got this because" line. A column of script 57, nothing new.
+    async agentSourceUrl(id) {
+      return (await one(db.from('outside_agents').select('source_url').eq('id', id).maybeSingle()))?.source_url || ''
+    },
+    // LEAD_EMAIL_SHARE only (sharedMoveIn() in api/_lead-email.js does not
+    // call this with the flag off): the renter's own switch and date.
+    renterMoveIn(renterId) {
+      return one(db.from('renter_profiles').select('show_move_in, move_in_date').eq('id', renterId).maybeSingle())
     },
     message(id) {
       return one(db.from('outside_messages').select('id, conversation_id, sender, body, created_at').eq('id', id).maybeSingle())
@@ -224,13 +235,35 @@ function agentAddress(conv, agentEmail, env) {
   return recipientFor(agentEmail, env)
 }
 
-function leadEmail({ conv, agentId, renterName, listing, messages, sendId, previousIds, env, claimUrl = '' }) {
+// What the second design of the lead email (LEAD_EMAIL_V2) needs on top of
+// today's: the site the agent's address was read on, where "Post your Cuna
+// free" goes without a claim link, and the renter's move-in date when they
+// share it (LEAD_EMAIL_SHARE). With the flag unset this answers {} and asks
+// the database nothing, so the email is exactly what it always was. A read
+// that fails leaves its line out; it never holds a lead up.
+// kind: 'sale' | 'rent' for the first email (the card says which); left out
+// for a later email, where the conversation does not say.
+export async function leadExtras({ conv, agentId, kind = '' }, { outside, env = process.env }) {
+  if (!leadEmailV2On(env)) return {}
+  let sourceSite = ''
+  try {
+    const sourceUrl = typeof outside?.agentSourceUrl === 'function' ? await outside.agentSourceUrl(agentId) : ''
+    sourceSite = sourceUrl ? sourceSiteOf(sourceUrl) : ''
+  } catch { sourceSite = '' }
+  return {
+    v2: true, kind, sourceSite,
+    brokersUrl: `${baseUrl(env)}/for-brokers`,
+    moveIn: await sharedMoveIn(outside, conv?.renter_id, env),
+  }
+}
+
+function leadEmail({ conv, agentId, renterName, listing, messages, sendId, previousIds, env, claimUrl = '', extras = {} }) {
   const stopUrl = outsideStopUrl(agentId, env)
   // "[Renter name] via Cuna" at the leads subdomain. The reply address is the
   // agent's own signed relay address: the renter's address appears nowhere.
   // The email's Reply button opens a new email to that same relay address.
   const replyTo = outsideReplyAddress(conv.id, 'agent', env)
-  const body = renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo, claimUrl })
+  const body = renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo, claimUrl, ...extras })
   return {
     from: fromLine(renterName, env),
     reply_to: replyTo,
@@ -258,10 +291,11 @@ export async function queueOutsideNotification({ conversationId, toSide }, { out
   return queueNotification({ conversationId, recipientId }, {
     ...deps,
     addressFor: ({ recipient, toSide: seat }) => (seat === 'poster' ? agentAddress(c, recipient?.email, env) : recipientFor(recipient?.email, env)),
-    compose: ({ toSide: seat, sender, listing, messages, row, sent }) => {
+    compose: async ({ toSide: seat, sender, listing, messages, row, sent }) => {
       const previousIds = sent.map(b => b.id).reverse()
       if (seat === 'poster') {
-        return leadEmail({ conv: c, agentId: c.agent_id, renterName: sender?.name, listing, messages, sendId: row.id, previousIds, env })
+        const extras = await leadExtras({ conv: c, agentId: c.agent_id }, { outside, env })
+        return leadEmail({ conv: c, agentId: c.agent_id, renterName: sender?.name, listing, messages, sendId: row.id, previousIds, env, extras })
       }
       const unsubscribe = unsubscribeUrl(c.renter_id, env)
       const body = renderOutsideReplyEmail({ agentName: sender?.name, messages, listing, threadUrl: `${baseUrl(env)}/inbox/${c.id}`, unsubscribe })
@@ -350,8 +384,9 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
     // list, so this line is never reached for one. If the email is refused
     // below, the conversation goes and its claim goes with it.
     const claimUrl = await claimLinkFor({ agentId: begun.agent_id, conversationId: conv.id, kind: card.kind }, { claims, env, now })
+    const extras = await leadExtras({ conv, agentId: begun.agent_id, kind: card.kind === 'sale' ? 'sale' : 'rent' }, { outside, env })
     payload = leadEmail({
-      conv, agentId: begun.agent_id, renterName: renter?.name, sendId: begun.send_id, previousIds: [], env, claimUrl,
+      conv, agentId: begun.agent_id, renterName: renter?.name, sendId: begun.send_id, previousIds: [], env, claimUrl, extras,
       listing: { url: conv.listing_url, site: conv.listing_site, beds: conv.listing_beds, area: conv.listing_area },
       messages: [{ body: saved.body, created_at: saved.created_at }],
     })

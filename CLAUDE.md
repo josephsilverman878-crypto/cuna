@@ -938,6 +938,8 @@ read at build time, so changing one needs a redeploy.
 | Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |
 | Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox) | VITE_OUTSIDE_MESSAGING_ENABLED |
 | Add your photos (an outside agent claims a listing) | OUTSIDE_CLAIM_ENABLED | VITE_OUTSIDE_CLAIM_ENABLED |
+| Lead email, second design | LEAD_EMAIL_V2 | none |
+| Move-in date in a message lead | LEAD_EMAIL_SHARE (only with LEAD_EMAIL_V2; needs the Privacy sentence first) | none |
 | Phone verification | PHONE_VERIFY_ENABLED | VITE_PHONE_VERIFY_ENABLED |
 | Delete my account | none (the database function is the gate) | VITE_ACCOUNT_DELETE_ENABLED |
 | Availability check | LISTING_FRESHNESS_ENABLED | none |
@@ -1249,6 +1251,28 @@ One conversation per renter per listing; only a renter can start one.
   accept one spelling of each question (api/_query.js), and recorded sales
   are looked up only for a lot that has a home on Cuna (404 otherwise; the
   page then shows nothing).
+- The lead email, second design (LEAD_EMAIL_V2, server only, off): one shell
+  and its pieces in api/_lead-email.js, used by the POSTER's message email
+  (renderMessageEmail), the outside agent's (renderOutsideLeadEmail) and the
+  agent's tour request and question email (renderInquiryEmails). Subject
+  "New lead from Cuna: 2 bed at 123 Main St #4B"; "[First name] is
+  interested in [address]"; their words; ONE filled button "Reply to
+  [first name]" (class btn-primary); a poster then gets "See all your
+  leads". The logo is the word "cuna" as text: no <img>, no remote file,
+  and no "!" anywhere in the HTML (so no doctype line). The senders read the
+  flag and hand `v2` to the renderer; a renderer never reads the environment.
+  Unset, every email is byte for byte tests/fixtures/lead-email-v1.json (do
+  not regenerate that file). Emails to the renter are not changed by it.
+  "Or just hit reply" is printed only where a reply reaches the person
+  (replyMode thread or direct), never in app mode.
+- LEAD_EMAIL_SHARE (off, and only with LEAD_EMAIL_V2): a message lead may
+  add the renter's move-in date, read at send time by sharedMoveIn() from
+  renter_profiles (show_move_in exactly true, a real date). Off, nothing is
+  read from renter_profiles. A failed read leaves the line out and never
+  holds the email. A budget is NEVER shared: no switch exists, so do not add
+  a line. Tour requests keep showing the inquiries snapshot row only.
+- `node scripts/preview-lead-email.mjs` writes sample emails to
+  preview-emails/ (the folder ignores itself). Tests: tests/lead-email.test.mjs.
 - Messaging agents of listings found on the web is the next section.
 - Tests: `npm run test:growth`.
 
@@ -1358,6 +1382,17 @@ Design and status: docs/messaging-web-listings.md.
   a tour.
 - Policy text: section 5B of src/pages/Privacy.jsx and src/pages/Terms.jsx,
   copied from docs/outside-messaging-policy.md. Keep the three in step.
+- With LEAD_EMAIL_V2 on (see Messaging), the agent's email is the second
+  design: the stop link, both List-Unsubscribe headers, the postal address
+  and "Cuna is not [name]'s agent or broker" stay, and a why line is added
+  ("You got this because your email address is published on [source site]
+  ..."; the site is worked out from outside_agents.source_url on the
+  server). Under the lead: "This renter found you through Cuna. Post your
+  listings free and get leads like this." and "Post your Cuna free", which
+  is the claim link in the first email when there is one and /for-brokers
+  otherwise. "This buyer" for a sale; a later email does not know rent or
+  sale, so it uses the first name. leadExtras() in api/_outside-store.js
+  gathers this and asks the database nothing with the flag off.
 - Tests: `npm run test:outside`.
 
 ## Add your photos: an outside agent claims a listing (behind OUTSIDE_CLAIM_ENABLED / VITE_OUTSIDE_CLAIM_ENABLED)

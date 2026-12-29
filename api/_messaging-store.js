@@ -20,6 +20,7 @@ import {
   baseUrl, batchRules, fromLine, recipientFor, renderMessageEmail, replyAddress, replyByEmailOn, threadHeaders, unsubscribeUrl,
 } from './_messaging.js'
 import { resendErrorName, resendQuota, timedFetch } from './_outbound.js'
+import { leadEmailV2On, sharedMoveIn } from './_lead-email.js'
 
 // Service-role access. Everything here is a read, except: rows in
 // conversation_email_batches, an opt-out row, and a reply that arrived by
@@ -53,6 +54,11 @@ export function makeStore(env = process.env) {
     async profileIdByEmail(email) {
       const rows = await one(db.from('profiles').select('id').ilike('email', email.replace(/[%_\\]/g, '\\$&')).limit(2))
       return rows?.length === 1 ? rows[0].id : null
+    },
+    // LEAD_EMAIL_SHARE only (sharedMoveIn() in api/_lead-email.js does not
+    // call this with the flag off): the renter's own switch and date.
+    renterMoveIn(renterId) {
+      return one(db.from('renter_profiles').select('show_move_in, move_in_date').eq('id', renterId).maybeSingle())
     },
     async optedOut(userId) {
       const row = await one(db.from('email_opt_outs').select('user_id').eq('user_id', userId).eq('kind', 'messages').maybeSingle())
@@ -357,10 +363,15 @@ export async function queueNotification({ conversationId, recipientId }, {
       const threaded = replyByEmailOn(env)
       const replyTo = threaded ? replyAddress(conv.id, toSide, env) : sender?.email
       const unsubscribe = unsubscribeUrl(recipientId, env)
+      // LEAD_EMAIL_V2: the poster's email in the new design. Unset, the two
+      // lines below add nothing and the email is what it always was.
+      const v2 = leadEmailV2On(env) && toSide === 'poster'
+      const lead = v2 ? { v2: true, inboxUrl: `${baseUrl(env)}/inbox`, moveIn: await sharedMoveIn(store, conv.renter_id, env) } : {}
       const mailBody = renderMessageEmail({
         to: toSide, listing, senderName: sender?.name, messages,
         threadUrl: `${baseUrl(env)}/inbox/${conv.id}`, unsubscribe,
         replyMode: threaded && replyTo ? 'thread' : replyTo ? 'direct' : 'app',
+        ...lead,
       })
       const headers = {
         ...threadHeaders({ conversationId: conv.id, side: toSide, batchId: row.id, previousBatchIds: sent.map(b => b.id).reverse() }, env),

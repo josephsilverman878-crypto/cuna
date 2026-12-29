@@ -41,6 +41,10 @@ import {
   REPLY_BUTTON, REPLY_LABEL, firstNameOf, inboundDomain, mailButton, mailButtonQuiet, mailCard, mailFrame, mailLabel, mailLink, mailP, mailText,
   mailWords, mailtoUrl, messageTime, replyByEmailOn,
 } from './_messaging.js'
+import {
+  HIT_REPLY_LINE, HIT_REPLY_ONLY_LINE, POST_FREE_BUTTON, leadBlock, leadButton, leadFacts, leadHeading, leadLink, leadMessage, leadShell,
+  leadSmall, leadSubject, lookingForLine, postFreeLine, preheaderOf, whyLine,
+} from './_lead-email.js'
 import { AGENT_PITCH_OUTSIDE } from '../src/lib/landingContent.js'
 import { chatEnabled, webSearchEnabled } from './_ai-config.js'
 import { siteName, urlKey, addressStands } from './_chat-check.js'
@@ -566,7 +570,12 @@ export function outsideHome(listing) {
 // Built only from the saved labels and the sender's first name, so it is the
 // same for every email in one conversation and they thread. Where the home
 // was seen is said in the email's card, not here.
-export function outsideSubject(listing, renterName = '') {
+//
+// With LEAD_EMAIL_V2 on ({ v2: true }) it is the lead line every lead email
+// shares, with no name in it; a home with no address is named by its area:
+// "New lead from Cuna: 2 bed in Astoria"
+// "New lead from Cuna: 2 bed at 123 Main St #4B"
+export function outsideSubject(listing, renterName = '', { v2 = false } = {}) {
   const typed = isTypedUrl(listing?.url)
   const beds = headerText(listing?.beds, 30)
   const label = headerText(listing?.area, 60)
@@ -576,6 +585,7 @@ export function outsideSubject(listing, renterName = '') {
   else if (typed) home = 'one of your listings'
   else if (beds) home = `${beds}${label ? ' in ' + label : ''}`
   else home = `your listing${label ? ' in ' + label : ''}`
+  if (v2 === true) return leadSubject(home)
   const first = headerText(firstName(renterName), 40)
   return headerText(`New lead: ${home}${first ? ' from ' + first : ''}`, 200)
 }
@@ -596,7 +606,21 @@ export function outsideSubject(listing, renterName = '') {
 // Whether the home is for rent or for sale is not saved with the
 // conversation, so this email never says "renter" or "buyer": it uses the
 // person's name.
-export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo = '', claimUrl = '' }) {
+//
+// v2 (LEAD_EMAIL_V2, handed in by the caller; left out, the email is exactly
+// what it always was) is the second design, renderOutsideLeadV2() below. It
+// reads four more things:
+//   kind        'sale' or 'rent' when the caller knows it (the first email:
+//               the card says so). Left out, the email uses the person's
+//               first name where it would say "This renter" or "This buyer".
+//   moveIn      the renter's move-in date when they share it
+//               (LEAD_EMAIL_SHARE), '' otherwise
+//   sourceSite  the name of the site the agent's address was read on, for
+//               the "You got this because" line
+//   brokersUrl  the /for-brokers page: where "Post your Cuna free" goes when
+//               there is no claim link
+export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo = '', claimUrl = '', v2 = false, kind = '', moveIn = '', sourceSite = '', brokersUrl = '' }) {
+  if (v2 === true) return renderOutsideLeadV2({ renterName, messages, listing, stopUrl, replyTo, claimUrl, kind, moveIn, sourceSite, brokersUrl })
   const who = plainName(renterName) || 'Someone on Cuna'
   const first = firstName(renterName) || 'them'
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
@@ -650,6 +674,78 @@ export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl,
     `${replyLine} ${replyNote}`, '',
     claim ? CLAIM_PITCH : null,
     claim ? `${CLAIM_BUTTON}: ${claim}` : null, claim ? '' : null,
+    about,
+    `${STOP_LABEL}: ${stopUrl}`,
+    OUTSIDE_POSTAL_ADDRESS || null,
+  ])
+
+  return { subject, html, text }
+}
+
+// The second design of the email an outside agent gets (api/_lead-email.js).
+// From the top: who is interested in which home, one line of what they are
+// looking for, where the home was seen, their message in their own words,
+// ONE button ("Reply to Sam", a new email to the agent's own signed relay
+// address), then "Post your Cuna free", and the small print: why they got
+// this, that Cuna is not the person's agent or broker, the one-click
+// "Don't email me again" and the postal address.
+// "Or just hit reply" is always true here: an outside email is only ever
+// sent with replies by email fully set up (outsideOn), and its Reply-To is
+// that same relay address.
+function renderOutsideLeadV2({ renterName, messages, listing, stopUrl, replyTo, claimUrl, kind, moveIn, sourceSite, brokersUrl }) {
+  const firstReal = firstName(renterName)
+  const first = firstReal || 'them'
+  const list = (messages || []).filter(m => m && String(m.body || '').trim())
+  const many = list.length > 1
+  const subject = outsideSubject(listing, renterName, { v2: true })
+  const { what, site, beds, isAddress } = outsideHome(listing)
+  const url = isTypedUrl(listing?.url) ? '' : listingLink(listing?.url)
+  const heading = `${firstReal || 'Someone'} is interested in ${what}`
+  // An area label already carries the bedrooms ("your 2 bed listing in
+  // Astoria"); an address does not.
+  const facts = lookingForLine({ beds: isAddress ? beds : '', moveIn })
+  const linkLabel = `The listing on ${site || 'the web'}`
+  const replyUrl = mailtoUrl(replyTo, 'Re: ' + subject)
+  const replyButton = firstReal ? `Reply to ${firstReal}` : 'Reply'
+  const replyLine = replyUrl ? HIT_REPLY_LINE : HIT_REPLY_ONLY_LINE
+  const replyNote = `It reaches ${first} through Cuna, without attachments.`
+  // Where the second button goes: the claim link when there is one (the
+  // first email, with the claim feature on), otherwise the page for agents.
+  const claim = /^https:\/\//.test(String(claimUrl || '')) ? String(claimUrl) : ''
+  const postUrl = claim || (/^https:\/\//.test(String(brokersUrl || '')) ? String(brokersUrl) : '')
+  const role = kind === 'sale' ? 'This buyer' : kind === 'rent' ? 'This renter' : (firstReal || 'This person')
+  const pitch = postFreeLine(role)
+  const why = whyLine({ sourceSite: headerText(sourceSite, 60), first: firstReal })
+  const about = passedOnLine(first)
+
+  const html = leadShell({
+    title: subject,
+    preheader: preheaderOf(firstReal, list, heading),
+    body: leadHeading(heading)
+      + leadFacts(facts)
+      + (site || url ? leadSmall((site ? esc(`Seen on ${site}.`) + ' ' : '') + (url ? leadLink(url, linkLabel) : '')) : '')
+      + leadMessage(list.map(m => ({ body: m.body, time: many ? messageTime(m.created_at) : '' })))
+      + (replyUrl ? leadButton(replyUrl, replyButton) : '')
+      + leadSmall(`${esc(replyLine)} ${esc(replyNote)}`)
+      + leadBlock({ text: pitch, url: postUrl, label: POST_FREE_BUTTON }),
+    foot: [
+      esc(why),
+      esc(about),
+      `<a href="${esc(stopUrl)}" style="color:#6F625C;text-decoration:underline">${esc(STOP_LABEL)}</a>`,
+      OUTSIDE_POSTAL_ADDRESS ? esc(OUTSIDE_POSTAL_ADDRESS) : '',
+    ],
+  })
+
+  const text = mailText([
+    heading,
+    facts || null,
+    site ? `Seen on ${site}.` : null,
+    url ? `${linkLabel}: ${url}` : null, '',
+    ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
+    `${replyLine} ${replyNote}`, '',
+    postUrl ? pitch : null,
+    postUrl ? `${POST_FREE_BUTTON}: ${postUrl}` : null, postUrl ? '' : null,
+    why,
     about,
     `${STOP_LABEL}: ${stopUrl}`,
     OUTSIDE_POSTAL_ADDRESS || null,

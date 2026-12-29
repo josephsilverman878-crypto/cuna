@@ -1300,3 +1300,166 @@ test('Vercel Hobby: api/ still holds exactly 12 route files, and no secret has a
   assert.ok(!/SECRET|SERVICE_ROLE|API_KEY/.test(client))
   assert.ok(!client.includes('—')); assert.ok(!/Cuna's assistant/.test(client))
 })
+
+// ---------------------------------------------------------------- LEAD_EMAIL_V2 (the second design)
+const LEAD_V2 = { LEAD_EMAIL_V2: 'true' }
+// The world, with the two reads the new design may make: the page the
+// agent's address was read on, and the renter's own move-in switch.
+function worldV2(envOver = {}, row = { show_move_in: true, move_in_date: '2027-02-01' }) {
+  const w = world(envOver)
+  w.extraReads = []
+  w.outside.agentSourceUrl = async (aid) => { w.extraReads.push('agent source'); return w.agents.find(a => a.id === aid)?.source_url || '' }
+  w.outside.renterMoveIn = async (rid) => { w.extraReads.push('renter_profiles ' + rid); return row }
+  return w
+}
+
+test('LEAD_EMAIL_V2 unset: the first email and a later one are exactly the old ones, and nothing more is read', async () => {
+  for (const over of [{}, { LEAD_EMAIL_V2: 'false' }, { LEAD_EMAIL_SHARE: 'true' }, { ...CLAIM_ON_ENV }]) {
+    const base = world(over)
+    const w = worldV2(over)
+    const claims = over.OUTSIDE_CLAIM_ENABLED ? [fakeClaims(base), fakeClaims(w)] : [undefined, undefined]
+    await send(base, {}, { claims: claims[0] })
+    await send(w, {}, { claims: claims[1] })
+    await receivedBy(base, base.convs[0].id, 'agent', { from: 'jane.roe@examplerealty.com' })
+    await receivedBy(w, w.convs[0].id, 'agent', { from: 'jane.roe@examplerealty.com' })
+    base.t += 10 * MIN; w.t += 10 * MIN
+    base.followUp(base.convs[0].id, 'Saturday at 11 works for me.')
+    w.followUp(w.convs[0].id, 'Saturday at 11 works for me.')
+    await queueOutsideNotification({ conversationId: base.convs[0].id, toSide: 'agent' }, base.deps())
+    await queueOutsideNotification({ conversationId: w.convs[0].id, toSide: 'agent' }, w.deps())
+    const agentMail = (x) => x.mail.sent.filter(m => /^New lead/.test(m.subject))
+    assert.equal(agentMail(w).length, 2, JSON.stringify(over))
+    // The claim link is signed per conversation; everything else is the same text.
+    const same = (s) => s.replace(/claim#t=\S+?(?=["\s])/g, 'claim#t=X')
+    agentMail(w).forEach((m, i) => {
+      assert.equal(m.subject, 'New lead: 2 bed in Astoria from Sam')
+      assert.equal(same(m.html), same(agentMail(base)[i].html))
+      assert.equal(same(m.text), same(agentMail(base)[i].text))
+      assert.ok(!m.html.includes('<html') && m.html.includes('New lead through Cuna'))
+    })
+    assert.deepEqual(w.extraReads, [], 'no extra read with the flag off')
+  }
+})
+
+test('LEAD_EMAIL_V2 on: the first email in the new design; the address, the From, the Reply-To and every header are as before', async () => {
+  const off = world()
+  await send(off)
+  const w = worldV2(LEAD_V2)
+  const out = await send(w)
+  assert.equal(out.ok, true)
+  assert.equal(w.mail.sent.length, 1)
+  const m = w.mail.sent[0]; const base = off.mail.sent[0]
+  const conv = w.convs[0]; const agent = w.agents[0]
+  for (const k of ['to', 'from', 'reply_to', 'headers']) assert.deepEqual(m[k], base[k], k)
+  assert.equal(m.headers['List-Unsubscribe'], `<${outsideStopUrl(agent.id, w.env)}>`)
+  assert.equal(m.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click')
+  assert.equal(m.subject, 'New lead from Cuna: 2 bed in Astoria')
+  // The whole email, word for word. The claim feature is off here, so the
+  // button opens the page for agents.
+  assert.equal(m.text, [
+    'Sam is interested in your 2 bed listing in Astoria',
+    'Seen on StreetEasy.',
+    `The listing on StreetEasy: ${listingUrl(1)}`,
+    '',
+    'Hi, is this still available? I could see it on Saturday.',
+    '',
+    'Or just hit reply. Your answer goes straight to them. It reaches Sam through Cuna, without attachments.',
+    '',
+    'This renter found you through Cuna. Post your listings free and get leads like this.',
+    'Post your Cuna free: https://hellocuna.com/for-brokers',
+    '',
+    'You got this because your email address is published on examplerealty.com for inquiries about this home, and Sam asked Cuna to pass their message on.',
+    "Cuna, an AI home-finder for New York City, passed this on for Sam at no cost to either of you. Cuna is not Sam's agent or broker.",
+    `Don't email me again: ${outsideStopUrl(agent.id, w.env)}`,
+    COMPANY_FOOTER,
+  ].join('\n'))
+  assert.ok(m.html.startsWith('<html lang="en">') && !m.html.includes('<img') && !m.html.includes('!'))
+  assert.equal(m.html.split('class="btn-primary"').length - 1, 1)
+  // The button is a new email to the agent's own relay address.
+  assert.ok(m.html.includes(`<a href="mailto:${outsideReplyAddress(conv.id, 'agent', w.env)}?subject=Re%3A%20New%20lead%20from%20Cuna%3A%202%20bed%20in%20Astoria"`))
+  // The renter's address is nowhere, and neither is the agent's own.
+  assert.ok(!(m.html + m.text).includes('sam@renter.example') && !(m.html + m.text).includes('jane.roe@examplerealty.com'))
+  // Sharing is its own switch.
+  assert.deepEqual(w.extraReads, ['agent source'])
+  assert.ok(!m.text.includes('move-in'))
+})
+
+test('LEAD_EMAIL_V2 on: "Post your Cuna free" is the claim link when there is one, and a home for sale has a buyer', async () => {
+  const w = worldV2({ ...LEAD_V2, ...CLAIM_ON_ENV })
+  const claims = fakeClaims(w)
+  await send(w, { card: { kind: 'sale', price: '$850,000' } }, { claims })
+  const m = w.mail.sent[0]
+  const link = /Post your Cuna free: (\S+)/.exec(m.text)[1]
+  assert.match(link, /^https:\/\/hellocuna\.com\/claim#t=c1\.[0-9a-f]{32}\.[0-9a-f]{32}\.[0-9a-z]+\.[0-9a-f]{32}$/)
+  assert.deepEqual(readClaimToken(link.split('#t=')[1], w.env, w.now()), { ok: true, agentId: w.agents[0].id, conversationId: w.convs[0].id })
+  assert.equal(claims.rows.length, 1)
+  assert.ok(m.html.includes(`<a href="${link}"`) && m.html.includes('>Post your Cuna free</a>'))
+  assert.ok(m.text.includes('This buyer found you through Cuna. Post your listings free and get leads like this.'))
+  assert.doesNotMatch(m.html + m.text, /renter|Add your photos|Want more leads like this/)
+  assert.doesNotMatch(m.html + m.text, /\$\s?\d/, 'no dollar amount')
+  // Script 69 not applied, or the database said no: the page for agents.
+  for (const broken of [{ applied: false }, { broken: true }]) {
+    const x = worldV2({ ...LEAD_V2, ...CLAIM_ON_ENV })
+    await send(x, {}, { claims: fakeClaims(x, broken) })
+    assert.ok(x.mail.sent[0].text.includes('Post your Cuna free: https://hellocuna.com/for-brokers'), JSON.stringify(broken))
+  }
+})
+
+test('LEAD_EMAIL_V2 on: a later email keeps the subject and the thread, and carries the stop link and the why line again', async () => {
+  const w = worldV2(LEAD_V2)
+  await send(w)
+  const conv = w.convs[0]; const agent = w.agents[0]
+  w.t += 30 * MIN
+  await receivedBy(w, conv.id, 'agent', { from: 'jane.roe@examplerealty.com' })
+  w.t += 10 * MIN
+  w.followUp(conv.id, 'Saturday at 11 works for me.')
+  const out = await queueOutsideNotification({ conversationId: conv.id, toSide: 'agent' }, w.deps())
+  assert.equal(out.queued, true)
+  const [first, later] = w.mail.sent.filter(m => /^New lead/.test(m.subject))
+  assert.equal(later.subject, first.subject)
+  assert.equal(later.headers['In-Reply-To'], first.headers['Message-ID'])
+  assert.equal(later.headers['List-Unsubscribe'], `<${outsideStopUrl(agent.id, w.env)}>`)
+  assert.ok(later.text.startsWith('Sam is interested in your 2 bed listing in Astoria\nSeen on StreetEasy.\n'))
+  assert.ok(later.text.includes('\nSaturday at 11 works for me.\n'))
+  // The conversation does not say rent or sale, so the name stands in. No
+  // new claim link is made for a later email.
+  assert.ok(later.text.includes('Sam found you through Cuna. Post your listings free and get leads like this.\nPost your Cuna free: https://hellocuna.com/for-brokers\n'))
+  assert.ok(later.text.includes('You got this because your email address is published on examplerealty.com'))
+  assert.ok(later.text.includes(`Don't email me again: ${outsideStopUrl(agent.id, w.env)}`) && later.text.includes(COMPANY_FOOTER))
+  assert.ok(!(later.html + later.text).includes('sam@renter.example'))
+  // The email to the renter (the agent answered) is the old one, untouched.
+  const off = world()
+  await send(off)
+  off.t += 30 * MIN
+  await receivedBy(off, off.convs[0].id, 'agent', { from: 'jane.roe@examplerealty.com' })
+  const backOf = (x) => x.mail.sent.find(m => / replied about /.test(m.subject))
+  assert.ok(backOf(off), 'the renter is told the agent answered')
+  assert.equal(backOf(w).text.replace(/[0-9a-f]{32}/g, 'X'), backOf(off).text.replace(/[0-9a-f]{32}/g, 'X'))
+  assert.equal(backOf(w).html.replace(/[0-9a-f]{32}/g, 'X'), backOf(off).html.replace(/[0-9a-f]{32}/g, 'X'))
+  assert.ok(!backOf(w).html.includes('<html'))
+})
+
+test('LEAD_EMAIL_SHARE on: the move-in date reaches an outside agent only when the renter shares it; a failed read never holds the lead', async () => {
+  const SHARE_ON = { ...LEAD_V2, LEAD_EMAIL_SHARE: 'true' }
+  const w = worldV2(SHARE_ON)
+  await send(w)
+  assert.deepEqual(w.extraReads, ['agent source', 'renter_profiles ' + R1])
+  assert.ok(w.mail.sent[0].text.startsWith('Sam is interested in your 2 bed listing in Astoria\nLooking for: move-in Feb 1, 2027\nSeen on StreetEasy.\n'))
+  for (const row of [{ show_move_in: false, move_in_date: '2027-02-01' }, { show_move_in: true, move_in_date: '' }, null]) {
+    const x = worldV2(SHARE_ON, row)
+    await send(x)
+    assert.doesNotMatch(x.mail.sent[0].html + x.mail.sent[0].text, /move-in|2027|Looking for/, JSON.stringify(row))
+  }
+  const broken = worldV2(SHARE_ON)
+  broken.outside.renterMoveIn = async () => { throw new Error('db down') }
+  broken.outside.agentSourceUrl = async () => { throw new Error('db down') }
+  const out = await send(broken)
+  assert.equal(out.ok, true)
+  assert.equal(broken.mail.sent.length, 1)
+  assert.ok(broken.mail.sent[0].text.includes('You got this because your email address is published for inquiries about this home, and Sam asked'))
+  assert.doesNotMatch(broken.mail.sent[0].text, /move-in/)
+  // A store with neither read (an older one) still sends.
+  const older = world(SHARE_ON)
+  assert.equal((await send(older)).ok, true)
+  assert.ok(older.mail.sent[0].text.startsWith('Sam is interested in your 2 bed listing in Astoria\nSeen on StreetEasy.\n'))
+})

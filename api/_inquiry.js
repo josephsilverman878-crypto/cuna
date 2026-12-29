@@ -26,6 +26,11 @@ import {
   mailText, mailWords, plainName,
 } from './_messaging.js'
 import { oneLine, questionSubject, timesOf, tourSubject } from '../src/lib/leadSubjects.js'
+import {
+  ALL_LEADS_BUTTON, HIT_REPLY_LINE, leadBlock, leadButton, leadEmailV2On, leadFacts, leadHeading, leadLink, leadMessage, leadRows, leadShell,
+  leadSmall, leadSubject, preheaderOf,
+} from './_lead-email.js'
+import { bedsLabel } from './_messaging.js'
 
 // esc() is what keeps a name, a note or an address from becoming HTML in an
 // email. A security fix, not debug instrumentation: never remove it, and
@@ -103,7 +108,103 @@ const STAY_ALERT = 'Stay alert: never send money or personal financial informati
 // card, ONE button that opens the lead on Cuna, one line saying a reply to
 // the email goes straight to the person, then the small print.
 // A home for sale has a buyer: the word "renter" and "/mo" never appear.
-export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl }) {
+//
+// v2 (LEAD_EMAIL_V2, handed in by the caller; left out, both emails are
+// exactly what they always were) changes the AGENT's email only: the subject
+// becomes "New lead from Cuna: 2 bed at 12 Elm St #3" and the layout is the
+// second design (api/_lead-email.js). What it says about the person is the
+// same snapshot as before, no more. The person's own copy is not changed.
+export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl, v2 = false }) {
+  const out = renderInquiryEmailsV1({ inquiry, listing, poster, renter, siteUrl })
+  return v2 === true ? { ...out, broker: renderLeadInquiryEmail({ inquiry, listing, renter, siteUrl }) } : out
+}
+
+// The agent's email in the second design. Top to bottom: who is interested
+// in which home, what the home is, their words, then (a tour) how and when
+// and what they chose to share, ONE button that opens the lead on Cuna, and
+// "See all your leads". "Or just hit reply" is true: the Reply-To of this
+// email is the person's own confirmed address.
+function renderLeadInquiryEmail({ inquiry, listing, renter, siteUrl }) {
+  const isQuestion = inquiry.kind === 'question'
+  const sale = listing.listing_type === 'sale'
+  const role = sale ? 'buyer' : 'renter'
+  const address = oneLine(listing.address, 120)
+  const beds = bedsLabel(listing.bedrooms)
+  const bedsPart = beds === 'Home' ? '' : beds
+  const name = oneLine(renter.name, 80)
+  const first = firstNameOf(name)
+  const them = first || `the ${role}`
+  const message = String(inquiry.message ?? '').trim()
+  const listingUrl = siteUrl + '/listing/' + listing.id
+  const leadsUrl = siteUrl + '/inbox?tab=requests'
+  const inboxUrl = siteUrl + '/inbox'
+  const sentBy = name ? `Sent by Cuna for ${name}.` : `Sent by Cuna for a ${role}.`
+  const subject = leadSubject(`${bedsPart ? bedsPart + ' at ' : ''}${oneLine(address, 90)}`)
+  const heading = `${first || 'A ' + role} is interested in ${address}`
+  const button = first ? `Reply to ${first}` : 'Reply'
+  const seeIt = 'See it on Cuna'
+
+  const how = inquiry.tour_type === 'video' ? 'By video chat' : 'In person'
+  const times = isQuestion ? [] : timesOf(inquiry.preferred_times)
+  const noTimes = `${cap(them)} did not pick a time. Reply with two or three that work for you.`
+  // Only the shared_* columns of the row, and none of them for a question.
+  const details = []
+  if (!isQuestion) {
+    if (inquiry.shared_move_in_date) details.push(['Move-in', readableDate(inquiry.shared_move_in_date)])
+    if (inquiry.shared_has_pets === true) details.push(['Pets', String(inquiry.shared_pet_details ?? '').trim() || 'yes'])
+    if (inquiry.shared_has_pets === false) details.push(['Pets', 'none'])
+    if (inquiry.shared_credit_score_range) details.push(['Credit score', readableCredit(inquiry.shared_credit_score_range)])
+    const phone = inquiry.shared_phone ? String(inquiry.shared_phone).trim() : ''
+    if (phone) details.push(['Phone', readablePhone(phone)])
+  }
+  const detailsHead = `What ${them} chose to share`
+  const applicationShared = !isQuestion && inquiry.shared_application != null && typeof inquiry.shared_application === 'object'
+  const applicationLine = `${cap(them)} shared ${sale ? 'an' : 'a rental'} application. Read it in your Inbox.`
+  const kindLine = isQuestion ? `${cap(them)} asked a question.` : `${cap(them)} asked for a tour.`
+
+  const html = leadShell({
+    title: subject,
+    preheader: preheaderOf(first, [{ body: message }], isQuestion ? heading : `${kindLine} ${times[0] || ''}`),
+    body: leadHeading(heading)
+      + leadFacts(bedsPart)
+      + leadSmall(`${esc(kindLine)} ${leadLink(listingUrl, seeIt)}`)
+      + leadMessage(message ? [{ body: message }] : [])
+      + (isQuestion ? '' : leadRows([
+        ['Tour', esc(how)],
+        times.length
+          ? [`Times that work for ${them}`, times.map(t => `<strong>${esc(t)}</strong>`).join('<br/>')]
+          : ['When', esc(noTimes)],
+        [detailsHead, details.map(([k, v]) => `${k}: ${esc(v)}`).join('<br/>')],
+        ['Application', applicationShared ? esc(applicationLine) : ''],
+      ]))
+      + leadButton(leadsUrl, button)
+      + leadSmall(esc(HIT_REPLY_LINE))
+      + leadBlock({ url: inboxUrl, label: ALL_LEADS_BUTTON }),
+    foot: [esc(sentBy), esc(COMPANY_FOOTER)],
+  })
+
+  const text = mailText([
+    heading,
+    bedsPart || null,
+    kindLine, '',
+    ...(message ? [message, ''] : []),
+    ...(isQuestion ? [] : [
+      `Tour: ${how}`, '',
+      ...(times.length ? [`Times that work for ${them}:`, ...times] : [noTimes]), '',
+      ...(details.length ? [detailsHead + ':', ...details.map(([k, v]) => `${k}: ${v}`), ''] : []),
+      ...(applicationShared ? [applicationLine, ''] : []),
+    ]),
+    `${button}: ${leadsUrl}`,
+    HIT_REPLY_LINE, '',
+    `${ALL_LEADS_BUTTON}: ${inboxUrl}`,
+    `${seeIt}: ${listingUrl}`, '',
+    sentBy, COMPANY_FOOTER,
+  ])
+
+  return { subject, html, text }
+}
+
+function renderInquiryEmailsV1({ inquiry, listing, poster, renter, siteUrl }) {
   const isQuestion = inquiry.kind === 'question'
   const sale = listing.listing_type === 'sale'
   const role = sale ? 'buyer' : 'renter'
@@ -363,6 +464,8 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
     // for a home for sale, "A buyer on Cuna".
     renter: { name: String(me?.name || '').trim(), email: caller.email },
     siteUrl: baseUrl(env),
+    // LEAD_EMAIL_V2: the agent's email in the new design. Unset, nothing changes.
+    v2: leadEmailV2On(env),
   })
 
   // With INQUIRY_TEST_RECIPIENT set, both emails go to that one inbox.

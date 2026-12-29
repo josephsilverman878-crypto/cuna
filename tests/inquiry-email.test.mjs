@@ -911,3 +911,42 @@ test('api/ still has exactly 12 routes', () => {
   const routes = readdirSync(new URL('../api', import.meta.url)).filter(f => f.endsWith('.js') && !f.startsWith('_'))
   assert.equal(routes.length, 12)
 })
+
+// ---------------------------------------------------------------- LEAD_EMAIL_V2 (the second design)
+test('LEAD_EMAIL_V2 unset: both emails handed to the provider are exactly the old ones', async () => {
+  const old = renderInquiryEmails({
+    inquiry: tourRow(), listing: { id: LISTING, address: '12 Elm St #3', bedrooms: 2, price: 3200, listing_type: 'rental', status: 'active', poster_id: POSTER },
+    poster: { name: 'Paula Poster', email: 'paula@brokerage.example' }, renter: { name: 'Rita Renter', email: 'rita@example.com' }, siteUrl: 'https://hellocuna.com',
+  })
+  for (const over of [{}, { LEAD_EMAIL_V2: 'false' }, { LEAD_EMAIL_V2: '1' }, { LEAD_EMAIL_SHARE: 'true' }]) {
+    const r = await call({ env: { ...ENV, ...over } })
+    assert.equal(r.status, 200)
+    const [agent, copy] = r.mail.sent
+    assert.equal(agent.subject, 'Tour request: 12 Elm St #3 · Rita Renter · Sat, Dec 19, 2:00 PM (+1 more)')
+    assert.equal(agent.html, old.broker.html, JSON.stringify(over))
+    assert.equal(agent.text, old.broker.text)
+    assert.equal(copy.html, old.renter.html)
+    assert.equal(copy.text, old.renter.text)
+  }
+})
+
+test('LEAD_EMAIL_V2 on: the agent gets the new design, the person\'s copy and every address stay as they were, and nothing more is read', async () => {
+  const off = await call()
+  const r = await call({ env: { ...ENV, LEAD_EMAIL_V2: 'true', LEAD_EMAIL_SHARE: 'true' } })
+  assert.equal(r.status, 200)
+  const [agent, copy] = r.mail.sent
+  for (const k of ['from', 'to', 'reply_to']) assert.deepEqual(agent[k], off.mail.sent[0][k], k)
+  assert.equal(agent.subject, 'New lead from Cuna: 2 bed at 12 Elm St #3')
+  assert.ok(agent.text.startsWith('Rita is interested in 12 Elm St #3\n2 bed\nRita asked for a tour.\n\nIs the roof open?\n\nTour: By video chat\n'))
+  assert.ok(agent.html.startsWith('<html lang="en">') && !agent.html.includes('<img') && !agent.html.includes('!'))
+  assert.equal(agent.html.split('class="btn-primary"').length - 1, 1)
+  // "Or just hit reply" is true here: the Reply-To is the person's own address.
+  assert.equal(agent.reply_to, 'rita@example.com')
+  assert.ok(agent.text.includes('Or just hit reply. Your answer goes straight to them.'))
+  // The person's own copy: untouched.
+  assert.deepEqual({ subject: copy.subject, html: copy.html, text: copy.text },
+    { subject: off.mail.sent[1].subject, html: off.mail.sent[1].html, text: off.mail.sent[1].text })
+  // The same three tables and the sign-in record. Never renter_profiles: a
+  // tour request shows the snapshot row, whatever LEAD_EMAIL_SHARE says.
+  assert.deepEqual([...new Set(r.store.reads)].sort(), ['inquiries', 'listings', 'profiles', 'sign-in record'])
+})

@@ -379,6 +379,28 @@ and shown after the rest. The card carries the day (`listed_on`,
 days ago"), so a card in an old saved chat looks its age. Nothing is
 fetched for this.
 
+**The lead email, second design (round 2026-12-29, behind `LEAD_EMAIL_V2`,
+off).** `renderOutsideLeadEmail({ ..., v2: true })` builds the email from the
+shared shell in `api/_lead-email.js`. Subject: `New lead from Cuna: 2 bed in
+Astoria` (the area when there is no address, `2 bed at 350 W 42nd St` when
+there is one). From the top: "[First name] is interested in [the home]", one
+line of what they are looking for, where it was seen with the link, their
+message, ONE filled button "Reply to [first name]" (the same `mailto:` to the
+agent's signed relay address as before) and "Or just hit reply. Your answer
+goes straight to them." Then the block "This renter found you through Cuna.
+Post your listings free and get leads like this." with the outline button
+"Post your Cuna free": the claim link in the first email when the claim
+feature made one, `/for-brokers` otherwise ("This buyer" for a sale; a later
+email does not know which, so it says the first name). The small print keeps
+everything section 8 asks for and gains the why line: "You got this because
+your email address is published on [source site] for inquiries about this
+home, and [First name] asked Cuna to pass their message on." No picture and
+no tracking pixel. With `LEAD_EMAIL_SHARE` also on, the looking-for line may
+say the renter's move-in date, and only when their own "Share my move-in
+date" switch is on; a budget is never shared. With `LEAD_EMAIL_V2` unset the
+email is byte for byte the old one. Look at it before switching on:
+`node scripts/preview-lead-email.mjs`.
+
 ## 12. Going live
 
 Joseph's steps are marked J.
