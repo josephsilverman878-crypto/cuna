@@ -23,7 +23,7 @@ import { shortMoney } from '../lib/listingTypes'
 //   onOpenListing (id) => void                used when onSelectPin is not given
 //   onHoverPin    (id | null) => void         the pointer is over a pin, or left
 //   note          a short line shown beside the map's buttons ("12 homes on the map")
-//   quietHint     leave out the "Tap a neighborhood" line (something else is there)
+//   quietHint     leave out the "Pick a neighborhood" line (something else is there)
 //   className     sizes the map (default: the fm-map class, 62vh tall)
 //   children      drawn over the map (the feed's small card for a pressed pin)
 //
@@ -456,7 +456,7 @@ const FeedMap = forwardRef(function FeedMap(
         </div>
       )}
       {!drawing && !hasSelection && !areasError && !quietHint && (
-        <div className="fm-hint">Tap a neighborhood to search inside it</div>
+        <div className="fm-hint">Pick a neighborhood to search inside it</div>
       )}
       {areasError && (
         <div className="fm-hint fm-hint-error" role="status">

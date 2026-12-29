@@ -79,7 +79,7 @@ export function anchorReady(id) {
   return r.width > 0 && r.height > 0
 }
 
-export default function Tip({ id, text, paused = false, onDismiss, onTurnOff }) {
+export default function Tip({ id, text, side, paused = false, onDismiss, onTurnOff }) {
   const box = useRef(null)
   const [spot, setSpot] = useState(null)
   const frame = useRef(0)
@@ -97,10 +97,10 @@ export default function Tip({ id, text, paused = false, onDismiss, onTurnOff }) 
       el.getBoundingClientRect(),
       { width: node.offsetWidth, height: node.offsetHeight },
       { width: window.innerWidth, height: window.innerHeight },
-      { bottom },
+      { bottom, side },
     )
     setSpot(prev => (prev && next && prev.side === next.side && prev.top === next.top && prev.left === next.left && prev.arrow === next.arrow) ? prev : next)
-  }, [id, paused])
+  }, [id, paused, side])
 
   const schedule = useCallback(() => {
     cancelAnimationFrame(frame.current)
@@ -114,10 +114,16 @@ export default function Tip({ id, text, paused = false, onDismiss, onTurnOff }) 
     window.addEventListener('resize', schedule)
     const watcher = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedule) : null
     watcher?.observe(document.body, { childList: true, subtree: true })
+    // The page can also move its anchor with no element added or removed (a
+    // line of text that arrives, a font that loads): the page's height
+    // changes, and the tip is placed again instead of staying where it was.
+    const sizer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedule) : null
+    sizer?.observe(document.body)
     return () => {
       window.removeEventListener('scroll', schedule, true)
       window.removeEventListener('resize', schedule)
       watcher?.disconnect()
+      sizer?.disconnect()
       cancelAnimationFrame(frame.current)
     }
   }, [schedule])

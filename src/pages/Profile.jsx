@@ -19,7 +19,7 @@ import { geocodeAddress } from '../lib/geocode'
 import { cleanNames } from '../lib/neighborhoodPicks'
 import NeighborhoodPicker from '../components/NeighborhoodPicker'
 import { ROUTES } from '../lib/nav'
-import { PageHeader, useShell } from '../components/shell'
+import { PageHeader, useShell, usePageTitle } from '../components/shell'
 import { Badge, Bone, Button, Card, ConfirmDialog, Field, Segmented, Toggle } from '../components/ui'
 import VerifiedLicenseCard from '../components/account/VerifiedLicenseCard'
 import SaveRow from '../components/account/SaveRow'
@@ -34,6 +34,7 @@ const MORE_HASHES = ['#phone', '#tips']
 const SAVE_FAILED = "That didn't save. Try again."
 
 export default function Profile() {
+  usePageTitle('Profile | Cuna')
   const { user, profile, signOut, fetchProfile } = useAuth()
   // Which user's row has already been loaded into `form`, and whether the user
   // has typed since. Refs rather than state: both are read inside an async

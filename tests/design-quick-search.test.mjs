@@ -205,14 +205,15 @@ test('no quick search on a page header or inside Browse', () => {
   assert.ok(!read('src/components/shell/SideNav.jsx').includes('QuickSearch'))
 })
 
-test('"Sign in" with the person icon on the agents\' page and on a Cuna\'s page', () => {
+test('"Sign in" with the person icon on the agents\' page; a Cuna\'s page header has none', () => {
   const brokers = read('src/pages/ForBrokers.jsx')
   assert.ok(brokers.includes('<SignInLink to={ROUTES.login} />'))
   assert.ok(!brokers.includes('lucide-react'))
   assert.ok(!brokers.includes('>Sign in</Link>'))
   const detail = read('src/pages/ListingDetail.jsx')
-  assert.ok(detail.includes('{!user && <SignInLink to={loginHref} className="btn-sm" />}'))
-  assert.ok(detail.includes("import { PageHeader, SignInLink } from '../components/shell'"))
+  // The listing's own header keeps its room for the address: the top bar on
+  // a desktop and the page's buttons (save, tour, message) lead to sign-in.
+  assert.ok(!detail.includes('SignInLink'))
   assert.ok(!detail.includes('>Sign in</Link>'))
 })
 

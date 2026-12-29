@@ -156,6 +156,9 @@
    credit line already is on the right. */
 .br-has-fab .br-viewpill { justify-content: flex-start; padding-left: var(--space-4); }
 .br-page:not(.br-wide).br-has-fab .br-map .mapboxgl-ctrl-bottom-left { bottom: calc(var(--control-h) + var(--space-6)); }
+/* The map's one-line hint is centred and nearly as wide as a phone, so it
+   goes above that lifted mark instead of over it. */
+.br-page:not(.br-wide).br-has-fab .br-map .fm-hint { bottom: calc(var(--control-h) + var(--space-6) + var(--space-8)); }
 
 /* The little drawings in the empty screens. */
 

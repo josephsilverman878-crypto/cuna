@@ -210,7 +210,7 @@ test('the screens exist and the contract\'s sentences are word for word', () => 
   assert.equal(SRC_FILES.filter(f => f.startsWith('src/components/verify/')).length, 5)
   assert.equal(COPY.signup.title, 'Post your Cunas.')
   // While a person does every check, the sign-up page promises the same time as every later screen.
-  assert.equal(COPY.signup.promise, 'Every agent is checked with New York State before a Cuna goes live. A person at Cuna usually answers within 1 business day, and you can write yours while you wait.')
+  assert.equal(COPY.signup.promise, 'Every agent is checked with New York State before a Cuna goes live. A person at Cuna usually answers within 1 business day. You can write your first Cuna while you wait.')
   assert.equal(COPY.signup.emailHintPlain, 'Use your brokerage email if you have one.')
   assert.match(src('src/components/verify/RegisterProVerify.jsx'), /hint=\{WORK_EMAIL_ON \? COPY\.signup\.emailHint : COPY\.signup\.emailHintPlain\}/, 'the "fastest way" half only with the shortcut on')
   assert.equal(COPY.signup.emailHint, 'Use your brokerage email if you have one. It is the fastest way to be confirmed.')
