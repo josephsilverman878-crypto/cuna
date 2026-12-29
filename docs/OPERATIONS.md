@@ -97,6 +97,13 @@ these six:
 
 Two more lines to know:
 
+- `Email flush: {...}` (only with `EMAIL_BUDGET_ENABLED` on and script 74
+  applied). Before anything else the job sends the emails that were held
+  yesterday because the day was full, leads first. The line holds counts
+  only. The same counts are in the `Daily job:` line as `email_flush`. A
+  flush that fails never fails the job: what it did not send stays held
+  and /admin, Today shows "Held for tomorrow".
+
 - `Daily job: the email provider says its daily quota is used up.` (it can
   say `monthly` in place of `daily`). Resend's daily or monthly limit was
   reached. Held emails go out with the next run. See section 7.
@@ -139,6 +146,9 @@ Vercel may ask for your authenticator code. That click is yours.
 | Messaging agents of homes found on the web | `OUTSIDE_MESSAGING_ENABLED` | `VITE_OUTSIDE_MESSAGING_ENABLED` | off. Needs script 57 first. |
 | "Add your photos": the pitch line and button in the first email to an outside agent, the /claim page, "This home is now on Cuna" | `OUTSIDE_CLAIM_ENABLED` | `VITE_OUTSIDE_CLAIM_ENABLED` | off. Needs script 57, then script 69, then a lawyer's read of `docs/claim-listing-policy.md`. Does nothing unless messaging outside agents is on. Switching it off takes the pitch and the button out of new emails and makes links already sent answer "cannot be used". |
 | Delete my account | none (the database decides) | `VITE_ACCOUNT_DELETE_ENABLED` | off. Needs script 58 first. |
+| The lead email, second design (round 2026-12-29): the email an agent gets for a message, a tour request or a question, and the email to an agent who is not on Cuna | `LEAD_EMAIL_V2` | none | off. Not set. Look at the samples first: `node scripts/preview-lead-email.mjs`. With messaging outside agents on, it also puts "Post your listings free" and the button "Post your Cuna free" in every email to an outside agent, whatever `OUTSIDE_CLAIM_ENABLED` says; see `docs/policy-draft-2026-12-29.md`, point 5. |
+| Move-in date in the email about a message | `LEAD_EMAIL_SHARE`. Does nothing unless `LEAD_EMAIL_V2` is on. | none | off. Not set. Needs the Privacy sentences first (`docs/policy-draft-2026-12-29.md`, point 4): the renter's move-in switch starts on. A budget is never shared. |
+| The daily email limit and lead tracking: counts every email per New York day, holds what does not fit for the next morning, shows the count and the lead numbers on /admin, Today | `EMAIL_BUDGET_ENABLED` | none | off. Not set. Does nothing until script 74 is applied; with the script missing every email is sent as before. |
 | A verified phone before posting a new listing | none (checked in the browser, not by the database) | `VITE_POSTER_PHONE_REQUIRED`. Works only while `VITE_PHONE_VERIFY_ENABLED` is on. | off by default; not checked |
 | Installable app | none | `VITE_PWA_ENABLED` (on unless set to `false`) | on |
 
@@ -149,11 +159,14 @@ Settings that are not on/off switches but matter:
 | `AI_DAILY_COST_CAP` | Estimated dollars Ask Cuna may spend per New York day for everyone together. Default 20. At the cap it pauses for everyone until midnight. |
 | `AI_USER_DAILY_ALLOWANCE`, `AI_VISITOR_DAILY_ALLOWANCE` | One signed-in person (default 2.00) and one signed-out visitor (default 0.30) per day |
 | `PHONE_DAILY_COST_CAP` | Estimated dollars of text-message codes per day. Default 5. |
+| `EMAIL_DAILY_LIMIT`, `EMAIL_LEAD_LIMIT`, `EMAIL_OTHER_LIMIT` | Only with `EMAIL_BUDGET_ENABLED`. The email provider's limit for a day (default 100); where leads, replies and verification codes stop (default 90, ten under the limit); where everything else stops (default 70, thirty under). The last ten are left for sign-in emails, which Supabase sends and Cuna cannot count. Leave all three unset on the free Resend plan. On a paid plan raise `EMAIL_DAILY_LIMIT` and the other two follow. |
+| `OUTSIDE_DRY_RUN_TO` | One email address, yours. While it is set, every email meant for an agent who is not on Cuna goes to that inbox instead. Since round 2026-12-29 it fails closed: if the value is set but is not exactly one email address (a typing mistake, two addresses, a name), messaging outside agents switches itself OFF until the value is fixed or removed. Before, a bad value was ignored and mail went to real agents. |
 | `INQUIRY_TEST_RECIPIENT` | A test inbox. If it is set in Production, EVERY email Cuna sends goes to that inbox and not to the real person: tour requests, alert emails, message emails, verification emails to agents, and the "someone is waiting for review" notice to you. Not checked. Look before real agents post. |
 | `VERIFY_ADMIN_EMAIL` | Where the "Cuna: someone is waiting for review" notice goes. team@hellocuna.com when it is not set. Whether it is set: not checked. |
 | `CRON_SECRET` | The key Vercel shows the daily job. If it is missing in Production the job is turned away and writes no log line. Whether it is set: not checked. |
 | `PRERENDER` | Leave it unset. `PRERENDER=0` makes a build skip the neighborhood pages and the check in section 4 ("BUILD STOPPED") on purpose. |
-| Resend click tracking (a setting in the Resend dashboard, per sending domain, not a Vercel name) | Must stay OFF for hellocuna.com and leads.hellocuna.com. With click tracking on, Resend rewrites every link in an email to pass through its own address. The "Add your photos" link keeps its token after a `#`, which is never sent to any server; a rewritten link would hand that token to the tracking server and may drop it. The "Don't email me again" link must also reach Cuna as written. Open tracking should stay off too: no lead email carries a picture. Whether it is off today: not checked. |
+| Resend click tracking (a setting in the Resend dashboard, per sending domain, not a Vercel name) | Must stay OFF for hellocuna.com and leads.hellocuna.com. With click tracking on, Resend rewrites every link in an email to pass through its own address. The "Add your photos" link keeps its token after a `#`, which is never sent to any server; a rewritten link would hand that token to the tracking server and may drop it. The "Don't email me again" link must also reach Cuna as written. Open tracking is your decision: off, no email carries any picture and the "Opened (approximate)" number on /admin, Today stays 0; on, Resend adds its own invisible image to every email from that domain (to renters and agents alike), and the Privacy sentences in `docs/policy-draft-2026-12-29.md`, point 3, must be live first. Recommended: leave it off. Whether it is off today: not checked. |
+| Resend webhook events (Resend dashboard, Webhooks, the one webhook that points at `/api/inbound-email`) | For the "Delivered" number on /admin, Today the webhook must also send `email.delivered` (and `email.opened` if open tracking is on). Today it sends `email.received`, `email.bounced` and `email.complained`. Adding an event type is a click in Resend, yours. Without it "Delivered" stays 0 and nothing else changes. |
 | `LINK_SIGNING_SECRET`, `VERIFY_HASH_SECRET` | Keys for the signed links in emails. Whether they are set: not checked. Never change one casually: links already in inboxes stop working. |
 
 ## 4. When something breaks
@@ -316,6 +329,7 @@ site does. That needs the smoke checklist after the deploy.
 | 57 | WRITTEN, NOT APPLIED. Waiting for your Run click. | Messaging agents of homes found on the web. Keep its switches off until it is in. |
 | 58 | WRITTEN, NOT APPLIED. Waiting for your Run click. | Delete my account. Apply before switching `VITE_ACCOUNT_DELETE_ENABLED` on. |
 | 69 | WRITTEN 2026-12-25, NOT APPLIED, never run (there is no database on the machine that wrote it). Waiting for your Run click. | "Add your photos": one table (`outside_claims`) and six functions. Additive only. Apply AFTER 57. Order: `69-claim-listing-test.sql` in a new tab (ends in rollback, every line PASS), then `69-claim-listing.sql`, then `69-claim-listing-verify.sql`, and only then the two `OUTSIDE_CLAIM` switches. Undo: switches off, redeploy, then `69-claim-listing-rollback.sql`. |
+| 74 | WRITTEN 2026-12-29, NOT APPLIED, never run (there is no database on the machine that wrote it). Waiting for your Run click. | The daily email limit and lead tracking: two tables (`email_log`, `email_budget_state`) and eight functions. Additive only. Depends on nothing but `profiles`, so it does not need 57 or 69. The files are in the repository folder `sql/`; copy the four to `cuna-security/` first. Order: `74-email-budget-and-tracking-test.sql` in a new tab (ends in rollback, every line PASS), then `74-email-budget-and-tracking.sql` (last result says `cuna74applied`), then `74-email-budget-and-tracking-verify.sql`, and only then `EMAIL_BUDGET_ENABLED`. Undo: the switch off, redeploy, let one daily job run so nothing is held, then `74-email-budget-and-tracking-rollback.sql`. The whole round is in `docs/round-2026-12-29.md`. |
 | 59 | WRITTEN, NOT RUN. Needs a fresh backup first. | Removes every test account but the admin (4 of 5 accounts, and the one test listing) |
 | 61 | WRITTEN, NOT APPLIED. Comes after the work-email flags and the license re-check. | Hardens agent verification; `61-verify-switch.sql` goes with it |
 | 62 | A read-only check, not a change | Confirms what signed-out visitors may read |

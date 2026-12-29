@@ -515,6 +515,16 @@ Behind EMAIL_BUDGET_ENABLED (off) and sql/74-email-budget-and-tracking.sql
 privacy text does not yet say that Cuna records whether a lead email was
 delivered, opened and whether its button was followed.
 
+**The address rule and the policy.** See `docs/policy-draft-2026-12-29.md`
+for every sentence of Privacy, Terms and docs/outside-messaging-policy.md
+this round makes stale, with a proposed replacement. One point there is not
+about wording: with `LEAD_EMAIL_V2` on, the pitch and "Post your Cuna free"
+are in EVERY email to an outside agent, first and later, with or without
+`OUTSIDE_CLAIM_ENABLED`. Section 4 ("No pitch to sign up in the first
+email") and the claim round's "one pitch line, first email only, its own
+switch" no longer describe the second design. Until the lawyer has read
+that, keep `LEAD_EMAIL_V2` off while messaging outside agents is on.
+
 ## 12. Going live
 
 Joseph's steps are marked J.
@@ -563,3 +573,13 @@ order (J marks Joseph's steps):
 
 Also before step 5: J checks in the Resend dashboard that click tracking and
 open tracking are OFF for hellocuna.com and leads.hellocuna.com.
+
+**Round 2026-12-29 goes on after that, one switch at a time.** The steps,
+the SQL order for script 74 and a test with J's own inbox as the outside
+broker are in `docs/round-2026-12-29.md`. In short: nothing of this round
+needs script 74 except `EMAIL_BUDGET_ENABLED`; `LEAD_EMAIL_V2` and
+`LEAD_EMAIL_SHARE` need no SQL; the brokerage inbox rule, the hidden
+address, "Contact on the original site" and the fail-closed dry run have no
+switch of their own and arrive with `OUTSIDE_MESSAGING_ENABLED`. Click
+tracking at Resend stays OFF. Open tracking is J's decision (the "Opened"
+number needs it; the policy draft, point 3, comes first).

@@ -1408,7 +1408,8 @@ Design and status: docs/messaging-web-listings.md.
   OUTSIDE_DRY_RUN_TO does the same in Production, and fails closed: a value
   that is not one email address makes outsideOn() false (dryRunSettingOk()),
   so a typing mistake never lets mail through to agents. Dry runs count toward no
-  limit and no rate.
+  outside limit and no bounce or complaint rate. They do count toward the
+  daily email limit (EMAIL_BUDGET_ENABLED): they are real emails.
 - /admin shows counts and the pause only (admin_outside_stats). No agent
   name, no address, no message text. Don't add one that does.
 - Client code: src/lib/outside.js, src/components/chat/AgentContact.jsx
@@ -1432,6 +1433,15 @@ Design and status: docs/messaging-web-listings.md.
   otherwise. "This buyer" for a sale; a later email does not know rent or
   sale, so it uses the first name. leadExtras() in api/_outside-store.js
   gathers this and asks the database nothing with the flag off.
+  The pitch and the button are in EVERY outside email of the second design,
+  first and later, whatever OUTSIDE_CLAIM_ENABLED says (that flag only
+  decides where the button goes). Privacy 11 "Promotional emails" and
+  docs/claim-listing-policy.md do not say so yet: see
+  docs/policy-draft-2026-12-29.md before the flag goes on.
+- Policy sentences this round makes stale are listed, with replacements, in
+  docs/policy-draft-2026-12-29.md. Privacy.jsx, Terms.jsx and
+  docs/outside-messaging-policy.md were not edited. The owner's record of
+  the round (flags, script 74, the test) is docs/round-2026-12-29.md.
 - Tests: `npm run test:outside`.
 
 ## The daily email limit and lead tracking (behind EMAIL_BUDGET_ENABLED, script 74)
@@ -1487,6 +1497,11 @@ means "send, uncounted", never "do not send".
   the signed link /api/messages?lc=... which redirects only to
   /for-brokers (CLICK_DESTINATIONS; never a destination from the link).
   It is answered right after the stop link and before any flag.
+  Both clicks are counted only with the flag on. "Delivered" needs the
+  provider's webhook to send `email.delivered`; "Opened" also needs open
+  tracking switched on at the provider, which adds the provider's own
+  image to every email (the owner's switch; click tracking stays OFF,
+  docs/OPERATIONS.md section 3).
 - /admin, Today tab: "Emails today: N of 100. Held for tomorrow: N." (an
   alert from 80%) and "Lead emails" (sent, delivered, opened, replied,
   clicked; 7 and 30 days). Counts only, from admin_email_budget(), which
