@@ -66,7 +66,6 @@ const GROUP_PATHS = [
   ['chat', /^\/ask(\/|$)/],
   ['inbox', /^\/inbox(\/|$)/],
   ['admin', /^\/admin(\/|$)/],
-  ['preview', /^\/preview(\/|$)/],
 ]
 
 export function groupFor(pathname = '') {

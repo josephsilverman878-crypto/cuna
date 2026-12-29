@@ -700,7 +700,7 @@ async function listingCheckup(ctx, input) {
   if (!db) return { text: 'Listing checkup needs a signed-in poster. Say so.', cards: [] }
   if (!UUID.test(String(input.listing_id || ''))) {
     const { data } = await db.from('listings').select('id, address, status, listing_type, price').eq('poster_id', ctx.actor.userId).order('created_at', { ascending: false }).limit(20)
-    if (!data?.length) return { text: 'This poster has no listings yet. The checkup also runs on the Review step of Post your Cuna.', cards: [] }
+    if (!data?.length) return { text: 'This poster has no listings yet. The checkup is also on the Post your Cuna page, under the four parts.', cards: [] }
     return { text: 'The poster\'s listings (ask which one to check, then call again with its id):\n' + data.map(l => `- ${l.address} | ${l.status} | ${l.listing_type} | ${money(l.price)} | id ${l.id}`).join('\n'), cards: [] }
   }
   const { data: l, error } = await db.from('listings').select('*').eq('id', input.listing_id).eq('poster_id', ctx.actor.userId).maybeSingle()

@@ -1,7 +1,7 @@
 // Listing checkup (poster assistant): what is missing or weak in a listing
 // form before it is posted. Pure and model-free: it reads the form, the
 // photo count, the fair-housing scan and Cuna's reference price table, and
-// returns a list the Review step shows with one-tap fixes.
+// returns a list the page shows under its four parts, with one-tap fixes.
 //
 //   checkupItems({ form, photoCount, neighborhoodName, videoOk, tourOk })
 //     -> [{ id, level, title, detail, fixes }]

@@ -7,7 +7,7 @@ import { Button } from './ui'
 import { FormCard, Notice } from './post/FormBits'
 import '../styles/pages/post.css'
 
-// "Listing checkup" in the Review part of Post listing and Edit listing
+// "Listing checkup" under the four parts of Post your Cuna and Edit Cuna
 // (poster assistant). It lists what is missing or weak before the poster
 // submits, with one-tap fixes where a fix is possible. The list itself is
 // plain rules (src/lib/listingCheckup.js): no model call and no cost. Only

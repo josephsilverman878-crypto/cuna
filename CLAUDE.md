@@ -1675,8 +1675,37 @@ rendered and Privacy and Terms keep the "by email" wording.
 
 ## Posting a listing (the single form)
 Post listing and Edit listing share src/components/post/* (FormShell,
-ListingSections, FormBits, formHelpers.js, listingColumns.js). The rules below
-are pure and tested; keep them out of the pages.
+Parts, partRules.js, ListingSections, FormBits, formHelpers.js,
+listingColumns.js). The rules below are pure and tested; keep them out of
+the pages.
+
+- The layout (it was option B at /preview; the options for review and their
+  switch are gone): four parts on one page (The Cuna; Fees and lease, or
+  Sale details; Pets and amenities; Photos and media), closed up with a
+  one-line summary and a Ready / "N to do" mark, one open at a time
+  (Parts.jsx, `useParts`). Edit Cuna has a first part, "Status and open
+  houses" (with the listing agents), open when the page opens. Beside the
+  parts on a wide page and under them on a phone: "Your Cuna so far"
+  (SummaryCard: the shared ListingCard, "Still to do", the total due at
+  signing). Under the parts: the checkup and the fair housing box
+  (`<Group id="review">`). The bar along the bottom says what is left,
+  jumps to it and holds Post Cuna / Save changes.
+- A closed part is hidden, NOT removed: its fields stay mounted so the map
+  lookup (LocationCheck) still runs after a fill. Don't render a part's
+  body only when it is open.
+- partRules.js only says which part a problem belongs to and names it. The
+  problems come from fieldErrors(); the gates stay in each page's
+  handleSubmit and listingQuality.js. A new required field goes in
+  fieldErrors() and PART_FIELDS (a test checks every error has a part).
+- FormShell measures the page (ResizeObserver, `is-wide`) to put the
+  summary beside the parts. Not a container query: ConfirmDialog is not in
+  a portal and a container would trap it inside the page.
+- "Let Cuna fill this in for you" on top of Post your Cuna is the existing
+  Fill from notes (FillFromNotes.jsx, api/_ai-fill.js), shown only with the
+  poster assistant on. It fills the form and says what is still to do. It
+  never saves and never posts: posting is the poster's own tap on Post
+  Cuna. Don't add automatic posting, and never write "without doing a thing".
+- Tests for the layout: tests/posting-parts.test.mjs.
 
 - The columns a listing is saved with are listingColumns() in
   src/components/post/listingColumns.js, for a create and an edit alike

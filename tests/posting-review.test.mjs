@@ -48,10 +48,14 @@ test('the dashboard says what the database kept, not what was asked for', () => 
   assert.match(dash, /\{listings\.length > 0 && \(\s*<ul className="pd-stats"/)
 })
 
-test('in a draft, Review is ticked once the other four parts are ready', () => {
+test('in a draft, only the four parts are left to do: the fair housing tick waits for posting', () => {
   const post = read('src/pages/PostListing.jsx')
-  assert.match(post, /const partsReady = \['details', 'costs', 'amenities', 'photos'\]\.every\(id => ready\[id\]\)/)
-  assert.match(post, /done: gate && s\.id === 'review' \? partsReady : ready\[s\.id\]/)
+  // The ticks under the parts are not on a draft's "Still to do" list...
+  assert.match(post, /const ticks = gate \? \[\] : \[/)
+  // ...and the draft's bar goes by the parts alone.
+  assert.match(post, /const draftTodo = next\n/)
+  assert.match(post, /const next = left\[0\]/)
+  assert.match(post, /const left = parts\.filter\(part => todo\[part\.id\]\.length > 0\)/)
 })
 
 test('a status chosen on Edit listing is not overridden when photos are saved', () => {

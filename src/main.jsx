@@ -25,7 +25,6 @@ import {
   ForBrokers, Help, WhatCunaDoes, Market, Neighborhoods, Neighborhood, Building, AgentPage,
   BrokeragePage,
   NeighborhoodGuide, Claim,
-  PreviewIndex, PostOptionA, PostOptionB,
   preloadFor, preloadGroup,
 } from './routes'
 import { groupFor } from './lib/chunkLoad'
@@ -38,7 +37,6 @@ import OnboardingHost from './components/onboarding/OnboardingHost'
 import { needsCompleteProfile, newToNyShows, REDIRECTS, ROUTES } from './lib/nav'
 import InstallPrompt from './components/InstallPrompt'
 import { VERIFY_ON } from './lib/verify'
-import { PREVIEW_OPTIONS_ON } from './lib/previewOptions'
 
 // The old neighborhood quiz is gone. What it kept in this browser (answers
 // in progress, a "save after sign-in" note) is removed, as Privacy says.
@@ -233,12 +231,6 @@ function AppRoutes() {
       <Route path="/inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
       <Route path="/inbox/:id" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
 
-      {/* Options for review (Part 2). Open to everyone, signed in or not, and
-          not on the live site's own addresses: there PREVIEW_OPTIONS_ON is
-          false and these fall through to "Page not found" below. */}
-      {PREVIEW_OPTIONS_ON && <Route path="/preview" element={<PreviewIndex />} />}
-      {PREVIEW_OPTIONS_ON && <Route path="/preview/post-a" element={<PostOptionA />} />}
-      {PREVIEW_OPTIONS_ON && <Route path="/preview/post-b" element={<PostOptionB />} />}
 
       {/* The two file names the front page is served under. */}
       <Route path="/index.html" element={<Navigate to="/" replace />} />

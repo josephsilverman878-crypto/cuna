@@ -25,8 +25,8 @@ export function Notice({ tone = 'info', title, icon, busy = false, action, role,
   )
 }
 
-// One part of the form: a numbered heading the section list jumps to, with
-// its cards under it.
+// A block with a heading and its cards under it: the last step under the
+// four parts (the parts themselves are src/components/post/Parts.jsx).
 export function Group({ id, step, of, title, aside, children }) {
   return (
     <section id={`pl-${id}`} className="pl-group" aria-labelledby={`pl-${id}-title`}>

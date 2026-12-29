@@ -373,15 +373,9 @@ export function isQuietPath(pathname = '') {
 export const PUBLIC_PATHS = ['/ask', '/for-brokers', '/reset-password', '/terms', '/privacy', '/new-to-ny', '/help', '/what-cuna-does', '/market', '/neighborhoods', '/auth/callback', '/auth/confirm', '/claim']
 export const PUBLIC_PREFIXES = ['/agent/', '/brokerage/', '/building/', '/neighborhoods/']
 export function isPublicPath(pathname = '') {
-  return PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some(p => pathname.startsWith(p)) || isPreviewPath(pathname)
+  return PUBLIC_PATHS.includes(pathname) || PUBLIC_PREFIXES.some(p => pathname.startsWith(p))
 }
 
-// The options for review live under /preview (src/lib/previewOptions.js;
-// routed only off the live site). Anyone can open them, signed in or not,
-// with or without a finished profile. They keep the normal bars.
-export function isPreviewPath(pathname = '') {
-  return under(pathname, '/preview')
-}
 // Signed in but no profile row yet: the "finish your profile" screen shows
 // instead of the page (on every page that is not public).
 export function needsCompleteProfile({ user, profile, pathname = '' } = {}) {
