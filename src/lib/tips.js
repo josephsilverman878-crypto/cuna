@@ -8,6 +8,9 @@
 //   route  the page it belongs to, a path from src/lib/nav.js. It also
 //          matches pages under it (/inbox covers /inbox/<id>).
 //   text   one or two short sentences. Plain words, no em dashes.
+//   side   optional. 'above': the anchor is a heading and the tip is about
+//          what is under it, so the tip sits above the heading and never
+//          over those lines (placeTip() in src/lib/tipPlace.js).
 //
 // A tip only shows when its anchor is on the page and in view. A feature
 // that is switched off renders no anchor, so its tip never shows: the list
@@ -27,7 +30,7 @@ export const TIPS = [
     text: 'Tap the heart to save a Cuna. Saves are private.' },
   { id: 'feed-save-search', role: 'renter', route: '/feed',
     text: 'Save this search to hear when a new match is posted.' },
-  { id: 'profile-privacy', role: 'renter', route: '/profile',
+  { id: 'profile-privacy', role: 'renter', route: '/profile', side: 'above',
     text: 'Agents see only what you switch on here when you request a tour.' },
 ]
 

@@ -10,7 +10,8 @@ import {
   removeNumber, sendCode, setNumber,
 } from '../api/_phone.js'
 import { makeProvider } from '../api/_phone-provider.js'
-import { posterMayPublish, prettyPhone, resendLeft, shareOptions, shareSelection, tourPhone } from '../src/lib/phoneShare.js'
+import { posterMayPublish, prettyPhone, resendLeft, shareOptions, shareSelection, tourPhone, tourMoveIn } from '../src/lib/phoneShare.js'
+import { nyToday } from '../src/lib/nyTime.js'
 
 const ENV = { LINK_SIGNING_SECRET: 'test-secret-for-phone-tests-0123456789', PHONE_VERIFY_ENABLED: 'true' }
 
@@ -315,6 +316,38 @@ test('B4: a tour request carries the phone only when the switch is on and the nu
   }
   // Phone verification off: exactly the old behaviour.
   assert.deepEqual(tourPhone({ verifyOn: false, showPhone: true, profilePhone: '212-555-0142', phoneRow: null }), { phone: '212-555-0142', note: null })
+})
+
+test('a tour request never carries a move-in date that has passed', () => {
+  const today = '2026-12-29'
+  // On, and today or later: shared as saved.
+  assert.deepEqual(tourMoveIn({ showMoveIn: true, moveInDate: '2027-02-01', today }), { date: '2027-02-01', past: false })
+  assert.deepEqual(tourMoveIn({ showMoveIn: true, moveInDate: today, today }), { date: today, past: false })
+  // A date already gone is treated as not set, and the form can say why.
+  assert.deepEqual(tourMoveIn({ showMoveIn: true, moveInDate: '2026-08-01', today }), { date: null, past: true })
+  assert.deepEqual(tourMoveIn({ showMoveIn: true, moveInDate: '2026-12-28', today }), { date: null, past: true })
+  assert.deepEqual(tourMoveIn({ showMoveIn: true, moveInDate: '2026-08-01T00:00:00Z', today }), { date: null, past: true })
+  // Fails closed: the switch off or not a boolean, no date, an unreadable date, no "today".
+  for (const showMoveIn of [false, null, undefined, 'true', 1]) {
+    assert.deepEqual(tourMoveIn({ showMoveIn, moveInDate: '2027-02-01', today }), { date: null, past: false })
+  }
+  for (const moveInDate of [null, undefined, '', 'soon', '8/1/2027']) {
+    assert.deepEqual(tourMoveIn({ showMoveIn: true, moveInDate, today }), { date: null, past: false })
+  }
+  for (const t of [undefined, '', 'today']) assert.equal(tourMoveIn({ showMoveIn: true, moveInDate: '2027-02-01', today: t }).date, null)
+  // "Today" is New York's date, whatever the clock of the computer.
+  assert.equal(nyToday(new Date('2026-12-30T03:30:00Z')), '2026-12-29')
+  assert.equal(nyToday(new Date('2026-12-30T05:00:00Z')), '2026-12-30')
+  assert.equal(nyToday(new Date('2026-07-01T03:59:00Z')), '2026-06-30')
+  // RequestTour.jsx builds the payload from this rule, in its one place, and the
+  // form's row and the inquiries row both read that same object.
+  const form = readFileSync(new URL('../src/components/RequestTour.jsx', import.meta.url), 'utf8')
+  assert.match(form, /const moveIn = tourMoveIn\(\{ showMoveIn: rp\.show_move_in, moveInDate: rp\.move_in_date, today: nyToday\(\) \}\)\.date\n\s+if \(moveIn\) shared\.moveInDate = moveIn/)
+  assert.ok(!form.includes('shared.moveInDate = rp.move_in_date'))
+  assert.equal((form.match(/shared\.moveInDate = /g) || []).length, 1)
+  assert.match(form, /shared_move_in_date: shared\.moveInDate \|\| null/)
+  // The server only renders what it is handed: no date filtering there.
+  assert.ok(!readFileSync(new URL('../api/send-inquiry.js', import.meta.url), 'utf8').includes('nyToday'))
 })
 
 test('B4: POSTER_PHONE_REQUIRED, the small helpers, and no verified-phone label for other people', () => {

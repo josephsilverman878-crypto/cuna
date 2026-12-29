@@ -5,7 +5,7 @@ import { CHAT_ENABLED } from '../../lib/ai'
 import { useUnreadMessages } from '../../lib/messaging'
 import { useOutsideUnread } from '../../lib/outside'
 import { useAlertsCount } from '../../lib/alertsCount'
-import { topLinks, topActions, topActiveKey, isActive, authLinks, inboxCount, homePath, quickSearchSpot } from '../../lib/nav'
+import { topLinks, topActions, topActiveKey, topIsActive, authLinks, inboxCount, homePath, quickSearchSpot } from '../../lib/nav'
 import Badge from '../ui/Badge'
 import NavIcon from './NavIcon'
 import QuickSearch from './QuickSearch'
@@ -47,7 +47,7 @@ export default function TopBar() {
       </nav>
       <nav className="tb-end" aria-label={signedIn ? 'Your places' : 'Account'}>
         {actions.map(item => {
-          const current = isActive(item, pathname, search, { role: profile?.role }) ? 'page' : undefined
+          const current = topIsActive(item, pathname, search, { role: profile?.role }) ? 'page' : undefined
           if (item.key === 'profile') {
             return (
               <Link key={item.key} to={item.path} className="btn-icon hd-profile tb-profile" aria-label={item.label} title={item.label} aria-current={current}>

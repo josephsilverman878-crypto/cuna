@@ -82,7 +82,7 @@ export default function AreaPicker({ open, onClose, neighborhoods = [], selected
               <Suspense fallback={<div className="pp-area-map pp-area-map-wait" />}>
                 <AreaMap
                   selectedIds={draft} hoverId={hoverId} borough={borough || undefined} onToggleArea={toggleArea}
-                  onError={() => setMapOff(true)} hint={picked === 0 ? 'Tap an area on the map to pick it' : ''}
+                  onError={() => setMapOff(true)} hint={picked === 0 ? 'Pick an area on the map' : ''}
                 />
               </Suspense>
             </div>

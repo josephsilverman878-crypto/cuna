@@ -10,7 +10,7 @@ import AskAboutListing from '../components/AskAboutListing'
 import { AskCunaEntry } from '../components/chat/AskCunaLauncher'
 import { useChat } from '../context/ChatContext'
 import { CHAT_ENABLED, WEB_SEARCH_ENABLED } from '../lib/ai'
-import { PageHeader, SignInLink } from '../components/shell'
+import { PageHeader } from '../components/shell'
 import { Badge, Button, Celebration, EmptyState, Bone, IconButton } from '../components/ui'
 import { formatOpenHouse } from '../lib/openHouses'
 import FairHousingNotice from '../components/FairHousingNotice'
@@ -320,7 +320,6 @@ export default function ListingDetail() {
   const rise = change && Number(change.amount) > 0 && withinDays(change.date, 30) ? formatPriceDelta(change.amount) : ''
   const status = statusBadge(listing)
   const nextOpenHouse = listing.open_houses?.[0] || null
-  const loginHref = ROUTES.login + '?next=' + encodeURIComponent('/listing/' + id)
   // A home with no readable price shows no price line, never a dash.
   const hasPrice = listing.price !== null && listing.price !== undefined && listing.price !== '' && Number.isFinite(Number(listing.price))
   // The stored figure when the row carries it, otherwise the same sum worked out here.
@@ -332,7 +331,6 @@ export default function ListingDetail() {
         title={listing.address || 'A Cuna'}
         right={(
           <>
-            {!user && <SignInLink to={loginHref} className="btn-sm" />}
             {/* The heart: a private save (handleToggleSave). A posting account cannot save, so it has none. */}
             {viewer !== 'other' && (
               <IconButton
