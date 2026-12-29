@@ -29,7 +29,9 @@ test('the options are off on the live site and on everywhere else', () => {
 
 test('every option has one route, drawn only when the switch is on', () => {
   assert.equal(PREVIEW_INDEX_PATH, '/preview')
-  assert.deepEqual(PREVIEW_OPTIONS.map(o => o.path), ['/preview/home-a', '/preview/home-b', '/preview/header', '/preview/post-a', '/preview/post-b'])
+  assert.deepEqual(PREVIEW_OPTIONS.map(o => o.path), ['/preview/header', '/preview/post-a', '/preview/post-b'])
+  // (The two home page options left the list: option A is the real front page now.)
+  assert.doesNotMatch(main, /home-a|home-b|HomeOption/)
   const routes = [...main.matchAll(/^(.*)<Route path="(\/preview[^"]*)" element=\{<(\w+) \/>\} \/>\}$/gm)]
   assert.deepEqual(routes.map(m => m[2]), [PREVIEW_INDEX_PATH, ...PREVIEW_OPTIONS.map(o => o.path)])
   for (const m of routes) assert.equal(m[1].trim(), '{PREVIEW_OPTIONS_ON &&', `${m[2]} is behind the switch`)
@@ -59,13 +61,13 @@ test('the pages ask search engines to leave them out', () => {
   assert.match(group, /setAttribute\('name', 'robots'\)/)
   assert.match(group, /setAttribute\('content', 'noindex'\)/)
   assert.match(group, /return \(\) => tag\.remove\(\)/)
-  for (const name of ['PreviewIndex', 'HomeOptionA', 'HomeOptionB', 'HeaderOptionPage', 'PostOptionA', 'PostOptionB']) {
+  for (const name of ['PreviewIndex', 'HeaderOptionPage', 'PostOptionA', 'PostOptionB']) {
     assert.match(group, new RegExp(`export const ${name} = notIndexed\\(`), name)
   }
 })
 
 test('anyone can open an option: signed out, signed in, or with no profile yet', () => {
-  for (const p of ['/preview', '/preview/home-a', '/preview/header', '/preview/post-b']) {
+  for (const p of ['/preview', '/preview/header', '/preview/post-b']) {
     assert.equal(isPreviewPath(p), true, p)
     assert.equal(isPublicPath(p), true, p)
     assert.equal(needsCompleteProfile({ user: { id: 'u' }, profile: null, pathname: p }), false, p)
@@ -77,7 +79,7 @@ test('the shell keeps its bars on the options, except the top bar on /preview/he
   const renter = { user: { id: 'r' }, profile: { role: 'renter' } }
   const poster = { user: { id: 'p' }, profile: { role: 'poster' } }
   const visitor = { user: null, profile: null }
-  for (const p of ['/preview', '/preview/home-a', '/preview/home-b', '/preview/post-a', '/preview/post-b']) {
+  for (const p of ['/preview', '/preview/post-a', '/preview/post-b']) {
     assert.equal(hidesTopBar(p), false, p)
     assert.equal(shellMode({ ...visitor, pathname: p, desktop: true }).top, true, p)
     assert.equal(shellMode({ ...renter, pathname: p, desktop: true }).top, true, p)

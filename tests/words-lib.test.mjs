@@ -31,12 +31,13 @@ const CHANGED = [
   ['src/lib/landingContent.js', "title: 'Cuna | Find your Cuna in New York City'", 'Find your home'],
   ['src/lib/landingContent.js', "headline: 'Find your Cuna in New York City'", 'No broker to hire.\','],
   ['src/lib/landingContent.js', "searchLabel: 'Search Cunas'", 'Search homes'],
-  ['src/lib/landingContent.js', "featuredAll: 'See all Cunas for rent'", 'See all rentals'],
-  ['src/lib/landingContent.js', "featuredSales: 'Cunas for sale'", 'Homes for sale'],
-  ['src/lib/landingContent.js', "featuredEmpty: 'Cuna is new. The first Cunas are being posted now.'", 'first homes'],
-  ['src/lib/landingContent.js', "alertCta: 'Get an alert when Cunas are posted'", 'when homes are posted'],
-  ['src/lib/landingContent.js', "postCta: 'Post your Cuna'", 'Post a listing'],
-  ['src/lib/landingContent.js', "brokersCta: 'Post your Cunas free of charge'", 'Post your listings'],
+  // (The front page's old lines left with "On Cuna now"; their old wordings must still be gone.)
+  ['src/lib/landingContent.js', "mostLead: 'The highest priced Cunas for rent on Cuna right now.'", 'See all rentals'],
+  ['src/lib/landingContent.js', "mostLead: 'The highest priced Cunas for rent on Cuna right now.'", 'Homes for sale'],
+  ['src/lib/landingContent.js', "mostLead: 'The highest priced Cunas for rent on Cuna right now.'", 'first homes'],
+  ['src/lib/landingContent.js', "mostLead: 'The highest priced Cunas for rent on Cuna right now.'", 'when homes are posted'],
+  ['src/lib/landingContent.js', "mostLead: 'The highest priced Cunas for rent on Cuna right now.'", 'Post a listing'],
+  ['src/lib/landingContent.js', "mostLead: 'The highest priced Cunas for rent on Cuna right now.'", 'Post your listings'],
   ['src/lib/landingContent.js', "title: 'Cunas for rent in New York City | Cuna'", 'Browse rentals'],
   ['src/lib/landingContent.js', "title: 'For agents and owners | Post your Cuna'", 'Post your listings on Cuna'],
   ['src/lib/landingContent.js', "'Every Cuna shows all of its fees. No Cuna may charge a tenant a broker fee.'", 'Every listing shows'],
@@ -97,9 +98,9 @@ test('the home page words are the ones agreed, and the one line that explains th
   assert.equal(LANDING.sub, 'A Cuna is a home for rent or for sale. Reach the agent yourself, with no broker to hire.')
   assert.equal(LANDING.searchLabel, 'Search Cunas')
   assert.equal(LANDING.searchCta, 'Search Cunas')
-  assert.equal(LANDING.featuredTitle, 'On Cuna now')
-  assert.equal(LANDING.featuredLead, "See what's on Cuna today.")
-  assert.equal(LANDING.postCta, 'Post your Cuna')
+  // (Changed on purpose: "On Cuna now" and its empty state left the front page; "Most desirable" took its place.)
+  assert.equal(LANDING.mostTitle, 'Most desirable')
+  assert.equal(LANDING.mostLead, 'The highest priced Cunas for rent on Cuna right now.')
   assert.equal(BROKERS.ctaPoster, 'Post your Cuna')
   assert.equal(BROKERS.headline, AGENT_PITCH.headline)
   assert.equal(AGENT_PITCH.headline, 'Post your Cunas free of charge.')

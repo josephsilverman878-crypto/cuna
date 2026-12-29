@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LANDING, BROKERS, heroCopy, brokersSub, brokersMeta, pickGrid, GRID_MAX, demandSections, FOOTER_LINKS, FOOTER_MORE_LINKS } from '../src/lib/landingContent.js'
+import { LANDING, BROKERS, heroCopy, brokersSub, brokersMeta, askBoxLine, demandSections, FOOTER_LINKS, FOOTER_MORE_LINKS } from '../src/lib/landingContent.js'
 import { landingBody, brokersBody, page, esc } from '../scripts/prerender-static.mjs'
 import { scanDescription } from '../src/lib/fairHousing.js'
 
@@ -8,12 +8,13 @@ const TEMPLATE = '<html><head><title>Cuna</title></head><body><div id="root"></d
 
 test('landing copy passes the fair-housing scan', () => {
   const words = [
-    LANDING.headline, LANDING.sub, LANDING.searchNote, LANDING.brokersLine, LANDING.brokersCta, LANDING.hoodsTitle, LANDING.hoodsAll,
-    LANDING.askLine, LANDING.askCta, LANDING.featuredLead, LANDING.featuredEmpty, LANDING.alertCta, LANDING.postCta, LANDING.featuredAll, LANDING.featuredSales,
+    LANDING.headline, LANDING.sub, LANDING.searchNote, LANDING.mostTitle, LANDING.mostLead, LANDING.story,
+    LANDING.askLabel, LANDING.askPlaceholder, LANDING.askSend, askBoxLine(true), askBoxLine(false),
     heroCopy(true).headline, heroCopy(true).sub, heroCopy(false).headline, heroCopy(false).sub,
     BROKERS.headline, BROKERS.sub, BROKERS.description, brokersSub(false), brokersMeta(false).description, BROKERS.demandNote, BROKERS.demandEmpty, ...BROKERS.points.flatMap(p => [p.title, p.text]),
   ]
   for (const w of words) {
+    assert.ok(typeof w === 'string' && w.length > 0, 'a word that is no longer in the data')
     const found = scanDescription(w)
     const hits = [...found.blocked, ...found.flagged]
     assert.equal(hits.length, 0, `flagged "${hits.map(h => h.phrase).join(', ')}" in: ${w}`)
@@ -25,14 +26,12 @@ test('the scan itself is live (a known phrase is caught)', () => {
   assert.ok(found.blocked.length + found.flagged.length > 0)
 })
 
-test('the front page is short: no steps, no example searches, no chat box; one line each for Ask Cuna and for agents', () => {
-  for (const gone of ['examples', 'stepsTitle', 'askTitle', 'askText', 'askPrint', 'placeholder', 'bridgeText', 'hoodsText', 'brokersHeadline', 'brokersText']) {
+test('the front page is short: no steps, no example searches, no neighborhood row, no lines for Ask Cuna or for agents; one Ask Cuna box', () => {
+  for (const gone of ['examples', 'stepsTitle', 'askTitle', 'askText', 'askPrint', 'placeholder', 'bridgeText', 'hoodsText', 'brokersHeadline', 'brokersText', 'askLine', 'askCta', 'brokersLine', 'brokersCta', 'hoodsTitle', 'hoodsAll', 'featuredTitle', 'featuredEmpty']) {
     assert.equal(LANDING[gone], undefined, gone)
   }
-  assert.equal(LANDING.askLine, 'Not sure where to start?')
-  assert.equal(LANDING.askCta, 'Ask Cuna')
-  assert.equal(LANDING.brokersLine, 'Agent or owner?')
-  assert.equal(LANDING.brokersCta, 'Post your Cunas free of charge')
+  assert.equal(askBoxLine(false), "Tell me what you're looking for. Cuna searches its homes to find places that fit you.")
+  assert.equal(askBoxLine(true), "Tell me what you're looking for. Cuna searches its own homes and the wider web to find places that fit you.")
 })
 
 test('the front page leads with finding a home, and the words for agents and owners name no AI', () => {
@@ -55,16 +54,6 @@ test('the footer: Help, Terms, Privacy, then (after Contact) For agents and owne
   assert.deepEqual(FOOTER_MORE_LINKS, [['/for-brokers', 'For agents and owners'], ['/market', 'Market'], ['/neighborhoods', 'Neighborhoods']])
 })
 
-test('the grid keeps only neighborhoods that exist, in the chosen order', () => {
-  const picked = pickGrid([{ slug: 'astoria', name: 'Astoria', borough: 'Queens' }, { slug: 'nowhere', name: 'X', borough: 'Y' }, { slug: 'williamsburg', name: 'Williamsburg', borough: 'Brooklyn' }])
-  assert.deepEqual(picked.map(n => n.slug), ['williamsburg', 'astoria'])
-  assert.deepEqual(pickGrid(null), [])
-  // ONE row: six names at most.
-  assert.equal(GRID_MAX, 6)
-  const many = ['tribeca', 'west-village', 'soho', 'upper-west-side', 'upper-east-side', 'chelsea', 'brooklyn-heights', 'dumbo', 'williamsburg'].map(slug => ({ slug, name: slug, borough: 'X' }))
-  assert.equal(pickGrid(many).length, 6)
-})
-
 test('demand: buckets under 3 never show, and an error shows nothing', () => {
   const s = demandSections({ neighborhoods: [{ name: 'Astoria', borough: 'Queens', count: 4 }, { name: 'Harlem', borough: 'Manhattan', count: 2 }], bedrooms: [{ beds_min: 1, count: 3 }], price_bands: [] })
   assert.deepEqual(s[0].rows.map(r => r.label), ['Astoria'])
@@ -74,17 +63,17 @@ test('demand: buckets under 3 never show, and an error shows nothing', () => {
 })
 
 test('the static pages carry the words, escape data, and keep the app script', () => {
-  const html = page(TEMPLATE, '<title>t</title>', landingBody([{ slug: 'astoria', name: 'Astoria <b>', borough: 'Queens' }], true))
+  const html = page(TEMPLATE, '<title>t</title>', landingBody([{ slug: 'astoria', name: 'Astoria <b>', borough: 'Queens' }], true, undefined, true))
   assert.ok(html.includes(esc(LANDING.headline)))
-  // The order: the headline, the search form, "On Cuna now" (its heading and links only), the neighborhoods, the Ask Cuna line, the agents line.
+  // The order: the headline, the search form, the Ask Cuna box, "Most desirable" (its heading and one line only), the line about Cuna.
   const at = (needle) => { const i = html.indexOf(needle); assert.ok(i >= 0, needle); return i }
-  const order = [at(esc(LANDING.headline)), at('<form action="/feed" method="get"'), at(esc(LANDING.featuredTitle)), at(esc(LANDING.hoodsTitle)), at(esc(LANDING.askLine)), at(esc(LANDING.brokersLine))]
+  const order = [at(esc(LANDING.headline)), at('<form action="/feed" method="get"'), at(esc(askBoxLine(true))), at('<form action="/ask" method="get"'), at(esc(LANDING.mostTitle)), at(esc(LANDING.story))]
   assert.deepEqual([...order].sort((a, b) => a - b), order)
-  // The same neighborhood is escaped in the search bar's picker as well as in the grid.
+  // The apostrophe in the Ask Cuna sentence is plain text, not a way out of anything.
+  assert.ok(html.includes("Tell me what you're looking for."))
+  // A neighborhood's name is escaped in the search bar's picker.
   assert.ok(html.includes('<option value="astoria">Astoria &lt;b&gt;</option>'))
   assert.ok(!html.includes('Astoria <b>'))
-  assert.ok(html.includes('/neighborhoods/astoria'))
-  assert.ok(html.includes('Astoria &lt;b&gt;'))
   assert.ok(html.includes('src="/assets/x.js"'))
   const empty = brokersBody(demandSections(null))
   assert.ok(empty.includes(esc(BROKERS.sub)))

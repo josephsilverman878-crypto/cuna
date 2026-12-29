@@ -9,17 +9,17 @@
 // a place to find a home in New York City (never a broker or an agent).
 // Nothing says what Cuna costs, with one exception: the agent pitch
 // (AGENT_PITCH) says posting is free of charge. The
-// page leads with homes and a plain search; the chat, "Ask Cuna", is a
-// helper further down and is drawn only while it is switched on (chatOn).
-// The title, the description, the hero and the /for-brokers words are the
-// same whatever that switch says, and none of them mentions the chat.
+// page leads with homes and a plain search. The chat, "Ask Cuna", is a
+// helper: one box under the search bar, drawn only while it is switched on
+// (askBoxLine below). The title, the description, the hero's two lines and
+// the /for-brokers words are the same whatever that switch says, and none
+// of them mentions the chat.
 // tests/landing.test.mjs checks these rules.
 //
-// Homes from other sites show only when someone asks: "Look on other sites"
-// under an empty "On Cuna now" and in Browse (otherSitesAsk in
-// searchFilters.js), true only while the server's AI_WEB_SEARCH_ENABLED is
-// on. Its browser twin is WEB_SEARCH_ENABLED in src/lib/ai.js
-// (VITE_AI_WEB_SEARCH_ENABLED). Set both together.
+// Homes from other sites: the only words about them on this page are in
+// the Ask Cuna box's sentence, and only while the chat's web search is on
+// for the browser (WEB_SEARCH_ENABLED in src/lib/ai.js, the twin of the
+// server's AI_WEB_SEARCH_ENABLED; set both together).
 //
 // Runs under plain Node (the pre-render script imports it), so it imports
 // only ./nav.js and ./searchFilters.js, both pure, with the .js ending.
@@ -39,8 +39,8 @@ export const CONTACT_EMAIL = 'team@hellocuna.com'
 // so pick a hero picture that is mid-toned or dark behind the words; a
 // bright white wall there makes the small lines hard to read.
 // The first 'hero' photo covers the hero; up to three 'band' photos each
-// run the full width of the page: the first under the featured homes, the
-// rest under the neighborhoods.
+// run the full width of the page: the first under "Most desirable", the
+// rest under the line about how Cuna started.
 export const HERO_SKYLINE = true
 export const LANDING_PHOTOS = HERO_SKYLINE ? [{ src: '/photos/skyline.svg', alt: 'A drawing of the New York City skyline at dawn', slot: 'hero' }] : []
 export const MAX_BAND_PHOTOS = 3
@@ -73,30 +73,18 @@ export const LANDING = {
   bedroomsLabel: 'Bedrooms',
   searchCta: 'Search Cunas',
   searchNote: 'No account needed.',
-  // Ask Cuna, lower on the page, only while the chat is on: ONE line with
-  // one link (askLine, then askCta). It is a helper, not the headline.
-  askLine: 'Not sure where to start?',
-  askCta: 'Ask Cuna',
-  featuredTitle: 'On Cuna now',
-  // Under the heading until the homes are read, and when the read cannot
-  // say what Cuna has. True either way, and the pre-rendered page says it too.
-  featuredLead: "See what's on Cuna today.",
-  featuredAll: 'See all Cunas for rent',
-  featuredSales: 'Cunas for sale',
-  // Shown only when the reads came back with no active home at all, for
-  // rent or for sale. The one place the page says Cuna is new, because here
-  // it is the plain fact.
-  featuredEmpty: 'Cuna is new. The first Cunas are being posted now.',
-  alertCta: 'Get an alert when Cunas are posted',
-  postCta: 'Post your Cuna',
-  // One row of neighborhoods (pickGrid), then the link to all of them.
-  hoodsTitle: 'Explore by neighborhood',
-  hoodsAll: 'All neighborhoods',
-  // Agents and owners: one line with one link to /for-brokers. The agent
-  // pitch is the ONE place (with the /for-brokers hero and Help's agent
-  // section) that may say posting is free of charge: AGENT_PITCH below.
-  brokersLine: 'Agent or owner?',
-  brokersCta: 'Post your Cunas free of charge',
+  // The Ask Cuna box under the search bar, only while the chat is on. The
+  // sentence over it is askBoxLine() below; these name the field and its
+  // send button.
+  askLabel: 'Ask Cuna',
+  askPlaceholder: 'Ask Cuna',
+  askSend: 'Send to Cuna',
+  // "Most desirable": up to four Cunas for rent, highest priced first
+  // (src/lib/mostDesirable.js). With none to show the section is not drawn.
+  mostTitle: 'Most desirable',
+  mostLead: 'The highest priced Cunas for rent on Cuna right now.',
+  // One line about how Cuna started, alone under the homes.
+  story: 'Cuna was started by a New Yorker who thought finding a home should feel easier.',
   signUp: 'Sign up free',
 }
 
@@ -128,6 +116,16 @@ export const PAGE_META = {
 
 export function heroCopy() {
   return { headline: LANDING.headline, sub: LANDING.sub }
+}
+
+// The sentence over the Ask Cuna box. The owner's words, exactly. "and the
+// wider web" is said only while the chat's web search is on (webOn); with
+// it off the sentence promises Cuna's own homes and nothing more. The box
+// and the sentence are drawn only while the chat is on; the caller checks.
+export const ASK_BOX_LINE = "Tell me what you're looking for. Cuna searches its homes to find places that fit you."
+export const ASK_BOX_LINE_WEB = "Tell me what you're looking for. Cuna searches its own homes and the wider web to find places that fit you."
+export function askBoxLine(webOn) {
+  return webOn ? ASK_BOX_LINE_WEB : ASK_BOX_LINE
 }
 
 // ---------------------------------------------------------------- the search bar
@@ -179,27 +177,6 @@ export function searchHref({ type, hood, priceMax, bedsMin } = {}) {
   return href
 }
 
-// The neighborhood row: these slugs, in this order, as far as they exist
-// in the neighborhoods table, six at most (ONE row; it scrolls sideways on
-// a phone). The "All neighborhoods" link covers the rest. A slug the table does not have
-// is skipped without an error, so a place is listed under each spelling the
-// table may use (city tabulation areas join names, as in
-// "tribeca-civic-center"). Check the list on the preview after a change.
-export const GRID_SLUGS = [
-  'tribeca', 'tribeca-civic-center', 'west-village', 'soho', 'soho-little-italy-hudson-square',
-  'upper-west-side', 'upper-west-side-central', 'upper-east-side', 'upper-east-side-carnegie-hill',
-  'chelsea', 'chelsea-hudson-yards', 'brooklyn-heights', 'dumbo', 'downtown-brooklyn-dumbo-boerum-hill',
-  'williamsburg', 'park-slope', 'long-island-city', 'greenpoint',
-  'carroll-gardens', 'fort-greene', 'east-village', 'astoria', 'harlem', 'bushwick-west',
-  'crown-heights-north', 'sunnyside', 'washington-heights-south', 'jackson-heights', 'mott-haven-port-morris',
-]
-export const GRID_MAX = 6
-export function pickGrid(all, max = GRID_MAX) {
-  const bySlug = new Map((all || []).map(n => [n.slug, n]))
-  const picked = GRID_SLUGS.map(s => bySlug.get(s)).filter(Boolean)
-  return picked.slice(0, max)
-}
-
 // The public footer, the same everywhere it is drawn (the front page,
 // /for-brokers, the static pages): Help, Terms, Privacy, Contact (the
 // mailto link, FOOTER_CONTACT), For agents and owners, then Market and
@@ -214,8 +191,8 @@ export const FOOTER_COPYRIGHT = '© 2026 Cuna LLC'
 export const FOOTER_CONTACT = 'Contact'
 
 // The agent pitch, stated positively, in two sentences. Used word for word
-// on the /for-brokers hero and in Help's agent section; the front page's
-// one line uses the first half. No competitor, no price of anyone's.
+// on the /for-brokers hero and in Help's agent section. No competitor, no
+// price of anyone's.
 export const AGENT_PITCH = {
   headline: 'Post your Cunas free of charge.',
   text: 'Cuna markets them, sends you the leads and keeps your pipeline organized in one Inbox.',

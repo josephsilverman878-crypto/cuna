@@ -1,6 +1,6 @@
-// "Most desirable" on the two home page options (/preview/...): which Cunas
-// are shown. Pure, no React, no database, so it runs under plain Node and is
-// tested as a table (tests/preview-home.test.mjs).
+// "Most desirable" on the front page (src/components/landing/MostDesirable.jsx):
+// which Cunas are shown. Pure, no React, no database, so it runs under plain
+// Node and is tested as a table (tests/landing-home.test.mjs).
 //
 // The rule: live Cunas only (status 'active', a real id, a price above
 // zero), of ONE kind (rentals unless told otherwise, because a monthly rent

@@ -1,6 +1,6 @@
 // The home page's look: the skyline drawing behind the headline (and its
 // one off switch), the home page's own font and where it may be used, the
-// same box for each section, and the person icon beside "Sign in".
+// open page with no boxes, and the person icon beside "Sign in".
 // No browser, no network.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -115,42 +115,29 @@ test('one constant switches the drawing on or off, and the hero works either way
 })
 
 // ---------------------------------------------------------------- the page
-test('the home page: its own class, the same Card for both sections, the person icon beside Sign in', () => {
+test('the home page: its own class, no boxes (the homes sit straight on the page), the person icon beside Sign in', () => {
   const jsx = read('src/pages/Landing.jsx')
   assert.ok(jsx.includes('className="lp lp-home"'))
-  assert.equal((jsx.match(/<Card className="lp-box"/g) || []).length, 2)
-  assert.equal((jsx.match(/<Card\b/g) || []).length, 2, 'a third box on the home page')
-  assert.ok(jsx.includes("import { Button, Card } from '../components/ui'"))
-  // Each box is the whole of its section: the homes, and the neighborhoods with the two lines at its foot.
-  const featured = jsx.slice(jsx.indexOf('function FeaturedHomes('), jsx.indexOf('function FeaturedEmpty('))
-  assert.match(featured, /<section className="lp-section" aria-labelledby="lp-featured"[^>]*>\s*<Card className="lp-box">\s*<h2 id="lp-featured"/)
-  assert.match(featured, /<\/Card>\s*<\/section>/)
-  const hoods = jsx.slice(jsx.indexOf('<section className="lp-section" aria-labelledby="lp-hoods">'), jsx.indexOf('{bands.slice(1)}'))
-  assert.match(hoods, /^<section className="lp-section" aria-labelledby="lp-hoods">\s*<Card className="lp-box">/)
-  for (const part of ['<ul className="lp-hoods">', '<div className="lp-lines">', 'LANDING.askLine', 'LANDING.brokersLine', '</Card>', '</section>']) {
-    assert.ok(hoods.includes(part), `${part} is not inside the neighborhoods box`)
-  }
-  assert.ok(hoods.indexOf('<div className="lp-lines">') > hoods.indexOf('</ul>'))
-  // The picture band and the footer stay open: no box in the hero.
-  const hero = jsx.slice(jsx.indexOf("<section className={'lp-hero'"), jsx.indexOf('<FeaturedHomes '))
+  // (Changed on purpose: the picked front page is search first, with no white
+  // boxes. The homes and the line about Cuna sit on the page background.)
+  assert.ok(!/<Card\b|lp-box|components\/ui'/.test(jsx), 'a box on the home page')
+  const most = read('src/components/landing/MostDesirable.jsx')
+  assert.ok(!/<Card\b|lp-box/.test(most))
+  assert.match(most, /<section className="lp-section lp-most" aria-labelledby="lp-most"[^>]*>\s*<h2 id="lp-most"/)
+  // The picture band stays open too: no box in the hero.
+  const hero = jsx.slice(jsx.indexOf("<section className={'lp-hero'"), jsx.indexOf('</section>'))
   assert.ok(!/<Card\b|lp-box/.test(hero))
   // Sign in carries the shared person icon; the page itself imports no icon.
   assert.ok(jsx.includes("import { PublicHeader, SignInLink } from '../components/shell'"))
   assert.ok(jsx.includes('<SignInLink to={ROUTES.login} />'))
   assert.ok(!jsx.includes('lucide-react'))
   assert.ok(jsx.includes('<PublicHeader>'))
-  // The box is the shared Card as it is; landing.css only makes its padding smaller on a phone.
   const css = noComments(read('src/styles/landing.css'))
-  const boxRules = [...css.matchAll(/([^{}]*\.lp-box[^{}]*)\{([^}]*)\}/g)]
-  assert.equal(boxRules.length, 1)
-  assert.equal(boxRules[0][2].trim(), 'padding: var(--space-4);')
-  const phone = css.match(/@media \(max-width: 560px\) \{([\s\S]*?)\n\}/)[1]
-  assert.ok(phone.includes('.lp-box { padding: var(--space-4); }'))
-  assert.match(noComments(read('src/styles/components.css')), /\.card \{ background: var\(--color-surface\); border-radius: var\(--radius-lg\); box-shadow: var\(--shadow-sm\); padding: var\(--space-6\); \}/)
+  assert.ok(!css.includes('.lp-box'))
 })
 
 // ---------------------------------------------------------------- the font
-const HOME_FONT_SELECTORS = '.lp-home .lp-h1, .lp-home .lp-h2, .lp-home .lp-sub, .lp-home .lp-lead, .lp-home .lp-line, .lp-home .lp-note, .lp-home .lp-hood'
+const HOME_FONT_SELECTORS = '.lp-home .lp-h1, .lp-home .lp-h2, .lp-home .lp-sub, .lp-home .lp-lead, .lp-home .lp-line, .lp-home .lp-note'
 
 test('the home page font is used on the home page only, at the weights that are loaded', () => {
   const src = filesUnder('src')
@@ -172,8 +159,7 @@ test('the home page font is used on the home page only, at the weights that are 
   assert.equal(token('--font-home'), "'Lora', Georgia, serif")
   // Only the home page has the class, so /for-brokers (which shares .lp-h1 and .lp-h2) is not touched.
   const withClass = src.filter(f => /\.(jsx|js)$/.test(f) && read(f).includes('lp-home'))
-  // (The two home page options for review, /preview/home-a and /preview/home-b, are home pages too.)
-  assert.deepEqual(withClass, ['src/pages/Landing.jsx', 'src/pages/preview/HomeOptionA.jsx', 'src/pages/preview/HomeOptionB.jsx'])
+  assert.deepEqual(withClass, ['src/pages/Landing.jsx'])
   // 400 and 500 are loaded; 600 would be faked by the browser.
   const css = noComments(read('src/styles/landing.css'))
   assert.ok(css.includes('.lp-home .lp-h2 { font-weight: 500; }'))
@@ -188,40 +174,35 @@ test('the home page font is used on the home page only, at the weights that are 
 })
 
 // ---------------------------------------------------------------- the static page
-test('the static home page shows the same picture, boxes and font, and /for-brokers none of them', () => {
+test('the static home page shows the same picture and font and no boxes, and /for-brokers none of them', () => {
   const hoods = [{ slug: 'astoria', name: 'Astoria', borough: 'Queens' }]
   const html = landingBody(hoods, true)
   assert.equal((html.match(/<img\b/g) || []).length, HERO_SKYLINE ? 1 : 0)
   if (HERO_SKYLINE) {
     assert.ok(html.includes('<img src="/photos/skyline.svg" alt="A drawing of the New York City skyline at dawn" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;object-position:center bottom" />'))
     assert.ok(html.includes('background:rgba(44,36,32,0.55)'), 'the scrim')
+    // The band is as tall as the app's own, with the words in the middle of it.
+    assert.ok(html.includes('min-height:min(78dvh,720px)'))
   }
   assert.equal((landingBody([], true).match(/<img\b/g) || []).length, HERO_SKYLINE ? 1 : 0)
-  // Two boxes, with the Card's own values, and smaller padding on a phone.
-  assert.equal((html.match(/class="cuna-box"/g) || []).length, 2)
-  assert.equal((landingBody([], true).match(/class="cuna-box"/g) || []).length, 2)
-  const box = `background:${token('--color-surface')};border-radius:${token('--radius-lg')};box-shadow:${token('--shadow-sm')};padding:${token('--space-6')}`
-  assert.equal((html.match(new RegExp('<div class="cuna-box" style="' + box.replace(/[()]/g, c => '\\' + c) + '">', 'g')) || []).length, 2)
-  assert.match(html, /@media\(max-width:560px\)\{[^}]*\}[^@]*\.cuna-box\{padding:16px!important\}\}/)
-  // The two lines are inside the second box, under a hairline, after the names.
-  const second = html.slice(html.lastIndexOf('class="cuna-box"'), html.indexOf('</main>'))
-  for (const part of ['Astoria', `border-top:1px solid ${token('--line')}`, 'href="/ask"', 'href="/for-brokers"']) assert.ok(second.includes(part), part)
-  assert.ok(second.indexOf('border-top') > second.indexOf('Astoria'))
-  // The font: on the headline, both headings and the page's own lines; never on the form or the footer.
+  // No boxes any more: the homes and the line about Cuna sit on the page background.
+  assert.ok(!html.includes('cuna-box'))
+  assert.ok(!html.includes(`box-shadow:${token('--shadow-sm')};padding:${token('--space-6')}`))
+  // The font: on the headline, the heading and the page's own lines; never on the forms or the footer.
   assert.ok(html.includes("'Lora'"))
   assert.match(html, /<h1 style="font-family:'Lora',Georgia,serif;font-weight:500;/)
   const h2 = [...html.matchAll(/<h2 style="([^"]*)"/g)].map(m => m[1])
-  assert.equal(h2.length, 2)
+  assert.equal(h2.length, 1)
   for (const style of h2) assert.match(style, /^font-family:'Lora',Georgia,serif;font-weight:500;/)
-  const form = html.slice(html.indexOf('<form'), html.indexOf('</form>'))
-  assert.ok(!form.includes('Lora'))
+  for (const form of html.match(/<form[\s\S]*?<\/form>/g)) assert.ok(!form.includes('Lora'))
+  assert.equal(html.match(/<form[\s\S]*?<\/form>/g).length, 2, 'the search bar and the Ask Cuna box')
   assert.ok(!html.slice(html.indexOf('<footer')).includes('Lora'))
   assert.ok(!/font-weight:(600|700)[^"]*font-family:'Lora'|font-family:'Lora'[^"]*font-weight:(600|700)/.test(html.replace(/<a [^>]*>/g, '')), 'the home font at a weight that is not loaded')
-  // Switched off: no picture, the same boxes and words.
+  // Switched off: no picture, no set height, the same words.
   const off = landingBody(hoods, true, landingPhotos([]))
   assert.ok(!/<img\b/.test(off))
   assert.ok(!off.includes('rgba(44,36,32,0.55)'))
-  assert.equal((off.match(/class="cuna-box"/g) || []).length, 2)
+  assert.ok(!off.includes('min-height:min('))
   // /for-brokers shares the same helpers and keeps its own type.
   const brokers = brokersBody([])
   assert.ok(!brokers.includes('Lora'))
