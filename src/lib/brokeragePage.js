@@ -20,6 +20,8 @@ export const HOMES_SHOWN = 60
 export const BROKERAGE_PAGE = {
   notAvailable: 'This page is not available.',
   failedTitle: 'This page did not load',
+  // The browser tab until the brokerage's own name is known.
+  tabTitle: 'Brokerage | Cuna',
   broker: 'Broker',
   noHomes: 'No Cunas right now.',
   newest: `Showing the newest ${HOMES_SHOWN}.`,

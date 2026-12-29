@@ -20,6 +20,12 @@ export function nyParts(date) {
   return { year: p.year, month: p.month, day: p.day, hour: p.hour === 24 ? 0 : p.hour, minute: p.minute, second: p.second }
 }
 
+// Today's date on the New York calendar, 'YYYY-MM-DD'.
+export function nyToday(now = new Date()) {
+  const p = nyParts(now)
+  return `${p.year}-${PAD(p.month)}-${PAD(p.day)}`
+}
+
 // New York's offset from UTC at a given instant, in ms (negative: NY is behind UTC).
 function nyOffsetMs(instant) {
   const p = nyParts(instant)
