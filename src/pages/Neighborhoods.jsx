@@ -71,7 +71,7 @@ export default function Neighborhoods() {
               <Suspense fallback={<div className="pp-area-map pp-area-map-wait" />}>
                 <AreaMap
                   selectedIds={chosenIds} hoverId={hoverId} borough={borough || undefined} onToggleArea={toggleArea}
-                  onError={() => setMapOff(true)} hint={chosen ? '' : 'Tap an area on the map to see it'}
+                  onError={() => setMapOff(true)} hint={chosen ? '' : 'Pick an area on the map to see it'}
                 >
                   {chosen && (
                     <div className="pp-area-card" role="group" aria-label={chosen.name}>

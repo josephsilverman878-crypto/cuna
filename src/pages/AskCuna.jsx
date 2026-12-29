@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import ChatShell from '../components/chat/ChatShell'
 import PublicHeader from '../components/shell/PublicHeader'
-import { useShell } from '../components/shell/ShellContext'
+import { useShell, usePageTitle } from '../components/shell/ShellContext'
 import { STARTERS } from '../lib/chat'
 import { LEGAL_LINKS, ROUTES } from '../lib/nav'
 
@@ -17,6 +17,8 @@ export default function AskCuna({ mode = 'home' }) {
   const { user, profile, loading } = useAuth()
   const location = useLocation()
   const guide = mode === 'neighborhoods'
+  // /ask only; /new-to-ny keeps the title it has.
+  usePageTitle(guide ? '' : 'Ask Cuna | Cuna')
   const footer = (
     <nav className="ck-foot-links" aria-label="About Cuna">
       {[...LEGAL_LINKS.slice(0, 2), { label: 'Help', path: ROUTES.help }, ...LEGAL_LINKS.slice(2)].map(l => <Link key={l.path} to={l.path}>{l.label}</Link>)}

@@ -43,6 +43,22 @@ export function tourPhone({ verifyOn, showPhone, profilePhone, phoneRow }) {
   }
 }
 
+// The move-in date a tour request may carry: the switch must be on and the
+// saved date must be today or later. A date that has passed is treated as
+// not set, so an agent is never told "moving in" on a day already gone.
+// `today` is New York's date, 'YYYY-MM-DD' (nyToday() in src/lib/nyTime.js).
+// `past` tells the form why the row stays private.
+export function tourMoveIn({ showMoveIn, moveInDate, today }) {
+  const none = { date: null, past: false }
+  if (showMoveIn !== true) return none
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(String(moveInDate || ''))?.[0]
+  const now = /^\d{4}-\d{2}-\d{2}$/.test(String(today || '')) ? String(today) : null
+  // No readable date, or no "today" to compare with: nothing is shared.
+  if (!day || !now) return none
+  if (day < now) return { date: null, past: true }
+  return { date: moveInDate, past: false }
+}
+
 // POSTER_PHONE_REQUIRED: may this poster publish a new listing?
 export function posterMayPublish({ required, phoneRow }) {
   if (!required) return true

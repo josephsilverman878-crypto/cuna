@@ -64,15 +64,15 @@ test('what the bar keeps: no bar for a posting account, the owner line, the meas
 })
 
 // ----------------------------------------------------------------- the page
-test('the heart sits in the header between Sign in and Share, and a posting account has none', () => {
+test('the heart sits in the header before Share (no Sign in there), and a posting account has none', () => {
   const at = page.indexOf('<PageHeader\n        title={listing.address ||')
   assert.ok(at > 0)
   const header = page.slice(at, page.indexOf('<div className="ld-wrap">', at))
-  const signIn = header.indexOf('<SignInLink')
   const heart = header.indexOf('icon={Heart}')
   const share = header.indexOf('<ShareButton')
-  assert.ok(signIn > 0 && heart > signIn && share > heart, 'Sign in, the heart, Share, in that order')
-  assert.match(header, /\{!user && <SignInLink to=\{loginHref\} className="btn-sm" \/>\}/)
+  assert.ok(heart > 0 && share > heart, 'the heart, then Share')
+  // No second "Sign in" in this header: on a phone it cut the address short.
+  assert.ok(!page.includes('SignInLink'))
   assert.match(header, /\{viewer !== 'other' && \(\s*<IconButton\s+icon=\{Heart\} label="Save this Cuna"/)
   assert.match(header, /aria-pressed=\{saved \? 'true' : 'false'\}/)
   assert.match(header, /className=\{\['ld-save', saved && 'is-saved', justSaved && 'is-pop'\]\.filter\(Boolean\)\.join\(' '\)\}/)
@@ -180,4 +180,19 @@ test('the install card stays clear of the bar on a wide window too', () => {
   const base = pwa.match(/\.pw-card \{[^}]*bottom: calc\(([^;]*) \+ (\d+)px\);/)
   assert.ok(base && base[1] === vars && Number(base[2]) >= 72)
   assert.ok(pwa.indexOf('.pw-card {') < at)
+})
+
+test('"a" or "an" before the lease length, and the small layout fixes of the listing page', async () => {
+  const { aOrAn, concessionText } = await import('../src/lib/netEffective.js')
+  for (const n of [8, 11, 18, 80, 84, 800, 8000, 11000, 18500]) assert.equal(aOrAn(n), 'an', String(n))
+  for (const n of [1, 2, 6, 9, 10, 12, 13, 14, 15, 16, 17, 19, 20, 24, 36, 110, 118, 180, 1100, 1800]) assert.equal(aOrAn(n), 'a', String(n))
+  assert.equal(concessionText({ price: 3000, months_free: 1, lease_term_months: 18 }), '1 month free on an 18-month lease')
+  assert.equal(concessionText({ price: 3000, months_free: 2, lease_term_months: 13 }), '2 months free on a 13-month lease')
+  assert.equal(concessionText({ price: 3000, months_free: 1, lease_term_months: 11 }), '1 month free on an 11-month lease')
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(new URL('../src/styles/pages/listing.css', import.meta.url), 'utf8')
+  // A subway row that wraps keeps its walking time at the right.
+  assert.match(css, /\.ld-station-walk \{ flex-shrink: 0; margin-left: auto;/)
+  // "Report this Cuna" is a control tall to press and adds nothing to its line.
+  assert.match(css, /\.ld-safety \.ld-report \{ padding: var\(--space-4\) 0; margin: calc\(var\(--space-4\) \* -1\) 0; \}/)
 })

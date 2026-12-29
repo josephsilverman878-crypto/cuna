@@ -83,7 +83,7 @@ export const COPY = {
   page: { title: 'Get verified', loading: 'Loading your verification', failedTitle: 'That did not load', failedText: 'Check your connection and try again.', retry: 'Try again' },
   signup: {
     title: 'Post your Cunas.',
-    promise: 'Every agent is checked with New York State before a Cuna goes live. A person at Cuna usually answers within 1 business day, and you can write yours while you wait.',
+    promise: 'Every agent is checked with New York State before a Cuna goes live. A person at Cuna usually answers within 1 business day. You can write your first Cuna while you wait.',
     // The first is true with the work-email shortcut on; the second without it.
     emailHint: 'Use your brokerage email if you have one. It is the fastest way to be confirmed.',
     emailHintPlain: 'Use your brokerage email if you have one.',

@@ -207,8 +207,18 @@ export function quickSearchSpot({ bar } = {}) {
 // the address says type=sale, otherwise Rent. Neither is lit on an inner
 // page (a listing can be either kind). /neighborhoods lights Neighborhoods.
 export function topActiveKey(items = [], pathname = '', search = '') {
-  const hits = items.filter(i => isActive(i, pathname, search))
+  const hits = items.filter(i => topIsActive(i, pathname, search))
   return hits[0]?.key || null
+}
+
+// Is this item of the top bar the page being shown? As isActive(), except
+// on the pages the top bar has no link for and that belong to none of its
+// places: the market page and "What can Cuna do?" (both are footer links
+// there). Nothing in the bar is lit on those.
+const TOP_UNLIT = [ROUTES.market, ROUTES.whatCunaDoes]
+export function topIsActive(item, pathname = '', search = '', opts) {
+  if (TOP_UNLIT.some(p => pathname === p || pathname.startsWith(p + '/'))) return false
+  return isActive(item, pathname, search, opts)
 }
 
 // A visitor's Sign in and Sign up links in the top bar. Both come back to

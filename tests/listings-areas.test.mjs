@@ -36,7 +36,7 @@ test('the window: its title, a draft, Reset and Apply (n), and the same props as
   // A shape tapped on the map ticks or unticks, opens that borough's tab and shows the row.
   assert.match(picker, /setDraft\(d => toggleIds\(d, \[id\], !d\.includes\(id\)\)\)/)
   assert.match(picker, /if \(where\) setBorough\(where\)\n\s*setRevealId\(id\)/)
-  assert.ok(picker.includes("hint={picked === 0 ? 'Tap an area on the map to pick it' : ''}"))
+  assert.ok(picker.includes("hint={picked === 0 ? 'Pick an area on the map' : ''}"))
   // It draws the shared tabs and list in pick mode; it has no list of its own.
   assert.match(picker, /<AreaBrowser\n\s*mode="pick" neighborhoods=\{neighborhoods\} codes=\{codes\}/)
   assert.doesNotMatch(picker, /type="checkbox"/)
@@ -146,7 +146,7 @@ test('/neighborhoods: the public frame, one box for the list, no second header',
   assert.match(page, /<Card className="pp-area-page-list">\n\s*<div className="pp-search">\n\s*<Field label="Find a neighborhood" type="search"[^\n]*placeholder="Astoria, Park Slope\.\.\."/)
   assert.match(page, /<AreaBrowser\n\s*mode="browse" neighborhoods=\{all\} codes=\{codes\}/)
   // The map's hint, and the card for the area chosen on it.
-  assert.ok(page.includes("hint={chosen ? '' : 'Tap an area on the map to see it'}"))
+  assert.ok(page.includes("hint={chosen ? '' : 'Pick an area on the map to see it'}"))
   assert.match(page, /to=\{'\/neighborhoods\/' \+ chosen\.slug\}>See \{chosen\.name\}<\/Link>/)
   assert.match(page, /to=\{'\/feed\?type=rent&hood=' \+ encodeURIComponent\(chosen\.slug \|\| chosen\.id\)\}>Search Cunas here<\/Link>/)
   // Nothing here needs an account, and the page writes nothing.

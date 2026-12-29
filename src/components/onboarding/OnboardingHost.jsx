@@ -63,7 +63,7 @@ export default function OnboardingHost() {
   }, [signedIn]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ------------------------------------------------------------ the tips
-  const [tip, setTip] = useState(null)   // { id, text, view }
+  const [tip, setTip] = useState(null)   // { id, text, side, view }
   const tipsOn = signedIn && !loading && remembers && cameBack !== null
     && !state.tipsOff && tipsAllowedOn(pathname)
   const seen = state?.tips
@@ -86,7 +86,7 @@ export default function OnboardingHost() {
       done = true
       usedView.current = viewKey
       watcher?.disconnect()
-      setTip({ id: next.id, text: next.text, view: viewKey })
+      setTip({ id: next.id, text: next.text, side: next.side, view: viewKey })
     }
     // The page may still be loading its rows: look again when it changes.
     const onChange = () => {
@@ -105,7 +105,7 @@ export default function OnboardingHost() {
     <>
       {tip && tipsOn && tip.view === viewKey && (
         <Tip
-          key={tip.id} id={tip.id} text={tip.text} paused={panelOpen}
+          key={tip.id} id={tip.id} text={tip.text} side={tip.side} paused={panelOpen}
           onDismiss={(id) => { markTipSeen(owner, id); setTip(null) }}
           onTurnOff={() => { setTipsOff(owner, true); setTip(null) }}
         />

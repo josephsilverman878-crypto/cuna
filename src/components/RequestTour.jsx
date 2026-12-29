@@ -5,7 +5,8 @@ import { useAuth } from '../context/AuthContext'
 import { AlertCircle, CalendarCheck, Check, CheckCircle2, EyeOff, Mail, MessageCircle } from 'lucide-react'
 import { APPLICATION_RENTER_ENTRY, getMyApplication, snapshotOf } from '../lib/applications'
 import { PHONE_ON, myPhone } from '../lib/phone'
-import { tourPhone } from '../lib/phoneShare'
+import { tourPhone, tourMoveIn } from '../lib/phoneShare'
+import { nyToday } from '../lib/nyTime'
 import { inquiryEmailRequest, newInquiryId } from '../lib/inquiryEmail'
 import { Button, Chip, Field, IconBadge, Segmented, Sheet, Toggle } from './ui'
 import AddToCalendar from './AddToCalendar'
@@ -153,7 +154,10 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     // number must be verified. Otherwise it is left out (tourPhone()).
     const tp = tourPhone({ verifyOn: PHONE_ON, showPhone: rp.show_phone, profilePhone: profile?.phone, phoneRow })
     if (tp.phone) shared.renterPhone = tp.phone
-    if (rp.show_move_in === true && rp.move_in_date) shared.moveInDate = rp.move_in_date
+    // Move-in date: the switch must be on and the date must not have passed
+    // (New York's calendar). A past date is left out, as if none were saved.
+    const moveIn = tourMoveIn({ showMoveIn: rp.show_move_in, moveInDate: rp.move_in_date, today: nyToday() }).date
+    if (moveIn) shared.moveInDate = moveIn
     if (rp.show_pets === true) {
       shared.hasPets = !!rp.has_pets
       if (rp.has_pets && rp.pet_details) shared.petDetails = rp.pet_details
@@ -195,7 +199,7 @@ export default function RequestTour({ listing, onClose, onSent, initialMessage =
     },
     {
       key: 'move_in', label: 'Move-in date', on: Boolean(shared.moveInDate), value: moveInText,
-      why: rp?.show_move_in === true ? 'No date saved' : off,
+      why: rp?.show_move_in === true ? (tourMoveIn({ showMoveIn: true, moveInDate: rp.move_in_date, today: nyToday() }).past ? 'Saved date has passed' : 'No date saved') : off,
     },
     {
       key: 'pets', label: 'Pets', on: shared.hasPets !== undefined,

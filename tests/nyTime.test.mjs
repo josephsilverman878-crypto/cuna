@@ -3,7 +3,7 @@
 //   TZ=America/Los_Angeles node --test tests/nyTime.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { nyWallClockToIso, isoToNyFields, formatOpenHouse, openHouseDayTag } from '../src/lib/nyTime.js'
+import { nyWallClockToIso, isoToNyFields, formatOpenHouse, openHouseDayTag, nyToday } from '../src/lib/nyTime.js'
 
 const here = process.env.TZ || 'system default'
 
@@ -36,4 +36,11 @@ test('garbage in -> null, not a surprise date', () => {
   assert.equal(nyWallClockToIso('', '12:00'), null)
   assert.equal(nyWallClockToIso('2026-10-24', ''), null)
   assert.equal(nyWallClockToIso('24/10/2026', '12:00'), null)
+})
+
+test(`today's date is New York's, read in ${here}`, () => {
+  assert.equal(nyToday(new Date('2026-12-30T04:59:00Z')), '2026-12-29')
+  assert.equal(nyToday(new Date('2026-12-30T05:00:00Z')), '2026-12-30')
+  assert.equal(nyToday(new Date('2026-07-01T03:59:00Z')), '2026-06-30')
+  assert.match(nyToday(), /^\d{4}-\d{2}-\d{2}$/)
 })

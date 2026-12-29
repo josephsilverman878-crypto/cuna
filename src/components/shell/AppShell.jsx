@@ -86,7 +86,10 @@ export default function AppShell({ children }) {
   }), [mode.chrome, mode.side, mode.top, mode.tabs, fab, mode.quiet, desktop, collapsed, setPageBar, setRowAsk])
 
   const pageBar = ownBar ?? pageBarHeight(pathname)
-  const cls = ['app-shell', mode.side && 'app-shell--side', mode.top && 'app-shell--top', mode.tabs && 'app-shell--tabs', mode.side && collapsed && 'is-collapsed']
+  // On a phone the floating Ask Cuna button lies over the bottom right
+  // corner of the page: the page's last lines get room under them (shell.css).
+  const fabOver = mode.fab && !desktop && Boolean(chat?.enabled) && !chat?.panelOpen
+  const cls = ['app-shell', mode.side && 'app-shell--side', mode.top && 'app-shell--top', mode.tabs && 'app-shell--tabs', fabOver && 'app-shell--fab', mode.side && collapsed && 'is-collapsed']
     .filter(Boolean).join(' ')
 
   return (

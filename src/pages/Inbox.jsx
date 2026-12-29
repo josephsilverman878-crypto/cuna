@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { AlertCircle, Home, MessageCircle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useChat } from '../context/ChatContext'
-import { PageHeader } from '../components/shell'
+import { PageHeader, usePageTitle } from '../components/shell'
 import { Badge, Button, EmptyState, RowListSkeleton, Segmented } from '../components/ui'
 import UpdatesList, { MarkAllRead, useUpdates } from '../components/inbox/UpdatesList'
 import Thread, { ThreadSkeleton, nameOf } from '../components/inbox/Thread'
@@ -43,6 +43,7 @@ import '../messaging.css'
 // src/components/inbox/Thread.jsx, with its two sheets ShareContact.jsx and
 // ReportConversation.jsx beside it.
 export default function Inbox() {
+  usePageTitle('Inbox | Cuna')
   const { id } = useParams()
   const { user, profile } = useAuth()
   const navigate = useNavigate()

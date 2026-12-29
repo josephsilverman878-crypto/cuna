@@ -358,6 +358,23 @@ test('a tip goes under its anchor, or above when there is no room, and never pas
   assert.equal(placeTip(box(20, 560), TIP, VIEW, { bottom: 60 }).side, 'above', 'keeps clear of the tab bar')
 })
 
+test('a tip on a heading sits above it, never over the lines under it', () => {
+  // The Profile tip points at the heading of "What you share": under it are
+  // the words and the first box it is about.
+  assert.equal(tipById('profile-privacy').side, 'above')
+  assert.deepEqual(TIPS.filter(t => t.side).map(t => t.id), ['profile-privacy'])
+  const heading = box(16, 300, 343, 24)
+  assert.equal(placeTip(heading, TIP, VIEW).side, 'below', 'the usual place would cover them')
+  const above = placeTip(heading, TIP, VIEW, { side: 'above' })
+  assert.equal(above.side, 'above')
+  assert.equal(above.top + TIP.height, 300 - 10, 'ends above the heading')
+  // No room above (the heading is at the top of the window): it steps aside.
+  assert.equal(placeTip(box(16, 80, 343, 24), TIP, VIEW, { side: 'above' }), null)
+  const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
+  assert.match(read('components/onboarding/OnboardingHost.jsx'), /side=\{tip\.side\}/)
+  assert.match(read('components/onboarding/Tip.jsx'), /\{ bottom, side \}/)
+})
+
 test('a tip has no place when its anchor is out of view, has no size or nothing fits', () => {
   assert.equal(placeTip(box(20, -80), TIP, VIEW), null)
   assert.equal(placeTip(box(20, 800), TIP, VIEW), null)

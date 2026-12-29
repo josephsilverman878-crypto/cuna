@@ -64,7 +64,7 @@ test('aria-current: the header marks Rent or Buy on Browse, Neighborhoods on its
     assert.match(src, /<nav className="tb-links" aria-label="Main">/)
   }
   // A renter's own places keep theirs too.
-  assert.match(top, /const current = isActive\(item, pathname, search, \{ role: profile\?\.role \}\) \? 'page' : undefined/)
+  assert.match(top, /const current = topIsActive\(item, pathname, search, \{ role: profile\?\.role \}\) \? 'page' : undefined/)
   // The phone tab bar's rules are untouched: Browse is still a renter's first tab.
   assert.deepEqual(tabItems({ role: 'renter', chat: true }).map(i => i.key), ['browse', 'saved', 'inbox', 'ask'])
   assert.deepEqual(tabItems({ role: 'poster', chat: true }).map(i => i.key), ['dashboard', 'listings', 'post', 'inbox', 'profile'])

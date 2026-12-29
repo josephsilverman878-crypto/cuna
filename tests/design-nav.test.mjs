@@ -9,7 +9,7 @@ import {
   DEST, ROUTES, LEGAL_LINKS, WHAT_CUNA_DOES_READY, tabItems, sideItems, footerItems, legalLinks, headerButton,
   inboxCount, inboxSections, inboxOpensOn, homePath, isActive, countLabel,
   isQuietPath, isPublicPath, needsCompleteProfile, pageBarHeight, hidesTabBar, fabHiddenOn, shellMode,
-  topLinks, topActions, topActiveKey, authLinks, headerBar, headerMenu, usesSidebar, pageRoleFor, afterCompleteProfile,
+  topLinks, topActions, topActiveKey, topIsActive, authLinks, headerBar, headerMenu, usesSidebar, pageRoleFor, afterCompleteProfile,
   posterMoreItems, redirectFor, newToNyShows, REDIRECTS, INBOX_SECTION_LABELS, SAVED_SUBTITLE,
 } from '../src/lib/nav.js'
 import { FIRST_KEYS, markFirst, hasFirst } from '../src/lib/firsts.js'
@@ -469,6 +469,26 @@ test('the header: Rent and Buy beside the logo, then Neighborhoods; a renter\'s 
   }
   // A Cuna's own page can be either kind, so neither is lit there.
   for (const p of ['/listing/1', '/market', '/history', '/']) assert.equal(topActiveKey(topLinks(), p, ''), null, p)
+  // The market page and "What can Cuna do?" are not places of the header: nothing is lit there,
+  // whatever the search says, in the links or on the right side.
+  for (const p of ['/market', '/what-cuna-does']) {
+    for (const q of ['', '?type=rent', '?type=sale']) {
+      assert.equal(topActiveKey(topLinks(), p, q), null, p + q)
+      for (const item of topLinks()) assert.equal(topIsActive(item, p, q), false, item.key + ' ' + p + q)
+    }
+    for (const signedIn of [true, false]) {
+      for (const roomy of [true, false]) {
+        for (const item of topActions({ signedIn, chat: true, roomy })) assert.equal(topIsActive(item, p, ''), false, item.key)
+      }
+    }
+    // Were Ask Cuna or Browse ever put back in the bar, they would stay unlit there too.
+    assert.equal(topIsActive(DEST.ask, p, ''), false)
+    assert.equal(topIsActive(DEST.browse, p, ''), false)
+  }
+  assert.equal(topIsActive(DEST.ask, '/ask', ''), true)
+  assert.equal(topIsActive(DEST.saved, '/history', ''), true)
+  assert.equal(topIsActive(DEST.rent, '/feed', '?map=1'), true)
+  assert.equal(topIsActive(DEST.buy, '/feed', '?type=sale'), true)
   // A visitor comes back to the page they were on, with its search; not from the front page.
   assert.deepEqual(authLinks('/feed', '?type=sale'), { login: '/login?next=%2Ffeed%3Ftype%3Dsale', register: '/register?next=%2Ffeed%3Ftype%3Dsale' })
   assert.deepEqual(authLinks('/', ''), { login: '/login', register: '/register' })
@@ -1099,4 +1119,37 @@ test('the listing page: the building, price history and getting around start clo
   const block = css.slice(css.indexOf('.ld-fold {'), css.indexOf('.ld-h3 {'))
   assert.ok(block.includes('.ld-fold-btn'))
   assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b|rgba?\(/)
+})
+
+// ------------------------------------------------------------------ the phone sweep
+test('a phone page keeps room under the floating Ask Cuna button, by one shared rule', () => {
+  const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
+  const css = read('styles/shell.css')
+  assert.match(css, /\.app-shell \{[^}]*--fab-room: 0px;/)
+  assert.match(css, /\.app-shell--fab \{ --fab-room: calc\(var\(--control-h\) \+ var\(--space-5\) \+ var\(--shell-safe-b\)\); \}/)
+  assert.match(css, /\.app-shell--fab :is\(\.pp-foot, \.lp-footer, \.ld-page\) \{ padding-bottom: calc\(var\(--page-bar-h, 0px\) \+ var\(--space-2\) \+ var\(--fab-room\)\); \}/)
+  // Only where the button is really drawn: a phone, the chat on, the panel closed.
+  assert.match(read('components/shell/AppShell.jsx'), /const fabOver = mode\.fab && !desktop && Boolean\(chat\?\.enabled\) && !chat\?\.panelOpen/)
+  // No page has a rule of its own for it.
+  for (const f of ['styles/pages/public.css', 'styles/pages/listing.css', 'styles/landing.css']) assert.ok(!read(f).includes('fab-room'), f)
+})
+
+test('a menu that would leave the window opens from the button\'s other edge', () => {
+  const menu = readFileSync(new URL('../src/components/ui/Menu.jsx', import.meta.url), 'utf8')
+  assert.match(menu, /if \(align === 'end' && !fitsEnd && fitsStart\) setSide\('start'\)/)
+  assert.match(menu, /else if \(align === 'start' && !fitsStart && fitsEnd\) setSide\('end'\)/)
+  assert.match(menu, /side === 'start' \? 'menu-start' : 'menu-end'/)
+})
+
+test('every page of the app has its own tab title', () => {
+  const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
+  const titles = {
+    'pages/Login.jsx': 'Sign in | Cuna', 'pages/Register.jsx': 'Sign up | Cuna', 'pages/RegisterPro.jsx': 'Agent or owner sign-up | Cuna',
+    'pages/SwipeHistory.jsx': 'Saved | Cuna', 'pages/Inbox.jsx': 'Inbox | Cuna', 'pages/Profile.jsx': 'Profile | Cuna',
+  }
+  for (const [file, title] of Object.entries(titles)) assert.ok(read(file).includes(`usePageTitle('${title}')`), file)
+  assert.ok(read('pages/AskCuna.jsx').includes("usePageTitle(guide ? '' : 'Ask Cuna | Cuna')"))
+  assert.ok(read('pages/BrokeragePage.jsx').includes('const title = page ? page.title : BROKERAGE_PAGE.tabTitle'))
+  // The shell resets the title on every new path, so the hook follows the path.
+  assert.match(read('components/shell/ShellContext.jsx'), /useEffect\(\(\) => \{ if \(title\) document\.title = title \}, \[title, pathname\]\)/)
 })

@@ -61,7 +61,9 @@ export default function BrokeragePage() {
 
   // The tab's title, and for a page that is not there, a note to search
   // engines not to keep it. The note goes when the person moves on.
-  const title = page ? page.title : null
+  // Until the brokerage is loaded (and when it is not there) the tab says
+  // "Brokerage"; then its name.
+  const title = page ? page.title : BROKERAGE_PAGE.tabTitle
   useEffect(() => {
     if (title) document.title = title
     if (view !== 'unavailable') return undefined
@@ -70,7 +72,7 @@ export default function BrokeragePage() {
     tag.setAttribute('content', 'noindex')
     document.head.appendChild(tag)
     return () => tag.remove()
-  }, [view, title])
+  }, [view, title, id])
 
   if (view === 'loading') {
     return (

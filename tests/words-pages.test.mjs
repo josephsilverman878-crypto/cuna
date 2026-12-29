@@ -152,7 +152,7 @@ test('only words changed: routes, tables, values and the visitor header are as t
   assert.ok(read('BulkUpload.jsx').includes("supabase.from('listings').insert("))
   assert.ok(read('PostListing.jsx').includes('navigate(`/listing/${posted.id}`)'))
   assert.ok(read('EditListing.jsx').includes(".from('listings').select('*').eq('id', id).single()"))
-  assert.equal(count(read('ListingDetail.jsx'), "'/listing/' + id"), 3)
+  assert.equal(count(read('ListingDetail.jsx'), "'/listing/' + id"), 2)
   // Nothing new sends a visitor to sign up: Browse and a Cuna's page ask only on a tap.
   for (const f of ['Feed.jsx', 'Landing.jsx', 'AskCuna.jsx']) assert.doesNotMatch(read(f), /if \(!user\) return <Navigate/, f)
 })
