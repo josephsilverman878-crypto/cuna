@@ -74,7 +74,9 @@ export const LEAD_COLORS = {
   brick: '#B5532F', brickDeep: '#9F4527', brickText: '#8A3B20',
 }
 const C = LEAD_COLORS
-const SANS = 'font-family:Arial,Helvetica,sans-serif'
+// The reader's own system font (San Francisco, Segoe UI, Roboto): the one
+// their eyes are used to, drawn sharply on their screen. Arial is the fallback.
+const SANS = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
 const SERIF = "font-family:Georgia,'Times New Roman',Times,serif"
 
 export const LEAD_SUBJECT_PREFIX = 'New lead from Cuna: '
@@ -136,10 +138,10 @@ export async function sharedMoveIn(store, renterId, env = process.env) {
 // `html` must be escaped already.
 const brText = (text) => esc(String(text ?? '').trim()).replace(/\r\n?|\n/g, '<br/>')
 
-export const leadHeading = (text) => `<h1 style="margin:0 0 10px;${SERIF};font-size:26px;line-height:1.25;font-weight:normal;color:${C.ink}">${esc(text)}</h1>`
-export const leadFacts = (text) => (text ? `<p style="margin:0 0 6px;${SANS};font-size:16px;line-height:1.5;color:${C.muted}">${esc(text)}</p>` : '')
-export const leadP = (html) => `<p style="margin:0 0 16px;${SANS};font-size:16px;line-height:1.55;color:${C.ink}">${html}</p>`
-export const leadSmall = (html) => `<p style="margin:0 0 6px;${SANS};font-size:14px;line-height:1.5;color:${C.muted}">${html}</p>`
+export const leadHeading = (text) => `<h1 style="margin:0 0 10px;${SANS};font-size:23px;line-height:1.35;font-weight:600;color:${C.ink}">${esc(text)}</h1>`
+export const leadFacts = (text) => (text ? `<p style="margin:0 0 6px;${SANS};font-size:16px;line-height:1.6;color:${C.muted}">${esc(text)}</p>` : '')
+export const leadP = (html) => `<p style="margin:0 0 16px;${SANS};font-size:16px;line-height:1.65;color:${C.ink}">${html}</p>`
+export const leadSmall = (html) => `<p style="margin:0 0 6px;${SANS};font-size:14px;line-height:1.6;color:${C.muted}">${html}</p>`
 export const leadLink = (url, label) => `<a href="${esc(url)}" style="color:${C.brickText};text-decoration:underline">${esc(label)}</a>`
 
 // What the person wrote, in their own words. messages: [{ body, time }];
@@ -149,10 +151,10 @@ export function leadMessage(messages) {
   if (!list.length) return ''
   const many = list.length > 1
   const inner = list.map((m, i) => (many && m.time
-    ? `<span style="display:block;margin:${i ? '12px' : '0'} 0 2px;font-size:13px;color:${C.muted}">${esc(m.time)}</span>` : '')
+    ? `<span style="display:block;margin:${i ? '12px' : '0'} 0 2px;font-size:14px;color:${C.muted}">${esc(m.time)}</span>` : '')
     + (many && !m.time && i ? '<br/><br/>' : '') + brText(m.body)).join('')
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:14px 0 22px"><tr>`
-    + `<td bgcolor="${C.paper}" style="background:${C.paper};border-left:3px solid ${C.brick};border-radius:4px;padding:14px 16px;${SANS};font-size:17px;line-height:1.55;color:${C.ink}">${inner}</td>`
+    + `<td bgcolor="${C.paper}" style="background:${C.paper};border-left:3px solid ${C.brick};border-radius:4px;padding:14px 16px;${SANS};font-size:17px;line-height:1.65;color:${C.ink}">${inner}</td>`
     + '</tr></table>'
 }
 
@@ -162,8 +164,8 @@ export function leadRows(rows) {
   const list = (rows || []).filter(r => r && r[1])
   if (!list.length) return ''
   return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 22px">'
-    + list.map(([label, html]) => `<tr><td bgcolor="${C.white}" style="background:${C.white};padding:0 0 12px;${SANS};font-size:16px;line-height:1.5;color:${C.ink}">`
-      + `<span style="display:block;font-size:13px;color:${C.muted}">${esc(label)}</span>${html}</td></tr>`).join('')
+    + list.map(([label, html]) => `<tr><td bgcolor="${C.white}" style="background:${C.white};padding:0 0 12px;${SANS};font-size:16px;line-height:1.6;color:${C.ink}">`
+      + `<span style="display:block;font-size:14px;color:${C.muted}">${esc(label)}</span>${html}</td></tr>`).join('')
     + '</table>'
 }
 
@@ -172,7 +174,7 @@ export function leadRows(rows) {
 const button = (cls, cell, cellStyle, url, label, linkStyle) => (
   `<table role="presentation" class="${cls}" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px"><tr>`
   + `<td bgcolor="${cell}" align="center" style="${cellStyle}">`
-  + `<a href="${esc(url)}" style="display:inline-block;${linkStyle};${SANS};font-weight:bold;text-decoration:none">${esc(label)}</a>`
+  + `<a href="${esc(url)}" style="display:inline-block;${linkStyle};${SANS};font-weight:600;text-decoration:none">${esc(label)}</a>`
   + '</td></tr></table>')
 // The ONE filled button of an email.
 export const leadButton = (url, label) => button('btn-primary', C.brickDeep,
@@ -203,7 +205,7 @@ export function preheaderOf(first, messages, fallback = '') {
 //   foot       pieces of HTML, already escaped, one small line each
 export function leadShell({ title = '', preheader = '', body = '', foot = [] }) {
   const lines = (foot || []).filter(Boolean)
-    .map((l, i) => `<p style="margin:${i ? '6px' : '0'} 0 0;${SANS};font-size:12px;line-height:1.6;color:${C.muted}">${l}</p>`).join('')
+    .map((l, i) => `<p style="margin:${i ? '6px' : '0'} 0 0;${SANS};font-size:13px;line-height:1.65;color:${C.muted}">${l}</p>`).join('')
   return '<html lang="en"><head><meta charset="utf-8"/>'
     + '<meta name="viewport" content="width=device-width, initial-scale=1"/>'
     + '<meta name="color-scheme" content="light"/><meta name="supported-color-schemes" content="light"/>'
@@ -215,7 +217,7 @@ export function leadShell({ title = '', preheader = '', body = '', foot = [] }) 
     + '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="560" style="width:100%;max-width:560px">'
     // The logo: the word, never a picture.
     + `<tr><td bgcolor="${C.paper}" align="left" style="background:${C.paper};padding:0 6px 16px;${SERIF};font-size:32px;line-height:1;letter-spacing:0.01em;color:${C.brick}">cuna</td></tr>`
-    + `<tr><td bgcolor="${C.white}" align="left" style="background:${C.white};border:1px solid ${C.line};border-radius:14px;padding:30px 26px 22px;${SANS};font-size:16px;line-height:1.55;color:${C.ink}">${body}</td></tr>`
-    + `<tr><td bgcolor="${C.paper}" align="left" style="background:${C.paper};padding:18px 6px 0;${SANS};font-size:12px;line-height:1.6;color:${C.muted}">${lines}</td></tr>`
+    + `<tr><td bgcolor="${C.white}" align="left" style="background:${C.white};border:1px solid ${C.line};border-radius:14px;padding:30px 26px 22px;${SANS};font-size:16px;line-height:1.65;color:${C.ink}">${body}</td></tr>`
+    + `<tr><td bgcolor="${C.paper}" align="left" style="background:${C.paper};padding:18px 6px 0;${SANS};font-size:13px;line-height:1.65;color:${C.muted}">${lines}</td></tr>`
     + '</table></td></tr></table></body></html>'
 }
