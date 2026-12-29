@@ -5,7 +5,7 @@ import { attachPosterContacts, hasPosterContact } from '../lib/posterContacts'
 import { useAuth } from '../context/AuthContext'
 import RequestTour from '../components/RequestTour'
 import ListingCard from '../components/listing/ListingCard'
-import { PageHeader } from '../components/shell'
+import { PageHeader, usePageTitle } from '../components/shell'
 import { Button, Card, ConfirmDialog, EmptyState, ListingListSkeleton, Segmented } from '../components/ui'
 import { useListingExtras } from '../lib/listingExtras'
 import { getMySwipes, setHidden, removeSwipe } from '../lib/swipes'
@@ -46,6 +46,7 @@ const SAVED_VIEWS = ['homes', 'searches', 'hidden']
 
 
 export default function SwipeHistory() {
+  usePageTitle('Saved | Cuna')
   const { user } = useAuth()
   const navigate = useNavigate()
   // 'homes' | 'searches' | 'hidden'. Kept in the address (?view=searches,

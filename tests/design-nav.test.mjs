@@ -9,7 +9,7 @@ import {
   DEST, ROUTES, LEGAL_LINKS, WHAT_CUNA_DOES_READY, tabItems, sideItems, footerItems, legalLinks, headerButton,
   inboxCount, inboxSections, inboxOpensOn, homePath, isActive, countLabel,
   isQuietPath, isPublicPath, needsCompleteProfile, pageBarHeight, hidesTabBar, fabHiddenOn, shellMode,
-  topLinks, topActions, topActiveKey, authLinks, usesSidebar, pageRoleFor, afterCompleteProfile,
+  topLinks, topActions, topActiveKey, topIsActive, authLinks, usesSidebar, pageRoleFor, afterCompleteProfile,
   posterMoreItems, redirectFor, newToNyShows, REDIRECTS, INBOX_SECTION_LABELS, SAVED_SUBTITLE,
 } from '../src/lib/nav.js'
 import { FIRST_KEYS, markFirst, hasFirst } from '../src/lib/firsts.js'
@@ -443,7 +443,17 @@ test('the desktop top bar: the places to look on the left, a renter\'s own place
   assert.equal(DEST.listProperty.path, ROUTES.forBrokers)
   // The more exact link wins: a neighborhood lights Neighborhoods, not Browse as well.
   assert.equal(topActiveKey(topLinks(), '/neighborhoods/astoria', ''), 'neighborhoods')
-  assert.equal(topActiveKey(topLinks(), '/market', ''), 'browse')
+  // The market page and "What can Cuna do?" are not places of the top bar: nothing is lit there.
+  assert.equal(topActiveKey(topLinks(), '/market', ''), null)
+  assert.equal(topActiveKey(topLinks(), '/what-cuna-does', ''), null)
+  for (const signedIn of [true, false]) {
+    for (const item of topActions({ signedIn, chat: true })) {
+      assert.equal(topIsActive(item, '/what-cuna-does', ''), false, item.key)
+      assert.equal(topIsActive(item, '/market', ''), false, item.key)
+    }
+  }
+  assert.equal(topIsActive(DEST.ask, '/ask', ''), true)
+  assert.equal(topIsActive(DEST.saved, '/history', ''), true)
   assert.equal(topActiveKey(topLinks(), '/listing/1', ''), 'browse')
   assert.equal(topActiveKey(topLinks(), '/feed', '?map=1'), 'browse')
   assert.equal(topActiveKey(topLinks(), '/history', ''), null)
@@ -1059,4 +1069,37 @@ test('the listing page: the building, price history and getting around start clo
   const block = css.slice(css.indexOf('.ld-fold {'), css.indexOf('.ld-h3 {'))
   assert.ok(block.includes('.ld-fold-btn'))
   assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b|rgba?\(/)
+})
+
+// ------------------------------------------------------------------ the phone sweep
+test('a phone page keeps room under the floating Ask Cuna button, by one shared rule', () => {
+  const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
+  const css = read('styles/shell.css')
+  assert.match(css, /\.app-shell \{[^}]*--fab-room: 0px;/)
+  assert.match(css, /\.app-shell--fab \{ --fab-room: calc\(var\(--control-h\) \+ var\(--space-5\) \+ var\(--shell-safe-b\)\); \}/)
+  assert.match(css, /\.app-shell--fab :is\(\.pp-foot, \.lp-footer, \.ld-page\) \{ padding-bottom: calc\(var\(--page-bar-h, 0px\) \+ var\(--space-2\) \+ var\(--fab-room\)\); \}/)
+  // Only where the button is really drawn: a phone, the chat on, the panel closed.
+  assert.match(read('components/shell/AppShell.jsx'), /const fabOver = mode\.fab && !desktop && Boolean\(chat\?\.enabled\) && !chat\?\.panelOpen/)
+  // No page has a rule of its own for it.
+  for (const f of ['styles/pages/public.css', 'styles/pages/listing.css', 'styles/landing.css']) assert.ok(!read(f).includes('fab-room'), f)
+})
+
+test('a menu that would leave the window opens from the button\'s other edge', () => {
+  const menu = readFileSync(new URL('../src/components/ui/Menu.jsx', import.meta.url), 'utf8')
+  assert.match(menu, /if \(align === 'end' && !fitsEnd && fitsStart\) setSide\('start'\)/)
+  assert.match(menu, /else if \(align === 'start' && !fitsStart && fitsEnd\) setSide\('end'\)/)
+  assert.match(menu, /side === 'start' \? 'menu-start' : 'menu-end'/)
+})
+
+test('every page of the app has its own tab title', () => {
+  const read = (p) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8')
+  const titles = {
+    'pages/Login.jsx': 'Sign in | Cuna', 'pages/Register.jsx': 'Sign up | Cuna', 'pages/RegisterPro.jsx': 'Agent or owner sign-up | Cuna',
+    'pages/SwipeHistory.jsx': 'Saved | Cuna', 'pages/Inbox.jsx': 'Inbox | Cuna', 'pages/Profile.jsx': 'Profile | Cuna',
+  }
+  for (const [file, title] of Object.entries(titles)) assert.ok(read(file).includes(`usePageTitle('${title}')`), file)
+  assert.ok(read('pages/AskCuna.jsx').includes("usePageTitle(guide ? '' : 'Ask Cuna | Cuna')"))
+  assert.ok(read('pages/BrokeragePage.jsx').includes('const title = page ? page.title : BROKERAGE_PAGE.tabTitle'))
+  // The shell resets the title on every new path, so the hook follows the path.
+  assert.match(read('components/shell/ShellContext.jsx'), /useEffect\(\(\) => \{ if \(title\) document\.title = title \}, \[title, pathname\]\)/)
 })

@@ -187,3 +187,12 @@ test('map colours come from MAP_COLORS, and the map library stays lazy', () => {
   assert.equal(count(lib, /import\('mapbox-gl'\)/g), 1)
   assert.doesNotMatch(map, /mapbox-gl/)
 })
+
+test('on a phone with the floating button, the map hint sits above the lifted Mapbox mark', () => {
+  const css = readFileSync(new URL('../src/styles/pages/browse.css', import.meta.url), 'utf8')
+  assert.match(css, /\.br-page:not\(\.br-wide\)\.br-has-fab \.br-map \.mapboxgl-ctrl-bottom-left \{ bottom: calc\(var\(--control-h\) \+ var\(--space-6\)\); \}/)
+  assert.match(css, /\.br-page:not\(\.br-wide\)\.br-has-fab \.br-map \.fm-hint \{ bottom: calc\(var\(--control-h\) \+ var\(--space-6\) \+ var\(--space-8\)\); \}/)
+  const map = readFileSync(new URL('../src/components/FeedMap.jsx', import.meta.url), 'utf8')
+  assert.ok(map.includes('Pick a neighborhood to search inside it'))
+  assert.ok(!map.includes('Tap a neighborhood'))
+})

@@ -12,6 +12,8 @@
      --page-bar-h      height of the page's own fixed bottom bar, if any
      --shell-safe-b    the iPhone home-bar inset, when no tab bar already
                        covers it (0px under a tab bar)
+     --fab-room        the room the floating Ask Cuna button takes at the
+                       bottom of a phone page (0px when it is not there)
    ------------------------------------------------------------------ */
 .app-shell {
   --shell-bottom-h: 0px;
@@ -19,12 +21,19 @@
   --shell-top-h: 0px;
   --page-bar-h: 0px;
   --shell-safe-b: env(safe-area-inset-bottom, 0px);
+  --fab-room: 0px;
   flex: 1; min-width: 0; display: flex; flex-direction: column;
 }
 .app-shell--tabs { --shell-bottom-h: calc(var(--bottom-bar-h) + env(safe-area-inset-bottom, 0px)); --shell-safe-b: 0px; }
 .app-shell--side { --shell-side-w: var(--side-w); }
 .app-shell--side.is-collapsed { --shell-side-w: var(--side-w-collapsed); }
 .app-shell--top { --shell-top-h: var(--top-bar-h); }
+/* A phone with the floating Ask Cuna button (.ck-fab in chat.css: 18px from
+   the bottom, one control tall). The foot of a public page and the end of
+   the listing page keep that much room under their last line, so no link
+   or button sits under it. One rule for every such page. */
+.app-shell--fab { --fab-room: calc(var(--control-h) + var(--space-5) + var(--shell-safe-b)); }
+.app-shell--fab :is(.pp-foot, .lp-footer, .ld-page) { padding-bottom: calc(var(--page-bar-h, 0px) + var(--space-2) + var(--fab-room)); }
 
 .app-main {
   flex: 1; min-width: 0; display: flex; flex-direction: column;

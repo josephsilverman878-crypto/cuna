@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useLocation } from 'react-router-dom'
 
 // What the app shell is showing right now, for the few components that need
 // to know (the chat screen, the floating Ask Cuna button, page headers).
@@ -45,6 +46,15 @@ export function useBottomBarRef() {
       watcher.current.observe(node)
     }
   }, [setPageBar])
+}
+
+// The browser tab's title for a page: usePageTitle('Saved | Cuna'). The
+// shell puts the site's own title back on every new path (AppShell.jsx), so
+// this sets the page's again when the path changes under a page that stays
+// (/inbox to /inbox/<id>). Nothing is set while `title` is empty.
+export function usePageTitle(title) {
+  const { pathname } = useLocation()
+  useEffect(() => { if (title) document.title = title }, [title, pathname])
 }
 
 export const DESKTOP_QUERY = '(min-width: 860px)'

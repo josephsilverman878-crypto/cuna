@@ -10,10 +10,12 @@ import OAuthButtons from '../components/OAuthButtons'
 import CheckEmail from '../components/CheckEmail'
 import AuthLayout, { DoorLink, FormAlert, PasswordField, TermsCheck, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
 import { Button, Field } from '../components/ui'
+import { usePageTitle } from '../components/shell/ShellContext'
 
 const TERMS_MESSAGE = 'Tick the box to agree to the Terms of Service and Privacy Policy.'
 
 export default function Register() {
+  usePageTitle('Sign up | Cuna')
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { signUp } = useAuth()

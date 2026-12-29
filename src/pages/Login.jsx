@@ -8,8 +8,10 @@ import OAuthButtons from '../components/OAuthButtons'
 import { resendConfirmation } from '../components/CheckEmail'
 import AuthLayout, { DoorLink, FormAlert, PasswordField, focusFirstError, friendlyAuthError, readFormErrors } from '../components/AuthLayout'
 import { Button, Field } from '../components/ui'
+import { usePageTitle } from '../components/shell/ShellContext'
 
 export default function Login() {
+  usePageTitle('Sign in | Cuna')
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { user, signIn } = useAuth()

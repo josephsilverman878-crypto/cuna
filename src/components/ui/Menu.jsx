@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Check, MoreHorizontal } from 'lucide-react'
 
 // A button that opens a short list of actions.
@@ -14,6 +14,11 @@ import { Check, MoreHorizontal } from 'lucide-react'
 // By default the button is a "..." icon and `label` is its accessible name.
 // Pass `text` for a button with words on it. Escape closes and returns
 // focus; the arrow keys, Home and End move; a press outside closes.
+// The list opens under the button, lined up with its `align` edge ('end',
+// the default, or 'start'). If that would put part of it past the window's
+// edge (a button at the left of a phone with align 'end'), it lines up with
+// the button's other edge instead.
+const EDGE = 8
 export default function Menu({ label, items = [], icon: Icon = MoreHorizontal, text, align = 'end', up = false, buttonClassName, className = '' }) {
   const [open, setOpen] = useState(false)
   const wrap = useRef(null)
@@ -21,6 +26,21 @@ export default function Menu({ label, items = [], icon: Icon = MoreHorizontal, t
   const list = useRef(null)
   const menuId = useId()
   const shown = items.filter(Boolean)
+  const [side, setSide] = useState(align)
+
+  // Before the open list is painted: does it fit on the asked-for side?
+  useLayoutEffect(() => {
+    if (!open) { setSide(align); return }
+    const b = button.current?.getBoundingClientRect()
+    const w = list.current?.offsetWidth
+    if (!b || !w) return
+    const room = document.documentElement.clientWidth
+    const fitsEnd = b.right - w >= EDGE
+    const fitsStart = b.left + w <= room - EDGE
+    if (align === 'end' && !fitsEnd && fitsStart) setSide('start')
+    else if (align === 'start' && !fitsStart && fitsEnd) setSide('end')
+    else setSide(align)
+  }, [open, align])
 
   const close = (refocus) => { setOpen(false); if (refocus) button.current?.focus() }
   const enabled = () => [...(list.current?.querySelectorAll('[role^="menuitem"]:not(:disabled)') || [])]
@@ -60,7 +80,7 @@ export default function Menu({ label, items = [], icon: Icon = MoreHorizontal, t
         {Icon && <Icon size={text ? 16 : 20} aria-hidden="true" />}{text}
       </button>
       {open && (
-        <div ref={list} id={menuId} role="menu" aria-label={label} className={['menu', align === 'start' ? 'menu-start' : 'menu-end', up && 'menu-up'].filter(Boolean).join(' ')}>
+        <div ref={list} id={menuId} role="menu" aria-label={label} className={['menu', side === 'start' ? 'menu-start' : 'menu-end', up && 'menu-up'].filter(Boolean).join(' ')}>
           {shown.map((it, i) => it.separator ? (
             <div key={it.key || 'sep-' + i} role="separator" className="menu-sep" />
           ) : (

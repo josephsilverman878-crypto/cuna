@@ -17,7 +17,7 @@ import '../styles/pages/public.css'
 //                                          props = { id, slug, name, borough, kind }
 //   borough       'Brooklyn'               the map moves to show that borough
 //   onError       (err) => void            the map could not start (no WebGL)
-//   hint          one short line over the map ("Tap an area on the map to pick it")
+//   hint          one short line over the map ("Pick an area on the map")
 //   className     sizes the map (the box it fills)
 //   children      drawn over the map (a hint, a small card)
 //

@@ -9,12 +9,14 @@ import { Button, Field } from '../components/ui'
 import RegisterProVerify from '../components/verify/RegisterProVerify'
 import { VERIFY_ON } from '../lib/verify'
 import InviteNote from '../components/team/InviteNote'
+import { usePageTitle } from '../components/shell/ShellContext'
 
 const TERMS_MESSAGE = 'Tick the box to agree to the Terms of Service and Privacy Policy.'
 
 // With agent verification on (VERIFY_ON) the sign-up is the shorter form in
 // RegisterProVerify. With it off, this is today's form, unchanged.
 export default function RegisterPro() {
+  usePageTitle('Agent or owner sign-up | Cuna')
   return VERIFY_ON ? <RegisterProVerify /> : <RegisterProClassic />
 }
 
