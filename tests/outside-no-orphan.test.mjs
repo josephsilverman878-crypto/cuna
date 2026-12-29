@@ -79,7 +79,7 @@ test('a later email: it goes through the shared queue, which sends nothing when 
   // One way in: queueOutsideNotification -> queueNotification, with the agent's address supplied by this file alone.
   assert.equal(count(store, /\bqueueNotification\(/g), 1)
   assert.match(store, /addressFor: \(\{ recipient, toSide: seat \}\) => \(seat === 'poster' \? agentAddress\(c, recipient\?\.email, env\)/)
-  assert.match(store, /compose: async \(\{ toSide: seat, sender, listing, messages, row, sent \}\) => \{[\s\S]*?return leadEmail\(\{ conv: c, agentId: c\.agent_id, renterName: sender\?\.name, listing, messages,/)
+  assert.match(store, /compose: async \(\{ toSide: seat, sender, listing, messages, row, sent \}\) => \{[\s\S]*?return leadEmail\(\{\s*conv: c, agentId: c\.agent_id, renterName: sender\?\.name, listing, messages,/)
   // Who asks for an email to an agent: the renter's own follow-up (api/messages.js,
   // for a message row that is theirs) and the renter's reply by email (after it was saved).
   assert.deepEqual(having(/queueOutsideNotification\(\{[^}]*toSide: 'agent'/), ['_outside-store.js', 'messages.js'])
@@ -142,10 +142,10 @@ test('the next-day send of a held email (the daily email budget) adds no way to 
   assert.match(flush, /import \{ makeOutsideStore, queueOutsideNotification \} from '\.\/_outside-store\.js'/)
   assert.doesNotMatch(flush, /sendFirstContact|leadEmail\(|renderOutsideLeadEmail|outside\(\)\.(?!$)/)
   // A first email the budget held is not sent by a second path: its send row
-  // is closed and the message waits for that queue.
+  // is marked held (and stays counted) and the message waits for that queue.
   const store = SRC['_outside-store.js']
   const first = store.slice(store.indexOf('export async function sendFirstContact('), store.indexOf('export async function stopAgent('))
-  assert.match(first, /if \(out\?\.held === true\) \{[\s\S]{0,200}closeSend\(begun\.send_id, 'cancelled', 'held'\)/)
+  assert.match(first, /if \(out\?\.held === true\) \{[\s\S]{0,700}setSend\(begun\.send_id, \{ reason: 'held' \}\)/)
   // The daily job itself still names no outside table and no outside file.
   assert.doesNotMatch(SRC['_daily-job.js'], /outside_agents|outside_conversations|outside_messages|_outside-store|_outside\.js/)
   // And the budget's own file knows nothing of agents at all.

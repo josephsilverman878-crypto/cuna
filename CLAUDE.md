@@ -938,7 +938,7 @@ read at build time, so changing one needs a redeploy.
 | Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |
 | Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox; set to something that is not one address, the feature is OFF) | VITE_OUTSIDE_MESSAGING_ENABLED |
 | Add your photos (an outside agent claims a listing) | OUTSIDE_CLAIM_ENABLED | VITE_OUTSIDE_CLAIM_ENABLED |
-| Lead email, second design | LEAD_EMAIL_V2 | none |
+| Lead email, second design | LEAD_EMAIL_V2 (LEAD_EMAIL_V2_SINCE: the date and time the new SUBJECT starts for conversations; set once with the flag, never moved) | none |
 | Move-in date in a message lead | LEAD_EMAIL_SHARE (only with LEAD_EMAIL_V2; needs the Privacy sentence first) | none |
 | Phone verification | PHONE_VERIFY_ENABLED | VITE_PHONE_VERIFY_ENABLED |
 | Delete my account | none (the database function is the gate) | VITE_ACCOUNT_DELETE_ENABLED |
@@ -1265,7 +1265,16 @@ One conversation per renter per listing; only a renter can start one.
   Unset, every email is byte for byte tests/fixtures/lead-email-v1.json (do
   not regenerate that file). Emails to the renter are not changed by it.
   "Or just hit reply" is printed only where a reply reaches the person
-  (replyMode thread or direct), never in app mode.
+  (replyMode thread or direct), never in app mode. The text part of the
+  outside agent's email has no button, so its line is "Just hit reply.".
+- A conversation keeps the SUBJECT it started with, in both designs: a
+  subject that changes splits the thread in the agent's mail app. The new
+  subject is used only for a conversation that began at or after
+  LEAD_EMAIL_V2_SINCE (leadSubjectV2() in api/_lead-email.js, read from
+  conversations.created_at / outside_conversations.created_at). Unset, or
+  for an older conversation, every email keeps "New lead: ... from Jane",
+  whatever LEAD_EMAIL_V2 says. Don't make the subject follow the flag. A
+  tour request and a question are one email each and follow the flag.
 - LEAD_EMAIL_SHARE (off, and only with LEAD_EMAIL_V2): a message lead may
   add the renter's move-in date, read at send time by sharedMoveIn() from
   renter_profiles (show_move_in exactly true, a real date). Off, nothing is
@@ -1422,6 +1431,26 @@ Design and status: docs/messaging-web-listings.md.
   a tour.
 - Policy text: section 5B of src/pages/Privacy.jsx and src/pages/Terms.jsx,
   copied from docs/outside-messaging-policy.md. Keep the three in step.
+- The brokerage's inquiries inbox (rule 'brokerage_inbox', verifyContact()
+  rules 6 to 10): the page must be the brokerage's OWN website, decided by
+  the address's domain (firmOwnsPage()): the domain is made only of the
+  firm's words, in order, with trade words, and holds a word that is the
+  firm's own (place and trade words such as Manhattan, City, Homes, Living
+  are not); a short form (elliman.com) also needs the firm named in the
+  page's title. A title alone is never enough, and directories, franchise
+  platforms and data sites (DIRECTORY_HOSTS) are refused. The agent's NAME
+  on such a contact is kept only when the server read it on the listing or
+  on that firm's page; otherwise the contact carries the brokerage's name.
+  For a typed-in home the person's words are not evidence: the agent they
+  named must stand on the firm's page, or a returned page must hold the
+  street address and name the firm. Don't loosen any of it to raise the
+  hit rate.
+- An address is read from its first character only (EMAIL_IN_TEXT has a
+  left boundary): the tail of a longer address is not an address.
+- The send takes the agent's address ONLY from the sealed `contact.ref`. A
+  plain `email` in a request is ignored, and an empty or too long message is
+  answered before the contact is looked at, so the send cannot be used to
+  test guesses at the hidden address. Don't add a plain-address fallback.
 - With LEAD_EMAIL_V2 on (see Messaging), the agent's email is the second
   design: the stop link, both List-Unsubscribe headers, the postal address
   and "Cuna is not [name]'s agent or broker" stay, and a why line is added
@@ -1484,8 +1513,26 @@ means "send, uncounted", never "do not send".
   Its result is `email_flush` in the job's answer; it never fails the job.
   A held row that fails on five days is marked failed, never deleted.
 - A held first email to an outside agent is NOT the refused path: the
-  conversation and message stay, the send row closes as cancelled/held,
-  the renter is told "tomorrow morning". Don't route it to outside_abort_send.
+  conversation and message stay and the renter is told "tomorrow morning".
+  Don't route it to outside_abort_send. Its send row stays 'pending' with
+  the reason 'held' (heldFirst() in api/_outside-store.js) and is NOT
+  closed: the limits of script 57 count rows that are pending or sent, so a
+  held first message still counts (5 a day per renter, the site-wide cap,
+  3 a week to one agent). The next day it goes out on that same row, kind
+  'first', with the claim link made for it (claimLinkAgain() in
+  api/_claim.js works the link out again from outside_claims and checks its
+  hash) and "renter" or "buyer" from the claim row. While the feature is
+  paused the held lead is kept (the queue answers `paused`), not dropped.
+- Switching the budget OFF: set EMAIL_BUDGET_ENABLED to `false`, do not
+  delete it. With the setting present and not `true` the daily job still
+  runs the flush as a drain (makeDrain()): what is held is sent by mailers
+  that count and hold nothing. With the setting absent the job asks the
+  database nothing. Delete it only once /admin says "Held for tomorrow: 0".
+- flushHeld() reads the answer when it closes a held row and tries three
+  times; a row that still cannot be closed is counted as a try. Before a
+  tour request or question is rebuilt, budget.wentOut() looks in email_log
+  for an email of that kind about that row sent after it was held, so one
+  row is never emailed twice. Any doubt there means "send".
 - Days are New York days: nyDay() / nyDayAfter() in api/_email-budget.js on
   nyParts() from src/lib/nyTime.js, and `at time zone 'America/New_York'`
   in the SQL. A scheduled email counts on the day it goes out. Covered by

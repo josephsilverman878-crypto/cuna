@@ -11,6 +11,7 @@ import {
 import { QUEUE_CHANGES_PER_HOUR, cancelPending, makeMailer, queueNotification } from '../api/_messaging-store.js'
 import { handleInbound, isAutomatic, noteKey } from '../api/inbound-email.js'
 import { cleanReply } from '../api/_reply-clean.js'
+import { leadSubjectV2 } from '../api/_lead-email.js'
 
 const CONV = '11111111-2222-4333-8444-555555555555'
 const RENTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -31,7 +32,7 @@ const MIN = 60 * SEC
 function world({ env = ENV, cancelWorks = true, sendWorks = true } = {}) {
   const w = {
     t: T0, env,
-    conv: { id: CONV, listing_id: 'l1', renter_id: RENTER, poster_id: POSTER, renter_blocked_at: null, poster_blocked_at: null },
+    conv: { id: CONV, listing_id: 'l1', renter_id: RENTER, poster_id: POSTER, renter_blocked_at: null, poster_blocked_at: null, created_at: new Date(T0).toISOString() },
     listing: { id: 'l1', address: '12 Example St #3', bedrooms: 2, price: 3400, listing_type: 'rental', status: 'active' },
     messages: [], reads: new Map(), batches: [], optedOut: new Set(), mails: [], cancelled: [], delivered: [], keys: [],
   }
@@ -1074,7 +1075,8 @@ test('a bounce or spam complaint switches message emails off for that address', 
 })
 
 // ---------------------------------------------------------------- LEAD_EMAIL_V2 (the second design)
-const V2 = { ...ENV, LEAD_EMAIL_V2: 'true' }
+// The new subject starts with LEAD_EMAIL_V2_SINCE; the conversation here began after it.
+const V2 = { ...ENV, LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: '2026-01-01T00:00:00Z' }
 const SHARE = { ...V2, LEAD_EMAIL_SHARE: 'true' }
 // The world, with a renter_profiles row the store can be asked for.
 function worldWithProfile(env, row = { show_move_in: true, move_in_date: '2027-02-01' }) {
@@ -1140,6 +1142,61 @@ test('LEAD_EMAIL_V2 on: the poster gets the new design; who it goes to, who it i
   assert.equal(back.subject, 'Pat Poster replied about 2 bed at 12 Example St #3')
   assert.equal(back.html, backOld.html)
   assert.equal(back.text, backOld.text)
+})
+
+// Review finding: the subject followed the flag on the day an email went
+// out, so switching the design on (or off) split every open conversation in
+// the poster's mail app. Now a conversation keeps the subject it began with.
+test('switching LEAD_EMAIL_V2 on or off never changes the subject of a conversation that is already going', async () => {
+  const OLD = 'New lead: 2 bed at 12 Example St #3 from Rae'
+  const NEW = 'New lead from Cuna: 2 bed at 12 Example St #3'
+  const since = new Date(T0 + 15 * MIN).toISOString()
+  // One conversation, begun with the flag unset; the flag goes on, and off again.
+  for (const steps of [
+    [{}, { LEAD_EMAIL_V2: 'true' }, { LEAD_EMAIL_V2: 'true' }],                                             // on, and the date forgotten
+    [{}, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: since }, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: since }],
+    [{}, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: since }, { LEAD_EMAIL_V2_SINCE: since }],              // and off again
+    [{}, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: 'not a date' }, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: '1' }],
+  ]) {
+    const w = worldWithProfile({ ...ENV, ...steps[0] })
+    for (const [i, over] of steps.entries()) {
+      w.env = { ...ENV, ...over }
+      await w.say(RENTER, 'Message ' + (i + 1))
+      w.wait(20 * MIN)
+    }
+    const mails = w.inbox()
+    assert.equal(mails.length, 3, JSON.stringify(steps))
+    assert.deepEqual(mails.map(m => m.subject), [OLD, OLD, OLD], JSON.stringify(steps))
+    // The design did change with the flag; only the subject is kept.
+    assert.ok(!mails[0].text.startsWith('Rae is interested in'))
+    assert.ok(mails[1].text.startsWith('Rae is interested in 12 Example St #3'))
+    assert.equal(mails[2].headers['In-Reply-To'], mails[1].headers['Message-ID'])
+    assert.ok(mails[2].headers.References.includes(mails[0].headers['Message-ID']))
+  }
+  // A conversation that began after the date has the new subject in every
+  // email, and keeps it when the design is switched off again.
+  const on = { ...ENV, LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: new Date(T0 - 60 * MIN).toISOString() }
+  const w = worldWithProfile(on)
+  await w.say(RENTER, 'First')
+  w.wait(20 * MIN)
+  w.env = { ...ENV, LEAD_EMAIL_V2_SINCE: on.LEAD_EMAIL_V2_SINCE }
+  await w.say(RENTER, 'Second')
+  w.wait(20 * MIN)
+  w.env = on
+  await w.say(RENTER, 'Third')
+  w.wait(20 * MIN)
+  assert.deepEqual(w.inbox().map(m => m.subject), [NEW, NEW, NEW])
+  assert.ok(!w.inbox()[1].text.startsWith('Rae is interested in'), 'the old design, under the subject the thread began with')
+  // The renter's emails never had the new subject.
+  await w.say(POSTER, 'Yes.')
+  assert.match(w.mails[w.mails.length - 1].subject, /^Pat Poster replied about /)
+  // With neither setting, nothing is new at all.
+  assert.equal(leadSubjectV2({}, T0), false)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2: 'true' }, T0), false)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2_SINCE: '2026-12-08T15:00:00Z' }, T0), true)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2_SINCE: '2026-12-08T15:00:01Z' }, T0), false)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2_SINCE: '2026-12-08' }, T0), true)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2_SINCE: '2026-12-08T15:00:00Z' }, null), false, 'a start that is not known keeps the old subject')
 })
 
 test('LEAD_EMAIL_V2 on, replies by email off: "Or just hit reply" only when a reply reaches somebody', async () => {

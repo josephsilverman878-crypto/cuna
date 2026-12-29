@@ -306,7 +306,8 @@ test('an outside agent, first email with the claim link: word for word', () => {
     '',
     'Hi, is the 2 bed still available?',
     '',
-    'Or just hit reply. Your answer goes straight to them. It reaches Sam through Cuna, without attachments.',
+    // No button in the text part, so no "Or" (the HTML has the button above the line).
+    'Just hit reply. Your answer goes straight to them. It reaches Sam through Cuna, without attachments.',
     '',
     'This renter found you through Cuna. Post your listings free and get leads like this.',
     'Post your Cuna free: https://hellocuna.com/claim#t=c1.abc.def',

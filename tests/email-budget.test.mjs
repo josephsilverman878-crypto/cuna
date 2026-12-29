@@ -7,8 +7,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 
 import {
-  CLICK_DESTINATIONS, EMAIL_KINDS, LEAD_KINDS, budgetLimits, budgetOn, budgetedSend, flushHeld, leadClickUrl, makeBudget, nyDay,
-  readLeadClick,
+  CLICK_DESTINATIONS, CLOSE_TRIES, EMAIL_KINDS, LEAD_KINDS, budgetLimits, budgetOn, budgetedSend, drainOn, flushHeld, leadClickUrl, makeBudget,
+  makeDrain, nyDay, readLeadClick,
 } from '../api/_email-budget.js'
 import { makeFlushHandlers, queueOutcome } from '../api/_email-flush.js'
 import { resendEmail } from '../api/_outbound.js'
@@ -512,6 +512,138 @@ test('the daily job: with the flag off, or script 74 missing, the answer is exac
   assert.ok(body.indexOf('flushHeld({') > body.indexOf('store.ping()'))
 })
 
+// ---------------------------------------------------------------- switching the budget off again
+// Review finding: with the flag off nothing sent what was still held, while
+// the undo steps in OPERATIONS.md and the rollback script said the daily job
+// would. A held tour request has no other way out.
+test('the budget switched off: the daily job still sends what was held, through mailers that count nothing, and then has nothing to do', async () => {
+  // Never set: nothing was ever held, nothing exists, the database is asked nothing.
+  const spy = { asked: 0, rpc() { this.asked++; return Promise.resolve({ data: [], error: null }) } }
+  for (const env of [{ ...BASE }, { ...BASE, EMAIL_BUDGET_ENABLED: '' }, { ...BASE, EMAIL_BUDGET_ENABLED: '  ' }]) {
+    assert.equal(drainOn(env), false); assert.equal(makeDrain(env, { client: spy }), null)
+  }
+  assert.equal(makeDrain({ ...ON }, { client: spy }), null, 'on: the budget itself does the flush')
+  assert.equal(spy.asked, 0)
+
+  // A full day with the budget on: a tour request and a message are held.
+  const w = world({ EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '0', EMAIL_OTHER_LIMIT: '0' })
+  await w.budget.reserve({ kind: 'inquiry_lead', ref: INQUIRY })
+  await w.budget.reserve({ kind: 'message_lead', ref: CONV })
+  assert.equal(w.db.count('held'), 2)
+  // The owner switches it off (the setting says "false"), and the next day's job runs.
+  const offEnv = { ...w.env, EMAIL_BUDGET_ENABLED: 'false' }
+  assert.equal(makeBudget(offEnv, { client: w.db }), null)
+  const drain = makeDrain(offEnv, { client: w.db, now: w.now })
+  assert.deepEqual(Object.keys(drain).sort(), ['attempt', 'drain', 'held', 'settle', 'wentOut'], 'it can read, close and count a try, and nothing else')
+  w.t += DAY
+  const sentBy = []
+  const deps = { store: { async ping() { return true } }, send: null, freshness: async () => null, licenseRecheck: async () => null, now: w.now }
+  const handlers = { inquiry_lead: async (row) => { sentBy.push(row.ref); return 'sent' }, message_lead: async (row) => { sentBy.push(row.ref); return 'sent' } }
+  const before = w.db.calls.length
+  const job = await hushed(() => runDaily({ env: offEnv, drainBudget: drain, flushHandlers: handlers, ...deps }))
+  assert.deepEqual(job.json.email_flush, { due: 2, sent: 2, held: 0, nothing: 0, failed: 0, deferred: 0 })
+  assert.deepEqual(sentBy, [INQUIRY, CONV])
+  assert.equal(w.db.count('held'), 0, 'nothing is left held, so the rollback script no longer refuses')
+  // Nothing was reserved or counted on the way: only reads and the closing of the two rows.
+  assert.deepEqual([...new Set(w.db.calls.slice(before).map(c => c.name))].sort(), ['email_held', 'email_settle'])
+  // The day after: nothing held, and the answer is what it is with no budget at all.
+  w.t += DAY
+  const quietJob = await hushed(() => runDaily({ env: offEnv, drainBudget: drain, flushHandlers: handlers, ...deps }))
+  assert.equal('email_flush' in quietJob.json, false)
+  // Script 74 not applied (or rolled back): silent, and nothing changes.
+  const gone = fakeEmailDb({ now: w.now, missing: 'PGRST202' })
+  const none = await hushed(async (logged) => {
+    const out = await runDaily({ env: offEnv, drainBudget: makeDrain(offEnv, { client: gone, now: w.now }), flushHandlers: handlers, ...deps })
+    assert.deepEqual(logged.filter(l => /Email budget|Email flush/.test(l)), [])
+    return out
+  })
+  assert.equal('email_flush' in none.json, false)
+  // The real handlers, with the flag off, send without asking the budget: their mailers have none.
+  const real = world({ EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '0', EMAIL_OTHER_LIMIT: '0' })
+  await real.budget.reserve({ kind: 'inquiry_lead', ref: INQUIRY })
+  real.t += DAY
+  const off2 = { ...real.env, EMAIL_BUDGET_ENABLED: 'off' }
+  const provider = fakeProvider()
+  const mailer = makeInquiryMailer(off2, { fetchImpl: provider.fetch })
+  const out = await hushed(() => flushHeld({
+    budget: makeDrain(off2, { client: real.db, now: real.now }), now: real.now,
+    handlers: makeFlushHandlers(off2, { inquiryStore: inquiryStore(), inquiryMail: mailer }),
+  }))
+  assert.equal(out.sent, 1)
+  assert.ok(provider.sent.length >= 1)
+  assert.equal(real.db.calls.filter(c => c.name === 'email_reserve').length, 1, 'only the reserve of the day before')
+  // The documents say what the code does.
+  const undo = read('sql/74-email-budget-and-tracking-rollback.sql')
+  assert.match(undo, /EMAIL_BUDGET_ENABLED to false/)
+  assert.doesNotMatch(undo, /anything but true/)
+  assert.match(read('docs/OPERATIONS.md'), /set `EMAIL_BUDGET_ENABLED` to `false` \(do not delete it\)/)
+})
+
+// Review finding: a held tour request could be emailed twice when the row
+// could not be closed after the send.
+test('a held email that went out is closed for certain: the close is retried, and a tour request is never built twice from one row', async () => {
+  assert.equal(CLOSE_TRIES, 3)
+  const w = world({ EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '0', EMAIL_OTHER_LIMIT: '0' })
+  await w.budget.reserve({ kind: 'inquiry_lead', ref: INQUIRY })
+  const held = w.db.rows[0]
+  const roomy = makeBudget({ ...ON }, { client: w.db, now: w.now })
+  // Day 2: the email goes out (through the budget, as its own row), and the
+  // database then does not answer the close. Twice. The third try works.
+  w.t += DAY
+  let sends = 0
+  const handler = async (row) => { sends++; const r = await roomy.reserve({ kind: row.kind, ref: row.ref }); await roomy.settle(r.id, 'sent', 're_' + sends); return 'sent' }
+  const flaky = (failures) => ({ ...roomy, settle: async (id, status, p) => (status === 'cancelled' && failures-- > 0 ? false : roomy.settle(id, status, p)) })
+  const waits = []
+  const ok = await hushed(() => flushHeld({ budget: flaky(2), now: w.now, handlers: { inquiry_lead: handler }, sleep: async (ms) => { waits.push(ms) } }))
+  assert.deepEqual(ok, { due: 1, sent: 1, held: 0, nothing: 0, failed: 0, deferred: 0 })
+  assert.equal(held.status, 'cancelled'); assert.equal(waits.length, 2); assert.equal(sends, 1)
+
+  // The close never works on day 2: the row is still held on day 3.
+  const x = world({ EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '0', EMAIL_OTHER_LIMIT: '0' })
+  await x.budget.reserve({ kind: 'inquiry_lead', ref: INQUIRY })
+  const room = makeBudget({ ...ON }, { client: x.db, now: x.now })
+  x.t += DAY
+  let sent = 0
+  const send = async (row) => { sent++; const r = await room.reserve({ kind: row.kind, ref: row.ref }); await room.settle(r.id, 'sent', 're_x' + sent); return 'sent' }
+  const stuck = { ...room, settle: async (id, status, p) => (status === 'cancelled' ? false : room.settle(id, status, p)) }
+  const day2 = await hushed(async (logged) => {
+    const out = await flushHeld({ budget: stuck, now: x.now, handlers: { inquiry_lead: send }, sleep: async () => {} })
+    assert.ok(logged.some(l => /could not be closed/.test(l)))
+    return out
+  })
+  assert.deepEqual([day2.sent, day2.unclosed], [1, 1])
+  assert.deepEqual([x.db.rows[0].status, x.db.rows[0].attempts], ['held', 1], 'still held, and the try is counted')
+  // Day 3: the log says the email went out after it was held. It is NOT sent again; the row is closed.
+  x.t += DAY
+  const day3 = await hushed(() => flushHeld({ budget: room, now: x.now, handlers: { inquiry_lead: send }, sleep: async () => {} }))
+  assert.deepEqual(day3, { due: 1, sent: 0, held: 0, nothing: 1, failed: 0, deferred: 0 })
+  assert.equal(sent, 1, 'one email, not two')
+  assert.equal(x.db.rows[0].status, 'cancelled')
+  // The look reads ids, words and times, by kind and row. Nothing else.
+  const look = { table: 'email_log', cols: 'id, status, created_at', eq: [['kind', 'inquiry_lead'], ['ref_id', INQUIRY]] }
+  assert.deepEqual(x.db.reads, [look, look], 'once on each day, before the email is built')
+
+  // A row that was held and never sent is sent: an older email about the same request does not count.
+  const y = world({ EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '1', EMAIL_OTHER_LIMIT: '0' })
+  const first = await y.budget.reserve({ kind: 'inquiry_lead', ref: INQUIRY })
+  await y.budget.settle(first.id, 'sent', 're_old')
+  assert.equal((await y.budget.reserve({ kind: 'inquiry_lead', ref: INQUIRY })).decision, 'held')
+  y.t += DAY
+  assert.equal(await y.budget.wentOut({ id: y.db.rows[1].id, kind: 'inquiry_lead', ref: INQUIRY }), false)
+  // Any doubt is "no": the database down, a row that is not there, a client that cannot read.
+  y.db.broken = true
+  assert.equal(await y.budget.wentOut({ id: y.db.rows[1].id, kind: 'inquiry_lead', ref: INQUIRY }), false)
+  y.db.broken = false
+  assert.equal(await y.budget.wentOut({ id: uuid(404), kind: 'inquiry_lead', ref: INQUIRY }), false)
+  assert.equal(await makeBudget({ ...ON }, { client: { rpc: y.db.rpc } }).wentOut({ id: y.db.rows[1].id, kind: 'inquiry_lead', ref: INQUIRY }), false)
+  // A message is rebuilt from what is not yet emailed, so the log is not asked for one.
+  const z = world({ EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '0', EMAIL_OTHER_LIMIT: '0' })
+  await z.budget.reserve({ kind: 'message_lead', ref: CONV })
+  z.t += DAY
+  await hushed(() => flushHeld({ budget: z.budget, now: z.now, handlers: { message_lead: async () => 'nothing' } }))
+  assert.deepEqual(z.db.reads, [])
+})
+
 // ---------------------------------------------------------------- tracking
 test('delivered and opened arrive by webhook and are written on the email\'s row; without the budget they are ignored as before', async () => {
   const w = world()
@@ -806,7 +938,9 @@ test('all four mailers go through the budget, and nothing else in api/ hands ema
   assert.ok(held.length > 100)
   assert.ok(first.indexOf('if (out?.held === true) {') < first.indexOf('if (!out?.ok) {'), 'held is read before "refused"')
   assert.doesNotMatch(held.split('\n').filter(l => !l.trim().startsWith('//')).join('\n'), /abortSend/)
-  assert.match(held, /closeSend\(begun\.send_id, 'cancelled', 'held'\)/)
+  // Its send row is not closed either: it stays pending, marked held, so the limits of script 57 still count it.
+  assert.match(held, /setSend\(begun\.send_id, \{ reason: 'held' \}\)/)
+  assert.doesNotMatch(held.split('\n').filter(l => !l.trim().startsWith('//')).join('\n'), /closeSend/)
   // The flush never reads an agent's row and never sends by itself.
   const flush = src['_email-flush.js']
   assert.doesNotMatch(flush, /outside_agents|\boutside\(\)\.agent\(|\.send\(|resendEmail\(|api\.resend\.com/)

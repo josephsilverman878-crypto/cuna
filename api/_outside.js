@@ -151,7 +151,11 @@ const ROLE_MAILBOXES = new Set([
 // country domains are refused, except the ones American firms commonly use.
 const TWO_LETTER_OK = new Set(['us', 'co', 'io', 'me'])
 
-const EMAIL_IN_TEXT = /[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,24}/gi
+// An address is read only from its first character: one that follows a
+// letter of any alphabet, a digit, an apostrophe or one of . _ % + - is the tail of
+// something longer ("jos\u00e9.info@firm.com" is not info@firm.com), and
+// reading it would make an address the page never shows.
+const EMAIL_IN_TEXT = /(?<![\p{L}\p{N}\p{M}._%+'\u2019-])[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,24}/giu
 
 // Every email address written out in a text, lowercased, as it stands. An
 // address that is spelled around ("jane at firm dot com") is not read: that
@@ -207,6 +211,19 @@ const SHARED_HOSTS = [
   'tiktok.com', 'reddit.com', 'nextdoor.com', 'yelp.com', 'yellowpages.com', 'bbb.org', 'medium.com', 'substack.com',
   'tumblr.com', 'linktr.ee', 'mapquest.com',
 ]
+// Sites that list agents, firms or buildings and are not a brokerage's own
+// website: directories, listing and data sites, apartment-site builders and
+// franchise platforms. Their own info@ or leasing@ address is the site's
+// inbox, whoever the page is about, so an inquiries inbox is never taken
+// from one. (An agent's OWN address on such a page is judged by the older
+// rule, as before.)
+const DIRECTORY_HOSTS = [
+  'propertyshark.com', 'rentcafe.com', 'loopnet.com', 'cityrealty.com', 'nooklyn.com', 'leasebreak.com', 'realtyhop.com',
+  'localize.city', 'movoto.com', 'homesnap.com', 'rentberry.com', 'rentable.co', 'apartmentfinder.com', 'showmojo.com',
+  'appfolio.com', 'buildium.com', 'yardi.com', 'entrata.com', 'costar.com', 'crexi.com', 'compstak.com', 'brownstoner.com',
+  'curbed.com', 'kw.com', 'kwrealty.com', 'remax.com', 'exprealty.com', 'century21.com', 'coldwellbanker.com', 'realtrends.com',
+  'rate-my-agent.com', 'ratemyagent.com', 'fastexpert.com', 'homelight.com', 'upnest.com', 'activerain.com', 'opengovny.com',
+]
 // The domain a page is published under: its last two labels
 // ("www.examplerealty.com" -> "examplerealty.com"). Not a full public-suffix
 // list on purpose: a host under a two-part suffix ("firm.co.uk") gives a
@@ -236,9 +253,10 @@ export function inboxProblem(email, pageUrl) {
   if (tld.length === 2 && !TWO_LETTER_OK.has(tld)) return 'non_us'
   if (FREE_MAIL.has(domain) || under(domain, [...FREE_MAIL])) return 'inbox_free_mail'
   if (under(domain, SHARED_HOSTS)) return 'inbox_shared_host'
+  if (under(domain, DIRECTORY_HOSTS)) return 'portal_domain'
   const host = hostOf(pageUrl)
   if (!host) return 'inbox_no_page'
-  if (isPortalHost(host) || isCunaHost(host)) return 'portal_page'
+  if (isPortalHost(host) || isCunaHost(host) || under(host, DIRECTORY_HOSTS)) return 'portal_page'
   // The address is AT the domain of the page it was read on, exactly:
   // info@examplerealty.com on www.examplerealty.com. Not a subdomain's
   // address, not another firm's address quoted on this page.
@@ -371,17 +389,83 @@ export function namesFirmAdjacent(text, brokerage) {
   }
   return new RegExp('(?<![a-z0-9])' + pattern + '(?![a-z0-9])', 'i').test(String(text || ''))
 }
-// Is this page the brokerage's own? Either the domain carries a word that is
-// the firm's own (examplerealty.com for "Example Realty", elliman.com for
-// "Douglas Elliman"), or the page's title names the firm. Without this an
-// inbox on ANOTHER firm's site would pass: brokerages show each other's
-// listings ("Listing courtesy of ...") next to their own contact address.
-function firmOwnsPage({ domain, titles, brokerage }) {
+// Is this page the brokerage's own website? Decided by the DOMAIN the
+// address is at, never by a page title alone: a directory, a franchise
+// platform or a building's site can put any firm's name in a title, and
+// brokerages show each other's listings ("Listing courtesy of ...") next to
+// their own contact address. ALL of these must hold:
+//   a. the firm has a word of its own. A place or a trade word is not one
+//      ("Manhattan", "City", "Park", "Homes", "Living" ...): half the firms
+//      in the city share them. "City Realty" has none, so no inbox is ever
+//      taken for it.
+//   b. the domain, without its ending, is made ONLY of the firm's words, in
+//      the order of its name, with trade words between or after them
+//      ("examplerealty", "elliman", "corcorangroupnyc"), and holds at least
+//      one of the firm's own words; or it is the firm's initials, three or
+//      more, with such words after them ("bhsusa"). One shared word inside a
+//      longer domain is not enough: "manhattanliving" is not "Manhattan Peak
+//      Group", and "12examplestreet" is not "Example Realty".
+//   c. unless the domain spells out every word of the name, the page's title
+//      must name the firm as well, in its first or its last part and with
+//      nothing else there ("Contact | Douglas Elliman" on elliman.com).
+// A wrong "no" costs a renter one message. A wrong "yes" sends their message
+// to another firm.
+const FIRM_COMMON = new Set([
+  'manhattan', 'brooklyn', 'queens', 'bronx', 'harlem', 'staten', 'island', 'astoria', 'village', 'heights', 'midtown', 'downtown',
+  'uptown', 'east', 'west', 'north', 'south', 'side', 'city', 'town', 'park', 'metro', 'urban', 'empire', 'gotham', 'hudson',
+  'homes', 'home', 'house', 'living', 'apartments', 'apartment', 'rentals', 'rental', 'residential', 'residences', 'management',
+  'realtors', 'realtor', 'associates', 'partners', 'international', 'services', 'holdings', 'development', 'luxury', 'prime',
+  'premier', 'elite', 'best', 'first', 'american', 'national', 'global', 'modern', 'spaces', 'space', 'team', 'agency', 'living',
+])
+const DOMAIN_FILLER = new Set([...FIRM_NOISE, 'ny', 'usa', 're', 'realestate', 'homes', 'team', 'intl', 'residential', 'llc'])
+const titleParts = (title) => String(title || '').split(/\s+[|\u2013\u2014\u00b7:-]+\s+|\s*[|\u00b7]\s*/).map(p => p.trim()).filter(Boolean)
+// Does one part of a title consist of the firm's name and nothing else of
+// its own (trade and place words may stand around it)?
+function partIsFirm(part, brokerage) {
+  if (!namesFirmAdjacent(part, brokerage)) return false
+  const mine = new Set(basic(brokerage, 120).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean))
+  return basic(part, 200).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+    .every(w => mine.has(w) || FIRM_NOISE.has(w) || FIRM_COMMON.has(w) || FIRM_SUFFIX.has(w))
+}
+export function firmOwnsPage({ domain, titles, brokerage }) {
   const words = firmWords(brokerage)
-  const flat = String(domain || '').split('.').slice(0, -1).join('').replace(/[^a-z0-9]/g, '')
-  const own = words.filter(w => w.length >= 5 || (words.length === 1 && w.length >= 4))
-  if (flat && own.some(w => flat.includes(w))) return true
-  return titles.some(t => namesFirmAdjacent(t, brokerage))
+  const own = words.filter(w => !FIRM_COMMON.has(w))
+  if (!own.length || own.join('').length < 4) return false                    // a
+  const core = String(domain || '').toLowerCase().split('.').slice(0, -1).join('').replace(/[^a-z0-9]/g, '')
+  if (!core) return false
+  const fillers = [...DOMAIN_FILLER].sort((x, y) => y.length - x.length)
+  // Reads `core` from `at` as the firm's words from index `from` on, in
+  // order, with fillers anywhere. -> the best reading: how many of the
+  // firm's words, and whether one of its own was among them; null = no reading.
+  const read = (at, from, used, hadOwn) => {
+    if (at === core.length) return { used, hadOwn }
+    let best = null
+    const keep = (r) => { if (r && (!best || (r.hadOwn && !best.hadOwn) || (r.hadOwn === best.hadOwn && r.used > best.used))) best = r }
+    for (let i = from; i < words.length; i++) {
+      if (core.startsWith(words[i], at)) keep(read(at + words[i].length, i + 1, used + 1, hadOwn || !FIRM_COMMON.has(words[i])))
+    }
+    for (const f of fillers) if (core.startsWith(f, at)) keep(read(at + f.length, from, used, hadOwn))
+    return best
+  }
+  let whole = false
+  let fits = false
+  const r = read(0, 0, 0, false)
+  if (r && r.hadOwn) { fits = true; whole = r.used === words.length }
+  if (!fits) {
+    // The initials of the whole name, three or more ("bhs" + "usa").
+    const initials = words.map(w => w[0]).join('')
+    if (initials.length >= 3 && core.startsWith(initials)) {
+      const rest = core.slice(initials.length)
+      const onlyFillers = (t) => t === '' || fillers.some(f => t.startsWith(f) && onlyFillers(t.slice(f.length)))
+      fits = onlyFillers(rest)
+    }
+  }
+  if (!fits) return false                                                     // b
+  if (whole) return true
+  return (titles || []).some(t => {                                           // c
+    const parts = titleParts(t)
+    return parts.length > 0 && (partIsFirm(parts[0], brokerage) || partIsFirm(parts[parts.length - 1], brokerage))
+  })
 }
 
 // The server's decision on what the lookup found. The model's words are a
@@ -419,9 +503,16 @@ function firmOwnsPage({ domain, titles, brokerage }) {
 //   8. the page is that brokerage's own: its domain or its title carries the
 //      firm's name (firmOwnsPage). So a brokerage must be known.
 //   9. the brokerage is the one named on the listing (in what the search
-//      returned for the listing's page or site, or in the person's own
-//      words for a typed-in home); and when the passage names only the
-//      agent, the agent is tied to the listing by rule 5 too
+//      returned for the listing's page or site); and when the passage names
+//      only the agent, the agent is tied to the listing by rule 5 too.
+//      For a typed-in home the person's own words are not enough: a page
+//      the searches returned holds the street address they typed and names
+//      the firm, or they named the firm and the agent AND that agent's name
+//      stands on the firm's page the address was read on.
+//  10. the name on the contact is the agent's only when the server read it
+//      (on the listing's page or site, or on that firm's page); otherwise
+//      the contact carries the brokerage's name in its place. The model's
+//      name for the agent is never passed on unread.
 // -> { ok: true, contact: { name, brokerage, email, source_url, source_site, rule } }
 //    rule: 'personal' | 'brokerage_inbox'
 //  | { ok: false, why }
@@ -486,11 +577,18 @@ export function verifyContact({ claim, citations, results, cardUrl, typed = null
       // 8. the page is this brokerage's own
       if (!firmOwnsPage({ domain: claimed.split('@')[1], titles: [c.title, known.get(c.key)?.title || ''], brokerage: firm })) { why = 'inbox_not_the_brokerage'; continue }
       // 9. the brokerage is the one on the listing
-      const firmTied = (!isCunaHost(cardHost) && namesFirmAdjacent(noAddresses(listingText), firm)) || firmTiedByWhatWasTyped({ typed, firm, known, cites })
+      const firmTied = (!isCunaHost(cardHost) && namesFirmAdjacent(noAddresses(listingText), firm))
+        || firmTiedByWhatWasTyped({ typed, firm, known, cites, firmPageText: text })
       if (!firmTied || !(byFirm || tiedNow())) { why = 'not_tied_to_listing'; continue }
+      // 10. the name. An inbox is the firm's, so the agent's name is not
+      // what made it acceptable, and the model's word for it is only a
+      // hint. It is kept when the server can read it itself: on the
+      // listing's own page or site, or on the firm's page the address was
+      // read on. Otherwise the contact is the brokerage, by its own name.
+      const nameRead = (!isCunaHost(cardHost) && namesAgent(noAddresses(listingText), tokens)) || namesAgent(text, tokens)
       return {
         ok: true,
-        contact: { name, brokerage: firm, email: claimed, source_url: String(c.url).slice(0, 600), source_site: siteName(c.url) || c.host, rule: 'brokerage_inbox' },
+        contact: { name: nameRead ? name : firm, brokerage: firm, email: claimed, source_url: String(c.url).slice(0, 600), source_site: siteName(c.url) || c.host, rule: 'brokerage_inbox' },
       }
     }
     // 2. the passage names the agent and the address is theirs. Checked in
@@ -507,13 +605,18 @@ export function verifyContact({ claim, citations, results, cardUrl, typed = null
   return { ok: false, why }
 }
 
-// Rule 9 for a home the person told Cuna about: they named this firm
-// themselves, or a page the searches returned holds the street address they
-// typed and names the firm.
-function firmTiedByWhatWasTyped({ typed, firm, known, cites }) {
+// Rule 9 for a home the person told Cuna about: they named this firm and an
+// agent whose name the firm's page shows, or a page the searches returned
+// holds the street address they typed and names the firm.
+function firmTiedByWhatWasTyped({ typed, firm, known, cites, firmPageText = '' }) {
   if (!typed) return false
   const said = basic(typed.brokerage, 120)
-  if (said && firmWords(said).join(' ') === firmWords(firm).join(' ') && firmWords(firm).length > 0) return true
+  // What a person types proves nothing by itself: anyone can type a firm's
+  // name next to an invented agent. So the agent they named must stand, as
+  // adjacent words, on the firm's own page the address was read on.
+  const agent = nameTokens(typed.agent)
+  if (said && firmWords(said).join(' ') === firmWords(firm).join(' ') && firmWords(firm).length > 0
+    && agent.length >= 2 && namesAgent(firmPageText, agent)) return true
   const address = basic(typed.address, 80)
   if (!address) return false
   for (const [key, page] of known) {
@@ -840,13 +943,18 @@ export function outsideSubject(listing, renterName = '', { v2 = false } = {}) {
 //               the "You got this because" line
 //   brokersUrl  the /for-brokers page: where "Post your Cuna free" goes when
 //               there is no claim link
-export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo = '', claimUrl = '', v2 = false, kind = '', moveIn = '', sourceSite = '', brokersUrl = '' }) {
-  if (v2 === true) return renderOutsideLeadV2({ renterName, messages, listing, stopUrl, replyTo, claimUrl, kind, moveIn, sourceSite, brokersUrl })
+//
+// subjectV2: which subject the email carries, when the caller knows what
+// this conversation started with (leadSubjectV2() in api/_lead-email.js).
+// Left out, the subject goes with the design.
+export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo = '', claimUrl = '', v2 = false, kind = '', moveIn = '', sourceSite = '', brokersUrl = '', subjectV2 = undefined }) {
+  const newSubject = subjectV2 === undefined ? v2 === true : subjectV2 === true
+  if (v2 === true) return renderOutsideLeadV2({ renterName, messages, listing, stopUrl, replyTo, claimUrl, kind, moveIn, sourceSite, brokersUrl, newSubject })
   const who = plainName(renterName) || 'Someone on Cuna'
   const first = firstName(renterName) || 'them'
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
   const many = list.length > 1
-  const subject = outsideSubject(listing, renterName)
+  const subject = outsideSubject(listing, renterName, { v2: newSubject })
   const { what, site, beds, isAddress } = outsideHome(listing)
   // A home the person told Cuna about has no page to link to.
   const url = isTypedUrl(listing?.url) ? '' : listingLink(listing?.url)
@@ -913,12 +1021,12 @@ export function renderOutsideLeadEmail({ renterName, messages, listing, stopUrl,
 // "Or just hit reply" is always true here: an outside email is only ever
 // sent with replies by email fully set up (outsideOn), and its Reply-To is
 // that same relay address.
-function renderOutsideLeadV2({ renterName, messages, listing, stopUrl, replyTo, claimUrl, kind, moveIn, sourceSite, brokersUrl }) {
+function renderOutsideLeadV2({ renterName, messages, listing, stopUrl, replyTo, claimUrl, kind, moveIn, sourceSite, brokersUrl, newSubject = true }) {
   const firstReal = firstName(renterName)
   const first = firstReal || 'them'
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
   const many = list.length > 1
-  const subject = outsideSubject(listing, renterName, { v2: true })
+  const subject = outsideSubject(listing, renterName, { v2: newSubject })
   const { what, site, beds, isAddress } = outsideHome(listing)
   const url = isTypedUrl(listing?.url) ? '' : listingLink(listing?.url)
   const heading = `${firstReal || 'Someone'} is interested in ${what}`
@@ -963,7 +1071,8 @@ function renderOutsideLeadV2({ renterName, messages, listing, stopUrl, replyTo, 
     site ? `Seen on ${site}.` : null,
     url ? `${linkLabel}: ${url}` : null, '',
     ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
-    `${replyLine} ${replyNote}`, '',
+    // The text part has no button above this line, so no "Or".
+    `${HIT_REPLY_ONLY_LINE} ${replyNote}`, '',
     postUrl ? pitch : null,
     postUrl ? `${POST_FREE_BUTTON}: ${postUrl}` : null, postUrl ? '' : null,
     why,

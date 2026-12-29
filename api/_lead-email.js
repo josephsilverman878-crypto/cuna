@@ -34,6 +34,35 @@ import { esc } from './_links.js'
 export function leadEmailV2On(env = process.env) {
   return env.LEAD_EMAIL_V2 === 'true'
 }
+// The SUBJECT of a conversation's emails is a separate question from the
+// design, because mail apps split a thread when its subject changes. So a
+// conversation keeps the subject it started with, whatever LEAD_EMAIL_V2
+// says on the day a later email goes out:
+//   LEAD_EMAIL_V2_SINCE  the moment the new subject starts, written as a
+//                        date and time ("2026-12-30T15:00:00Z"). A
+//                        conversation that began at or after it has the new
+//                        subject ("New lead from Cuna: ...") in every email;
+//                        one that began before it keeps the old subject in
+//                        every email. Unset, or not a date: every
+//                        conversation keeps the old subject, in both
+//                        designs. Set it once, with the flag, and leave it
+//                        where it is when the flag is switched off again.
+// Only the start of the conversation and this one value decide, so two
+// emails of one conversation can never disagree. A tour request and a
+// question are one email each, with no thread: they follow LEAD_EMAIL_V2.
+export function leadSubjectSince(env = process.env) {
+  const raw = String(env.LEAD_EMAIL_V2_SINCE || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.test(raw)) return null
+  const at = Date.parse(raw)
+  return Number.isFinite(at) ? at : null
+}
+// startedAt: when the conversation began (ms or ISO). Not known -> false.
+export function leadSubjectV2(env = process.env, startedAt = null) {
+  const since = leadSubjectSince(env)
+  if (since === null || startedAt === null || startedAt === undefined || startedAt === '') return false
+  const at = typeof startedAt === 'number' ? startedAt : Date.parse(startedAt)
+  return Number.isFinite(at) && at >= since
+}
 export function leadEmailShareOn(env = process.env) {
   return leadEmailV2On(env) && env.LEAD_EMAIL_SHARE === 'true'
 }

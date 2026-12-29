@@ -16,14 +16,14 @@ import { baseUrl, recipientFor, sign } from './_links.js'
 import { emailCountOn, leadClickUrl } from './_outbound.js'
 import { ATTACHMENT_LINE, bareEmail, fromLine, htmlToText, threadHeaders, unsubscribeUrl } from './_messaging.js'
 import { cleanReply, hasRealAttachment } from './_reply-clean.js'
-import { cancelPending, queueNotification } from './_messaging-store.js'
+import { cancelPending, conversationStart, queueNotification } from './_messaging-store.js'
 import {
   MAX_FIRST_MESSAGE, OUTSIDE_MESSAGES, addressProblem, checkCardToken, checkProof, cleanCard, contactRule, hostOf, inboxProblem, openAddress, outsideLimits, outsideNo,
   outsideOn, outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail, sourceSiteOf,
 } from './_outside.js'
 import { urlKey } from './_chat-check.js'
-import { claimLinkFor } from './_claim.js'
-import { leadEmailV2On, sharedMoveIn } from './_lead-email.js'
+import { claimLinkAgain, claimLinkFor } from './_claim.js'
+import { leadEmailV2On, leadSubjectV2, sharedMoveIn } from './_lead-email.js'
 import { FREE_MAIL } from '../src/lib/emailDomainCheck.js'
 
 // A database function refused, with a sentence written for the person.
@@ -55,7 +55,7 @@ export function makeOutsideStore(env = process.env) {
     }
     return data
   }
-  const SEND = 'id, conversation_id, renter_id, agent_id, to_side, kind, first_message_at, through_message_at, message_count, scheduled_for, provider_email_id, status, dry_run, created_at'
+  const SEND = 'id, conversation_id, renter_id, agent_id, to_side, kind, first_message_at, through_message_at, message_count, scheduled_for, provider_email_id, status, dry_run, reason, created_at'
   return {
     async userFromToken(token) {
       if (!token) return null
@@ -110,7 +110,7 @@ export function makeOutsideStore(env = process.env) {
     // ---- reads
     conversation(id) {
       return one(db.from('outside_conversations')
-        .select('id, renter_id, agent_id, listing_url, listing_site, listing_beds, listing_area, dry_run, agent_confirmed_at, renter_blocked_at, renter_last_read_at')
+        .select('id, renter_id, agent_id, listing_url, listing_site, listing_beds, listing_area, dry_run, agent_confirmed_at, renter_blocked_at, renter_last_read_at, created_at')
         .eq('id', id).maybeSingle())
     },
     agent(id) {
@@ -128,6 +128,19 @@ export function makeOutsideStore(env = process.env) {
     },
     message(id) {
       return one(db.from('outside_messages').select('id, conversation_id, sender, body, created_at').eq('id', id).maybeSingle())
+    },
+    // What the database keeps of the claim made for a conversation (script
+    // 69): two ids, the SHA-256 of its token (never the token), rent or
+    // sale, and times. Read only. null when there is none, or 69 is not
+    // applied.
+    async claimRow(conversationId) {
+      const { data, error } = await db.from('outside_claims')
+        .select('agent_id, token_hash, listing_kind, created_at, expires_at, used_at').eq('conversation_id', conversationId).maybeSingle()
+      if (error) {
+        if (['42P01', 'PGRST205', 'PGRST202', '42883'].includes(String(error.code || ''))) return null
+        throw new Error(error.message)
+      }
+      return data || null
     },
     messagesAfter(conversationId, sender, afterIso) {
       let q = db.from('outside_messages').select('id, body, created_at').eq('conversation_id', conversationId).eq('sender', sender).eq('held', false)
@@ -179,7 +192,20 @@ const isAgentKey = (id) => String(id || '').startsWith('agent:')
 const sideOf = (id) => (isAgentKey(id) ? 'agent' : 'renter')
 const asBatch = (s) => (s ? { ...s, recipient_id: s.to_side === 'agent' ? agentKey(s.agent_id) : s.renter_id } : null)
 
+// A FIRST email that Cuna's own daily email budget held (sendFirstContact):
+// its send row is left 'pending' with the reason 'held' and no provider id.
+// It stays pending on purpose. Every limit on outside messaging in script 57
+// counts the rows that are 'pending' or 'sent' (5 a day per renter, the
+// site-wide first messages of a day, 3 first messages a week to one agent),
+// so a held first email keeps counting exactly as a sent one does, on the
+// day the renter tapped Send. Closed as 'cancelled' it would count toward
+// nothing, and a renter could queue any number of strangers for tomorrow.
+// The next day's send goes out ON THIS SAME ROW, still kind 'first'.
+export const heldFirst = (s) => !!s && s.to_side === 'agent' && s.kind === 'first' && s.status === 'pending' && s.reason === 'held' && !s.provider_email_id
+
 export function batchStore(outside) {
+  // The held first rows this store handed out as the row to send on.
+  const reused = new Set()
   return {
     async conversation(id) {
       const c = await outside.conversation(id)
@@ -210,20 +236,44 @@ export function batchStore(outside) {
       return (await outside.conversation(conversationId))?.renter_last_read_at || null
     },
     messagesAfter(conversationId, senderId, afterIso) { return outside.messagesAfter(conversationId, sideOf(senderId), afterIso) },
-    async pendingBatch(conversationId, id) { return asBatch(await outside.pendingSend(conversationId, sideOf(id))) },
+    // A held first email is not "an email waiting at the provider": there is
+    // nothing to withdraw, and it must not be closed as abandoned. It is
+    // picked up again by insertBatch() below.
+    async pendingBatch(conversationId, id) {
+      const s = await outside.pendingSend(conversationId, sideOf(id))
+      return heldFirst(s) ? null : asBatch(s)
+    },
     async pendingBatchesFor(id) { return isAgentKey(id) ? [] : (await outside.pendingSendsToRenter(id)).map(asBatch) },
     sentBatches(conversationId, id, limit) { return outside.sentSends(conversationId, sideOf(id), limit) },
     async insertBatch(row) {
       const c = await outside.conversation(row.conversation_id)
       if (!c) return null
+      if (sideOf(row.recipient_id) === 'agent') {
+        const waiting = await outside.pendingSend(c.id, 'agent')
+        if (heldFirst(waiting)) {
+          const fields = {
+            first_message_at: row.first_message_at, through_message_at: row.through_message_at,
+            message_count: row.message_count, scheduled_for: row.scheduled_for,
+          }
+          if (!(await outside.setSend(waiting.id, fields))) return null
+          reused.add(waiting.id)
+          return asBatch({ ...waiting, ...fields })
+        }
+      }
       return asBatch(await outside.insertSend({
         conversation_id: c.id, renter_id: c.renter_id, agent_id: c.agent_id, to_side: sideOf(row.recipient_id), kind: 'followup',
         first_message_at: row.first_message_at, through_message_at: row.through_message_at, message_count: row.message_count,
         scheduled_for: row.scheduled_for, dry_run: !!c.dry_run,
       }))
     },
-    closeBatch(id, status, reason) { return outside.closeSend(id, status, reason) },
-    setBatch(id, fields) { return outside.setSend(id, fields) },
+    // The held first email that is held once more, or that the provider
+    // refused today, stays what it was: pending, held, counted. It goes with
+    // the next daily job.
+    closeBatch(id, status, reason) {
+      if (reused.has(id) && status === 'cancelled' && (reason === 'held' || reason === 'send_failed')) return Promise.resolve({ id })
+      return outside.closeSend(id, status, reason)
+    },
+    setBatch(id, fields) { return outside.setSend(id, reused.has(id) && fields?.status === 'sent' ? { ...fields, reason: null } : fields) },
     // For the hourly limit on queued emails (QUEUE_CHANGES_PER_HOUR).
     batchesSince(conversationId, id, sinceIso) { return outside.sendsSince(conversationId, sideOf(id), sinceIso) },
   }
@@ -264,13 +314,17 @@ export async function leadExtras({ conv, agentId, kind = '' }, { outside, env = 
   }
 }
 
-function leadEmail({ conv, agentId, renterName, listing, messages, sendId, previousIds, env, claimUrl = '', extras = {} }) {
+function leadEmail({ conv, agentId, renterName, listing, messages, sendId, previousIds, env, claimUrl = '', extras = {}, startedAt = null }) {
   const stopUrl = outsideStopUrl(agentId, env)
   // "[Renter name] via Cuna" at the leads subdomain. The reply address is the
   // agent's own signed relay address: the renter's address appears nowhere.
   // The email's Reply button opens a new email to that same relay address.
   const replyTo = outsideReplyAddress(conv.id, 'agent', env)
-  const body = renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo, claimUrl, ...extras })
+  // The subject this conversation started with, whichever design the email
+  // is in today (LEAD_EMAIL_V2_SINCE, api/_lead-email.js): a subject that
+  // changes splits the thread in the agent's mail app.
+  const subjectV2 = leadSubjectV2(env, conv?.created_at || startedAt)
+  const body = renderOutsideLeadEmail({ renterName, messages, listing, stopUrl, replyTo, claimUrl, ...extras, subjectV2 })
   return {
     from: fromLine(renterName, env),
     reply_to: replyTo,
@@ -295,7 +349,7 @@ export async function queueOutsideNotification({ conversationId, toSide }, { out
   const deps = { store: batchStore(outside), mail, env }
   if (now) deps.now = now
   if (sleep) deps.sleep = sleep
-  return queueNotification({ conversationId, recipientId }, {
+  const out = await queueNotification({ conversationId, recipientId }, {
     ...deps,
     // For the daily email budget: the agent's email is a lead, the renter's a reply.
     emailKind: (seat) => (seat === 'poster' ? 'outside_lead' : 'outside_reply'),
@@ -303,8 +357,26 @@ export async function queueOutsideNotification({ conversationId, toSide }, { out
     compose: async ({ toSide: seat, sender, listing, messages, row, sent }) => {
       const previousIds = sent.map(b => b.id).reverse()
       if (seat === 'poster') {
-        const extras = await leadExtras({ conv: c, agentId: c.agent_id }, { outside, env })
-        return leadEmail({ conv: c, agentId: c.agent_id, renterName: sender?.name, listing, messages, sendId: row.id, previousIds, env, extras })
+        // The first email, held yesterday (the row is the held 'first' row,
+        // see batchStore): the claim made for it then is read back, so the
+        // button opens the page that was prepared and the email can say
+        // "renter" or "buyer". The claim row keeps rent or sale; nothing
+        // else does. No claim (the feature is off): as any later email.
+        // A read that fails leaves the button as in any later email; it
+        // never holds a lead up.
+        let again = { url: '', kind: '' }
+        if (row?.kind === 'first' && sent.length === 0 && typeof outside.claimRow === 'function') {
+          try {
+            again = claimLinkAgain({ agentId: c.agent_id, conversationId: c.id, row: await outside.claimRow(c.id) }, now ? { env, now } : { env })
+          } catch (err) {
+            console.error('Claim link could not be read again:', String(err?.message || '').slice(0, 120))
+          }
+        }
+        const extras = await leadExtras({ conv: c, agentId: c.agent_id, kind: again.kind }, { outside, env })
+        return leadEmail({
+          conv: c, agentId: c.agent_id, renterName: sender?.name, listing, messages, sendId: row.id, previousIds, env, extras,
+          claimUrl: again.url, startedAt: conversationStart(c, sent, messages),
+        })
       }
       const unsubscribe = unsubscribeUrl(c.renter_id, env)
       const body = renderOutsideReplyEmail({ agentName: sender?.name, messages, listing, threadUrl: `${baseUrl(env)}/inbox/${c.id}`, unsubscribe })
@@ -319,6 +391,24 @@ export async function queueOutsideNotification({ conversationId, toSide }, { out
       }
     },
   })
+  // A held first email that will never go out (the conversation was closed,
+  // the agent asked not to be contacted or the address bounced, the message
+  // was read some other way): its row is closed, so it stops counting.
+  // While the feature is only PAUSED it is kept: the pause is cleared by an
+  // admin and the email goes out then.
+  if (toSide === 'agent' && !out?.queued && ['closed', 'opted_out', 'nothing_unsent', 'no_recipient'].includes(out?.reason)) {
+    try {
+      // "May not be emailed" covers the pause too (batchStore.optedOut). The
+      // answer says which it was: the daily job keeps a held lead through a
+      // pause, and drops it only for an agent who may never be written to.
+      if (out.reason === 'opted_out' && await outside.paused()) return { ...out, reason: 'paused' }
+      const waiting = await outside.pendingSend(c.id, 'agent')
+      if (heldFirst(waiting)) await outside.closeSend(waiting.id, 'cancelled', 'not_sent')
+    } catch (err) {
+      console.error('Outside held send could not be closed:', String(err?.message || '').slice(0, 120))
+    }
+  }
+  return out
 }
 
 // Stops the email waiting for one side (or both) of an outside conversation.
@@ -349,23 +439,29 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   if (!userId) return outsideNo('sign_in')
   const card = cleanCard(input.card)
   if (!card || !checkCardToken(card, env, now())) return outsideNo('card')
+  // The message is looked at first. Its two answers ('empty', 'too_long')
+  // depend on nothing but the message, so they say nothing about the
+  // contact: asked after the proof, an empty message would answer "the
+  // proof is good" or "it is not" for free, with nothing sent or counted.
+  const message = String(input.message || '').trim()
+  if (!message) return outsideNo('empty')
+  if (message.length > MAX_FIRST_MESSAGE) return outsideNo('too_long')
   // The address comes back sealed (contact.ref): the browser was never given
-  // it and cannot read or change it. A plain `email` is still read for a
-  // page that was open before this change; either way the proof below must
-  // match the address, and only the server can make a proof.
+  // it and cannot read or change it. ONLY the sealed address is read. A
+  // plain `email` in the request is ignored: taking one would let anybody
+  // try addresses against a proof until one fits. A page that was open
+  // before the address was sealed just looks the agent up again.
   const contact = {
     name: String(input.contact?.name || '').slice(0, 80), brokerage: String(input.contact?.brokerage || '').slice(0, 120),
-    email: openAddress(input.contact?.ref, env) || String(input.contact?.email || '').trim().toLowerCase(),
+    email: openAddress(input.contact?.ref, env),
     source_url: String(input.contact?.source_url || '').slice(0, 600),
   }
+  if (!contact.email) return outsideNo('proof')
   // The site's name is worked out here from the page's link (which the proof
   // covers). It is never taken from the request: other renters see it later.
   contact.source_site = sourceSiteOf(contact.source_url)
   // The contact must be the one the server verified for this person and card.
   if (!checkProof({ userId, contact, cardUrl: card.url, expiresAt: input.expiresAt, proof: input.proof }, env, now())) return outsideNo('proof')
-  const message = String(input.message || '').trim()
-  if (!message) return outsideNo('empty')
-  if (message.length > MAX_FIRST_MESSAGE) return outsideNo('too_long')
   // The address itself, checked again at send time under the rule that
   // accepted it. The rule is worked out here from the address, never taken
   // from the request: a shared mailbox passes only as the inquiries inbox of
@@ -407,6 +503,7 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
     const extras = await leadExtras({ conv, agentId: begun.agent_id, kind: card.kind === 'sale' ? 'sale' : 'rent' }, { outside, env })
     payload = leadEmail({
       conv, agentId: begun.agent_id, renterName: renter?.name, sendId: begun.send_id, previousIds: [], env, claimUrl, extras,
+      startedAt: saved.created_at,
       listing: { url: conv.listing_url, site: conv.listing_site, beds: conv.listing_beds, area: conv.listing_area },
       messages: [{ body: saved.body, created_at: saved.created_at }],
     })
@@ -435,11 +532,12 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   if (out?.held === true) {
     // Cuna's own daily email budget is full (api/_email-budget.js). That is
     // not a refusal: NOTHING is undone. The conversation and the message
-    // stay, this send row is closed as cancelled with the reason 'held' (so
-    // the message still counts as not emailed), and the daily job emails the
-    // agent tomorrow through queueOutsideNotification(), like any message
-    // that is waiting. The renter is told so.
-    await outside.closeSend(begun.send_id, 'cancelled', 'held').catch(e => console.error('Outside send could not be marked:', String(e?.message || '').slice(0, 120)))
+    // stay. The send row stays 'pending', marked 'held': it is not 'sent',
+    // so the message still counts as not emailed, and it is not closed, so
+    // it still counts toward every limit of script 57 (see heldFirst above).
+    // The daily job emails the agent tomorrow through
+    // queueOutsideNotification(), on this same row. The renter is told so.
+    await outside.setSend(begun.send_id, { reason: 'held' }).catch(e => console.error('Outside send could not be marked:', String(e?.message || '').slice(0, 120)))
     return { ok: true, conversationId: begun.conversation_id, dryRun, tomorrow: true, message: OUTSIDE_MESSAGES.tomorrow }
   }
   if (!out?.ok) {

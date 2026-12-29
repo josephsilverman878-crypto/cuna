@@ -269,8 +269,13 @@ export const REPLY_BUTTON = 'Reply on Cuna'
 // where "See all your leads" goes, and moveIn is the renter's move-in date
 // when they share it (LEAD_EMAIL_SHARE), '' otherwise. The renter's email
 // ("... replied about ...") is not changed by v2.
-export function renderMessageEmail({ to, listing, senderName, messages, threadUrl, unsubscribe, replyMode, v2 = false, inboxUrl = '', moveIn = '' }) {
-  if (v2 === true && to === 'poster') return renderLeadMessageEmail({ listing, senderName, messages, threadUrl, unsubscribe, replyMode, inboxUrl, moveIn })
+//
+// subjectV2: which subject the POSTER's email carries, when the caller knows
+// what this conversation started with (leadSubjectV2() in
+// api/_lead-email.js). Left out, the subject goes with the design.
+export function renderMessageEmail({ to, listing, senderName, messages, threadUrl, unsubscribe, replyMode, v2 = false, inboxUrl = '', moveIn = '', subjectV2 = undefined }) {
+  const newSubject = to === 'poster' && (subjectV2 === undefined ? v2 === true : subjectV2 === true)
+  if (v2 === true && to === 'poster') return renderLeadMessageEmail({ listing, senderName, messages, threadUrl, unsubscribe, replyMode, inboxUrl, moveIn, newSubject })
   const address = oneLine(listing?.address, 120) || 'your Cuna'
   const beds = bedsLabel(listing?.bedrooms)
   const sale = listing?.listing_type === 'sale'
@@ -280,7 +285,7 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
   const who = name || (to === 'poster' ? `A ${role}` : 'The agent')
   const first = firstNameOf(senderName)
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
-  const subject = messageSubject({ to, listing, senderName })
+  const subject = messageSubject({ to, listing, senderName, v2: newSubject })
   const price = priceLabel(listing)
   const home = (beds === 'Home' ? '' : `${beds} at `) + address + (price ? ` (${price})` : '')
   const label = to === 'poster' ? LEAD_LABEL : REPLY_LABEL
@@ -333,14 +338,14 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
 // reaches the person (replyMode 'thread' or 'direct'). In 'app' mode there is
 // no address a reply could go to, so the line is dropped and the button,
 // which opens the conversation on Cuna, does the work alone.
-function renderLeadMessageEmail({ listing, senderName, messages, threadUrl, unsubscribe, replyMode, inboxUrl, moveIn }) {
+function renderLeadMessageEmail({ listing, senderName, messages, threadUrl, unsubscribe, replyMode, inboxUrl, moveIn, newSubject = true }) {
   const address = oneLine(listing?.address, 120) || 'your Cuna'
   const beds = bedsLabel(listing?.bedrooms)
   const role = listing?.listing_type === 'sale' ? 'buyer' : 'renter'
   const first = firstNameOf(senderName)
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
   const many = list.length > 1
-  const subject = messageSubject({ to: 'poster', listing, senderName, v2: true })
+  const subject = messageSubject({ to: 'poster', listing, senderName, v2: newSubject })
   const heading = `${first || 'A ' + role} is interested in ${address}`
   const facts = lookingForLine({ beds: beds === 'Home' ? '' : beds, moveIn })
   const button = first ? `Reply to ${first}` : 'Reply'

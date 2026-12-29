@@ -20,7 +20,7 @@ import {
   baseUrl, batchRules, fromLine, recipientFor, renderMessageEmail, replyAddress, replyByEmailOn, threadHeaders, unsubscribeUrl,
 } from './_messaging.js'
 import { countedSend, makeEmailCount, resendErrorName, resendQuota, timedFetch } from './_outbound.js'
-import { leadEmailV2On, sharedMoveIn } from './_lead-email.js'
+import { leadEmailV2On, leadSubjectV2, sharedMoveIn } from './_lead-email.js'
 
 // Service-role access. Everything here is a read, except: rows in
 // conversation_email_batches, an opt-out row, and a reply that arrived by
@@ -43,7 +43,7 @@ export function makeStore(env = process.env) {
     },
     conversation(id) {
       return one(db.from('conversations')
-        .select('id, listing_id, renter_id, poster_id, renter_blocked_at, poster_blocked_at').eq('id', id).maybeSingle())
+        .select('id, listing_id, renter_id, poster_id, renter_blocked_at, poster_blocked_at, created_at').eq('id', id).maybeSingle())
     },
     listing(id) {
       return one(db.from('listings').select('id, address, bedrooms, price, listing_type, status').eq('id', id).maybeSingle())
@@ -187,6 +187,14 @@ export function makeMailer(env = process.env, { fetchImpl, timeoutMs, counter } 
       return resp.ok
     },
   }
+}
+
+// When a conversation began, for the subject its emails keep: the row's own
+// time, or, for the very first email of a store that does not say, the
+// first message. Not known (null) means the old subject.
+export function conversationStart(conv, sent, messages) {
+  if (conv?.created_at) return conv.created_at
+  return Array.isArray(sent) && sent.length === 0 ? messages?.[0]?.created_at || null : null
 }
 
 const laterOf = (a, b) => (!a ? b : !b ? a : (Date.parse(a) >= Date.parse(b) ? a : b))
@@ -391,8 +399,12 @@ export async function queueNotification({ conversationId, recipientId }, {
       // lines below add nothing and the email is what it always was.
       const v2 = leadEmailV2On(env) && toSide === 'poster'
       const lead = v2 ? { v2: true, inboxUrl: `${baseUrl(env)}/inbox`, moveIn: await sharedMoveIn(store, conv.renter_id, env) } : {}
+      // The subject this conversation started with, whichever design the
+      // email is in today: a subject that changes splits the thread in the
+      // poster's mail app (LEAD_EMAIL_V2_SINCE, api/_lead-email.js).
+      const subjectV2 = toSide === 'poster' && leadSubjectV2(env, conversationStart(conv, sent, messages))
       const mailBody = renderMessageEmail({
-        to: toSide, listing, senderName: sender?.name, messages,
+        to: toSide, listing, senderName: sender?.name, messages, subjectV2,
         threadUrl: `${baseUrl(env)}/inbox/${conv.id}`, unsubscribe,
         replyMode: threaded && replyTo ? 'thread' : replyTo ? 'direct' : 'app',
         ...lead,

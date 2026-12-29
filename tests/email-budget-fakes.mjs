@@ -94,6 +94,30 @@ export function fakeEmailDb({ now = () => Date.now(), missing = '', broken = fal
     if (!fns[name]) return { data: null, error: { code: 'PGRST202', message: 'no such function' } }
     try { return { data: fns[name](args), error: null } } catch (err) { return { data: null, error: { code: err.code || 'XX000', message: err.message } } }
   }
+  // The one read of the table the server makes (wentOut() in
+  // api/_email-budget.js): email_log by kind and ref, oldest first. Any
+  // other table, or the database down, answers an error.
+  db.reads = []
+  db.from = (table) => {
+    const q = { table, eq: [] }
+    const chain = {
+      select(cols) { q.cols = cols; return chain },
+      eq(col, val) { q.eq.push([col, val]); return chain },
+      order() { return chain },
+      limit() { return chain },
+      then(resolve, reject) {
+        db.reads.push({ table: q.table, cols: q.cols, eq: q.eq })
+        const run = async () => {
+          if (db.broken) throw new Error('fetch failed')
+          if (db.missing || q.table !== 'email_log') return { data: null, error: { code: '42P01', message: 'no such table' } }
+          const rows = db.rows.filter(r => q.eq.every(([c, v]) => r[c] === v)).sort((a, b) => a.seq - b.seq)
+          return { data: rows.map(r => ({ id: r.id, status: r.status, created_at: new Date(Date.parse(r.created_at) + r.seq).toISOString() })), error: null }
+        }
+        return run().then(resolve, reject)
+      },
+    }
+    return chain
+  }
   db.count = (status) => db.rows.filter(r => r.status === status).length
   db.usedOn = used
   return db

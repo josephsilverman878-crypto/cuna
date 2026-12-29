@@ -111,7 +111,8 @@ export const MISSING_PAUSE_MS = 60000
 // The budget, or null when it is switched off or cannot be reached at all.
 // null means: every mailer does exactly what it did before this file existed.
 //   client  for the tests: anything with rpc(name, args) -> { data, error }
-export function makeBudget(env = process.env, { client = null, now = Date.now } = {}) {
+//   quiet   say nothing when script 74 is not there (makeDrain below)
+export function makeBudget(env = process.env, { client = null, now = Date.now, quiet = false } = {}) {
   if (!budgetOn(env)) return null
   let db = client
   if (!db) {
@@ -133,7 +134,7 @@ export function makeBudget(env = process.env, { client = null, now = Date.now } 
         const code = String(out.error.code || 'error')
         if (MISSING.has(code)) {
           missingUntil = now() + MISSING_PAUSE_MS
-          console.log('Email budget: script 74 is not applied yet. Email is sent as before.')
+          if (!quiet) console.log('Email budget: script 74 is not applied yet. Email is sent as before.')
           return { missing: true }
         }
         // The code only.
@@ -202,7 +203,48 @@ export function makeBudget(env = process.env, { client = null, now = Date.now } 
     async attempt(id) {
       return (await call('email_attempt', { p_id: id, p_max: FLUSH_TRIES })).data || null
     },
+    // Did the email a held row stands for go out after all? True when the
+    // log holds an email of the same kind about the same row that was
+    // handed to the provider AFTER this one was held. That happens when a
+    // held email was sent and its row could then not be closed (the
+    // database did not answer): without this look the next daily job would
+    // send it a second time. Reads ids, words and times only. Any doubt
+    // (no answer, a client that cannot read the table) is "no": an email is
+    // sent twice before it is dropped.
+    async wentOut(row) {
+      if (!row?.id || !UUID.test(String(row.ref || '')) || typeof db?.from !== 'function') return false
+      try {
+        const { data, error } = await db.from('email_log').select('id, status, created_at').eq('kind', row.kind).eq('ref_id', row.ref)
+          .order('created_at', { ascending: true }).limit(200)
+        if (error || !Array.isArray(data)) return false
+        const held = data.find(r => r.id === row.id)
+        if (!held) return false
+        const since = Date.parse(held.created_at)
+        return data.some(r => r.id !== row.id && (r.status === 'sent' || r.status === 'reserved') && Date.parse(r.created_at) > since)
+      } catch { return false }
+    },
   }
+}
+
+// What is left when the budget is switched OFF: only the three calls the
+// next-day send needs (read what is held, close a row, count a failed try).
+// Without it, email that was held on the day the switch went off would stay
+// held for good: nothing else ever sends a held tour request. The daily job
+// uses it to send what is still held, through mailers that no longer count
+// or hold anything, and then there is nothing left for it to do.
+// It reserves nothing and counts nothing. Silent, and null in effect, when
+// script 74 is not applied (held() answers null, the flush does nothing).
+//
+// Only when EMAIL_BUDGET_ENABLED is SET to something other than 'true'
+// ("false", "off"). That is how the budget is switched off. A site where the
+// setting was never made has never held an email, so with it absent nothing
+// here exists and the daily job asks the database nothing new.
+export const drainOn = (env = process.env) => !budgetOn(env) && String(env.EMAIL_BUDGET_ENABLED ?? '').trim() !== ''
+export function makeDrain(env = process.env, opts = {}) {
+  if (!drainOn(env)) return null
+  const b = makeBudget({ ...env, EMAIL_BUDGET_ENABLED: 'true' }, { ...opts, quiet: true })
+  if (!b) return null
+  return { drain: true, held: b.held, settle: b.settle, attempt: b.attempt, wentOut: async () => false }
 }
 
 // One email through the budget. `send` is the mailer's own call to the
@@ -232,6 +274,11 @@ export async function budgetedSend(budget, meta, send) {
 // ---------------------------------------------------------------- the next day
 export const FLUSH_ROWS = 60
 export const FLUSH_TRIES = 5
+// Closing a held row after its email went out: how often, and the wait.
+export const CLOSE_TRIES = 3
+export const CLOSE_WAIT_MS = 400
+// The kinds that are one email from one row (api/_inquiry.js).
+const ONE_SHOT = new Set(['inquiry_lead', 'inquiry_copy'])
 
 // Sends what was held, leads first (the database orders them). Run by the
 // daily job before anything else that sends email.
@@ -246,7 +293,7 @@ export const FLUSH_TRIES = 5
 //                      marked failed, which /admin counts.
 //   deadline  the real time after which no new email is started
 // -> counts, or null when there is nothing to ask (74 not applied).
-export async function flushHeld({ budget, handlers = {}, now = Date.now, deadline = Infinity, limit = FLUSH_ROWS }) {
+export async function flushHeld({ budget, handlers = {}, now = Date.now, deadline = Infinity, limit = FLUSH_ROWS, sleep = (ms) => new Promise(r => setTimeout(r, ms)) }) {
   if (!budget) return null
   const rows = await budget.held(limit)
   if (rows === null) return null
@@ -257,15 +304,33 @@ export async function flushHeld({ budget, handlers = {}, now = Date.now, deadlin
     let result = 'failed'
     try {
       const handler = handlers[row.kind]
-      result = handler ? await handler(row) : 'failed'
+      // A tour request or a question is one email built from one row:
+      // nothing but this held row says whether it went out. So before it
+      // is sent, the log is asked whether it already did (see wentOut()).
+      // A message needs no such look: it is rebuilt from the messages that
+      // are not yet emailed, and answers "nothing left" by itself.
+      const already = ONE_SHOT.has(row.kind) && typeof budget.wentOut === 'function' && await budget.wentOut(row)
+      result = already ? 'nothing' : handler ? await handler(row) : 'failed'
     } catch (err) {
       // The reason only.
       console.error('Email flush: one held email failed:', String(err?.message || '').slice(0, 120))
       result = 'failed'
     }
     if (result === 'sent' || result === 'nothing') {
-      // The email that went out has its own row. This one is closed.
-      await budget.settle(row.id, 'cancelled')
+      // The email that went out has its own row. This one is closed, and
+      // the answer is read: a row that could not be closed is still held,
+      // and would be sent again by the next run. It is tried three times.
+      let closed = false
+      for (let i = 0; i < CLOSE_TRIES && !closed; i++) {
+        if (i > 0) await sleep(CLOSE_WAIT_MS * i)
+        closed = (await budget.settle(row.id, 'cancelled')) === true
+      }
+      if (!closed) {
+        // Counted as a try, so it cannot come back every day for ever.
+        await budget.attempt(row.id)
+        out.unclosed = (out.unclosed || 0) + 1
+        console.error('Email flush: a held email was handled but its row could not be closed')
+      }
       out[result] += 1
     } else if (result === 'held') {
       out.held += 1

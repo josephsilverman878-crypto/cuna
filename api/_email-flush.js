@@ -15,7 +15,11 @@
 //                                 Cuna. Every rule of that function holds
 //                                 (the feature switch, do not contact, the
 //                                 pause, a dry run). This file never reads
-//                                 an agent's row.
+//                                 an agent's row. While the feature is
+//                                 paused a held lead STAYS held: the renter
+//                                 was told it goes out, and it does once an
+//                                 admin clears the pause. A first email goes
+//                                 out with the claim link made for it.
 //   inquiry_lead, inquiry_copy    flushInquiry(): the tour request or the
 //                                 question, from its saved row
 //   digest, freshness             nothing to do here: the daily job's own
@@ -35,9 +39,9 @@ const NOTHING_LEFT = new Set(['nothing_unsent', 'no_conversation', 'not_particip
 export function queueOutcome(out) {
   if (out?.queued) return 'sent'
   if (out?.heldForTomorrow) return 'held'
-  // The feature is switched off: the message stays held, and goes out when
-  // the feature is back on.
-  if (out?.reason === 'off') return 'held'
+  // The feature is switched off, or paused: the message stays held, and
+  // goes out when the feature is back on.
+  if (out?.reason === 'off' || out?.reason === 'paused') return 'held'
   if (NOTHING_LEFT.has(out?.reason)) return 'nothing'
   return 'failed'
 }

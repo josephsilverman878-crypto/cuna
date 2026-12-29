@@ -4,9 +4,12 @@
 -- table, row or function is touched.
 -- WHAT IS LOST: the record of which emails were counted, delivered, opened
 -- and clicked, and any email that is HELD for the next day at that moment.
--- A held email is not sent after this. So first set EMAIL_BUDGET_ENABLED to
--- anything but true in Vercel and redeploy, let one daily job run (it sends
--- what is held), and check /admin -> Today says "Held for tomorrow: 0".
+-- A held email is not sent after this. So first set EMAIL_BUDGET_ENABLED to false
+-- in Vercel (the word false; do NOT delete the setting) and redeploy, let
+-- one daily job run (with the setting at false it sends what is still held
+-- and holds nothing new), and check /admin -> Today says "Held for
+-- tomorrow: 0". With the setting deleted the daily job does not look for
+-- held email at all, and what is held stays held.
 -- The last line of this script's first block refuses to go on while an
 -- email is held, unless that line is removed on purpose.
 -- After this the site works exactly as before 74: the server asks for
@@ -25,7 +28,7 @@ begin
   end if;
   select count(*) into n from public.email_log where status = 'held';
   if n > 0 then
-    raise exception '%', format('STOP: %s emails are held for the next day and would never be sent. Switch EMAIL_BUDGET_ENABLED off, let the daily job run once, then try again.', n);
+    raise exception '%', format('STOP: %s emails are held for the next day and would never be sent. Set EMAIL_BUDGET_ENABLED to false (do not delete it), redeploy, let the daily job run once, then try again.', n);
   end if;
 end
 $g$;

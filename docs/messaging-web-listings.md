@@ -421,18 +421,43 @@ of "letter for letter in a cited passage of a page the search returned" and
 2. the cited passage itself names the listing's agent or the brokerage, as
    adjacent words. The page's title does not count, so a footer line under
    any title is refused.
-3. the page is that brokerage's own: its domain or its title carries the
-   firm's name. This is what stops an inbox on another firm's site, where
-   brokerages show each other's listings next to their own contact address.
+3. the page is that brokerage's own website, decided by the DOMAIN the
+   address is at (`firmOwnsPage()`), never by a title alone. The domain,
+   without its ending, must be made only of the firm's words, in the order
+   of its name, with trade words around them (`examplerealty`, `corcoran`
+   for Corcoran Group, `brownharrisstevens`), and must hold a word that is
+   the firm's own. Place and trade words are nobody's own ("Manhattan",
+   "City", "Park", "Homes", "Living"), so "Manhattan Peak Group" is not
+   `manhattanliving.com`, and a firm with no word of its own ("City
+   Realty") never gets an inbox. A short form (`elliman.com`, or initials
+   such as `bhsusa.com`) passes only when the page's title also names the
+   firm, in its first or last part and alone there. Directories, data
+   sites, franchise platforms and site builders (`DIRECTORY_HOSTS`:
+   PropertyShark, RentCafe, LoopNet, kw.com and so on) are refused
+   outright: their inbox is the site's, whoever the page is about. This
+   stops an inbox on another firm's site ("Listing courtesy of ..."), on a
+   directory page about the agent and on a building's own site.
    It needs a brokerage, so a lookup that found no brokerage gets no inbox.
-4. the brokerage is the one named on the listing (in what the search returned
-   for the listing's page or site, or in the person's own words for a home
-   they typed in). When the passage names only the agent, the agent must be
-   tied to the listing as before.
+4. the brokerage is the one named on the listing, in what the search
+   returned for the listing's page or site. When the passage names only the
+   agent, the agent must be tied to the listing as before. For a home the
+   person typed in, their words are not evidence: either a page the search
+   returned holds the street address they typed and names the firm, or
+   they named the firm and an agent whose name stands on the firm's page
+   the address was read on.
+5. the name. An inbox is the firm's, so the agent's name is not what made
+   it acceptable and the model's word for it is only a hint. The contact
+   carries the agent's name only when the server read it itself, on the
+   listing's page or site or on that firm's page. Otherwise it carries the
+   brokerage's name, and the card and the saved agent row say the firm.
 
-Points 3 and the brokerage half of 4 are stricter than the rule as written.
-They cost some hits (a firm whose domain is initials and whose page title
-does not name it) and were added because a wrong "found" emails a stranger.
+An address is read from its first character: the tail of a longer address
+(`info@` inside `jose.info@` written with an accent) is not an address.
+
+Points 3 to 5 are stricter than the rule as written. They cost some hits (a
+firm whose domain is a nickname and whose page title does not name it, a
+firm named only after a place) and are there because a wrong "found" sends
+a renter's message to another firm.
 Everything else is unchanged: `noreply@`, `press@`, `careers@`, `support@`
 and the rest are refused, and so are a colleague's address, a pattern and a
 relay address. The lookup still needs the agent's name: a listing that names
@@ -460,9 +485,12 @@ lookup answers with the agent's name, brokerage, the page, the rule and
 the brokerage and the linked page; for an inbox it says "Your message goes to
 the inquiries inbox [brokerage] publishes on [site]". The send hands `ref`
 back; the server opens it and checks the proof against the opened address as
-before. A plain `email` with a good proof is still accepted, for a page that
-was open during the deploy; only the server can make a proof. The inbox list
-and the thread never had the address. This replaces "the address the email
+before. ONLY the sealed address is read: a plain `email` in the request is
+ignored (a page that was open during the deploy looks the agent up again),
+and an empty or too long message is answered before the contact is looked
+at. Otherwise the send would answer yes or no to a guess at the hidden
+address, with nothing sent or counted. The inbox list and the thread never
+had the address. This replaces "the address the email
 goes to" in section 3.
 
 **No address found (item 7).** Nothing is sent. The card says so and its
@@ -495,13 +523,21 @@ Behind EMAIL_BUDGET_ENABLED (off) and sql/74-email-budget-and-tracking.sql
 (not applied). With either missing, nothing here changes.
 
 - A first email to an agent on a day that has reached the limit is held,
-  not refused: the conversation and the message stay, the send row closes
-  as cancelled/held, and the renter reads "Your message is saved. Cuna
-  emails it to the agent tomorrow morning". The next daily job sends it
-  through queueOutsideNotification(), so do not contact, the pause and the
-  dry run are all applied again at that moment. A held first email does not
-  go through sendFirstContact() again, so the email that goes out is the
-  follow-up form of the lead email.
+  not refused: the conversation and the message stay, and the renter reads
+  "Your message is saved. Cuna emails it to the agent tomorrow morning".
+  The send row stays `pending` with the reason `held`. It is not closed,
+  because the limits of script 57 count rows that are pending or sent: a
+  held first message counts toward the renter's 5 a day, the site-wide cap
+  and the agent's 3 a week exactly as a sent one does. The next daily job
+  sends it through queueOutsideNotification(), on that same row (still a
+  `first`), so do not contact, the pause and the dry run are all applied
+  again at that moment. It goes out with the claim link that was made for
+  it the day before (worked out again from the claim row and checked
+  against its saved hash; no second claim is made) and with "renter" or
+  "buyer" from that row. Without a claim row it uses the first name.
+- While the feature is paused, a held lead stays held and goes out after an
+  admin clears the pause. It is dropped only for an agent who may never be
+  written to (do not contact, a bounced address) or a closed conversation.
 - A follow-up or a reply to the renter on a full day is held the same way.
 - Dry-run emails count toward the day's limit (they are real emails).
 - Tracking of the first email: delivered and opened come from the

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
-  OUTSIDE_POSTAL_ADDRESS, REPLY_LINE, STOP_LABEL, cardToken, checkOutsideStop, cleanCard, makeProof, outsideLimits, outsideReplyAddress,
+  OUTSIDE_POSTAL_ADDRESS, REPLY_LINE, STOP_LABEL, cardToken, checkOutsideStop, cleanCard, makeProof, outsideLimits, outsideReplyAddress, sealAddress,
   outsideStopUrl, outsideSubject, parseOutsideReplyAddress, passedOnLine, pauseDecision, renderOutsideLeadEmail, renderOutsideReplyEmail, typedHomeUrl,
 } from '../api/_outside.js'
 import { queueOutsideNotification, sendFirstContact, stopAgent } from '../api/_outside-store.js'
@@ -114,6 +114,7 @@ function world(envOver = {}) {
       const conv = {
         id: id('c'), renter_id: userId, agent_id: agent.id, listing_url: card.url, listing_key: key, listing_site: card.source,
         listing_beds: card.beds || null, listing_area: card.area || null, dry_run: !!dryRun, agent_confirmed_at: null, renter_blocked_at: null, renter_last_read_at: iso(),
+        created_at: iso(),
       }
       const msg = { id: id('m'), conversation_id: conv.id, sender: 'renter', body: message, via: 'app', held: false, created_at: iso() }
       const send = {
@@ -231,7 +232,10 @@ function request(w, { userId = R1, n = 1, contact = contactFor(), message = 'Hi,
   const made = { url, source: 'StreetEasy', price: '$3,900/mo', beds: '2 bed', area: 'Astoria', kind: 'rent', ...cardOver }
   const card = { ...made, msg: cardToken(made, w.env, w.now()), ...tamper }
   const { proof, expiresAt } = makeProof({ userId, contact, cardUrl: url }, w.env, w.now())
-  return { userId, card, contact, proof, expiresAt, message }
+  // The browser never holds the address: it comes back sealed, as `ref`
+  // (contactForBrowser in api/_outside.js). The plain `email` is left on
+  // this object for the tests to read; the server ignores it.
+  return { userId, card, contact: { ...contact, ref: sealAddress(contact.email, w.env) }, proof, expiresAt, message }
 }
 const send = (w, opts, depsOver) => sendFirstContact(request(w, opts), w.deps(depsOver))
 const receivedBy = (w, conv, side, { from, text = 'Yes, it is available. Saturday at 11 works.', headers = {}, attachments = [], emailId } = {}) => {
@@ -590,7 +594,9 @@ test('refused before anything is saved or sent: feature off, bad card, bad or ol
     ['sign_in', (w, r) => [{ ...r, userId: null }, w.deps()]],
     ['card', (w, r) => [{ ...r, card: { ...r.card, msg: 'f'.repeat(24) } }, w.deps()]],
     ['card', (w, r) => [{ ...r, card: { ...r.card, url: listingUrl(77) } }, w.deps()]],
-    ['proof', (w, r) => [{ ...r, contact: { ...r.contact, email: 'someone.else@examplerealty.com' } }, w.deps()]],
+    ['proof', (w, r) => [{ ...r, contact: { ...r.contact, ref: sealAddress('someone.else@examplerealty.com', w.env) } }, w.deps()]],
+    // No sealed address at all: a plain one is never read, even the right one.
+    ['proof', (w, r) => [{ ...r, contact: { ...r.contact, ref: '' } }, w.deps()]],
     ['proof', (w, r) => [{ ...r, userId: R2 }, w.deps()]],
     ['proof', (w, r) => { w.t += 31 * MIN; return [r, w.deps()] }],
     ['empty', (w, r) => [{ ...r, message: '   ' }, w.deps()]],
@@ -749,7 +755,7 @@ test('the name of the page an address came from is worked out by the server, so 
   const contact = contactFor()
   const r = request(w, { contact })
   // The proof does not need to cover source_site: whatever the request says is ignored.
-  const out = await sendFirstContact({ ...r, contact: { ...contact, source_site: 'The Official NYC Agent Registry' } }, w.deps())
+  const out = await sendFirstContact({ ...r, contact: { ...r.contact, source_site: 'The Official NYC Agent Registry' } }, w.deps())
   assert.equal(out.ok, true)
   assert.equal(w.agents[0].source_site, 'examplerealty.com')
   assert.equal(w.outside.calls[0].contact.source_site, 'examplerealty.com')
@@ -1044,7 +1050,9 @@ test('the pause: more than 4% bounces over the last 100 sends, once 20 have gone
   w.t += 10 * MIN
   w.followUp(conv, 'Thanks')
   const q = await queueOutsideNotification({ conversationId: conv, toSide: 'agent' }, w.deps())
-  assert.equal(q.queued, false); assert.equal(q.reason, 'opted_out')
+  // Nothing is emailed, and the answer says it was the pause (the daily job keeps a held lead through one).
+  assert.equal(q.queued, false); assert.equal(q.reason, 'paused')
+  assert.equal(w.mail.sent.filter(m => m.to.includes('g6.h@firm6.com')).length, 1, 'only the first email ever went to that agent')
 })
 
 test('auto-pause maths: the rates, the 20-send floor, the 3-complaint rule and the settings', () => {
@@ -1302,7 +1310,9 @@ test('Vercel Hobby: api/ still holds exactly 12 route files, and no secret has a
 })
 
 // ---------------------------------------------------------------- LEAD_EMAIL_V2 (the second design)
-const LEAD_V2 = { LEAD_EMAIL_V2: 'true' }
+// The new subject starts with LEAD_EMAIL_V2_SINCE (a conversation keeps the
+// subject it began with); here it began long before every test's clock.
+const LEAD_V2 = { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: '2026-01-01T00:00:00Z' }
 // The world, with the two reads the new design may make: the page the
 // agent's address was read on, and the renter's own move-in switch.
 function worldV2(envOver = {}, row = { show_move_in: true, move_in_date: '2027-02-01' }) {
@@ -1363,7 +1373,8 @@ test('LEAD_EMAIL_V2 on: the first email in the new design; the address, the From
     '',
     'Hi, is this still available? I could see it on Saturday.',
     '',
-    'Or just hit reply. Your answer goes straight to them. It reaches Sam through Cuna, without attachments.',
+    // The text part has no button above this line, so it does not start with "Or".
+    'Just hit reply. Your answer goes straight to them. It reaches Sam through Cuna, without attachments.',
     '',
     'This renter found you through Cuna. Post your listings free and get leads like this.',
     'Post your Cuna free: https://hellocuna.com/for-brokers',
@@ -1591,7 +1602,8 @@ test('the day\'s email limit is reached: a first message is held, the conversati
   // NOT the abort path: the conversation and the message are kept.
   assert.equal(w.convs.length, 1); assert.equal(w.messages.length, 1)
   assert.equal(out.conversationId, w.convs[0].id)
-  assert.deepEqual(w.sends.map(s => [s.kind, s.status, s.reason, s.conversation_id]), [['first', 'cancelled', 'held', w.convs[0].id]])
+  // The send row stays pending, marked held: it still counts toward every limit (see the next test).
+  assert.deepEqual(w.sends.map(s => [s.kind, s.status, s.reason, s.conversation_id]), [['first', 'pending', 'held', w.convs[0].id]])
   assert.deepEqual(db.rows.filter(r => r.status === 'held').map(r => [r.kind, r.priority, r.ref_id]), [['outside_lead', 1, w.convs[0].id]])
   // The renter cannot send the same thing twice meanwhile.
   assert.equal((await send(w)).ok, false)
@@ -1609,6 +1621,8 @@ test('the day\'s email limit is reached: a first message is held, the conversati
   assert.equal(m.headers['List-Unsubscribe'], `<${outsideStopUrl(w.agents[0].id, w.env)}>`)
   assert.equal(db.rows.filter(r => r.status === 'held').length, 0)
   assert.deepEqual(db.rows.filter(r => r.kind === 'outside_lead').map(r => [r.status, r.provider_id]), [['cancelled', null], ['sent', 'em_1']])
+  // It went out on the SAME send row, still a first message, so it is counted as one.
+  assert.deepEqual(w.sends.map(s => [s.kind, s.status, s.reason, s.provider_email_id]), [['first', 'sent', null, 'em_1']])
 
   // An agent who asked not to be contacted in between gets nothing, and the held row is closed.
   const w2 = world({ EMAIL_BUDGET_ENABLED: 'true', EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '1', EMAIL_OTHER_LIMIT: '1' })
@@ -1623,4 +1637,180 @@ test('the day\'s email limit is reached: a first message is held, the conversati
   const none = await flushHeld({ budget: budget2, now: w2.now, handlers: makeFlushHandlers(w2.env, { outside: w2.outside, mail: w2.mail, now: w2.now }) })
   assert.deepEqual([none.sent, none.nothing], [0, 1])
   assert.equal(w2.mail.sent.length, 0)
+  assert.equal(w2.sends.filter(s => s.status === 'pending').length, 0, 'the held send row is closed with it')
+})
+
+// A full day must not become a way around the limits of script 57: they
+// count send rows that are 'pending' or 'sent', so a held first email has to
+// stay one of those.
+function fullDay(envOver = {}) {
+  return (async () => {
+    const { budgetedSend, flushHeld, makeBudget } = await import('../api/_email-budget.js')
+    const { makeFlushHandlers } = await import('../api/_email-flush.js')
+    const { fakeEmailDb } = await import('./email-budget-fakes.mjs')
+    const w = world({ EMAIL_BUDGET_ENABLED: 'true', EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '1', EMAIL_OTHER_LIMIT: '1', ...envOver })
+    const db = fakeEmailDb({ now: w.now })
+    const budget = makeBudget(w.env, { client: db, now: w.now })
+    const plain = w.mail.send
+    w.mail.send = (p, opts) => budgetedSend(budget, opts?.email, () => plain(p, opts))
+    await budget.reserve({ kind: 'note' })
+    const flush = (limits = {}) => {
+      // The next day has room again unless the test says otherwise.
+      const b = makeBudget({ ...w.env, EMAIL_DAILY_LIMIT: '100', EMAIL_LEAD_LIMIT: '90', EMAIL_OTHER_LIMIT: '70', ...limits }, { client: db, now: w.now })
+      w.mail.send = (p, opts) => budgetedSend(b, opts?.email, () => plain(p, opts))
+      return flushHeld({ budget: b, now: w.now, handlers: makeFlushHandlers(w.env, { outside: w.outside, mail: w.mail, now: w.now }) })
+    }
+    return { w, db, budget, flush }
+  })()
+}
+
+test('a full day is no way around the limits: held first messages count like sent ones, per renter, site-wide and per agent', async () => {
+  // 5 a day per renter: the sixth is refused although nothing was emailed yet.
+  const { w, flush } = await fullDay()
+  for (let i = 1; i <= 5; i++) {
+    const out = await send(w, { n: i, contact: contactFor(`agent${i}.one@firm${i}.com`, 'Agent One') })
+    assert.equal(out.tomorrow, true, 'held ' + i)
+  }
+  assert.equal(w.mail.sent.length, 0)
+  const sixth = await send(w, { n: 6, contact: contactFor('agent6.one@firm6.com', 'Agent One') })
+  assert.equal(sixth.ok, false); assert.equal(sixth.reason, 'refused')
+  assert.match(sixth.message, /reached the limit for today/)
+  assert.equal(w.convs.length, 5)
+  // The next morning exactly those five go out, each as a FIRST message on its own row.
+  w.t += DAY
+  const out = await flush()
+  assert.deepEqual([out.due, out.sent], [5, 5])
+  assert.equal(w.mail.sent.length, 5)
+  assert.deepEqual(w.sends.map(s => [s.kind, s.status]), Array(5).fill(['first', 'sent']))
+
+  // The site-wide cap on first messages.
+  const site = await fullDay({ OUTSIDE_DAILY_CAP: '2' })
+  for (let i = 1; i <= 2; i++) assert.equal((await send(site.w, { userId: i % 2 ? R1 : R2, n: i, contact: contactFor(`s${i}.t@firm${i}.com`, 'S T') })).tomorrow, true)
+  const third = await send(site.w, { userId: R2, n: 3, contact: contactFor('s3.t@firm3.com', 'S T') })
+  assert.equal(third.ok, false); assert.match(third.message, /Cuna has reached the limit for today/)
+
+  // One agent: 3 first messages a week, held or sent.
+  const one = await fullDay()
+  const renters = [R1, R2]
+  for (let i = 1; i <= 3; i++) {
+    const uid = i === 3 ? 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab' + i : renters[i - 1]
+    if (i === 3) one.w.profiles.set(uid, { id: uid, name: 'Rex Renter', email: 'rex@renter.example', role: 'renter', confirmed: true })
+    assert.equal((await send(one.w, { userId: uid, n: i })).tomorrow, true, 'to one agent ' + i)
+  }
+  const uid4 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab4'
+  one.w.profiles.set(uid4, { id: uid4, name: 'Ria Renter', email: 'ria@renter.example', role: 'renter', confirmed: true })
+  const fourth = await send(one.w, { userId: uid4, n: 4 })
+  assert.equal(fourth.ok, false); assert.match(fourth.message, /several messages through Cuna this week/)
+})
+
+test('a held first message that is held again, or refused by the provider, stays held and counted; a pause keeps it; it is never sent twice', async () => {
+  const { w, db, flush } = await fullDay()
+  assert.equal((await send(w)).tomorrow, true)
+  const row = () => w.sends.map(s => [s.kind, s.status, s.reason])
+  // The next day is full again.
+  w.t += DAY
+  await makeFull(w, db)
+  assert.deepEqual((({ sent, held }) => [sent, held])(await flush({ EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '1', EMAIL_OTHER_LIMIT: '1' })), [0, 1])
+  assert.deepEqual(row(), [['first', 'pending', 'held']]); assert.equal(w.mail.sent.length, 0)
+  // The provider says no.
+  w.t += DAY
+  w.mail.fail = true
+  assert.deepEqual((({ sent, failed }) => [sent, failed])(await flush()), [0, 1])
+  assert.deepEqual(row(), [['first', 'pending', 'held']])
+  w.mail.fail = false
+  // The feature pauses itself: the renter was told the email goes out, so it is kept, not dropped.
+  w.t += DAY
+  w.state.paused_at = new Date(w.t).toISOString()
+  assert.deepEqual((({ sent, held, nothing }) => [sent, held, nothing])(await flush()), [0, 1, 0])
+  assert.deepEqual(row(), [['first', 'pending', 'held']])
+  assert.equal(db.rows.filter(r => r.status === 'held' && r.kind === 'outside_lead').length, 1)
+  // An admin clears the pause: it goes out, once.
+  w.state.paused_at = null
+  w.t += DAY
+  assert.equal((await flush()).sent, 1)
+  assert.deepEqual(row(), [['first', 'sent', null]])
+  assert.equal(w.mail.sent.length, 1)
+  w.t += DAY
+  assert.equal((await flush()).due, 0)
+  assert.equal(w.mail.sent.length, 1)
+})
+// Takes today's one place, as another email would have.
+async function makeFull(w, db) {
+  const { makeBudget } = await import('../api/_email-budget.js')
+  await makeBudget({ ...w.env, EMAIL_DAILY_LIMIT: '1', EMAIL_LEAD_LIMIT: '1', EMAIL_OTHER_LIMIT: '1' }, { client: db, now: w.now }).reserve({ kind: 'note' })
+}
+
+test('a held first message goes out the next day with the claim link made for it, and a home for sale still has a buyer', async () => {
+  const { w, flush } = await fullDay({ ...LEAD_V2, ...CLAIM_ON_ENV })
+  w.outside.agentSourceUrl = async (aid) => w.agents.find(a => a.id === aid)?.source_url || ''
+  const claims = fakeClaims(w)
+  // What the database keeps of a claim (script 69): the hash, rent or sale, times. Never the token.
+  w.outside.claimRow = async (cid) => {
+    const r = claims.rows.find(x => x.conversation_id === cid)
+    return r ? { agent_id: r.agent_id, token_hash: r.token_hash, listing_kind: r.listing_kind, created_at: r.created_at, expires_at: r.expires_at, used_at: r.used_at || null } : null
+  }
+  const made = w.t
+  assert.equal((await send(w, { card: { kind: 'sale', price: '$850,000' } }, { claims })).tomorrow, true)
+  assert.equal(claims.rows.length, 1)
+  Object.assign(claims.rows[0], { created_at: new Date(made).toISOString(), expires_at: new Date(made + 14 * DAY).toISOString() })
+  w.t += DAY
+  assert.equal((await flush()).sent, 1)
+  const m = w.mail.sent[0]
+  const link = /Post your Cuna free: (\S+)/.exec(m.text)[1]
+  assert.match(link, /^https:\/\/hellocuna\.com\/claim#t=c1\./)
+  const token = link.split('#t=')[1]
+  assert.deepEqual(readClaimToken(token, w.env, w.now()), { ok: true, agentId: w.agents[0].id, conversationId: w.convs[0].id })
+  const { claimHash } = await import('../api/_claim.js')
+  assert.equal(claimHash(token), claims.rows[0].token_hash, 'the very link the claim was made for')
+  assert.equal(claims.calls, 1, 'no second claim is made')
+  assert.ok(m.text.includes('This buyer found you through Cuna. Post your listings free and get leads like this.'))
+  assert.equal(m.subject, 'New lead from Cuna: 2 bed in Astoria')
+
+  // A claim that was used, has run out, or belongs to another agent: no link, the page for agents instead.
+  for (const [label, change] of [['used', { used_at: '2026-12-14T16:00:00Z' }], ['expired', { expires_at: '2026-12-14T16:00:00Z' }], ['other agent', { agent_id: 'someone-else' }], ['other hash', { token_hash: 'a'.repeat(64) }]]) {
+    const x = await fullDay({ ...LEAD_V2, ...CLAIM_ON_ENV })
+    const c = fakeClaims(x.w)
+    x.w.outside.claimRow = async () => ({ ...c.rows[0], used_at: null, created_at: new Date(START).toISOString(), expires_at: new Date(START + 14 * DAY).toISOString(), ...change })
+    await send(x.w, {}, { claims: c })
+    x.w.t += DAY
+    assert.equal((await x.flush()).sent, 1, label)
+    assert.ok(x.w.mail.sent[0].text.includes('Post your Cuna free: https://hellocuna.com/'), label)
+    assert.ok(!x.w.mail.sent[0].text.includes('/claim#t='), label)
+  }
+  // The read fails: the lead still goes out.
+  const down = await fullDay({ ...LEAD_V2, ...CLAIM_ON_ENV })
+  down.w.outside.claimRow = async () => { throw new Error('db down') }
+  await send(down.w, {}, { claims: fakeClaims(down.w) })
+  down.w.t += DAY
+  assert.equal((await down.flush()).sent, 1)
+})
+
+// Review finding: the subject followed the flag on the day an email went out.
+test('an outside conversation keeps the subject it began with when LEAD_EMAIL_V2 is switched on or off', async () => {
+  const later = async (w, envOver) => {
+    const conv = w.convs[0]
+    if (!conv.agent_confirmed_at) { w.t += 30 * MIN; await receivedBy(w, conv.id, 'agent', { from: 'jane.roe@examplerealty.com' }) }
+    w.t += 30 * MIN
+    w.followUp(conv.id, 'Another question.')
+    const out = await queueOutsideNotification({ conversationId: conv.id, toSide: 'agent' }, w.deps({ env: { ...w.env, ...envOver } }))
+    assert.equal(out.queued, true)
+    w.t += 30 * MIN
+  }
+  const since = new Date(START + 10 * MIN).toISOString()
+  // Begun with the flag unset; then on (with the date, and with the date forgotten); then off.
+  const w = worldV2()
+  await send(w)
+  await later(w, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: since })
+  await later(w, { LEAD_EMAIL_V2: 'true' })
+  await later(w, {})
+  const toAgent = w.mail.sent.filter(m => /^New lead/.test(m.subject))
+  assert.deepEqual(toAgent.map(m => m.subject), Array(4).fill('New lead: 2 bed in Astoria from Sam'))
+  assert.ok(toAgent[1].text.startsWith('Sam is interested in'), 'the new design, under the old subject')
+  assert.ok(toAgent[3].headers.References.includes(toAgent[0].headers['Message-ID']))
+  assert.equal(toAgent[1].headers['In-Reply-To'], toAgent[0].headers['Message-ID'])
+  // Begun after the date: the new subject, kept when the design is switched off.
+  const n = worldV2(LEAD_V2)
+  await send(n)
+  await later(n, { LEAD_EMAIL_V2: 'false' })
+  assert.deepEqual(n.mail.sent.filter(m => /^New lead/.test(m.subject)).map(m => m.subject), Array(2).fill('New lead from Cuna: 2 bed in Astoria'))
 })

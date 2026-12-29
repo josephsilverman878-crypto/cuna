@@ -178,7 +178,9 @@ export default function AgentContact({ web, typed = false, linked = true }) {
         {phase === 'found' && contact && (
           <>
             <p className="ms-sub ms-oc-to">
-              <strong>{contact.name}</strong>{contact.brokerage ? <>, {contact.brokerage}</> : null}
+              {/* An inquiries inbox with no agent's name the server could read
+                  carries the brokerage's name as its name: say it once. */}
+              <strong>{contact.name}</strong>{contact.brokerage && contact.brokerage !== contact.name ? <>, {contact.brokerage}</> : null}
             </p>
             <div className="ms-note">
               {contact.rule === 'brokerage_inbox'

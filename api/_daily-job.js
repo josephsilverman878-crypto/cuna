@@ -56,7 +56,7 @@ import { freshnessOn, runFromCron as runFreshness } from './_freshness.js'
 import { RECHECK_DEADLINE_MS, recheckOn, runFromCron as runLicenseRecheck } from './_verify-recheck.js'
 import { resendEmail } from './_outbound.js'
 import { jobReport, needsOwnerAlert, ownerAlertKey, ownerRecipient, renderOwnerAlert } from './_job-report.js'
-import { flushHeld, makeBudget } from './_email-budget.js'
+import { flushHeld, makeBudget, makeDrain } from './_email-budget.js'
 import { makeFlushHandlers } from './_email-flush.js'
 
 // The job's own clock. vercel.json gives api/alerts-digest.js 60 seconds, the
@@ -329,6 +329,8 @@ async function isolated(name, hardEnd, now, work) {
 //     freshness        (env, opts) -> what runFromCron of _freshness.js answers
 //     licenseRecheck   (env, deadlineMs) -> what runFromCron of _verify-recheck.js answers
 //     emailBudget      the daily email budget (makeBudget()), or null for off
+//     drainBudget      with the budget off: what sends email that is still
+//                      held (makeDrain()), or null for none
 //     flushHandlers    { [kind]: (row) -> 'sent' | 'held' | 'nothing' | 'failed' }
 //     now, budgetMs
 export async function runDaily({ env = process.env, now = Date.now, budgetMs = JOB_BUDGET_MS, ...deps } = {}) {
@@ -354,17 +356,25 @@ export async function runDaily({ env = process.env, now = Date.now, budgetMs = J
 
   // Yesterday's held email goes out before any other stage sends, leads
   // first, so a lead never waits behind a digest for a place in the day.
-  // Not there at all with the flag off; silent when script 74 is missing.
-  if (emailBudget) {
+  // Silent when script 74 is missing.
+  // With the flag OFF the stage still runs, as a drain: email that was held
+  // while the flag was on is sent (by mailers that no longer count or hold
+  // anything), so switching the budget off never strands a held lead. With
+  // nothing held, or 74 not applied, it does nothing and says nothing.
+  const drain = emailBudget ? null
+    : deps.drainBudget !== undefined ? deps.drainBudget
+      : deps.emailBudget !== undefined ? null : makeDrain(env)
+  const flushWith = emailBudget || drain
+  if (flushWith) {
     const out = await isolated('email_flush', at(FLUSH_HARD_END), now, () => flushHeld({
-      budget: emailBudget, now, deadline: at(FLUSH_DEADLINE),
+      budget: flushWith, now, deadline: at(FLUSH_DEADLINE),
       handlers: deps.flushHandlers || makeFlushHandlers(env, { timeoutMs: CRON_SEND_TIMEOUT_MS }),
     }))
     if (out?.stageFailed) {
       // Not a failed job: what was not sent is still held, and tomorrow's
       // run tries again. /admin -> Today shows how many are held.
       answer.email_flush = { error: out.stageFailed }
-    } else if (out) {
+    } else if (out && (emailBudget || out.due > 0)) {
       answer.email_flush = out
     }
     // Counts only.

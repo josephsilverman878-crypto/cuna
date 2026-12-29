@@ -13,7 +13,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   CONTACT_RULES, addressProblem, cardToken, checkProof, contactForBrowser, contactRule, dryRunSettingOk, inboxProblem, isInquiryInbox, makeProof,
-  namesFirmAdjacent, openAddress, outsideLimits, outsideOn, registrableDomain, sealAddress, verifyContact,
+  emailsIn, firmOwnsPage, namesFirmAdjacent, openAddress, outsideLimits, outsideOn, registrableDomain, sealAddress, verifyContact,
 } from '../api/_outside.js'
 import { findAgentContact } from '../api/_chat-contact.js'
 import { queueOutsideNotification, sendFirstContact } from '../api/_outside-store.js'
@@ -222,18 +222,119 @@ test('a typed-in home: the inbox of the firm the person named, never another fir
   const typed = { address: '', agent: 'Jane Roe', brokerage: 'Example Realty' }
   const run = (over = {}, t = typed) => verifyContact({
     claim: { ...CLAIM, ...over }, cardUrl: typedUrl, typed: t,
-    citations: [{ url: FIRM_PAGE, title: FIRM_TITLE, cited_text: 'Example Realty. Inquiries: leasing@examplerealty.com' }],
+    citations: [{ url: FIRM_PAGE, title: FIRM_TITLE, cited_text: 'Example Realty. Agents: Jane Roe, Bob Smith. Inquiries: leasing@examplerealty.com' }],
     results: results([FIRM_PAGE, FIRM_TITLE]),
   })
   assert.equal(run().contact.rule, 'brokerage_inbox')
+  assert.equal(run().contact.name, 'Jane Roe')
   // The person named another firm, or no firm.
   assert.deepEqual(run({}, { ...typed, brokerage: 'Other Homes' }), { ok: false, why: 'not_tied_to_listing' })
+  // What a person types is not evidence. An invented agent next to a real
+  // firm's name reaches nobody: the firm's page does not show that name.
+  assert.deepEqual(run({ name: 'Asdf Qwer' }, { ...typed, agent: 'Asdf Qwer' }), { ok: false, why: 'not_tied_to_listing' })
+  assert.deepEqual(run({}, { ...typed, agent: 'Asdf Qwer' }), { ok: false, why: 'not_tied_to_listing' })
+  assert.deepEqual(run({}, { ...typed, agent: '' }), { ok: false, why: 'not_tied_to_listing' })
+  // A page that holds the street address they typed and names the firm does tie it, whoever the agent is.
+  const byAddress = verifyContact({
+    claim: { ...CLAIM, name: 'Totally Invented' }, cardUrl: typedUrl, typed: { address: '12 Example Street', agent: '', brokerage: '' },
+    citations: [
+      { url: 'https://www.examplerealty.com/listings/12-example-street', title: '12 Example Street | Example Realty', cited_text: '12 Example Street, 2 beds. Offered by Example Realty.' },
+      { url: FIRM_PAGE, title: FIRM_TITLE, cited_text: 'Example Realty. Inquiries: leasing@examplerealty.com' },
+    ],
+    results: results(['https://www.examplerealty.com/listings/12-example-street', '12 Example Street | Example Realty'], [FIRM_PAGE, FIRM_TITLE]),
+  })
+  assert.equal(byAddress.ok, true)
+  assert.equal(byAddress.contact.name, 'Example Realty', 'a name the server could not read is not passed on')
   assert.deepEqual(run({}, { address: '', agent: 'Jane Roe', brokerage: '' }), { ok: false, why: 'not_tied_to_listing' })
   // Without the person's words nothing ties the firm to a home.
   assert.deepEqual(verifyContact({
     claim: CLAIM, cardUrl: typedUrl, results: results([FIRM_PAGE, FIRM_TITLE]),
     citations: [{ url: FIRM_PAGE, title: FIRM_TITLE, cited_text: 'Example Realty. Inquiries: leasing@examplerealty.com' }],
   }), { ok: false, why: 'not_tied_to_listing' })
+})
+
+// ---------------------------------------------------------------- review findings of 2026-12-29
+test('refused: another brokerage whose domain merely shares a word with the listing\'s brokerage', () => {
+  const peak = { listing: 'Listed by Jane Roe, Manhattan Peak Group', claim: { brokerage: 'Manhattan Peak Group', email: 'info@manhattanliving.com' } }
+  // "Listing courtesy of ..." on another firm's site, next to that firm's own address.
+  refused({ ...peak, page: 'https://www.manhattanliving.com/listing/55', title: '55 Example Ave | Manhattan Living',
+    text: 'Listing courtesy of Manhattan Peak Group. Questions? Contact us at info@manhattanliving.com' }, 'inbox_not_the_brokerage')
+  // The agent's old firm (or a namesake).
+  refused({ ...peak, page: 'https://www.manhattanliving.com/agents/jane-roe', title: 'Jane Roe | Manhattan Living',
+    text: 'Jane Roe, Licensed Real Estate Salesperson. Office: info@manhattanliving.com' }, 'inbox_not_the_brokerage')
+  // A firm with no word of its own has no domain that could be told from its neighbours'.
+  refused({ listing: 'Listed by Jane Roe, City Realty', claim: { brokerage: 'City Realty', email: 'info@cityconnectionsnyc.com' },
+    page: 'https://www.cityconnectionsnyc.com/contact', title: 'Contact | City Connections NYC', text: 'City Realty listings. Contact: info@cityconnectionsnyc.com' }, 'inbox_not_the_brokerage')
+  // The same word inside a longer, different name.
+  for (const domain of ['peakrealtypartnersgroup.com', 'peakliving.com', 'thepeaks.com', 'manhattanpeakview.com', 'speakeasyhomes.com']) {
+    assert.equal(firmOwnsPage({ domain, titles: ['Manhattan Peak Group'], brokerage: 'Manhattan Peak Group' }), false, domain)
+  }
+})
+
+test('refused: a directory\'s, a franchise platform\'s or a building\'s own inbox, whatever the page title says', () => {
+  // A directory page about the agent.
+  refused({ page: 'https://www.propertyshark.com/agents/jane-roe', title: 'Jane Roe - Example Realty | PropertyShark',
+    text: 'Jane Roe of Example Realty has 4 active listings. Questions about this page? info@propertyshark.com', claim: { email: 'info@propertyshark.com' } }, 'portal_domain')
+  // A franchise platform's agent site.
+  refused({ page: 'https://janeroe.kw.com/', title: 'Jane Roe | Example Realty',
+    text: 'Jane Roe, Example Realty. Site support: info@kw.com', claim: { email: 'info@kw.com' } }, 'portal_domain')
+  // A site nobody listed: the title names the firm, the domain does not.
+  refused({ page: 'https://www.nycagentpages.com/jane-roe', title: 'Jane Roe | Example Realty',
+    text: 'Jane Roe, Example Realty. Contact: info@nycagentpages.com', claim: { email: 'info@nycagentpages.com' } }, 'inbox_not_the_brokerage')
+  // A building's own site, leased by the firm: the management office is not the brokerage.
+  refused({ page: 'https://www.12examplestreet.com/', title: '12 Example Street | Leasing by Example Realty',
+    text: 'Exclusive leasing by Example Realty. Management office: leasing@12examplestreet.com', claim: { email: 'leasing@12examplestreet.com' } }, 'inbox_not_the_brokerage')
+  // The title alone never makes a page the firm's own.
+  for (const domain of ['propertyshark.com', 'kw.com', '12examplestreet.com', 'nycagentpages.com', 'examplestreet.com', 'myexample.com']) {
+    assert.equal(firmOwnsPage({ domain, titles: ['Example Realty', 'Jane Roe | Example Realty'], brokerage: 'Example Realty' }), false, domain)
+  }
+})
+
+test('the brokerage\'s own website: its domain is made of the firm\'s name, and a short form needs the title too', () => {
+  const owns = (domain, brokerage, ...titles) => firmOwnsPage({ domain, titles, brokerage })
+  // The whole name, with or without trade words.
+  for (const [domain, firm] of [
+    ['examplerealty.com', 'Example Realty'], ['example-realty.com', 'Example Realty'], ['examplerealtynyc.com', 'Example Realty'], ['example.com', 'Example Realty'],
+    ['corcoran.com', 'Corcoran Group'], ['thecorcorangroup.com', 'The Corcoran Group'], ['brownharrisstevens.com', 'Brown Harris Stevens'],
+    ['douglaselliman.com', 'Douglas Elliman Real Estate'], ['manhattanpeak.com', 'Manhattan Peak Group'], ['otherhomes.com', 'Other Homes'],
+  ]) assert.equal(owns(domain, firm), true, domain)
+  // A short form of the name: only with the firm named in the page's title, first or last, and alone there.
+  assert.equal(owns('elliman.com', 'Douglas Elliman'), false)
+  assert.equal(owns('elliman.com', 'Douglas Elliman', 'Contact | Douglas Elliman Real Estate'), true)
+  assert.equal(owns('elliman.com', 'Douglas Elliman', 'Douglas Elliman - New York'), true)
+  assert.equal(owns('elliman.com', 'Douglas Elliman', 'Listings courtesy of Douglas Elliman and others | Elliman Brothers'), false)
+  assert.equal(owns('bhsusa.com', 'Brown Harris Stevens', 'Brown Harris Stevens | Contact'), true)
+  assert.equal(owns('bhsusa.com', 'Brown Harris Stevens'), false)
+  assert.equal(owns('peakrealty.com', 'Manhattan Peak Group', 'About | Peak Realty'), false)
+  // No word of its own, or none at all.
+  for (const firm of ['City Realty', 'Manhattan Homes', 'New York Real Estate Group', 'Park Living', '']) assert.equal(owns('cityrealtygroup.com', firm, firm), false, firm)
+})
+
+test('the name on an inbox contact is the agent\'s only when the server read it; the model\'s word alone is never passed on', () => {
+  const firmOnly = { listing: 'Offered by Example Realty. 2 beds.', text: 'Example Realty. Inquiries: info@examplerealty.com' }
+  const invented = look({ ...firmOnly, claim: { name: 'Totally Invented', email: 'info@examplerealty.com' } })
+  assert.equal(invented.ok, true)
+  assert.deepEqual([invented.contact.name, invented.contact.brokerage, invented.contact.rule], ['Example Realty', 'Example Realty', 'brokerage_inbox'])
+  assert.ok(!JSON.stringify(invented).includes('Invented'))
+  // Read on the listing's own page: kept.
+  assert.equal(look({ text: firmOnly.text, claim: { email: 'info@examplerealty.com' } }).contact.name, 'Jane Roe')
+  // Read on the firm's page the address stands on: kept.
+  assert.equal(look({ listing: firmOnly.listing, text: 'Example Realty. Jane Roe, leasing. Inquiries: info@examplerealty.com', claim: { email: 'info@examplerealty.com' } }).contact.name, 'Jane Roe')
+  // First and last name from two different people is not the agent's name.
+  assert.equal(look({ listing: firmOnly.listing, text: 'Example Realty. Jane Smith and Bob Roe. Inquiries: info@examplerealty.com', claim: { email: 'info@examplerealty.com' } }).contact.name, 'Example Realty')
+  // The agent's OWN address is the older rule and still needs their name in the passage.
+  refused({ ...firmOnly, text: 'Example Realty. Write to totally.invented@examplerealty.com', claim: { name: 'Totally Invented', email: 'totally.invented@examplerealty.com' } }, 'page_does_not_name_agent')
+})
+
+test('an address is read from its first character: the tail of a longer one is not an address the page shows', () => {
+  assert.deepEqual(emailsIn('write to jos\u00e9.info@examplerealty.com today'), [])
+  assert.deepEqual(emailsIn('\u00fcber.leasing@examplerealty.com, j\u00fcrgen-sales@examplerealty.com, o\u2019neil.contact@examplerealty.com'), [])
+  assert.deepEqual(emailsIn("d'info@examplerealty.com and x_info@examplerealty.com"), ['x_info@examplerealty.com'])
+  // Ordinary ways an address stands in a text are all still read.
+  assert.deepEqual(emailsIn('Email:info@examplerealty.com, <leasing@examplerealty.com>, (Sales@ExampleRealty.com). mailto:jane.roe@examplerealty.com\nbob@examplerealty.com.'),
+    ['info@examplerealty.com', 'leasing@examplerealty.com', 'sales@examplerealty.com', 'jane.roe@examplerealty.com', 'bob@examplerealty.com'])
+  // So the model cannot claim the inbox off a person's own address.
+  refused({ text: 'Example Realty. Write to jos\u00e9.info@examplerealty.com today', claim: { email: 'info@examplerealty.com' } }, 'not_verbatim')
 })
 
 // ---------------------------------------------------------------- the model is told, the server decides
@@ -373,10 +474,21 @@ test('send: the address comes from the sealed ref; a ref and a proof from two lo
   const typed = sendDeps()
   assert.equal((await sendFirstContact({ ...input, contact: { ...browser, email: 'stranger@elsewhere.com' } }, typed.deps)).ok, true)
   assert.deepEqual(typed.sent[0].to, [INBOX])
-  // A plain address with no ref needs a proof only the server can make.
+  // A plain address with no ref is never read.
   const bare = sendDeps()
   assert.equal((await sendFirstContact({ ...input, contact: { ...browser, ref: '', email: 'stranger@elsewhere.com' } }, bare.deps)).reason, 'proof')
   assert.equal(bare.sent.length, 0)
+  // Not even the RIGHT one: otherwise the send would say yes or no to a
+  // guess at the hidden address. Every guess gets the same answer, and an
+  // empty message is answered before the contact is looked at at all.
+  const guess = sendDeps()
+  for (const email of [INBOX, 'info@examplerealty.com', 'jane.roe@examplerealty.com']) {
+    assert.equal((await sendFirstContact({ ...input, contact: { ...browser, ref: '', email } }, guess.deps)).reason, 'proof', email)
+    assert.equal((await sendFirstContact({ ...input, message: '', contact: { ...browser, ref: '', email } }, guess.deps)).reason, 'empty', email)
+    assert.equal((await sendFirstContact({ ...input, message: 'x'.repeat(1501), contact: { ...browser, ref: '', email } }, guess.deps)).reason, 'too_long', email)
+  }
+  assert.equal((await sendFirstContact({ ...input, message: '', contact: { ...browser, ref: sealAddress('stranger@elsewhere.com', ENV) } }, guess.deps)).reason, 'empty')
+  assert.equal(guess.sent.length, 0); assert.equal(guess.begun.length, 0)
   // The page the inbox was read on is covered by the proof.
   const page = sendDeps()
   assert.equal((await sendFirstContact({ ...input, contact: { ...browser, source_url: 'https://www.otherfirm.com/contact' } }, page.deps)).reason, 'proof')
@@ -423,7 +535,7 @@ test('the confirmation card shows the name, the brokerage and the page, never th
   const card = read('src/components/chat/AgentContact.jsx')
   assert.doesNotMatch(card, /contact\.email/)
   assert.doesNotMatch(card, /\bTo: \{/)
-  assert.match(card, /<strong>\{contact\.name\}<\/strong>\{contact\.brokerage \? <>, \{contact\.brokerage\}<\/> : null\}/)
+  assert.match(card, /<strong>\{contact\.name\}<\/strong>\{contact\.brokerage && contact\.brokerage !== contact\.name \? <>, \{contact\.brokerage\}<\/> : null\}/)
   assert.match(card, /<a href=\{contact\.source_url\} target="_blank" rel="noopener noreferrer nofollow">\{contact\.source_site\}/)
   assert.match(card, /Your message goes to the inquiries inbox \{contact\.brokerage \|\| 'their brokerage'\} publishes on/)
   assert.match(card, /Open that page to check it is the right agent before you send\./)
