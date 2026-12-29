@@ -97,6 +97,7 @@ test(`in ${here}: an email at 11:59 PM New York is counted on that day, one at m
   await budget.reserve({ kind: 'message_reply', sendAt: '2026-12-31T04:59:59Z' })
   await budget.reserve({ kind: 'message_reply', sendAt: '2026-12-31T05:00:00Z' })
   assert.deepEqual(db.calls.slice(-2).map(c => c.args.p_send_on), ['2026-12-30', '2026-12-31'])
+})
 
 test(`today's date is New York's, read in ${here}`, () => {
   assert.equal(nyToday(new Date('2026-12-30T04:59:00Z')), '2026-12-29')
