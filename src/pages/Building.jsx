@@ -9,6 +9,7 @@ import HomesGrid from '../components/public/HomesGrid'
 import { useSaves } from '../components/public/useSaves'
 import RecordedSales from '../components/RecordedSales'
 import PastListings from '../components/PastListings'
+import { buildingPageTitle } from '../lib/pageTitles'
 
 // /building/:bbl: one tax lot: facts from PLUTO, every Cuna listing in it
 // (live and past) and the recorded sales. Public, works signed out.
@@ -44,6 +45,10 @@ export default function Building() {
   }, [bbl, valid, attempt])
 
   const retry = () => setAttempt(n => n + 1)
+
+  // The tab's title: the building's address, once the city's record is read.
+  const tabTitle = buildingPageTitle(facts && facts !== FAILED ? facts : null)
+  useEffect(() => { if (tabTitle) document.title = tabTitle }, [tabTitle])
 
   if (!valid) {
     return (

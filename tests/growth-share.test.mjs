@@ -131,7 +131,8 @@ test('nothing about a person, and no free text, reaches the page', () => {
   }
   const html = renderListingHtml(listingPreview(row))
   for (const s of ['Dana', '212-555', 'agentco', 'students', 'Agent Co', '10401234567', 'p-1', 'exclusive']) assert.ok(!html.includes(s), s)
-  assert.ok(!/@/.test(html.replace(/@context/g, '')), 'an address with @ in the page')
+  // The schema.org block's own keys ("@context", "@type") are the only @ on the page.
+  assert.ok(!/@/.test(html.replace(/"@(context|type)":/g, '')), 'an address with @ in the page')
   // The database is asked for the facts only.
   const cols = read('api/_share.js').match(/const COLUMNS = '([^']+)'/)[1].split(', ')
   assert.deepEqual(cols, ['id', 'status', 'address', 'price', 'listing_type', 'property_type', 'bedrooms', 'bathrooms', 'sqft', 'neighborhood', 'city', 'state', 'photos'])
@@ -347,11 +348,13 @@ test('signed-in pages answer noindex; public pages and the listing page do not',
   assert.deepEqual(rule.headers, [{ key: 'X-Robots-Tag', value: 'noindex' }])
   const re = new RegExp('^' + rule.source + '$')
   for (const p of ['/admin', '/dashboard', '/profile', '/inbox', '/inbox/abc', '/history', '/alerts', '/application', '/leads', '/messages', '/team', '/demand', '/bulk', '/post-listing', '/edit-listing/abc', '/get-verified', '/auth/callback', '/auth/confirm', '/reset-password', '/offline.html']) assert.ok(re.test(p), p)
+  // The sign-in doors are public but have nothing for a search result.
+  for (const p of ['/login', '/register', '/register/pro', '/forgot-password']) assert.ok(re.test(p), p)
   // /app.html is what every public page without a file of its own is rewritten
   // to (/feed, /market, a listing). If a header rule followed the rewrite, a
   // noindex on it would take all of them out of search, so it carries none.
   assert.ok(!re.test('/app.html'))
-  for (const p of ['/', '/feed', `/listing/${ID}`, '/neighborhoods', '/neighborhoods/astoria', '/market', '/help', '/for-brokers', '/what-cuna-does', '/login', '/register', '/register/pro', '/terms', '/privacy', '/ask', '/agent/abc', '/building/3010110023', '/sitemap.xml', '/sitemap-listings.xml', '/robots.txt', '/share-card.png', '/administrator', '/teams', '/api/recorded-sales']) assert.ok(!re.test(p), p)
+  for (const p of ['/', '/feed', `/listing/${ID}`, '/neighborhoods', '/neighborhoods/astoria', '/market', '/help', '/for-brokers', '/what-cuna-does', '/terms', '/privacy', '/ask', '/agent/abc', '/building/3010110023', '/brokerage/abc', '/loginx', '/registered', '/sitemap.xml', '/sitemap-listings.xml', '/robots.txt', '/share-card.png', '/administrator', '/teams', '/api/recorded-sales']) assert.ok(!re.test(p), p)
   // Every signed-in page the app has is covered.
   const main = read('src/main.jsx')
   for (const p of ['/history', '/profile', '/alerts', '/admin', '/dashboard', '/edit-listing/:id', '/post-listing', '/team', '/demand', '/bulk', '/get-verified', '/inbox']) {

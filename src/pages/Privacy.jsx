@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { PAGE_META } from '../lib/landingContent'
 import LegalPage, { H, P, UL } from '../components/public/LegalPage'
 import { ACCOUNT_DELETE_ON as DEL } from '../lib/deleteAccount'
 import { OUTSIDE_ON } from '../lib/outside'
@@ -23,6 +25,9 @@ import { CLAIM_ON } from '../lib/claim'
 // the DEL side of each pair and remove the other.
 
 export default function Privacy() {
+  // The tab's title, the same words the page's own file carries for a
+  // search engine (PAGE_META, written by scripts/prerender-static.mjs).
+  useEffect(() => { document.title = PAGE_META['/privacy'].title }, [])
   return (
           <LegalPage title="Privacy Policy" updated="December 25, 2026">
           <P>

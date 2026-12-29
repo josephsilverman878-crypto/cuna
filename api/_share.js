@@ -30,6 +30,10 @@
 //     email address, or the description a poster typed (free text can hold
 //     any of those).
 //   - The price is priceText(): a sale never says "/mo".
+//   - schema.org data for a search engine (listingJsonLd) says the same
+//     facts the page shows and nothing more: an Offer with the price when
+//     there is one, about an Apartment or Residence with its address, beds,
+//     baths and size. A page that is not there carries none.
 //   - Nothing from the listing reaches the page except through esc().
 //   - A listing answer is not handed to the CDN to keep (no s-maxage): it
 //     is different for a fetcher and for a person at the same address. It
@@ -135,13 +139,70 @@ export function listingPreview(listing, site = DEFAULT_SITE) {
   const lead = `${isSale(listing) ? 'For sale' : 'For rent'}${where ? ' in ' + where : ''}`
   const description = [lead, facts].filter(Boolean).join(' · ') + '.' + (listing.status === 'in_contract' ? ' In contract.' : '') + ' See the photos and every fee on Cuna.'
   const photo = cardPhotos(listing, 1).find(u => /^https:\/\//i.test(u)) || null
+  // The same facts as numbers, for listingJsonLd(). Each one is here only
+  // when the words above say it: the tests of factsLine() and locationLine()
+  // are repeated, so the data never says more than the page.
+  const has = (v) => v !== null && v !== undefined && v !== ''
+  const beds = Number(listing.bedrooms), baths = Number(listing.bathrooms), sqft = Number(listing.sqft)
+  const hood = String(listing.neighborhood || '').trim(), city = String(listing.city || '').trim(), state = String(listing.state || '').trim()
+  const cityShown = Boolean(city) && (!hood || hood.toLowerCase() !== city.toLowerCase())
+  const sale = isSale(listing)
   return {
     url: `${site}/listing/${listing.id}`,
     title, description, address, price, facts, where,
+    sale,
+    // An apartment unless a sale says it is a house of some kind.
+    homeType: sale && ['house', 'multi_family', 'townhouse'].includes(listing.property_type) ? 'Residence' : 'Apartment',
+    street: String(listing.address || '').trim(),
+    locality: cityShown ? city : hood,
+    region: hood ? '' : state,
+    amount: hasPrice ? Number(listing.price) : null,
+    beds: has(listing.bedrooms) && Number.isFinite(beds) && beds >= 0 ? beds : null,
+    baths: has(listing.bathrooms) && Number.isFinite(baths) && baths > 0 ? baths : null,
+    sqft: Number.isFinite(sqft) && sqft > 0 ? sqft : null,
     image: photo || site + SHARE_IMAGE.path,
     ownPhoto: !!photo,
     imageAlt: photo ? `Photo of ${address}` : SHARE_IMAGE.alt,
   }
+}
+
+// schema.org for a search engine: the facts the page shows, as data. The
+// home is an Apartment or a Residence; when there is a price it sits inside
+// an Offer (a rent is a price per month, a sale is one price). Escaped
+// exactly as agentJsonLd() does it: every "<", ">" and "&" is written as a
+// \u escape, so nothing in a value can close the script tag. '' when there
+// is no preview, so a listing that is not live gets no data at all.
+export function listingJsonLd(p) {
+  if (!p || !p.url) return ''
+  const place = {
+    ...(p.street ? { streetAddress: p.street } : {}),
+    ...(p.locality ? { addressLocality: p.locality } : {}),
+    ...(p.region ? { addressRegion: p.region } : {}),
+  }
+  const home = {
+    '@type': p.homeType === 'Residence' ? 'Residence' : 'Apartment',
+    name: p.address,
+    url: p.url,
+    ...(Object.keys(place).length ? { address: { '@type': 'PostalAddress', ...place } } : {}),
+    ...(p.beds !== null && p.beds !== undefined ? { numberOfBedrooms: p.beds } : {}),
+    ...(p.baths ? { numberOfBathroomsTotal: p.baths } : {}),
+    ...(p.sqft ? { floorSize: { '@type': 'QuantitativeValue', value: p.sqft, unitCode: 'FTK' } } : {}),
+    ...(p.ownPhoto ? { image: p.image } : {}),
+  }
+  const data = p.amount
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'Offer',
+        url: p.url,
+        price: p.amount,
+        priceCurrency: 'USD',
+        businessFunction: p.sale ? 'http://purl.org/goodrelations/v1#Sell' : 'http://purl.org/goodrelations/v1#LeaseOut',
+        // A rent is the price of one month; a sale never says so.
+        ...(p.sale ? {} : { priceSpecification: { '@type': 'UnitPriceSpecification', price: p.amount, priceCurrency: 'USD', unitCode: 'MON' } }),
+        itemOffered: home,
+      }
+    : { '@context': 'https://schema.org', ...home }
+  return JSON.stringify(data).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
 }
 
 const PAGE_STYLE = "font-family:system-ui,sans-serif;color:#2C2420;background:#F5F0E8;max-width:680px;margin:0 auto;padding:24px"
@@ -171,6 +232,7 @@ export function renderListingHtml(p, site = DEFAULT_SITE) {
 <meta name="twitter:title" content="${esc(p.title)}" />
 <meta name="twitter:description" content="${esc(p.description)}" />
 <meta name="twitter:image" content="${esc(p.image)}" />
+<script type="application/ld+json">${listingJsonLd(p)}</script>
 </head>
 <body style="${PAGE_STYLE}">
 <p><a href="${esc(site)}/">Cuna</a></p>

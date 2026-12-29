@@ -22,6 +22,7 @@ import { withCoListings } from '../lib/teamRules'
 import { agentCoListings } from '../lib/teamInvites'
 import { useBrokerageOf } from '../lib/brokerages'
 import { brokerageLink } from '../lib/brokerageLink'
+import { agentPageTitle } from '../lib/pageTitles'
 
 // /agent/:id: a verified poster's public page: photo, bio, brokerage,
 // license, and their active and past Cuna listings. Works signed out.
@@ -69,6 +70,9 @@ export default function AgentPage() {
 
   const found = agent && agent !== FAILED ? agent : null
   const foundId = found ? id : null
+  // The tab's title: the person's name, once the page has them.
+  const tabTitle = agentPageTitle(found)
+  useEffect(() => { if (tabTitle) document.title = tabTitle }, [tabTitle])
   useEffect(() => {
     setCoListed(NONE)
     if (!foundId) return

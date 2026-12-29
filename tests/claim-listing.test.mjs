@@ -494,7 +494,7 @@ test('/claim is a public page inside the existing routes, in no menu, not indexe
   const rule = JSON.parse(read('vercel.json')).headers.find(h => h.headers.some(x => x.key === 'X-Robots-Tag' && x.value === 'noindex'))
   const noindex = new RegExp('^' + rule.source.replace('(/.*)?', '(/.*)?') + '$')
   for (const p of ['/claim', '/claim/']) assert.ok(noindex.test(p), p)
-  for (const p of ['/', '/feed', '/for-brokers', '/claims-desk', '/listing/1', '/register/pro']) assert.ok(!noindex.test(p), p)
+  for (const p of ['/', '/feed', '/for-brokers', '/claims-desk', '/listing/1']) assert.ok(!noindex.test(p), p)
   // every existing API route still has its entry, and no rewrite was added for the page
   const vercel = JSON.parse(read('vercel.json'))
   assert.equal(Object.keys(vercel.functions).length, 12); assert.equal(vercel.rewrites.length, 4)

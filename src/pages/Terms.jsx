@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { PAGE_META } from '../lib/landingContent'
 import LegalPage, { H, P, UL } from '../components/public/LegalPage'
 import { ACCOUNT_DELETE_ON as DEL } from '../lib/deleteAccount'
 import { OUTSIDE_ON } from '../lib/outside'
@@ -13,6 +15,9 @@ import { CLAIM_ON } from '../lib/claim'
 // wording from docs/delete-account-policy.md; with it off the page keeps the
 // "by email" wording, which is true until 58-delete-account.sql is applied.
 export default function Terms() {
+  // The tab's title, the same words the page's own file carries for a
+  // search engine (PAGE_META, written by scripts/prerender-static.mjs).
+  useEffect(() => { document.title = PAGE_META['/terms'].title }, [])
   return (
           <LegalPage title="Terms of Service" updated="December 25, 2026">
           <P>
