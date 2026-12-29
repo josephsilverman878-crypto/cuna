@@ -936,7 +936,7 @@ read at build time, so changing one needs a redeploy.
 | Web search in the chat | AI_WEB_SEARCH_ENABLED | VITE_AI_WEB_SEARCH_ENABLED (shows the "Look beyond Cuna" card on /what-cuna-does, the "Look on other sites" buttons in Browse and on the front page, and the line under the front page's search bar) |
 | Messaging | MESSAGING_ENABLED | VITE_MESSAGING_ENABLED |
 | Replies by email | MESSAGING_REPLY_BY_EMAIL | VITE_MESSAGING_REPLY_BY_EMAIL |
-| Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox) | VITE_OUTSIDE_MESSAGING_ENABLED |
+| Messaging outside agents | OUTSIDE_MESSAGING_ENABLED (OUTSIDE_DRY_RUN_TO for a test inbox; set to something that is not one address, the feature is OFF) | VITE_OUTSIDE_MESSAGING_ENABLED |
 | Add your photos (an outside agent claims a listing) | OUTSIDE_CLAIM_ENABLED | VITE_OUTSIDE_CLAIM_ENABLED |
 | Lead email, second design | LEAD_EMAIL_V2 | none |
 | Move-in date in a message lead | LEAD_EMAIL_SHARE (only with LEAD_EMAIL_V2; needs the Privacy sentence first) | none |
@@ -1303,6 +1303,39 @@ Design and status: docs/messaging-web-listings.md.
   costs a renter one message; a wrong "found" emails a stranger. Don't
   loosen it to raise the hit rate.
   ai_usage logs feature 'agent_contact' with counts and cost only.
+- ONE exception to "never a shared mailbox", by the owner's rule of
+  2026-12-29 ("only an address the broker or their brokerage publishes
+  publicly for inquiries about that place"): the brokerage's own inquiries
+  inbox (INQUIRY_MAILBOXES in api/_outside.js: info@, leasing@, rentals@ and
+  a few more, exact names only). It is kept only when ALL hold: the address
+  is at the domain of the page it was read on (inboxProblem(): never a
+  portal, a free-mail domain or a site many people publish on); the cited
+  passage itself, not the page title, names the listing's agent or the
+  brokerage as adjacent words; the page is that brokerage's own (its domain
+  or title carries the firm's name); and that brokerage is the one named on
+  the listing. Every other shared mailbox (noreply@, press@, careers@ ...)
+  stays refused. Don't add a mailbox to the list or drop one of the four
+  checks to raise the hit rate. An agent's name is still needed: a listing
+  that names only a brokerage is "not found".
+- Every contact carries `rule` ('personal' or 'brokerage_inbox') and
+  `source_url` (saved as outside_agents.source_url). The rule is always
+  worked out from the address (contactRule()), at the lookup, at send time
+  (sendFirstContact checks the address again under that rule) and for a
+  saved agent; it is never taken from a request. /admin has no count per
+  rule yet: admin_outside_stats() is SQL and was not changed.
+- The agent's address never goes to the browser. The lookup answers with
+  name, brokerage, source page, rule and `ref`, the address sealed with a
+  server-only key (sealAddress() / openAddress(), contactForBrowser()). The
+  card shows no address. Don't put `email` back into that answer.
+- No address found: nothing is sent, and the card's main button is "Contact
+  on the original site" (the listing's page, new tab); "Get an alert" is the
+  second one. A typed-in home with no page keeps the plain text.
+- No email reaches an outside agent without a renter's saved message behind
+  it. Only api/_outside-store.js can both read an agent's address and send:
+  the first email is built from the row outside_begin_send() saved, a later
+  one from messagesAfter() through queueNotification(), which sends nothing
+  when no message is waiting. tests/outside-no-orphan.test.mjs walks api/
+  for send sites and fails if a new one can see an agent's address.
 - Nothing is sent until the renter taps Send on the confirmation card
   (src/components/chat/AgentContact.jsx). The server sends only for a contact
   it verified itself (the signed proof) on a card it made (the card token,
@@ -1368,7 +1401,9 @@ Design and status: docs/messaging-web-listings.md.
   of queueNotification(). The agent sits in the "poster" seat as
   'agent:<id>' (batchStore() in api/_outside-store.js).
 - Outside Production mail goes only to INQUIRY_TEST_RECIPIENT.
-  OUTSIDE_DRY_RUN_TO does the same in Production. Dry runs count toward no
+  OUTSIDE_DRY_RUN_TO does the same in Production, and fails closed: a value
+  that is not one email address makes outsideOn() false (dryRunSettingOk()),
+  so a typing mistake never lets mail through to agents. Dry runs count toward no
   limit and no rate.
 - /admin shows counts and the pause only (admin_outside_stats). No agent
   name, no address, no message text. Don't add one that does.

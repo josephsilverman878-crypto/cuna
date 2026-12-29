@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  cardToken, checkCardToken, checkProof, cleanCard, isTypedUrl, typedHomeUrl, outsideSubject, renderOutsideLeadEmail, renderOutsideReplyEmail, verifyContact, TYPED_SITE,
+  cardToken, checkCardToken, checkProof, cleanCard, isTypedUrl, openAddress, typedHomeUrl, outsideSubject, renderOutsideLeadEmail, renderOutsideReplyEmail, verifyContact, TYPED_SITE,
 } from '../api/_outside.js'
 import { findAgentContact } from '../api/_chat-contact.js'
 import { sendFirstContact } from '../api/_outside-store.js'
@@ -31,6 +31,12 @@ const RENTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 // cardFor() checks that signature against the real clock and then signs the
 // same card again for this moment. Every check after that runs at NOW.
 const NOW = Date.parse('2026-12-15T15:00:00Z')
+
+// What the browser gets for a found contact: no address, only `ref`, the
+// address sealed by the server. `shown` is the part a person can read;
+// `opened` is the contact as the server reads it back (for the proof).
+const shown = ({ ref, ...rest }) => rest
+const opened = ({ ref, rule, ...rest }) => ({ ...rest, email: openAddress(ref, ENV) })
 const SAID = 'I found a place on another site: 350 West 42nd Street Apt 12B, a 2 bed. The agent is Jane Roe at Example Realty. Can you reach her?'
 const AGENT_PAGE = 'https://www.examplerealty.com/agents/jane-roe'
 const EMAIL = 'jane.roe@examplerealty.com'
@@ -174,11 +180,12 @@ test('lookup, agent and firm typed: no search for who it is, the same checks on 
   const s = setup([CONTACT])
   const r = await findAgentContact(s.ctx, card)
   assert.equal(r.ok, true)
-  assert.deepEqual(r.contact, { name: 'Jane Roe', brokerage: 'Example Realty', email: EMAIL, source_url: AGENT_PAGE, source_site: 'examplerealty.com' })
+  assert.deepEqual(shown(r.contact), { name: 'Jane Roe', brokerage: 'Example Realty', source_url: AGENT_PAGE, source_site: 'examplerealty.com', rule: 'personal' })
+  assert.equal(openAddress(r.contact.ref, ENV), EMAIL)
   assert.equal(s.client.calls.length, 1)
   assert.deepEqual(s.client.calls[0].tools.map(t => t.name), ['web_search'], 'search results only: no page is fetched')
   assert.ok(s.client.calls[0].tools[0].blocked_domains.includes('streeteasy.com'))
-  assert.equal(checkProof({ userId: RENTER, contact: r.contact, cardUrl: card.url, expiresAt: r.expires_at, proof: r.proof }, ENV, NOW), true)
+  assert.equal(checkProof({ userId: RENTER, contact: opened(r.contact), cardUrl: card.url, expiresAt: r.expires_at, proof: r.proof }, ENV, NOW), true)
   // the same limits first: the precheck runs on the home's own key before any search
   assert.equal(s.outside.prechecks[0][1], urlKey(card.url))
   assert.equal(JSON.stringify(s.store.finished).includes('Roe'), false, 'the usage row holds no content')
@@ -214,7 +221,7 @@ test('lookup, address typed: Cuna searches for that address, and the agent must 
   const card = await cardFor({ address: '350 West 42nd Street Apt 12B' })
   const s = setup([WHO(), CONTACT])
   const r = await findAgentContact(s.ctx, card)
-  assert.equal(r.ok, true); assert.equal(r.contact.email, EMAIL)
+  assert.equal(r.ok, true); assert.equal(r.contact.email, undefined); assert.equal(openAddress(r.contact.ref, ENV), EMAIL)
   assert.equal(s.client.calls.length, 2)
   assert.match(s.client.calls[0].messages[0].content, /^The home: 350 West 42nd Street Apt 12B, New York City/)
   assert.doesNotMatch(JSON.stringify(s.client.calls[0].messages), /hellocuna\.com\/found/, 'the stand-in link is never searched for')
@@ -298,7 +305,8 @@ test('"Ask if it\'s still available" is the same lookup with a question to start
   assert.equal(asked.draft, ASK_AVAILABLE_MESSAGE)
   const plain = await findAgentContact(setup([{ ...who }, CONTACT]).ctx, card)
   assert.equal(plain.ok, true); assert.equal('draft' in plain, false)
-  assert.deepEqual(plain.contact, asked.contact, 'the same lookup, the same checks')
+  assert.deepEqual(shown(plain.contact), shown(asked.contact), 'the same lookup, the same checks')
+  assert.equal(openAddress(plain.contact.ref, ENV), openAddress(asked.contact.ref, ENV))
   // a "no" is the same "no": no draft rides on it
   const capped = await findAgentContact(setup([], { pre: { ok: false, reason: 'cap' } }).ctx, card, { intent: 'availability' })
   assert.equal(capped.ok, false); assert.equal(capped.reason, 'cap'); assert.equal('draft' in capped, false)

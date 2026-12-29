@@ -17,8 +17,8 @@ import { ATTACHMENT_LINE, bareEmail, fromLine, htmlToText, threadHeaders, unsubs
 import { cleanReply, hasRealAttachment } from './_reply-clean.js'
 import { cancelPending, queueNotification } from './_messaging-store.js'
 import {
-  MAX_FIRST_MESSAGE, addressProblem, checkCardToken, checkProof, cleanCard, hostOf, outsideLimits, outsideNo, outsideOn,
-  outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail, sourceSiteOf,
+  MAX_FIRST_MESSAGE, addressProblem, checkCardToken, checkProof, cleanCard, contactRule, hostOf, inboxProblem, openAddress, outsideLimits, outsideNo,
+  outsideOn, outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail, sourceSiteOf,
 } from './_outside.js'
 import { urlKey } from './_chat-check.js'
 import { claimLinkFor } from './_claim.js'
@@ -340,9 +340,14 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   if (!userId) return outsideNo('sign_in')
   const card = cleanCard(input.card)
   if (!card || !checkCardToken(card, env, now())) return outsideNo('card')
+  // The address comes back sealed (contact.ref): the browser was never given
+  // it and cannot read or change it. A plain `email` is still read for a
+  // page that was open before this change; either way the proof below must
+  // match the address, and only the server can make a proof.
   const contact = {
     name: String(input.contact?.name || '').slice(0, 80), brokerage: String(input.contact?.brokerage || '').slice(0, 120),
-    email: String(input.contact?.email || '').trim().toLowerCase(), source_url: String(input.contact?.source_url || '').slice(0, 600),
+    email: openAddress(input.contact?.ref, env) || String(input.contact?.email || '').trim().toLowerCase(),
+    source_url: String(input.contact?.source_url || '').slice(0, 600),
   }
   // The site's name is worked out here from the page's link (which the proof
   // covers). It is never taken from the request: other renters see it later.
@@ -352,7 +357,13 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   const message = String(input.message || '').trim()
   if (!message) return outsideNo('empty')
   if (message.length > MAX_FIRST_MESSAGE) return outsideNo('too_long')
-  if (addressProblem(contact.email) || !hostOf(contact.source_url)) return outsideNo('not_found')
+  // The address itself, checked again at send time under the rule that
+  // accepted it. The rule is worked out here from the address, never taken
+  // from the request: a shared mailbox passes only as the inquiries inbox of
+  // the very page it was read on (the proof covers that page's link).
+  const rule = contactRule(contact.email)
+  const problem = rule === 'brokerage_inbox' ? inboxProblem(contact.email, contact.source_url) : addressProblem(contact.email)
+  if (problem || !hostOf(contact.source_url)) return outsideNo('not_found')
 
   // The domain must be able to receive mail. No mailbox is probed.
   let mx = false

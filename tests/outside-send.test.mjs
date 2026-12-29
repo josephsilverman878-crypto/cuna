@@ -1463,3 +1463,106 @@ test('LEAD_EMAIL_SHARE on: the move-in date reaches an outside agent only when t
   assert.equal((await send(older)).ok, true)
   assert.ok(older.mail.sent[0].text.startsWith('Sam is interested in your 2 bed listing in Astoria\nSeen on StreetEasy.\n'))
 })
+
+// ---------------------------------------------------------------- no orphan email (round 2026-12-29, item 8)
+// The static half of this (where email can be sent from at all) is
+// tests/outside-no-orphan.test.mjs.
+test('no orphan email: every email to an outside agent holds a renter\'s saved message, one email per message or burst, and nothing else writes to one', async () => {
+  const AGENT = 'jane.roe@examplerealty.com'
+  const w = world()
+  const toAgent = () => w.mail.sent.filter(m => m.to.includes(AGENT))
+  const renterRows = () => w.messages.filter(m => m.sender === 'renter')
+  // Each email to the agent quotes at least one saved renter row, and no row is emailed twice.
+  const sound = (label) => {
+    const rows = renterRows()
+    const used = new Set()
+    for (const m of toAgent()) {
+      const held = rows.filter(r => m.text.includes(r.body))
+      assert.ok(held.length >= 1, label + ': an email to the agent with no saved renter message in it')
+      for (const r of held) { assert.ok(!used.has(r.id), label + ': a message emailed twice'); used.add(r.id) }
+    }
+    assert.ok(toAgent().length <= rows.length, label + ': more emails than messages')
+  }
+  // Before anything was written: asking for an email does nothing.
+  assert.deepEqual(await queueOutsideNotification({ conversationId: 'c0000000-0000-4000-8000-000000000999', toSide: 'agent' }, w.deps()), { queued: false, reason: 'no_conversation' })
+  assert.equal(w.mail.sent.length, 0)
+  // A message that is empty never becomes a row or an email.
+  assert.equal((await send(w, { message: '   ' })).reason, 'empty')
+  assert.equal(w.mail.sent.length, 0); assert.equal(w.messages.length, 0); assert.equal(w.convs.length, 0)
+
+  // The first message: one row, one email.
+  assert.equal((await send(w)).ok, true)
+  const conv = w.convs[0].id
+  assert.equal(renterRows().length, 1); assert.equal(toAgent().length, 1); sound('first')
+  // Asking again with nothing new: no second email, however often.
+  for (let i = 0; i < 3; i++) {
+    const again = await queueOutsideNotification({ conversationId: conv, toSide: 'agent' }, w.deps())
+    assert.equal(again.queued, false); assert.equal(again.reason, 'nothing_unsent')
+  }
+  assert.equal(toAgent().length, 1)
+
+  // The agent answers: the renter is emailed, the agent gets nothing back.
+  w.t += 10 * MIN
+  await receivedBy(w, conv, 'agent', { from: AGENT })
+  assert.equal(toAgent().length, 1); sound('after the agent answered')
+  assert.equal((await queueOutsideNotification({ conversationId: conv, toSide: 'agent' }, w.deps())).reason, 'nothing_unsent')
+  assert.equal(toAgent().length, 1)
+
+  // The renter writes again: one more row, one more email, and it holds that row.
+  w.t += 10 * MIN
+  w.followUp(conv, 'Great. Could I see it on Saturday at 11?')
+  const q = await queueOutsideNotification({ conversationId: conv, toSide: 'agent' }, w.deps())
+  assert.equal(q.queued, true)
+  assert.equal(toAgent().length, 2); assert.equal(renterRows().length, 2); sound('follow-up')
+  assert.ok(toAgent()[1].text.includes('Great. Could I see it on Saturday at 11?'))
+
+  // The renter reads the thread, the conversation is closed, the agent stops: none of these writes to the agent.
+  const before = toAgent().length
+  await stopAgent({ agentId: w.agents[0].id, reason: 'agent' }, { outside: w.outside, mail: w.mail })
+  assert.equal(toAgent().length, before)
+  // And once stopped, a new message is saved for the renter's own record but emails no one.
+  w.t += 10 * MIN
+  const more = await queueOutsideNotification({ conversationId: conv, toSide: 'agent' }, w.deps())
+  assert.equal(more.queued, false); assert.equal(toAgent().length, before); sound('after stop')
+})
+
+test('no orphan email: a first message whose saved row cannot be read back is undone, and no email leaves', async () => {
+  const w = world()
+  w.outside.message = async () => null
+  const out = await send(w)
+  assert.equal(out.ok, false); assert.equal(out.reason, 'send_failed')
+  assert.equal(w.mail.sent.length, 0)
+  // Thrown instead of missing: the same.
+  const w2 = world()
+  w2.outside.message = async () => { throw new Error('db down') }
+  assert.equal((await send(w2)).reason, 'send_failed'); assert.equal(w2.mail.sent.length, 0)
+  // The database refused the message (a limit): no row, no email.
+  const w3 = world()
+  w3.outside.beginSend = async () => { throw new Refusal('You have reached the limit for today.') }
+  const refusedOut = await send(w3)
+  assert.equal(refusedOut.ok, false); assert.equal(w3.mail.sent.length, 0); assert.equal(w3.messages.length, 0)
+})
+
+test('the brokerage inbox rule at send time, in the full world: an inquiries inbox of the page it was read on is written to; any other shared mailbox is not', async () => {
+  const inbox = { name: 'Jane Roe', brokerage: 'Example Realty', email: 'leasing@examplerealty.com', source_url: 'https://www.examplerealty.com/contact', source_site: 'examplerealty.com' }
+  const w = world()
+  assert.equal((await send(w, { contact: inbox })).ok, true)
+  assert.deepEqual(w.mail.sent[0].to, ['leasing@examplerealty.com'])
+  assert.equal(w.agents[0].source_url, 'https://www.examplerealty.com/contact')
+  // The same email as any lead: the stop link, the reply address, no renter address.
+  assert.equal(w.mail.sent[0].headers['List-Unsubscribe'], `<${outsideStopUrl(w.agents[0].id, w.env)}>`)
+  assert.ok(!JSON.stringify(w.mail.sent[0]).includes('sam@renter.example'))
+  let n = 1
+  for (const bad of [
+    { ...inbox, source_url: 'https://www.nycbrokerdirectory.com/example-realty' },
+    { ...inbox, source_url: 'https://streeteasy.com/brokerage/example-realty' },
+    { ...inbox, email: 'noreply@examplerealty.com' },
+    { ...inbox, email: 'info@gmail.com', source_url: 'https://gmail.com/x' },
+    { ...inbox, email: 'leasing@mail.examplerealty.com' },
+  ]) {
+    const x = world()
+    const out = await send(x, { n: ++n, contact: bad })
+    assert.equal(out.reason, 'not_found', bad.email + ' ' + bad.source_url)
+    assert.equal(x.mail.sent.length, 0); assert.equal(x.agents.length, 0)
+  }
+})

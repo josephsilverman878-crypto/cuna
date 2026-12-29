@@ -401,6 +401,94 @@ date" switch is on; a budget is never shared. With `LEAD_EMAIL_V2` unset the
 email is byte for byte the old one. Look at it before switching on:
 `node scripts/preview-lead-email.mjs`.
 
+### Round 2026-12-29 (broker leads), Part 2
+
+**The brokerage's inquiries inbox (item 6).** Until this round every shared
+mailbox was refused. The owner's rule is now "only an address the broker or
+their brokerage publishes publicly for inquiries about that place", so ONE
+kind is allowed: an inquiries inbox (`info@`, `contact@`, `contactus@`,
+`hello@`, `office@`, `leasing@`, `sales@`, `rentals@`, `inquiries@`,
+`inquiry@`, `enquiries@`, `listings@`; the exact name, so not `info2@` or
+`info+tag@`). `verifyContact()` keeps it only when all of these hold, on top
+of "letter for letter in a cited passage of a page the search returned" and
+"never a portal's or Cuna's page":
+
+1. the address is at the domain of the page it was read on
+   (`info@examplerealty.com` on `www.examplerealty.com`; not a subdomain's
+   address, not another firm's inbox quoted there), and that domain is not a
+   free-mail domain or a site many people publish on (Wix, Facebook, LinkedIn
+   and so on). `inboxProblem()`.
+2. the cited passage itself names the listing's agent or the brokerage, as
+   adjacent words. The page's title does not count, so a footer line under
+   any title is refused.
+3. the page is that brokerage's own: its domain or its title carries the
+   firm's name. This is what stops an inbox on another firm's site, where
+   brokerages show each other's listings next to their own contact address.
+   It needs a brokerage, so a lookup that found no brokerage gets no inbox.
+4. the brokerage is the one named on the listing (in what the search returned
+   for the listing's page or site, or in the person's own words for a home
+   they typed in). When the passage names only the agent, the agent must be
+   tied to the listing as before.
+
+Points 3 and the brokerage half of 4 are stricter than the rule as written.
+They cost some hits (a firm whose domain is initials and whose page title
+does not name it) and were added because a wrong "found" emails a stranger.
+Everything else is unchanged: `noreply@`, `press@`, `careers@`, `support@`
+and the rest are refused, and so are a colleague's address, a pattern and a
+relay address. The lookup still needs the agent's name: a listing that names
+only a brokerage is "not found".
+
+**Which rule, which source.** Every contact carries `rule` (`personal` or
+`brokerage_inbox`) and `source_url`. The rule is worked out from the address
+by `contactRule()`, the same way at the lookup, at send time and for a saved
+agent, and is never read from a request. The page is saved as
+`outside_agents.source_url` (script 57, nothing new). /admin shows no count
+per rule: `admin_outside_stats()` is SQL and this part changed no SQL. Until
+it does, this read-only query answers "which sources were used":
+
+```sql
+select case when split_part(email, '@', 1) in ('info','contact','contactus','hello','office','leasing','sales','rentals','inquiries','inquiry','enquiries','listings')
+            then 'brokerage_inbox' else 'personal' end as rule,
+       source_site, count(*)
+  from public.outside_agents where email is not null group by 1, 2 order by 3 desc;
+```
+
+**The address is not shown and not sent to the browser (item 10).** The
+lookup answers with the agent's name, brokerage, the page, the rule and
+`ref`: the address sealed with a key only the server has (AES-256-GCM,
+`sealAddress()` / `openAddress()`). The confirmation card shows the name,
+the brokerage and the linked page; for an inbox it says "Your message goes to
+the inquiries inbox [brokerage] publishes on [site]". The send hands `ref`
+back; the server opens it and checks the proof against the opened address as
+before. A plain `email` with a good proof is still accepted, for a page that
+was open during the deploy; only the server can make a proof. The inbox list
+and the thread never had the address. This replaces "the address the email
+goes to" in section 3.
+
+**No address found (item 7).** Nothing is sent. The card says so and its
+main button is "Contact on the original site" (the listing's own page, new
+tab, `rel="noopener noreferrer nofollow"`); "Get an alert" is the second,
+outlined one. The button on the chat card becomes the same link, so a second
+tap does not search again. A typed-in home with no page keeps today's text.
+
+**No orphan email (item 8).** `tests/outside-no-orphan.test.mjs` walks every
+file under `api/`: an agent's address can be read in three files, only
+`api/_outside-store.js` of them can send, the first email is built from the
+row the database saved and a later one from the renter's saved rows, and the
+queue sends nothing when none is waiting. The behaviour is tested with the
+fake store in `tests/outside-send.test.mjs` ("no orphan email").
+
+**`OUTSIDE_DRY_RUN_TO` fails closed.** A value that is not one email address
+used to be ignored, which sent real mail to real agents. Now it makes
+`outsideOn()` false: no lookup, no first email, no later email, until the
+value is fixed or removed.
+
+**Policy sentences this makes stale** (Privacy 5B, Terms 5B and
+docs/outside-messaging-policy.md; not edited in this branch): "The address
+Cuna shows you comes from a public web page ... Check it before you send"
+(no address is shown now), and any sentence that says only an agent's own
+address is used (a brokerage's published inquiries inbox may be used).
+
 ## 12. Going live
 
 Joseph's steps are marked J.

@@ -26,11 +26,16 @@ import '../../messaging.css'
 //   1. The person taps a button. Cuna looks for the agent's published
 //      email address (the server decides; see api/_chat-contact.js).
 //   2. Found: a confirmation card shows the agent's name and brokerage, the
-//      address, the page it came from (linked), the listing, and the exact
-//      message, which the person can edit. Nothing is sent until they tap
-//      Send.
-//   3. Not found: it says so, keeps the "View on [site]" link, and offers an
-//      alert for a similar home on Cuna through the usual saved-search card.
+//      page their contact details came from (linked), the listing, and the
+//      exact message, which the person can edit. The agent's email address
+//      is NOT shown, and the server does not send it to the browser. Nothing
+//      is sent until they tap Send.
+//   3. Not found: nothing is sent. The card says so and its main button is
+//      "Contact on the original site" (the listing's own page, in a new
+//      tab); "Get an alert" for a similar home on Cuna is the quiet second
+//      action. The button on the chat card becomes the same link, so a
+//      second tap does not run the search again. A typed-in home with no
+//      page keeps the plain text.
 // The found contact lives in this component's state only. It is never
 // written into the saved chat.
 //
@@ -126,6 +131,13 @@ export default function AgentContact({ web, typed = false, linked = true }) {
 
   const close = () => { if (!sending) setOpen(false) }
   const contact = result?.ok ? result.contact : null
+  // No address was found for a home that has a page: the way on is that page.
+  const notFound = phase === 'none' && result?.reason === 'not_found' && !!pageUrl
+  const originalSite = (extra = '') => (
+    <a className={'btn-primary' + extra} href={pageUrl} target="_blank" rel="noopener noreferrer nofollow">
+      Contact on the original site <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  )
   const viewLink = pageUrl ? (
     <a className="btn-secondary" href={pageUrl} target="_blank" rel="noopener noreferrer nofollow">
       View on {site} <ExternalLink size={14} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span>
@@ -140,7 +152,7 @@ export default function AgentContact({ web, typed = false, linked = true }) {
     <>
       {phase === 'sent' ? (
         <Link className="btn-secondary btn-sm ck-web-act" to={sentId ? '/inbox/' + sentId : '/inbox'}><Check size={13} aria-hidden="true" /> {dryRun ? 'Test send. Open Inbox' : 'Sent. Open Inbox'}</Link>
-      ) : (
+      ) : notFound ? originalSite(' btn-sm ck-web-act') : (
         typed ? (
           <Button size="sm" icon={Search} onClick={() => start('')}>Find the agent</Button>
         ) : (
@@ -163,13 +175,14 @@ export default function AgentContact({ web, typed = false, linked = true }) {
         {phase === 'found' && contact && (
           <>
             <p className="ms-sub ms-oc-to">
-              <strong>{contact.name}</strong>{contact.brokerage ? <>, {contact.brokerage}</> : null}<br />
-              To: {contact.email}
+              <strong>{contact.name}</strong>{contact.brokerage ? <>, {contact.brokerage}</> : null}
             </p>
             <div className="ms-note">
-              Cuna found this address on{' '}
+              {contact.rule === 'brokerage_inbox'
+                ? <>Your message goes to the inquiries inbox {contact.brokerage || 'their brokerage'} publishes on{' '}</>
+                : <>Cuna found their contact details on{' '}</>}
               <a href={contact.source_url} target="_blank" rel="noopener noreferrer nofollow">{contact.source_site} <ExternalLink size={12} aria-hidden="true" /></a>.
-              {' '}Check it before you send.
+              {' '}Open that page to check it is the right agent before you send.
               <br />
               {pageUrl ? (
                 <>
@@ -203,10 +216,13 @@ export default function AgentContact({ web, typed = false, linked = true }) {
         {phase === 'none' && (
           <>
             <p className="ms-sub">{result?.message || 'Cuna could not find a public email address for this agent.'}</p>
-            <div className="ms-note">{pageUrl ? `You can still reach them on ${site}, where the home is listed.` : 'You can still reach them on the site where you found the home.'}</div>
+            <div className="ms-note">
+              {notFound && <>Nothing was sent.{listingLine ? <> The home: {listingLine}, on {site}.</> : null}{' '}</>}
+              {pageUrl ? `You can still reach them on ${site}, where the home is listed.` : 'You can still reach them on the site where you found the home.'}
+            </div>
             <div className="ms-oc-actions">
-              {viewLink}
-              {result?.alert && <Button icon={BellPlus} onClick={offerAlert}>Get an alert</Button>}
+              {notFound ? originalSite() : viewLink}
+              {result?.alert && <Button variant={notFound ? 'secondary' : 'primary'} icon={BellPlus} onClick={offerAlert}>Get an alert</Button>}
               {!viewLink && !result?.alert && <Button variant="secondary" onClick={close}>Close</Button>}
             </div>
             {result?.alert && <p className="ms-fine">For a similar home on Cuna. Nothing is saved until you confirm.</p>}

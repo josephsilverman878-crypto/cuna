@@ -50,7 +50,11 @@ async function post(path, payload) {
 }
 
 // Looks for the agent's published email address. Sends nothing.
-// -> { ok: true, contact: { name, brokerage, email, source_url, source_site }, proof, expires_at }
+// -> { ok: true, contact: { name, brokerage, source_url, source_site, rule, ref }, proof, expires_at }
+//    The address itself never reaches the browser: `ref` is the address
+//    sealed by the server, handed back unchanged with the send. `rule` says
+//    whose address it is: 'personal' (the agent's own) or 'brokerage_inbox'
+//    (the inquiries inbox their brokerage publishes on its own website).
 //  | { ok: false, reason, message, conversation_id?, alert? }
 //
 // intent 'availability' ("Ask if it's still available") is the same lookup
