@@ -1,6 +1,6 @@
 # Policy text draft, round 2026-12-29 (broker leads)
 
-**Status: a draft. Nothing in this file is live.** `src/pages/Privacy.jsx`,
+**Status: edits 1, 2, 3, 5 and 6 were written into the pages on branch `chore/lead-email-policy` (2026-12-29), reworded after a check against the code and without the words about "opened"; that branch is merged only on the owner's word. Edit 4 (move-in date) is NOT written: `LEAD_EMAIL_SHARE` stays off. What follows is the original draft.** `src/pages/Privacy.jsx`,
 `src/pages/Terms.jsx` and `docs/outside-messaging-policy.md` were NOT edited
 in the build branch (`feature/broker-leads`). This file lists each sentence
 the build makes stale and a plain-English replacement. The edits go on their
