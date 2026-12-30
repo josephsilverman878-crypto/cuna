@@ -237,7 +237,11 @@ complaints arrive at `/api/inbound-email`. `api/` still holds 12 route files.
 first learns who advertises the home. The second looks for that agent's own
 page and is told to leave listing portals out. An address is kept only when
 it stands, letter for letter, in a passage the answer cites, from a page the
-search returned, that is not a listing portal, when that same passage (with
+search returned, that is not a listing portal, a directory, a data site, a
+social network or a shared site-builder domain, and that is on the website
+of the brokerage named in the listing's own passage or on the agent's own
+website (`personalSource()`, since 2026-12-29; firms whose domain does not
+spell their name are the short list `KNOWN_FIRM_SITES`), when that same passage (with
 its page title) names the agent as adjacent words, when the address is
 theirs and not a colleague's on the same page (`addressBelongsTo()`: the part
 before the @ holds their first or last name, or starts with one of their

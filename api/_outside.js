@@ -133,7 +133,9 @@ export function hostOf(raw) {
   try {
     const u = new URL(String(raw || '').trim())
     if (u.protocol !== 'https:' && u.protocol !== 'http:') return ''
-    return u.hostname.toLowerCase().replace(/^www\./, '')
+    // A trailing dot ("linkedin.com./") is the same host and must not walk
+    // past the lists below.
+    return u.hostname.toLowerCase().replace(/\.+$/, '').replace(/^www\./, '')
   } catch { return '' }
 }
 const under = (host, list) => !!host && list.some(d => host === d || host.endsWith('.' + d))
@@ -209,20 +211,28 @@ const SHARED_HOSTS = [
   'wixsite.com', 'wix.com', 'squarespace.com', 'wordpress.com', 'weebly.com', 'godaddysites.com', 'webflow.io', 'github.io',
   'blogspot.com', 'google.com', 'facebook.com', 'instagram.com', 'linkedin.com', 'x.com', 'twitter.com', 'youtube.com',
   'tiktok.com', 'reddit.com', 'nextdoor.com', 'yelp.com', 'yellowpages.com', 'bbb.org', 'medium.com', 'substack.com',
-  'tumblr.com', 'linktr.ee', 'mapquest.com',
+  'tumblr.com', 'linktr.ee', 'mapquest.com', 'company.site', 'business.site', 'pages.dev', 'myshopify.com', 'pinterest.com', 'threads.net', 'bsky.app', 'fb.com', 't.me', 'vimeo.com',
+  'about.me', 'carrd.co', 'netlify.app', 'vercel.app', 'ghost.io', 'sites.google.com', 'notion.site',
 ]
 // Sites that list agents, firms or buildings and are not a brokerage's own
 // website: directories, listing and data sites, apartment-site builders and
 // franchise platforms. Their own info@ or leasing@ address is the site's
 // inbox, whoever the page is about, so an inquiries inbox is never taken
-// from one. (An agent's OWN address on such a page is judged by the older
-// rule, as before.)
+// from one. An agent's OWN address is never taken from one either
+// (personalPageProblem).
 const DIRECTORY_HOSTS = [
   'propertyshark.com', 'rentcafe.com', 'loopnet.com', 'cityrealty.com', 'nooklyn.com', 'leasebreak.com', 'realtyhop.com',
   'localize.city', 'movoto.com', 'homesnap.com', 'rentberry.com', 'rentable.co', 'apartmentfinder.com', 'showmojo.com',
   'appfolio.com', 'buildium.com', 'yardi.com', 'entrata.com', 'costar.com', 'crexi.com', 'compstak.com', 'brownstoner.com',
   'curbed.com', 'kw.com', 'kwrealty.com', 'remax.com', 'exprealty.com', 'century21.com', 'coldwellbanker.com', 'realtrends.com',
   'rate-my-agent.com', 'ratemyagent.com', 'fastexpert.com', 'homelight.com', 'upnest.com', 'activerain.com', 'opengovny.com',
+  // people-search and data sites, association rosters and MLSs, business
+  // directories, and listing sites that are portals in all but the list
+  'zoominfo.com', 'rocketreach.co', 'spokeo.com', 'whitepages.com', 'beenverified.com', 'truepeoplesearch.com', 'radaris.com',
+  'apollo.io', 'contactout.com', 'signalhire.com', 'lusha.com', 'hunter.io', 'crunchbase.com', 'rebny.com', 'nar.realtor',
+  'nysar.com', 'hgar.com', 'onekeymls.com', 'brooklynmls.com', 'thumbtack.com', 'angi.com', 'alignable.com', 'manta.com',
+  'chamberofcommerce.com', 'trustpilot.com', 'birdeye.com', 'glassdoor.com', 'nybits.com', 'rentalbeast.com', 'homefinder.com',
+  'point2homes.com', 'estately.com', 'realtytrac.com', 'airbnb.com', 'furnishedfinder.com', 'listingsproject.com',
 ]
 // The domain a page is published under: its last two labels
 // ("www.examplerealty.com" -> "examplerealty.com"). Not a full public-suffix
@@ -262,6 +272,118 @@ export function inboxProblem(email, pageUrl) {
   // address, not another firm's address quoted on this page.
   if (registrableDomain(host) !== domain) return 'inbox_other_domain'
   return null
+}
+
+// ---------------------------------------------------------------- whose page an agent's own address was read on
+// The owner's rule again ("only an address the broker or their brokerage
+// publishes publicly for inquiries about that place"), applied to the
+// agent's OWN address since 2026-12-29. Until then any page that was not a
+// listing portal could supply it: a directory, a news story, another firm,
+// a namesake's employer. Now the page must be one of two, each tied to the
+// listing by words the SERVER read in the cited passage of the listing's own
+// page, never by the model's word, a page title, or another page of a site:
+//   'brokerage_site'  the page is on the website of the brokerage named in
+//                     the listing's passage: the model's name for the firm
+//                     stands there as adjacent words and the page's DOMAIN
+//                     spells it whole (firmOwnsPage with no titles), or the
+//                     passage names a firm of KNOWN_FIRM_SITES and the page
+//                     is on that firm's site
+//   'agent_site'      the page's domain is the agent's first and last name,
+//                     whole, and the cited passage speaks of real estate
+// In both the address must be at that site's own domain (or the firm's
+// known mail domain) or a free-mail one; a third domain's address proves
+// nothing. Never a directory, a people-search or data site, an association
+// roster, a social network, a review site, a site-builder's shared domain,
+// or a .gov, .edu or .mil host: their terms are not Cuna's to work around,
+// and such a page says nothing about who wrote it. The lists cannot be
+// complete, which is why each kind needs its own tie as well.
+// Known limits, written down on purpose: someone who registers a look-alike
+// of a brokerage's domain and gets it into the search results can pass as
+// 'brokerage_site'; a namesake who is ALSO in real estate with a site in
+// their own name can pass as 'agent_site'; and addressBelongsTo() can still
+// take a colleague's address that starts with the agent's initial on the
+// same firm's page. A firm whose domain is an abbreviation is refused until
+// it is added to KNOWN_FIRM_SITES.
+// A wrong "no" costs a renter one message. A wrong "yes" emails a stranger.
+const AGENT_SITE_FILLER = ['team', 'group', 'realty', 'realestate', 'realtor', 'homes', 'home', 'properties', 'nyc', 'sells', 'the']
+const TRADE_WORDS = /\b(real estate|realtors?|realty|listing agent|leasing agent)\b/i
+// Firms whose website does not spell their name, kept by hand. `names` are
+// read in the listing's passage as whole words (apostrophes and other
+// punctuation aside); `mail` are extra domains the firm's agents write from.
+// Add a firm only after reading its own website.
+export const KNOWN_FIRM_SITES = [
+  { names: ['douglas elliman'], site: 'elliman.com' },
+  { names: ['brown harris stevens'], site: 'bhsusa.com' },
+  { names: ['sothebys international realty'], site: 'sothebysrealty.com', mail: ['sothebys.realty'] },
+  { names: ['coldwell banker warburg'], site: 'cbwarburg.com' },
+  { names: ['engel volkers', 'engel voelkers'], site: 'evrealestate.com' },
+  { names: ['leslie j garfield', 'leslie garfield'], site: 'lesliegarfield.com' },
+  { names: ['silver line realty group'], site: 'slrgrp.com' },
+  { names: ['nest seekers'], site: 'nestseekers.com' },
+  { names: ['r new york'], site: 'rnewyork.com' },
+  { names: ['elegran'], site: 'elegran.com' },
+]
+const plainWords = (t) => ' ' + String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' '
+// The known firm whose site this is, when the listing's passage names it.
+function knownFirmFor(site, listingPassage) {
+  const text = plainWords(listingPassage)
+  return KNOWN_FIRM_SITES.find(f => f.site === site && f.names.some(n => text.includes(' ' + n + ' '))) || null
+}
+// A typed home has no listing page to read the firm on: the passage with
+// the address must itself speak of a listing or of real estate.
+const LISTING_WORDS = /\b(listed by|listing by|for rent|for sale|for lease)\b/i
+const FIRM_SITE_ENDINGS = /\.(com|net|nyc|realty|realestate)$/
+// The page alone, by its host. null = this kind of page may be read.
+// Also the send-time check in api/_outside-store.js.
+export function personalPageProblem(pageUrl) {
+  const host = hostOf(pageUrl)
+  if (!host) return 'personal_no_page'
+  if (isPortalHost(host) || isCunaHost(host) || under(host, DIRECTORY_HOSTS)) return 'portal_page'
+  if (under(host, SHARED_HOSTS)) return 'personal_shared_host'
+  if (/\.(gov|edu|mil)$/.test(host)) return 'personal_shared_host'
+  return null
+}
+// Every reading of a domain's name with trade words taken off either end
+// ("thejaneroeteam" -> "janeroe"), the untouched one included, so a name
+// that itself starts or ends like a filler ("theresalopez") is still read.
+function siteCores(core) {
+  const seen = new Set([core]); const todo = [core]
+  while (todo.length) {
+    const c = todo.pop()
+    for (const f of AGENT_SITE_FILLER) {
+      for (const next of [c.endsWith(f) ? c.slice(0, -f.length) : '', c.startsWith(f) ? c.slice(f.length) : '']) {
+        if (next.length >= 4 && !seen.has(next)) { seen.add(next); todo.push(next) }
+      }
+    }
+  }
+  return seen
+}
+// Which of the two the page is, or '' when it is neither.
+//   listedFirm      the model's name for the brokerage, ONLY when the server
+//                   read it in the listing's passage; '' otherwise
+//   listingPassage  the cited passage(s) of the listing's own page
+//   passage         the cited passage the address stands in (not its title)
+export function personalSource({ email, pageUrl, tokens, listedFirm = '', listingPassage = '', passage = '' } = {}) {
+  if (personalPageProblem(pageUrl)) return ''
+  const site = registrableDomain(hostOf(pageUrl))
+  if (!site) return ''
+  const domain = String(email || '').trim().toLowerCase().split('@')[1] || ''
+  const free = FREE_MAIL.has(domain) || under(domain, [...FREE_MAIL])
+  const known = knownFirmFor(site, listingPassage)
+  if (known && (domain === site || free || (known.mail || []).includes(domain))) return 'brokerage_site'
+  if (domain !== site && !free) return ''          // a third domain's address proves nothing here
+  // A firm's name on another ending (compass.io) is usually another company.
+  if (listedFirm && FIRM_SITE_ENDINGS.test(site) && firmOwnsPage({ domain: site, titles: [], brokerage: listedFirm })) return 'brokerage_site'
+  const t = Array.isArray(tokens) ? tokens : []
+  if (t.length >= 2 && TRADE_WORDS.test(String(passage))) {
+    const first = t[0].replace(/[^a-z]/g, ''); const last = t[t.length - 1].replace(/[^a-z]/g, '')
+    const core = site.split('.').slice(0, -1).join('').replace(/[^a-z0-9]/g, '')
+    if (first.length >= 2 && last.length >= 2 && (first + last).length >= 6) {
+      const cores = siteCores(core)
+      if (cores.has(first + last) || cores.has(last + first)) return 'agent_site'
+    }
+  }
+  return ''
 }
 
 function basic(v, max) {
@@ -483,6 +605,10 @@ export function firmOwnsPage({ domain, titles, brokerage }) {
 //      words, and the address is theirs and not a colleague's on the same
 //      page (addressBelongsTo)
 //   3. that page is not a listing portal and not Cuna
+//   2a. (the agent's own address only, since 2026-12-29) the page is on the
+//      site of the brokerage read in the listing's passage, or on the
+//      agent's own site, and never a directory, a data site, a social
+//      network or a shared host (personalPageProblem, personalSource)
 //   4. the address is not a portal relay, a shared mailbox or a non-US domain
 //   5. the agent is tied to this listing: their name is on the listing's own
 //      page or site in what the search returned, or the address is on the
@@ -596,6 +722,17 @@ export function verifyContact({ claim, citations, results, cardUrl, typed = null
     // across a whole page: a team page names many people.
     if (!addressBelongsTo(c.title + ' \n ' + c.text, claimed, tokens)) { why = 'page_does_not_name_agent'; continue }
     if (!tiedNow()) { why = 'not_tied_to_listing'; continue }
+    // 2a. and the page is their brokerage's or their own. The brokerage
+    // counts only when the server read its name in the cited passage of the
+    // listing's OWN page (never a title, never another page of that site),
+    // or, for a typed home, by the typed-home rule with real estate named in
+    // the passage: the model calling a site "the brokerage" proves nothing.
+    const pageNo = personalPageProblem(c.url)
+    if (pageNo) { why = pageNo; continue }
+    const listingPassage = isCunaHost(cardHost) ? '' : noAddresses(cites.filter(x => x.key === cardKey).map(x => x.text).join(' \n '))
+    const listedFirm = firm && (namesFirmAdjacent(listingPassage, firm)
+      || ((TRADE_WORDS.test(c.text) || LISTING_WORDS.test(c.text)) && firmTiedByWhatWasTyped({ typed, firm, known, cites, firmPageText: text }))) ? firm : ''
+    if (!personalSource({ email: claimed, pageUrl: c.url, tokens, listedFirm, listingPassage, passage: c.text })) { why = 'personal_not_their_site'; continue }
     const shown = firm && (namesFirm(text, firm) || namesFirm(listingText, firm)) ? firm : ''
     return {
       ok: true,

@@ -141,7 +141,7 @@ test('rejected: the wrong person on a page that names several people (review cas
   })
   assert.deepEqual(split, { ok: false, why: 'page_does_not_name_agent' })
   // The same roster, her own address: accepted.
-  assert.equal(run('Bob Smith bob.smith@firm.com. Jane Roe, Senior Agent, jane.roe@firm.com', 'jane.roe@firm.com').ok, true)
+  assert.equal(run('Bob Smith bob.smith@examplerealty.com. Jane Roe, Senior Agent, jane.roe@examplerealty.com', 'jane.roe@examplerealty.com').ok, true)
 })
 
 // ---------------------------------------------------------------- the verbatim rule
@@ -212,10 +212,17 @@ test('accepted on the listing\'s own site: a brokerage page that lists the home 
   const page = 'https://www.compass.com/agents/jane-roe/'
   const r = verifyContact({
     claim: { name: 'Jane Roe', brokerage: 'Compass', email: 'jane.roe@compass.com' },
-    citations: [{ url: page, title: 'Jane Roe | Compass', cited_text: 'Jane Roe jane.roe@compass.com' }],
+    citations: [{ url: card, title: '12 Example Street', cited_text: 'Listed by Jane Roe, Compass.' }, { url: page, title: 'Jane Roe | Compass', cited_text: 'Jane Roe jane.roe@compass.com' }],
     results: results([card, '12 Example Street'], [page, 'Jane Roe | Compass']), cardUrl: card,
   })
   assert.equal(r.ok, true)
+  // Without the listing's own words naming the firm, the same site proves
+  // nothing: it may be showing another firm's listing, and this Jane Roe a namesake.
+  assert.deepEqual(verifyContact({
+    claim: { name: 'Jane Roe', brokerage: 'Compass', email: 'jane.roe@compass.com' },
+    citations: [{ url: page, title: 'Jane Roe | Compass', cited_text: 'Jane Roe jane.roe@compass.com' }],
+    results: results([card, '12 Example Street'], [page, 'Jane Roe | Compass']), cardUrl: card,
+  }), { ok: false, why: 'personal_not_their_site' })
   assert.equal(r.contact.source_site, 'Compass')
   assert.equal(r.contact.brokerage, 'Compass')
 })
@@ -228,11 +235,12 @@ test('rejected: no name, one name only, no address, NONE, or a name that fails t
   assert.equal(check({ claim: { ...CLAIM, brokerage: 'Family-Friendly Safe Area Realty' } }).why, 'bad_name')
 })
 
-test('a brokerage name is shown only when the pages hold it; the address used is the page\'s, lowercased', () => {
-  const r = check({ claim: { ...CLAIM, brokerage: 'Grand Imaginary Partners', email: 'JANE.ROE@examplerealty.com' } })
+test('the address used is the page\'s, lowercased; a brokerage the listing does not name opens no page', () => {
+  const r = check({ claim: { ...CLAIM, email: 'JANE.ROE@examplerealty.com' } })
   assert.equal(r.ok, true)
-  assert.equal(r.contact.brokerage, '')
+  assert.equal(r.contact.brokerage, 'Example Realty')
   assert.equal(r.contact.email, EMAIL)
+  assert.deepEqual(check({ claim: { ...CLAIM, brokerage: 'Grand Imaginary Partners' } }), { ok: false, why: 'personal_not_their_site' })
 })
 
 // ---------------------------------------------------------------- card token and proof

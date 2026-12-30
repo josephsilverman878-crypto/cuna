@@ -1554,6 +1554,19 @@ test('no orphan email: a first message whose saved row cannot be read back is un
   assert.equal(refusedOut.ok, false); assert.equal(w3.mail.sent.length, 0); assert.equal(w3.messages.length, 0)
 })
 
+test('an agent\'s own address at send time: a proof whose page is a directory, a social network or a portal sends nothing', async () => {
+  const own = { name: 'Jane Roe', brokerage: 'Example Realty', email: 'jane.roe@examplerealty.com', source_url: 'https://www.examplerealty.com/agents/jane-roe', source_site: 'examplerealty.com' }
+  const w = world()
+  assert.equal((await send(w, { contact: own })).ok, true)
+  let n = 1
+  for (const source_url of ['https://www.linkedin.com/in/jane-roe', 'https://www.linkedin.com./in/jane-roe', 'https://www.propertyshark.com/agents/jane-roe', 'https://www.zoominfo.com/p/Jane-Roe/1', 'https://janeroe.wixsite.com/home', 'https://streeteasy.com/agent/jane-roe']) {
+    const x = world()
+    const out = await send(x, { n: ++n, contact: { ...own, source_url } })
+    assert.equal(out.reason, 'not_found', source_url)
+    assert.equal(x.mail.sent.length, 0); assert.equal(x.agents.length, 0)
+  }
+})
+
 test('the brokerage inbox rule at send time, in the full world: an inquiries inbox of the page it was read on is written to; any other shared mailbox is not', async () => {
   const inbox = { name: 'Jane Roe', brokerage: 'Example Realty', email: 'leasing@examplerealty.com', source_url: 'https://www.examplerealty.com/contact', source_site: 'examplerealty.com' }
   const w = world()
