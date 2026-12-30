@@ -1486,9 +1486,10 @@ Design and status: docs/messaging-web-listings.md.
   gathers this and asks the database nothing with the flag off.
   The pitch and the button are in EVERY outside email of the second design,
   first and later, whatever OUTSIDE_CLAIM_ENABLED says (that flag only
-  decides where the button goes). Privacy 11 "Promotional emails" and
-  docs/claim-listing-policy.md do not say so yet: see
-  docs/policy-draft-2026-12-29.md before the flag goes on.
+  decides where the button goes). Privacy 11 "Promotional emails", 5B
+  and docs/claim-listing-policy.md say so, worded "may" so they stay true
+  with the flag off (branch chore/lead-email-policy, merged only on the
+  owner's word).
 - Policy sentences this round makes stale are listed, with replacements, in
   docs/policy-draft-2026-12-29.md. Privacy.jsx, Terms.jsx and
   docs/outside-messaging-policy.md were not edited. The owner's record of
@@ -1677,8 +1678,8 @@ docs/claim-listing-policy.md (a lawyer has not read it).
 - Policy text: section 5C of Privacy.jsx and Terms.jsx, drawn only with
   OUTSIDE_ON and CLAIM_ON, copied from docs/claim-listing-policy.md. Keep
   the three in step. Section 5B and passedOnLine() were not reworded.
-  Privacy's "Promotional emails" paragraph has a second wording behind the
-  same two switches (it names the one line in the first email).
+  Privacy's "Promotional emails" paragraph has a second wording behind
+  OUTSIDE_ON alone (the note can be in any email to an outside agent).
 - The agent pitch may say "free of charge" in this one email
   (tests/landing.test.mjs allows api/_outside.js, and checks the words come
   from AGENT_PITCH).
