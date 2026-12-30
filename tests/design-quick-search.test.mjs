@@ -9,7 +9,7 @@ import {
   QS_COLUMNS, QS_COPY, QS_DEBOUNCE_MS, QS_MAX, QS_MIN_ADDRESS,
   cunaRows, escapeLike, findCunasByAddress, hoodRows, shortcutRows,
 } from '../src/lib/quickSearch.js'
-import { quickSearchSpot, topLinks } from '../src/lib/nav.js'
+import { ROUTES, headerBar, quickSearchSpot } from '../src/lib/nav.js'
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8')
 
@@ -130,7 +130,7 @@ test('the words: plain, and a place on Cuna is a Cuna', () => {
   }
   // The two rows of the empty sheet: on a phone, the way to Browse and Neighborhoods.
   assert.deepEqual(shortcutRows().map(r => [r.title, r.to]), [['Browse all Cunas', '/feed'], ['All neighborhoods', '/neighborhoods']])
-  assert.deepEqual(shortcutRows().map(r => r.to), topLinks().map(i => i.path))
+  assert.deepEqual(shortcutRows().map(r => r.to), [ROUTES.browse, ROUTES.neighborhoods])
 })
 
 test('which bar shows the quick search is decided in nav.js', () => {
@@ -139,6 +139,13 @@ test('which bar shows the quick search is decided in nav.js', () => {
   assert.equal(quickSearchSpot({ bar: 'page' }), null)
   assert.equal(quickSearchSpot({}), null)
   assert.equal(quickSearchSpot(), null)
+  // The quick search is the header's middle only while the chat is off: then
+  // on every page (the front page too), so the header never shows a dead box.
+  for (const pathname of ['/', '/feed', '/listing/1', '/neighborhoods', '/for-brokers']) {
+    assert.equal(headerBar({ chat: false, pathname }), 'search', pathname)
+    assert.notEqual(headerBar({ chat: true, pathname }), 'search', pathname)
+  }
+  assert.equal(headerBar(), 'search')
 })
 
 test('quickSearch.js runs under plain Node and imports only the four pure files', () => {
@@ -170,27 +177,30 @@ test('the quick search is one component, it only reads, and it asks nobody to si
 })
 
 // ---------------------------------------------------------------- the header
-test('the top bar: logo, quick search, links, then the account side; Ask Cuna keeps its words; the person icon', () => {
+test('the top bar: logo, links, the middle (the quick search with the chat off), then the account side; the person icon', () => {
   const bar = read('src/components/shell/TopBar.jsx')
   assert.equal((bar.match(/className="ck-logo"/g) || []).length, 1)
-  const order = ['className="ck-logo"', '<QuickSearch', '<nav className="tb-links"', '<nav className="tb-end"'].map(s => bar.indexOf(s))
-  assert.ok(order.every(i => i > 0), 'all four are there')
+  // Focus order follows this order: logo, Rent / Buy / Neighborhoods, the bar, the account side.
+  const order = ['className="ck-logo"', '<nav className="tb-links"', '<div className="tb-mid"', '<QuickSearch', '<nav className="tb-end"'].map(s => bar.indexOf(s))
+  assert.ok(order.every(i => i > 0), 'all five are there')
   assert.deepEqual([...order].sort((a, b) => a - b), order)
   assert.match(bar, /const spot = quickSearchSpot\(\{ bar: 'top' \}\)/)
-  assert.ok(bar.includes('tb-act-keep'))
-  assert.match(bar, /item\.key === 'ask' \? 'tb-act-label tb-act-keep' : 'tb-act-label'/)
+  // Only when headerBar() says so: with the chat on the middle is the Ask Cuna bar.
+  assert.match(bar, /const middle = headerBar\(\{ chat: CHAT_ENABLED, pathname, inlineChat: Boolean\(chat\?\.inline\) \}\)/)
+  assert.match(bar, /\{middle === 'ask' && <AskBar \/>\}\n\s+\{middle === 'search' && spot && <QuickSearch variant=\{spot\} \/>\}/)
   assert.ok(bar.includes('<SignInLink to={auth.login} />'))
   assert.ok(!bar.includes('>Sign in</Link>'))
-  assert.match(bar, /<Link className="btn-secondary ck-top-cta" to=\{auth\.register\}>Sign up free<\/Link>/)
+  assert.match(bar, /<Link className="btn-secondary ck-top-cta" to=\{auth\.register\}>Sign up<\/Link>/)
 })
 
-test('the phone visitor header: the search icon before the buttons, for pages with their own buttons too', () => {
+test('the phone visitor header: with the chat off, the search icon before the buttons, for pages with their own link too', () => {
   const pub = read('src/components/shell/PublicHeader.jsx')
   const icon = pub.indexOf('<QuickSearch variant="sheet" />')
   assert.ok(icon > 0)
-  assert.ok(icon < pub.indexOf('{children'))
-  assert.match(pub, /\{quickSearchSpot\(\{ bar: 'public' \}\) === 'sheet' && <QuickSearch variant="sheet" \/>\}/)
-  assert.ok(pub.includes('<SignInLink to={login} />'))
+  assert.ok(icon < pub.indexOf('{children}'))
+  assert.match(pub, /const searchIcon = middle === 'search' && quickSearchSpot\(\{ bar: 'public' \}\) === 'sheet'\n/)
+  assert.match(pub, /\{searchIcon && <QuickSearch variant="sheet" \/>\}/)
+  assert.ok(pub.includes('<SignInLink to={auth.login} />'))
   assert.ok(!pub.includes('>Sign in</Link>'))
   assert.match(pub, /if \(top\) return null/)
   assert.equal((pub.match(/className="ck-logo"/g) || []).length, 1)
@@ -206,8 +216,10 @@ test('no quick search on a page header or inside Browse', () => {
 })
 
 test('"Sign in" with the person icon on the agents\' page; a Cuna\'s page header has none', () => {
+  // The agents' page leaves Sign in to the shared header (which draws the icon).
   const brokers = read('src/pages/ForBrokers.jsx')
-  assert.ok(brokers.includes('<SignInLink to={ROUTES.login} />'))
+  assert.ok(brokers.includes('<PublicHeader>'))
+  assert.ok(read('src/components/shell/PublicHeader.jsx').includes("import SignInLink from './SignInLink'"))
   assert.ok(!brokers.includes('lucide-react'))
   assert.ok(!brokers.includes('>Sign in</Link>'))
   const detail = read('src/pages/ListingDetail.jsx')
@@ -217,32 +229,30 @@ test('"Sign in" with the person icon on the agents\' page; a Cuna\'s page header
   assert.ok(!detail.includes('>Sign in</Link>'))
 })
 
-test('shell.css: links pushed right, the "c" keeps its words on a narrow desktop, the bar is not sticky, tokens only', () => {
+test('shell.css: links beside the logo, the account side pushed right, the bar is not sticky, tokens only', () => {
   const css = read('src/styles/shell.css')
   const bare = css.replace(/\/\*[\s\S]*?\*\//g, '')
-  assert.ok(bare.includes('.tb-act-label:not(.tb-act-keep)'))
-  assert.doesNotMatch(bare, /\.tb-act-label \{/)
-  const narrow = bare.slice(bare.indexOf('@media (max-width: 1099.98px)'))
-  assert.ok(narrow.indexOf('.tb-act-label:not(.tb-act-keep)') > 0 && narrow.indexOf('.tb-act-label:not(.tb-act-keep)') < 200)
+  // The icon-and-word buttons of the old right side are gone, with their rules.
+  assert.doesNotMatch(bare, /\.tb-act\b|\.tb-icon\b/)
   const rule = (sel) => bare.match(new RegExp('\\n' + sel.replace(/[.+ ]/g, m => (m === ' ' ? ' ' : '\\' + m)) + ' \\{([^}]*)\\}'))?.[1] || ''
   const tb = rule('.tb')
   assert.match(tb, /height: var\(--top-bar-h\)/)
   assert.doesNotMatch(tb, /position:/)
-  assert.match(rule('.tb-links'), /margin-left: auto/)
-  assert.match(rule('.tb-end'), /margin-left: var\(--space-2\)/)
-  assert.doesNotMatch(rule('.tb-end'), /margin-left: auto/)
+  assert.doesNotMatch(rule('.tb-links'), /margin-left: auto/)
+  assert.match(rule('.tb-end'), /margin-left: auto/)
+  // The middle takes the room that is left, and keeps it when it is empty.
+  assert.match(rule('.tb-mid'), /flex: 1 1 auto; min-width: 0;/)
   // The logo's letters are lifted onto the links' line, in the top bar only.
   assert.equal(rule('.tb .ck-logo').trim(), 'display: inline-flex; align-items: center; padding-bottom: var(--space-2);')
   // The quick search's own rules.
-  assert.match(rule('.qs-bar'), /position: relative; flex: 0 1 280px; min-width: 180px; margin-left: var\(--space-2\);/)
+  assert.match(rule('.qs-bar'), /position: relative; flex: 0 1 280px; min-width: 180px;/)
   const input = rule('.qs-input')
   for (const d of ['min-height: var(--control-h)', 'border-radius: var(--radius-full)', 'border: 1px solid var(--color-border-strong)', 'font-size: var(--text-sm)']) assert.ok(input.includes(d), d)
   const list = rule('.qs-list')
   for (const d of ['position: absolute', 'z-index: var(--z-popover)', 'background: var(--color-surface)', 'box-shadow: var(--shadow-md)', 'border-radius: var(--radius-md)']) assert.ok(list.includes(d), d)
   assert.match(rule('.qs-row'), /min-height: var\(--control-h\)/)
   assert.match(bare, /\.qs-row:hover, \.qs-row\.is-lit \{ background: var\(--color-surface-sunken\); \}/)
-  assert.match(bare, /\.tb \.qs-icon \{ margin-left: auto; \}/)
-  assert.match(bare, /\.tb \.qs-icon \+ \.tb-links \{ margin-left: 0; \}/)
+  assert.match(bare, /\.tb-mid \.qs-icon \{ margin-left: auto; \}/)
   // No serif, no small capitals, no colour written by hand.
   const qs = bare.split('\n').filter(l => /\.qs-/.test(l)).join('\n')
   assert.doesNotMatch(qs, /font-family/)

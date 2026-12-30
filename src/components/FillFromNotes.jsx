@@ -3,12 +3,12 @@ import { ClipboardPaste } from 'lucide-react'
 import { aiFeature, aiRequest } from '../lib/ai'
 import { buildFill } from '../lib/fillFromNotes'
 import AiLabel from './AiLabel'
-import { Button, Field } from './ui'
+import { Badge, Button, Field } from './ui'
 import { FormCard } from './post/FormBits'
 import '../styles/pages/post.css'
 
-// "Fill from notes" on Post listing (poster assistant). The poster pastes
-// raw notes; the assistant returns only fields the notes state, each with
+// "Fill from notes" at the top of Post your Cuna (poster assistant), under
+// the heading "Let Cuna fill this in for you". The poster pastes raw notes; the assistant returns only fields the notes state, each with
 // the words it came from (the server throws away anything it cannot find
 // in the notes). This component turns that into a patch for the form.
 //
@@ -16,8 +16,13 @@ import '../styles/pages/post.css'
 // review, and a field the poster had already typed is never overwritten.
 // The notes are sent to the AI provider for this one request and are not
 // stored by Cuna.
+//
+// It never posts. After a fill the card says what is still to do (`left`,
+// from the page's own "Still to do" list); posting is the poster's own tap
+// on Post Cuna.
+//   left: one sentence naming everything still missing, '' when nothing is
 
-export default function FillFromNotes({ form, onApply, onUndo, onDone }) {
+export default function FillFromNotes({ form, onApply, onUndo, onDone, left = '', canPost = true }) {
   const [open, setOpen] = useState(false)
   const [notes, setNotes] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,13 +50,16 @@ export default function FillFromNotes({ form, onApply, onUndo, onDone }) {
   }
 
   return (
-    <FormCard title="Fill from notes" icon={ClipboardPaste}>
-      <p className="pl-text">
-        In a hurry? Paste your notes about the Cuna: an email, a text, a list. Cuna fills in only what the notes say and outlines every field it filled, so you can check each one. Anything the notes do not mention stays empty.
+    <FormCard title="Let Cuna fill this in for you" icon={ClipboardPaste} aside={<Badge tone="brand">Fill from notes</Badge>}>
+      <p className="pl-fill-line">
+        Paste your notes or an old ad. Cuna fills in your Cuna in minutes. You check it and tap Post.
+      </p>
+      <p className="pl-small">
+        Cuna fills in only what your notes say and outlines every field it filled. Anything the notes do not mention stays empty.
       </p>
       {!open ? (
         <div className="pl-actions">
-          <Button variant="secondary" size="sm" icon={ClipboardPaste} onClick={() => setOpen(true)}>Paste notes</Button>
+          <Button icon={ClipboardPaste} onClick={() => setOpen(true)}>Paste notes</Button>
         </div>
       ) : (
         <>
@@ -60,7 +68,7 @@ export default function FillFromNotes({ form, onApply, onUndo, onDone }) {
             placeholder={'245 Example St, Apt 3B, Brooklyn 11215\n2 bed 1 bath, 850 sq ft, $3,500/mo, 12 month lease\nNo application fee, deposit $3,500. Cats ok. Dishwasher, elevator.'}
             hint="Your notes are sent to Cuna's AI provider to read them, and are not stored. Nothing is saved to your Cuna until you press Post Cuna." />
           <div className="pl-actions">
-            <Button variant="secondary" size="sm" loading={busy} disabled={!busy && notes.trim().length < 20} onClick={run}>
+            <Button loading={busy} disabled={!busy && notes.trim().length < 20} onClick={run}>
               {busy ? 'Reading your notes...' : 'Fill the form from my notes'}
             </Button>
           </div>
@@ -78,7 +86,7 @@ export default function FillFromNotes({ form, onApply, onUndo, onDone }) {
                   Filled {result.rows.length} {result.rows.length === 1 ? 'field' : 'fields'}. Check each one.
                 </div>
                 <p className="pl-small">
-                  Filled fields are outlined in every part of the form. The words under each one are where it came from in your notes.
+                  Filled fields are outlined in every part of the form. Open a part to check them. The words under each one here are where it came from in your notes.
                 </p>
               </div>
               <ul className="pl-fill-rows">
@@ -93,6 +101,14 @@ export default function FillFromNotes({ form, onApply, onUndo, onDone }) {
           )}
           {result.kept.length > 0 && <p className="pl-small">Left as you typed it: {result.kept.join(', ')}.</p>}
           {result.remarks.map((t, i) => <p key={i} className="pl-small">{t}</p>)}
+          {/* What the notes did not cover. Nothing is posted from here. */}
+          {result.before && (
+            <p className="pl-text">
+              {left
+                ? <><strong>Still to do.</strong> {left}</>
+                : <><strong>Nothing left to fill in.</strong> {canPost ? 'Check it, then tap Post Cuna.' : 'Check it. It stays a draft until you post.'}</>}
+            </p>
+          )}
           {result.before && (
             <div className="pl-actions">
               <Button variant="secondary" size="sm" onClick={() => { onDone(); setResult(null) }}>I've checked them</Button>

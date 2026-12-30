@@ -17,14 +17,16 @@ import { statusesFor, statusLabel } from '../lib/listingStatus'
 import { getOpenHousesForListing, addOpenHouse, updateOpenHouse, cancelOpenHouse, formatOpenHouse, isUpcoming, nyWallClockToIso, isoToNyFields } from '../lib/openHouses'
 import { Badge, Button, Card, ConfirmDialog, EmptyState, Field } from '../components/ui'
 import { PageHeader } from '../components/shell'
-import FormShell, { jumpToSection } from '../components/post/FormShell'
+import FormShell from '../components/post/FormShell'
 import { FormCard, Group, Notice } from '../components/post/FormBits'
+import { Part, Parts, SummaryCard, useParts } from '../components/post/Parts'
+import { PART_IDS, cardListing, partForTab, partList, partSummary, partTodo, todoRows } from '../components/post/partRules'
 import ListingAgentsSection from '../components/team/ListingAgentsSection'
 import {
   AmenitiesCard, DescriptionCard, FairHousingCard, FloorPlansCard, LocationCard, MAX_FLOOR_PLANS, MAX_PHOTOS,
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
 } from '../components/post/ListingSections'
-import { amenityFlags, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { amenityFlags, fieldErrors, formProblem, missingColumnMessage, reviewRows, totalDueAtSigning } from '../components/post/formHelpers'
 import { addNotes, moveToFront, orderPhotos, pickImages, resizePhotos } from '../lib/photoResize'
 import { uploadListingImages } from '../lib/photoUpload'
 import { needsPhotosFirst, NEEDS_PHOTOS_MESSAGE } from '../lib/listingStatus'
@@ -34,6 +36,9 @@ import { hashImages } from '../lib/photoHash'
 import RiskNotice, { RiskList } from '../components/post/RiskNotice'
 import '../styles/pages/post.css'
 import { ROUTES } from '../lib/nav'
+
+// The parts of this page: status first, then the four parts of the Cuna.
+const EDIT_PART_IDS = ['status', ...PART_IDS]
 
 export default function EditListing() {
   const { user } = useAuth()
@@ -50,9 +55,12 @@ export default function EditListing() {
   const [ohAsking, setOhAsking] = useState(null)
   const [ohCancelling, setOhCancelling] = useState(false)
 
-  // The form used to be five tabs. Every part is on the page now; "open tab
-  // n" (validateListing, the checkup) scrolls to that part instead.
-  const setTab = (n) => jumpToSection(sectionForTab(n))
+  // The same closed-up layout as Post your Cuna (src/components/post/Parts.jsx):
+  // "Status and open houses", which save right away, then the four parts of
+  // the Cuna, one open at a time. "Open tab n" (validateListing, the checkup)
+  // opens that part and scrolls to it; 4 is the block under them.
+  const P = useParts(EDIT_PART_IDS, 'status')
+  const setTab = (n) => P.jump(partForTab(n))
   const [submitting, setSubmitting] = useState(false)
   const [uploadProgress, setUploadProgress] = useState('')
   const [photos, setPhotos] = useState([])
@@ -467,7 +475,7 @@ export default function EditListing() {
     // Never live with no photos. Photos count once they are saved.
     if (needsPhotosFirst({ photos: new Array(loaded.current.photoCount) }, newStatus)) {
       toast.error(`${NEEDS_PHOTOS_MESSAGE} Add at least 3 and press Save changes.`)
-      jumpToSection('photos')
+      P.jump('photos')
       return
     }
     setStatusSaving(true)
@@ -529,13 +537,32 @@ export default function EditListing() {
     )
   }
 
-  const errors = tried ? fieldErrors({ form, photoCount: totalPhotos }) : {}
-  const ready = sectionState({ form, photoCount: totalPhotos, videoOk, tourOk, fhAck, fhBlocked: fhScan.blocked.length, typeIn: 'costs' })
-  const sections = [
-    { id: 'status', label: 'Status and open houses', done: true },
-    ...sectionList(isSaleForm).map(s => ({ ...s, done: ready[s.id] })),
-  ]
-  const todo = sections.find(s => !s.done)
+  // Hints only: they describe the gates in handleSubmit. Shown next to a
+  // field once the poster has pressed Save changes, or closed that part with "Done".
+  const allErrors = fieldErrors({ form, photoCount: totalPhotos })
+  const errorsFor = (partId) => (tried || P.tried[partId] ? allErrors : {})
+  const parts = partList(isSaleForm)
+  const riskMessage = typedRisk.level === 'high' ? blockMessage(typedRisk) : ''
+  // On this page the property type of a sale is asked for in the costs part.
+  const todo = Object.fromEntries(parts.map(part => [part.id, partTodo(part.id, {
+    form, errors: allErrors, photoCount: totalPhotos, videoOk, tourOk, fhBlocked: fhScan.blocked.length, riskMessage, typeIn: 'costs',
+  })]))
+  const left = parts.filter(part => todo[part.id].length > 0)
+  const leftCount = left.reduce((n, part) => n + todo[part.id].length, 0)
+  const next = left[0]
+  const ticks = fhAck ? [] : [{ key: 'fair-housing', id: 'review', label: 'Fair housing', what: 'Tick the fair housing box' }]
+  const stillToDo = todoRows({ parts, todo, ticks })
+  const partAfter = (partId) => {
+    const rest = parts.slice(parts.findIndex(part => part.id === partId) + 1)
+    return (rest.find(part => todo[part.id].length > 0) || rest[0])?.id || null
+  }
+  const partProps = (part, i) => ({
+    id: part.id, n: i + 2, label: part.label,
+    summary: partSummary(part.id, { form, photoCount: totalPhotos, planCount: totalPlans }),
+    count: todo[part.id].length, warn: tried || Boolean(P.tried[part.id]),
+    open: P.open === part.id, onToggle: () => P.toggle(part.id),
+    onDone: () => P.done(part.id, todo[part.id].length > 0, partAfter(part.id)),
+  })
   const fees = { add: addOtherFee, change: updateOtherFee, remove: removeOtherFee }
   // In the order they are saved: the photos already on the listing, then the new ones.
   // (A new photo made the cover goes first: orderPhotos.)
@@ -565,32 +592,56 @@ export default function EditListing() {
   ]
   const comingOpenHouses = openHouses.filter(o => new Date(o.ends_at).getTime() > Date.now())
 
+  const comingCount = comingOpenHouses.filter(o => !o.cancelled_at).length
+  const statusSummary = `${statusLabel(status)} · ${comingCount === 0 ? 'no open houses' : comingCount === 1 ? '1 open house' : `${comingCount} open houses`}`
+
   const barText = submitting
     ? (uploadProgress || 'Saving...')
     : saveError
       ? <><strong>Not saved.</strong> {saveError}</>
-      : !todo
-        ? <><strong>Ready to save.</strong> Changes show right away.</>
-        : todo.id === 'review'
+      : next
+        ? <><strong>{leftCount} {leftCount === 1 ? 'thing' : 'things'} left.</strong> Next: {next.label}.</>
+        : !fhAck
           ? <><strong>Almost there.</strong> Tick the fair housing box to save.</>
-          : <><strong>{sections.filter(s => s.done).length} of {sections.length} parts ready.</strong> Next: {todo.label}.</>
+          : <><strong>Ready to save.</strong> Changes show right away.</>
 
   return (
     <>
       <FormShell
         title="Edit Cuna" subtitle={form.address || undefined}
-        sections={sections}
         dirty={dirty}
         leaveMessage="Your changes are not saved. Leave now and they are lost."
         bar={{
           text: barText,
           children: (
             <>
-              {todo && !submitting && <Button variant="text" onClick={() => jumpToSection(todo.id)}>Go to {todo.label}</Button>}
+              {next && !submitting && <Button variant="text" onClick={() => P.jump(next.id)}>Go to {next.label}</Button>}
+              {!next && !fhAck && !submitting && <Button variant="text" onClick={() => P.jump('review')}>Go to the last step</Button>}
               <Button onClick={handleSubmit} disabled={!fhAck || Boolean(preparing)} loading={submitting}>{submitting ? 'Saving...' : 'Save changes'}</Button>
             </>
           ),
         }}
+        rail={(
+          <SummaryCard listing={cardListing(form, { neighborhoodName, geo, photos: existingPhotos })}
+            note={existingPhotos.length === 0 ? 'Your cover photo shows here once it is saved.' : undefined}
+            rows={stillToDo} onJump={P.jump} total={isSaleForm ? null : totalDueAtSigning(form)} emptyText="Nothing left to do">
+            <ReviewCard title="Your Cuna at a glance"
+              rows={reviewRows({ form, neighborhoodName, geo, photoCount: totalPhotos, planCount: totalPlans, netPreview })} />
+          </SummaryCard>
+        )}
+        last={(
+          <Group id="review" title="Check and save">
+            <ListingCheckup form={form} photoCount={totalPhotos} neighborhoodName={neighborhoodName}
+              videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} typeTab={1} />
+            <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="saving" />
+            {saveError && !submitting && (
+              <Notice tone="danger" role="alert" title="Not saved">
+                {saveError} What you typed is still here.
+                <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={handleSubmit}>Try again</Button></div>
+              </Notice>
+            )}
+          </Group>
+        )}
       >
         <p className="pl-lede">
           Status and open houses save right away. Everything else saves with Save changes.
@@ -599,11 +650,13 @@ export default function EditListing() {
         {held && status === 'off_market' && (
           <Notice tone="warning" role="status" title="Off market: no photos">
             Add at least 3 photos and save, and it goes live.
-            <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={() => jumpToSection('photos')}>Go to photos</Button></div>
+            <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={() => P.jump('photos')}>Go to photos</Button></div>
           </Notice>
         )}
 
-        <Group id="status" step={1} of={6} title="Status and open houses">
+        <Parts>
+          <Part id="status" n={1} label="Status and open houses" summary={statusSummary}
+            open={P.open === 'status'} onToggle={() => P.toggle('status')}>
           <FormCard title="Status" aside={<Badge tone="success">Saves right away</Badge>}>
             <Field label="Status" as="select" value={status} disabled={statusSaving}
               onChange={e => changeStatus(e.target.value)}
@@ -651,11 +704,11 @@ export default function EditListing() {
 
           {/* More listing agents from the poster's brokerage (script 70). Draws nothing for anyone else. */}
           <ListingAgentsSection listingId={id} />
-        </Group>
+          </Part>
 
-        <Group id="details" step={2} of={6} title="Details">
-          <LocationCard form={form} update={update} errors={errors} geo={geo} setGeo={setGeo} />
-          <UnitCard form={form} update={update} errors={errors}>
+          <Part {...partProps(parts[0], 0)}>
+          <LocationCard form={form} update={update} errors={errorsFor('details')} geo={geo} setGeo={setGeo} />
+          <UnitCard form={form} update={update} errors={errorsFor('details')}>
             {isSaleForm && (
               <Notice>
                 <strong>For sale</strong>{propertyTypeLabel(form.property_type) ? ` · ${propertyTypeLabel(form.property_type)}` : ''}. A Cuna cannot switch between rent and sale.
@@ -664,38 +717,25 @@ export default function EditListing() {
           </UnitCard>
           <DescriptionCard form={form} update={update} fhScan={fhScan} />
           <RiskNotice risk={typedRisk} reviewed={riskReviewed} editing />
-        </Group>
+          </Part>
 
-        <Group id="costs" step={3} of={6} title={isSaleForm ? 'Sale details' : 'Costs and fees'}>
-          {isSaleForm
-            ? <SaleFinancialsFields form={form} update={update} errors={errors} showType={true} />
-            : <RentCostsCards form={form} update={update} errors={errors} fees={fees} netPreview={netPreview} />}
-        </Group>
+          <Part {...partProps(parts[1], 1)}>
+            {isSaleForm
+              ? <SaleFinancialsFields form={form} update={update} errors={errorsFor('costs')} showType={true} />
+              : <RentCostsCards form={form} update={update} errors={errorsFor('costs')} fees={fees} netPreview={netPreview} />}
+          </Part>
 
-        <Group id="amenities" step={4} of={6} title="Pets and amenities">
-          <PetsCard form={form} update={update} errors={errors} />
-          <AmenitiesCard form={form} onToggle={toggleAmenity} />
-        </Group>
+          <Part {...partProps(parts[2], 2)}>
+            <PetsCard form={form} update={update} errors={errorsFor('amenities')} />
+            <AmenitiesCard form={form} onToggle={toggleAmenity} />
+          </Part>
 
-        <Group id="photos" step={5} of={6} title="Photos and media">
-          <PhotosCard items={photoItems} onFiles={addFiles} error={errors.photos} flagNew progress={preparing || (submitting ? uploadProgress : '')} />
-          <FloorPlansCard items={planItems} onFiles={addFloorPlans} flagNew />
-          <MediaCard form={form} update={update} videoOk={videoOk} tourOk={tourOk} />
-        </Group>
-
-        <Group id="review" step={6} of={6} title="Review and save">
-          <ListingCheckup form={form} photoCount={totalPhotos} neighborhoodName={neighborhoodName}
-            videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} />
-          <ReviewCard title="Your Cuna at a glance"
-            rows={reviewRows({ form, neighborhoodName, geo, photoCount: totalPhotos, planCount: totalPlans, netPreview })} />
-          <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="saving" />
-          {saveError && !submitting && (
-            <Notice tone="danger" role="alert" title="Not saved">
-              {saveError} What you typed is still here.
-              <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={handleSubmit}>Try again</Button></div>
-            </Notice>
-          )}
-        </Group>
+          <Part {...partProps(parts[3], 3)}>
+            <PhotosCard items={photoItems} onFiles={addFiles} error={errorsFor('photos').photos} flagNew progress={preparing || (submitting ? uploadProgress : '')} />
+            <FloorPlansCard items={planItems} onFiles={addFloorPlans} flagNew />
+            <MediaCard form={form} update={update} videoOk={videoOk} tourOk={tourOk} />
+          </Part>
+        </Parts>
       </FormShell>
 
       <ConfirmDialog

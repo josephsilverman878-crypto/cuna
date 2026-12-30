@@ -26,7 +26,7 @@ import {
   SORTS, DEFAULT_SORT, EMPTY_FILTERS, normalizeFilters, countActiveFilters,
   searchListings, searchListingPoints, countListings, loadSearchState, saveSearchState, filtersForServer,
   filtersForAlerts, alertsNote, resultsHeading, placeLabel, sameSearchAddress,
-  activeFilterChips, clearFiltersPatch, hasSearchParams, searchFromParams, browsePath,
+  activeFilterChips, clearFiltersPatch, hasSearchParams, searchFromParams, browsePath, kindOnlySearch,
   OTHER_SITES_LABEL, OTHER_SITES_EMPTY_LABEL, OTHER_SITES_BUSY, otherSitesAsk, ASK_CUNA_LABEL, ASK_CUNA_AREA_NOTE, askCunaAsk,
 } from '../lib/search'
 import { MAP_PIN_LIMIT, mapPinNote } from '../lib/search'
@@ -35,7 +35,7 @@ import { selectionChips } from '../lib/areaGroups'
 import { createSavedSearch, getSavedSearch, alertKeys } from '../lib/savedSearches'
 import { mapsEnabled } from '../lib/mapbox'
 import { markFirst } from '../lib/firsts'
-import { ROUTES } from '../lib/nav'
+import { ROUTES, isKindOnly } from '../lib/nav'
 import { browserStorage, rememberTap, signUpDoor, takeTap } from '../lib/keepPlace'
 import toast from 'react-hot-toast'
 import { Map as MapIcon, List, BookmarkPlus, CloudOff, X } from 'lucide-react'
@@ -364,8 +364,13 @@ export default function Feed() {
     // account. Only what the address names is applied; every other filter is
     // off. With the search kept in the address, a link that names no order
     // means the usual one; otherwise the order used last time stays.
+    // The header's Rent and Buy links are the one exception (isKindOnly in
+    // src/lib/nav.js): pressed inside the app they change only the kind, so
+    // the search remembered above stays, for rent or for sale.
     const fromAddress = searchFromParams(searchParams, hoods)
-    if (fromAddress) {
+    if (fromAddress && navigationType !== 'POP' && isKindOnly(location.state)) {
+      next = kindOnlySearch(next, fromAddress.filters.listing_type)
+    } else if (fromAddress) {
       next = criteriaFromState({
         filters: fromAddress.filters, sort: fromAddress.sort || (URL_SYNC ? DEFAULT_SORT : next.sort),
         neighborhood_ids: fromAddress.neighborhoodIds, area: fromAddress.area, view: next.view,
@@ -692,6 +697,9 @@ export default function Feed() {
   // menu's Browse or Map link, or a link opened while Browse is on screen.
   // (Only with the search kept in the address.)
   //   a search in the address        -> that search, and the view it names
+  //   the header's Rent or Buy link  -> only the kind changes; the rest of the
+  //                                     search stays, and the lit link is no
+  //                                     change (isKindOnly, kindOnlySearch)
   //   none, by Back or Forward       -> Rent with nothing chosen
   //   none, by a link                -> the search stays; only the view follows
   // The list is read again only when the search or its order really differs.
@@ -709,7 +717,11 @@ export default function Feed() {
     const hoods = hoodsRef.current
     const view = searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list'
     const asked = searchFromParams(searchParams, hoods)
-    const want = asked
+    // Not by Back or Forward: a step in the history is the search it was.
+    const kindLink = asked && navigationType !== 'POP' && isKindOnly(location.state) ? kindOnlySearch(now, asked.filters.listing_type) : null
+    const want = kindLink
+      ? { filters: kindLink.filters, neighborhoodIds: kindLink.neighborhoodIds, area: kindLink.area, sort: kindLink.sort }
+      : asked
       ? { filters: asked.filters, neighborhoodIds: asked.neighborhoodIds, area: asked.area, sort: asked.sort || DEFAULT_SORT }
       : navigationType === 'POP' ? { ...criteriaFromState(null) } : null
     // Compared as addresses, the one form both are written in.

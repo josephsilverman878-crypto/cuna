@@ -18,7 +18,7 @@ const search = read('src/lib/search.js')
 
 test('search.js still re-exports the pure half, so pages import from ../lib/search', () => {
   assert.match(search, /export \* from '\.\/searchFilters\.js'/)
-  assert.match(feed, /hasSearchParams, searchFromParams, browsePath,\n(?:[^\n]*\n)?\} from '\.\.\/lib\/search'/)
+  assert.match(feed, /hasSearchParams, searchFromParams, browsePath, kindOnlySearch,\n(?:[^\n]*\n)?\} from '\.\.\/lib\/search'/)
   // The pure file stays pure: no import at all.
   assert.doesNotMatch(read('src/lib/searchFilters.js'), /^import /m)
 })

@@ -64,6 +64,8 @@ test('an address maps to the group that holds its page', () => {
     '/terms': 'legal', '/privacy': 'legal',
     '/for-brokers': 'guides', '/help': 'guides', '/what-cuna-does': 'guides', '/market': 'guides', '/neighborhoods': 'guides', '/neighborhoods/astoria': 'guides', '/building/123': 'guides', '/agent/7': 'guides', '/brokerage/7': 'guides',
     '/ask': 'chat', '/inbox': 'inbox', '/inbox/42': 'inbox', '/admin': 'admin',
+    // The options for review are gone (each pick became the real page): no group.
+    '/preview': null, '/preview/post-b': null,
     // Old addresses that only redirect belong to no group: the page they land on asks for its own.
     '/application': null, '/leads': null, '/messages': null, '/new-to-ny/classic': null, '/new-to-ny/results': null,
     '/helpful': null, '/administrator': null,

@@ -14,7 +14,8 @@ import { Button, Chip, IconButton, RowListSkeleton } from '../ui'
 // Where it may show, and how high it sits, comes from the app shell
 // (src/components/shell/AppShell.jsx, rules in shellMode() in src/lib/nav.js):
 // not on the quiet pages, not where the phone tab bar already has an Ask
-// Cuna tab, and always above the tab bar and a page's own bottom bar
+// Cuna tab, not on a desktop where the top bar has its Ask Cuna bar, and
+// always above the tab bar and a page's own bottom bar
 // (--shell-bottom-h and --page-bar-h, read by .ck-fab in src/styles/chat.css).
 //
 // The button and the panel's frame are in the first download, so the button
