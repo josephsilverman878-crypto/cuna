@@ -246,7 +246,9 @@ test('the tab title is set in every place from the same words, and the app shell
   // Moving to a page that sets no title puts the site's own back. A layout
   // effect, so it runs before the pages' own; never on first load.
   const appShell = read('src/components/shell/AppShell.jsx')
-  assert.ok(/useLayoutEffect\(\(\) => \{\n\s+if \(firstPage\.current\) \{ firstPage\.current = false; return \}\n\s+document\.title = landingMeta\(CHAT_ENABLED\)\.title\n\s+\}, \[pathname\]\)/.test(appShell))
+  assert.ok(/useLayoutEffect\(\(\) => \{\n\s+if \(firstPage\.current\) \{ firstPage\.current = false; return \}\n\s+document\.title = landingMeta\(CHAT_ENABLED\)\.title\n[\s\S]{0,700}?\}, \[pathname\]\)/.test(appShell))
+  // The arriving page's canonical link and og:url go on the same move.
+  assert.ok(appShell.includes(`document.querySelector('link[rel="canonical"]')?.remove()`))
   assert.ok(!read('src/pages/WhatCunaDoes.jsx').includes('oldTitle'))
   const shell = read('index.html')
   for (const on of [true, false]) {
@@ -545,7 +547,10 @@ test('Most desirable on the static page: written only when the build found a Cun
   assert.equal(staticMost(), true)
   holdStaticPage(null)
   const box = read('src/components/landing/AskBox.jsx').replace(/^\s*\/\/.*$/gm, '')
-  assert.match(box, /const \[carried\] = useState\(staticAsk\)\n\s+const \[text, setText\] = useState\(carried\?\.text \|\| ''\)\n\s+useEffect\(\(\) => \{ forgetStaticAsk\(\) \}, \[\]\)/)
+  assert.match(box, /const \[carried\] = useState\(staticAsk\)\n\s+const \[text, setText\] = useState\(carried\?\.text \|\| ''\)/)
+  // Forgotten at the first key or send, never when the box appears: the front page is drawn twice while the sign-in check runs.
+  assert.doesNotMatch(box, /useEffect\(\(\) => \{ forgetStaticAsk\(\) \}/)
+  assert.match(box, /onChange=\{\(e\) => \{ forgetStaticAsk\(\); setText\(e\.target\.value\) \}\}/)
   assert.match(box, /autoFocus=\{Boolean\(carried\?\.focused\)\}/)
   // Until the app is there, the plain form does not leave the page with words in it (/ask could not receive them).
   assert.ok(html.includes(`<form action="/ask" method="get" onsubmit="return !this.querySelector('input').value.trim()" aria-label="Ask Cuna"`))
@@ -1184,3 +1189,15 @@ function sourceFiles(dir) {
   }
   return out
 }
+
+test('the rule that hides the static front page from someone signed in does not outlive it', () => {
+  // The pre-rendered page hides "#root > div" under the class cuna-in. The
+  // app's own wrapper is a "#root > div" too, so the class must be gone
+  // before the app draws, or a signed-in person at / sees an empty page.
+  const stat = read('scripts/prerender-static.mjs')
+  assert.match(stat, /\.cuna-in #root>div\{display:none\}/)
+  const main = read('src/main.jsx')
+  const off = main.indexOf("document.documentElement.classList.remove('cuna-in')")
+  assert.ok(off > 0, 'drawApp takes the class off')
+  assert.ok(off < main.indexOf('ReactDOM.createRoot('), 'before the app is drawn')
+})

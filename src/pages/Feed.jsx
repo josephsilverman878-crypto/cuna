@@ -715,10 +715,11 @@ export default function Feed() {
     ownAddress.current = here
     const now = criteriaRef.current
     const hoods = hoodsRef.current
-    const view = searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list'
     const asked = searchFromParams(searchParams, hoods)
     // Not by Back or Forward: a step in the history is the search it was.
     const kindLink = asked && navigationType !== 'POP' && isKindOnly(location.state) ? kindOnlySearch(now, asked.filters.listing_type) : null
+    // The header's Rent or Buy changes the kind only: someone on the map stays on the map.
+    const view = kindLink ? now.view : (searchParams.get('map') === '1' && mapsEnabled() ? 'map' : 'list')
     const want = kindLink
       ? { filters: kindLink.filters, neighborhoodIds: kindLink.neighborhoodIds, area: kindLink.area, sort: kindLink.sort }
       : asked

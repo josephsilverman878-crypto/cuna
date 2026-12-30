@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { usePageTitle } from '../components/shell/ShellContext'
 import { useNavigate, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import toast from 'react-hot-toast'
@@ -7,6 +8,7 @@ import AuthLayout, { FormAlert, PasswordField, focusFirstError, friendlyAuthErro
 import { Bone, Button } from '../components/ui'
 
 export default function ResetPassword() {
+  usePageTitle('Set a new password | Cuna')
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')

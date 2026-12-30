@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowUp } from 'lucide-react'
 import { useChat } from '../../context/ChatContext'
@@ -20,7 +20,10 @@ import { IconButton } from '../ui'
 // The pre-rendered page draws the same box (scripts/prerender-static.mjs).
 // Words typed into that static field before the app loaded are carried into
 // this one, with the cursor (src/lib/staticPage.js), so nothing typed is lost
-// when the app takes the page over. It reads and writes nothing itself.
+// when the app takes the page over. They are forgotten at the first key or
+// send, not when the box first appears: the front page is drawn twice while
+// the sign-in check runs, and the second box must get them too. It reads and
+// writes nothing itself.
 //
 // Sending with nothing typed opens Ask Cuna, empty. That is on purpose: the
 // arrow is named "Ask Cuna", and it never starts a chat with no words.
@@ -29,11 +32,11 @@ export default function AskBox() {
   const navigate = useNavigate()
   const [carried] = useState(staticAsk)
   const [text, setText] = useState(carried?.text || '')
-  useEffect(() => { forgetStaticAsk() }, [])
   if (!chat?.enabled) return null
 
   function onSubmit(e) {
     e.preventDefault()
+    forgetStaticAsk()
     const words = text.trim()
     // Nothing typed: Ask Cuna opens, empty.
     if (!words) { navigate(ROUTES.ask); return }
@@ -52,7 +55,7 @@ export default function AskBox() {
         <input
           type="text" className="lp-ask-input" autoComplete="off" enterKeyHint="send" maxLength={500}
           aria-label={LANDING.askLabel} aria-describedby="lp-ask-line" placeholder={LANDING.askPlaceholder}
-          value={text} onChange={(e) => setText(e.target.value)} autoFocus={Boolean(carried?.focused)}
+          value={text} onChange={(e) => { forgetStaticAsk(); setText(e.target.value) }} autoFocus={Boolean(carried?.focused)}
         />
         <IconButton primary size="sm" type="submit" className="lp-ask-send" label={LANDING.askSend} icon={ArrowUp} />
       </form>

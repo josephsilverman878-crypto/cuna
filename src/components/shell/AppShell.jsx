@@ -50,6 +50,12 @@ export default function AppShell({ children }) {
   useLayoutEffect(() => {
     if (firstPage.current) { firstPage.current = false; return }
     document.title = landingMeta(CHAT_ENABLED).title
+    // The page this tab arrived on named itself as the address to share
+    // (the static files' canonical link and og:url). After a move inside
+    // the app that is another page's address, so it goes; a phone's Share
+    // sheet then uses the address in the bar.
+    document.querySelector('link[rel="canonical"]')?.remove()
+    document.querySelector('meta[property="og:url"]')?.remove()
   }, [pathname])
 
   const mode = shellMode({

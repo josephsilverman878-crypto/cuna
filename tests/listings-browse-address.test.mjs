@@ -244,7 +244,8 @@ test('Back, Forward and links: ONE effect follows an address this page did not w
   // A search in the address is that search; none by Back is the empty Rent search; none by a link keeps the search.
   assert.match(effect, /const asked = searchFromParams\(searchParams, hoods\)/)
   assert.match(effect, /\? \{ filters: asked\.filters, neighborhoodIds: asked\.neighborhoodIds, area: asked\.area, sort: asked\.sort \|\| DEFAULT_SORT \}\n\s*: navigationType === 'POP' \? \{ \.\.\.criteriaFromState\(null\) \} : null/)
-  assert.match(effect, /const view = searchParams\.get\('map'\) === '1' && mapsEnabled\(\) \? 'map' : 'list'/)
+  // The header's Rent or Buy keeps the view; any other address names its own.
+  assert.match(effect, /const view = kindLink \? now\.view : \(searchParams\.get\('map'\) === '1' && mapsEnabled\(\) \? 'map' : 'list'\)/)
   // Read again only when the search or its order really differs; never written back as a new step.
   assert.match(effect, /const changed = Boolean\(want\) && browsePath\(want, hoods\) !== browsePath\(now, hoods\)\n\s*const next = changed \? \{ \.\.\.want, view \} : \{ \.\.\.now, view \}\n\s*applyCriteria\(next, \{ refetch: changed, refit: changed, address: 'none' \}\)\n\s*writeAddress\(next, 'replace'\)/)
   assert.match(effect, /\}, \[here, ready\]\)/)

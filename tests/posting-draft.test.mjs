@@ -245,3 +245,15 @@ test('the borough is a fixed choice and the state is always NY', () => {
   assert.ok(!/label="State"/.test(sections), 'no state box to type in')
   assert.ok(!/label="City"/.test(sections))
 })
+
+test('a listing with no address, borough, bedrooms or bathrooms is stopped, as "Still to do" says', () => {
+  const full = { listing_type: 'rental', address: '1 Main St', city: 'Brooklyn', bedrooms: '0', bathrooms: '1', other_fees: [] }
+  assert.equal(formProblem(full), null, 'a studio (0 bedrooms) is complete')
+  assert.deepEqual(formProblem({ ...full, address: ' ' }), { tab: 0, message: 'Enter the street address.' })
+  assert.deepEqual(formProblem({ ...full, city: '' }), { tab: 0, message: 'Choose the borough.' })
+  assert.deepEqual(formProblem({ ...full, bedrooms: '' }), { tab: 0, message: 'Enter the number of bedrooms. A studio is 0.' })
+  assert.deepEqual(formProblem({ ...full, bathrooms: null }), { tab: 0, message: 'Enter the number of bathrooms.' })
+  // The same words the field itself shows.
+  const e = fieldErrors({ form: { ...full, address: '', city: '', bedrooms: '', bathrooms: '' }, photoCount: 3 })
+  assert.equal(e.address, 'Enter the street address.'); assert.equal(e.city, 'Choose the borough.')
+})

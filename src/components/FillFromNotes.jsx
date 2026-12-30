@@ -52,7 +52,9 @@ export default function FillFromNotes({ form, onApply, onUndo, onDone, left = ''
   return (
     <FormCard title="Let Cuna fill this in for you" icon={ClipboardPaste} aside={<Badge tone="brand">Fill from notes</Badge>}>
       <p className="pl-fill-line">
-        Paste your notes or an old ad. Cuna fills in your Cuna in minutes. You check it and tap Post.
+        {canPost
+          ? 'Paste your notes or an old ad. Cuna fills in your Cuna in minutes. You check it and tap Post.'
+          : 'Paste your notes or an old ad. Cuna fills in your Cuna in minutes. You check it and save it as a draft.'}
       </p>
       <p className="pl-small">
         Cuna fills in only what your notes say and outlines every field it filled. Anything the notes do not mention stays empty.
@@ -66,7 +68,9 @@ export default function FillFromNotes({ form, onApply, onUndo, onDone, left = ''
           <Field label="Your notes about the Cuna" as="textarea" rows={5} maxLength={6000} value={notes} onChange={e => setNotes(e.target.value)}
             autoFocus
             placeholder={'245 Example St, Apt 3B, Brooklyn 11215\n2 bed 1 bath, 850 sq ft, $3,500/mo, 12 month lease\nNo application fee, deposit $3,500. Cats ok. Dishwasher, elevator.'}
-            hint="Your notes are sent to Cuna's AI provider to read them, and are not stored. Nothing is saved to your Cuna until you press Post Cuna." />
+            hint={canPost
+              ? "Your notes are sent to Cuna's AI provider to read them, and are not stored. Nothing is saved to your Cuna until you press Post Cuna."
+              : "Your notes are sent to Cuna's AI provider to read them, and are not stored. Nothing is posted from here."} />
           <div className="pl-actions">
             <Button loading={busy} disabled={!busy && notes.trim().length < 20} onClick={run}>
               {busy ? 'Reading your notes...' : 'Fill the form from my notes'}

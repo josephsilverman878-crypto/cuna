@@ -246,6 +246,11 @@ function drawApp() {
   // What the pre-rendered front page held (words typed into its Ask Cuna
   // field, whether it drew "Most desirable"), read before it is replaced.
   holdStaticPage()
+  // The pre-rendered front page hides its own markup from someone signed in
+  // (class "cuna-in", scripts/prerender-static.mjs). That rule must not
+  // outlive the static markup: the app's own wrapper sits in the same place
+  // and would stay hidden, leaving an empty page.
+  document.documentElement.classList.remove('cuna-in')
   ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
