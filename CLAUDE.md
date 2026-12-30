@@ -1319,7 +1319,22 @@ Design and status: docs/messaging-web-listings.md.
   verifyContact() keeps an address only if it is verbatim in a cited passage
   that names the agent as adjacent words (first and last name from two
   different people do not count) and the address is theirs, not a
-  colleague's on the same page (addressBelongsTo()). A wrong "not found"
+  colleague's on the same page (addressBelongsTo()). Since 2026-12-29 the
+  agent's own address also needs the PAGE to be on the website of the
+  brokerage the server read in the listing's own cited passage (the domain
+  spells the firm, or the firm is in the hand-kept KNOWN_FIRM_SITES), or
+  on the agent's own site (their whole name as the domain, and the passage
+  speaks of real estate): personalSource(). The model naming a site "the
+  brokerage", a page title, or another page of the listing's site counts
+  for nothing. The address must be at that site's domain or a free-mail
+  one. Never a directory, data site, roster, social network, shared
+  site-builder domain or .gov/.edu host (personalPageProblem(), checked
+  again at send time). A firm whose domain is an abbreviation is refused
+  until it is added to KNOWN_FIRM_SITES; add one only after reading the
+  firm's own website. Known gap, older than this rule: on the right
+  firm's team page addressBelongsTo() can take a colleague's address that
+  starts with the agent's initial. Tests:
+  tests/outside-personal-source.test.mjs. A wrong "not found"
   costs a renter one message; a wrong "found" emails a stranger. Don't
   loosen it to raise the hit rate.
   ai_usage logs feature 'agent_contact' with counts and cost only.
