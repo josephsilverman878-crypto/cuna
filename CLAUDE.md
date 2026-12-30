@@ -899,7 +899,20 @@ The owner's morning page. Counts and states only.
   page starts loading from another /api/ route, add an Allow line. The build
   writes sitemap-pages.xml (scripts/prerender-sitemap.mjs);
   /sitemap-listings.xml is live from the database.
-- Signed-in pages get X-Robots-Tag: noindex in vercel.json, not a robots
+- A listing's page for crawlers also carries schema.org data
+  (listingJsonLd() in api/_share.js): an Offer with the price about an
+  Apartment or Residence, the same facts the page prints and nothing more,
+  escaped as agentJsonLd() does it. A listing that is not live gets none.
+- /feed, /market, /help, /what-cuna-does, /terms and /privacy each get a file
+  with their own title, description and canonical link (PAGE_META in
+  src/lib/landingContent.js; the build's loop writes them). A page added
+  there must also be in STATIC_PATHS (scripts/prerender-sitemap.mjs).
+- /brokerage/:id is public and indexable but is in no sitemap:
+  brokerage_public() answers for one id and does not list them. It is found
+  through links from agent and listing pages.
+- Setting up Google Search Console: docs/search-console.md.
+- Signed-in pages, and the sign-in doors (/login, /register, /register/pro,
+  /forgot-password), get X-Robots-Tag: noindex in vercel.json, not a robots
   Disallow. When a signed-in route is added, add it to that rule. Never put
   /app.html or /api in that rule: every public page without a file of its own
   is rewritten to /app.html.
@@ -2022,8 +2035,10 @@ the pages.
   brokerage comes only from the State badge and only the last four licence
   characters show; "Check the license yourself" links to New York State's
   licence search. api/_share.js also answers /agent/:id for preview bots
-  (vercel.json rewrite) and the listings sitemap lists /agent/<id>; an agent
-  without a badge gets noindex.
+  (vercel.json rewrite). The listings sitemap does NOT list /agent/<id>: it
+  cannot tell an owner from an agent, and an agent without a badge gets
+  noindex, which must not be in a sitemap. A badged page is found through
+  links.
 - Bulk CSV has an optional other_fees column ('Amenity fee:50|Pet fee:25'),
   rentals only, saved like cleanOtherFees(); a fee named broker, commission
   or finder is refused (FARE Act).

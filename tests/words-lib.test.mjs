@@ -117,7 +117,7 @@ test('the home page words are the ones agreed, and the one line that explains th
 })
 
 test('descriptions keep one plain phrase for a stranger and a sensible length; titles do not carry it', () => {
-  const fixed = [LANDING.description, BROKERS.description, PAGE_META['/feed'].description, PAGE_META['/market'].description, PAGE_META['/help'].description]
+  const fixed = [LANDING.description, BROKERS.description, PAGE_META['/feed'].description, PAGE_META['/market'].description, PAGE_META['/help'].description, PAGE_META['/what-cuna-does'].description, PAGE_META['/terms'].description, PAGE_META['/privacy'].description]
   for (const d of fixed) {
     assert.ok(d.length >= 70 && d.length <= 159, `${d.length} characters: ${d}`)
     assert.ok(d.includes('(apartments and homes') || d.includes('(an apartment or home)'), d)

@@ -94,7 +94,7 @@ export function landingMeta() {
   return { title: LANDING.title, description: LANDING.description }
 }
 
-// Browse, Market and Help: the tab title and the description a search
+// Browse, Market, Help, What can Cuna do, Terms and Privacy: the tab title and the description a search
 // engine reads. The build writes them into each page's own file
 // (scripts/prerender-static.mjs). The Browse title is the one Feed.jsx sets
 // for rent, so the tab does not change when the app loads.
@@ -110,6 +110,24 @@ export const PAGE_META = {
   '/help': {
     title: 'Help | Cuna',
     description: 'Answers about finding a Cuna (an apartment or home) to rent or buy in New York City, and about posting your Cuna.',
+  },
+  // The three below are for search engines: each gets its own file with its
+  // own title, description and canonical link. The What can Cuna do title
+  // and description are the page's own words, written out again here
+  // because this file imports nothing from capabilities.js (PAGE.title and
+  // PAGE.descriptionPlain there; a test keeps the two the same). Terms.jsx
+  // and Privacy.jsx set the same titles in the tab.
+  '/what-cuna-does': {
+    title: 'What can Cuna do? | Cuna',
+    description: 'Cuna is your home-finder for New York City. Browse Cunas (apartments and homes), read up on neighborhoods, save searches, request tours, and post your own.',
+  },
+  '/terms': {
+    title: 'Terms of Service | Cuna',
+    description: 'The terms for using Cuna, the site for finding and posting Cunas (apartments and homes) to rent or buy in New York City.',
+  },
+  '/privacy': {
+    title: 'Privacy Policy | Cuna',
+    description: 'What Cuna collects when you look for or post a Cuna (an apartment or home) in New York City, why, who sees it, and the choices you have.',
   },
 }
 

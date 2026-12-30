@@ -231,7 +231,7 @@ test('the tab title is set in every place from the same words, and the app shell
   // Browse, Market and Help have a file of their own with their own words,
   // and the Browse title is the one the page itself sets, so the tab does
   // not change on load.
-  assert.deepEqual(Object.keys(PAGE_META), ['/feed', '/market', '/help'])
+  assert.deepEqual(Object.keys(PAGE_META), ['/feed', '/market', '/help', '/what-cuna-does', '/terms', '/privacy'])
   assert.ok(read('src/pages/Feed.jsx').includes(`'${PAGE_META['/feed'].title}'`))
   const titles = [landingMeta(true).title, ...Object.values(PAGE_META).map(m => m.title)]
   assert.equal(new Set(titles).size, titles.length)
