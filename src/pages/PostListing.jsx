@@ -19,13 +19,15 @@ import { markFirst } from '../lib/firsts'
 import { Clock, Eye, Share2 } from 'lucide-react'
 import { Button, Celebration, ConfirmDialog, EmptyState, Field, Segmented, Sheet } from '../components/ui'
 import { PageHeader } from '../components/shell'
-import FormShell, { jumpToSection } from '../components/post/FormShell'
+import FormShell from '../components/post/FormShell'
 import { FormCard, Group, Notice } from '../components/post/FormBits'
+import { Part, Parts, SummaryCard, useParts } from '../components/post/Parts'
+import { FILLED_IN, PART_IDS, cardListing, partForTab, partList, partSummary, partTodo, todoRows, todoSentence } from '../components/post/partRules'
 import {
   AmenitiesCard, DescriptionCard, FairHousingCard, FloorPlansCard, LocationCard, MAX_FLOOR_PLANS, MAX_PHOTOS,
   MediaCard, PetsCard, PhotosCard, RentCostsCards, ReviewCard, UnitCard,
 } from '../components/post/ListingSections'
-import { duplicatePattern, fieldErrors, formProblem, missingColumnMessage, reviewRows, sectionForTab, sectionList, sectionState } from '../components/post/formHelpers'
+import { duplicatePattern, fieldErrors, formProblem, missingColumnMessage, reviewRows, totalDueAtSigning } from '../components/post/formHelpers'
 import { addNotes, moveToFront, pickImages, resizePhotos } from '../lib/photoResize'
 import { uploadListingImages } from '../lib/photoUpload'
 import { browserStorage, clearDraft, isDirty, loadDraft, saveDraft } from '../lib/listingDraft'
@@ -204,9 +206,11 @@ export default function PostListing() {
       .catch(() => { photosKept.current = false; setPhotosLost(true) })
   }, [photos, floorPlans, photosRead]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The form used to be five tabs. Every part is on the page now; "open tab
-  // n" (validateListing, the checkup) scrolls to that part instead.
-  const setTab = (n) => jumpToSection(sectionForTab(n))
+  // The form is four parts on one page, closed up, one open at a time
+  // (src/components/post/Parts.jsx). "Open tab n" (validateListing, the
+  // checkup) opens that part and scrolls to it; 4 is the block under them.
+  const P = useParts(PART_IDS)
+  const setTab = (n) => P.jump(partForTab(n))
 
   const fhScan = scanDescription(form.description)
   // Wording and price, as the poster types (the rest is checked on Post).
@@ -296,6 +300,7 @@ export default function PostListing() {
     setFhAck(false); setTried(false); setSaveError(''); setRestored(false); setAskStartOver(false)
     baseline.current = EMPTY_FORM
     setPhotosTouched(false)
+    P.reset()
     clearDraft(browserStorage(), user?.id)
     clearPhotoDraft(photoStore, user?.id)
   }
@@ -591,21 +596,39 @@ export default function PostListing() {
   }
 
   // ── WHAT THE FORM SHOWS ──────────────────────────────────────
-  const errors = tried ? fieldErrors({ form, photoCount: photos.length }) : {}
-  const ready = sectionState({ form, photoCount: photos.length, videoOk, tourOk, fhAck, fhBlocked: fhScan.blocked.length })
-  // Fields "Fill from notes" filled, by the part of the form they are in.
-  const FILLED_IN = {
-    details: ['listing_type', 'property_type', 'address', 'city', 'zip_code', 'price', 'bedrooms', 'bathrooms', 'sqft', 'available_date'],
-    costs: ['security_deposit', 'application_fee', 'move_in_fee', 'other_fees', 'lease_term_months', 'months_free', 'common_charges', 'maintenance', 'monthly_taxes', 'tax_deductible_pct', 'financing_allowed_pct'],
-    amenities: ['pets_policy', 'doorman', 'elevator', 'gym', 'laundry', 'dishwasher', 'hardwood', 'roof_deck', 'central_air', 'washer_dryer', 'parking', 'storage'],
+  // Every hint below DESCRIBES the gates in handleSubmit; none of them is a
+  // gate. What a part still needs is shown next to its fields once the
+  // poster has pressed Post Cuna, or has closed that part with "Done".
+  const allErrors = fieldErrors({ form, photoCount: photos.length })
+  const errorsFor = (id) => (tried || P.tried[id] ? allErrors : {})
+  const parts = partList(isSaleForm)
+  const riskMessage = typedRisk.level === 'high' ? blockMessage(typedRisk) : ''
+  const todo = Object.fromEntries(parts.map(part => [part.id, partTodo(part.id, {
+    form, errors: allErrors, photoCount: photos.length, videoOk, tourOk, fhBlocked: fhScan.blocked.length, riskMessage,
+  })]))
+  // The parts that still need something, in order.
+  const left = parts.filter(part => todo[part.id].length > 0)
+  const leftCount = left.reduce((n, part) => n + todo[part.id].length, 0)
+  const next = left[0]
+  // The ticks that come after the parts. A draft has none: they wait for posting.
+  const ticks = gate ? [] : [
+    !fhAck && { key: 'fair-housing', id: 'review', label: 'Fair housing', what: 'Tick the fair housing box' },
+    leadClaim && !claimAuth && { key: 'claim', id: 'review', label: 'Your right to advertise this home', what: 'Tick the box' },
+  ].filter(Boolean)
+  const stillToDo = todoRows({ parts, todo, ticks })
+  // The part "Done with this part" moves on to.
+  const partAfter = (id) => {
+    const rest = parts.slice(parts.findIndex(part => part.id === id) + 1)
+    return (rest.find(part => todo[part.id].length > 0) || rest[0])?.id || null
   }
-  // In a draft the fair housing box is not drawn, so Review is ticked once the
-  // other four parts are ready. Posting itself still needs the box.
-  const partsReady = ['details', 'costs', 'amenities', 'photos'].every(id => ready[id])
-  const sections = sectionList(isSaleForm).map(s => ({
-    ...s, done: gate && s.id === 'review' ? partsReady : ready[s.id], marked: (FILLED_IN[s.id] || []).some(k => filled[k]),
-  }))
-  const todo = sections.find(s => !s.done)
+  const partProps = (part, i) => ({
+    id: part.id, n: i + 1, label: part.label,
+    summary: partSummary(part.id, { form, photoCount: photos.length, planCount: floorPlans.length }),
+    count: todo[part.id].length, warn: tried || Boolean(P.tried[part.id]),
+    marked: FILLED_IN[part.id].some(k => filled[k]),
+    open: P.open === part.id, onToggle: () => P.toggle(part.id),
+    onDone: () => P.done(part.id, todo[part.id].length > 0, partAfter(part.id)),
+  })
   const fees = { add: addOtherFee, change: updateOtherFee, remove: removeOtherFee }
   const photoItems = photos.map((p, i) => ({
     key: p.preview, src: p.preview, alt: `Photo ${i + 1}`, name: `photo ${i + 1}`, isNew: true, onRemove: () => removePhoto(i),
@@ -667,8 +690,8 @@ export default function PostListing() {
   }
 
   const pictureCount = photos.length + floorPlans.length
-  // In a draft the last part (the fair housing tick and Post) waits for later.
-  const draftTodo = sections.find(s => !s.done && s.id !== 'review')
+  // In a draft the fair housing tick and Post wait for later: only the parts count.
+  const draftTodo = next
   const draftBarText = draftLost
     ? <><strong>Not kept.</strong> {DRAFT_COPY.notSaved}</>
     : draftTodo
@@ -683,17 +706,18 @@ export default function PostListing() {
       ? <><strong>{SAVED[savedWhy].strong}</strong> {SAVED[savedWhy].bar}</>
       : saveError
         ? <><strong>Not posted.</strong> {saveError}</>
-      : !todo
-        ? <><strong>Ready to post.</strong> {isSaleForm ? 'Buyers' : 'Renters'} can see it as soon as you do.</>
-        : todo.id === 'review'
+      : next
+        ? <><strong>{leftCount} {leftCount === 1 ? 'thing' : 'things'} left.</strong> Next: {next.label}.</>
+        : !fhAck
           ? <><strong>Almost there.</strong> Tick the fair housing box to post.</>
-          : <><strong>{sections.filter(s => s.done).length} of {sections.length} parts ready.</strong> Next: {todo.label}.</>
+          : leadClaim && !claimAuth
+            ? <><strong>Almost there.</strong> Tick the box about your right to advertise this home.</>
+            : <><strong>Ready to post.</strong> {isSaleForm ? 'Buyers' : 'Renters'} can see it as soon as you do.</>
 
   return (
     <>
       <FormShell
         title="Post your Cuna" subtitle={gate ? DRAFT_COPY.subtitle : 'Nothing goes live until you post'}
-        sections={sections}
         dirty={!savedId && !posted && !submitting && (isDirty(form, baseline.current) || (draftLost && isDirty(form, EMPTY_FORM)) || photosTouched || (photosLost && pictureCount > 0))}
         leaveMessage={draftLost
           ? 'This browser does not keep drafts. Leave now and it is lost.'
@@ -704,7 +728,7 @@ export default function PostListing() {
           text: barText,
           children: gate ? (
             <>
-              {draftTodo && <Button variant="text" onClick={() => jumpToSection(draftTodo.id)}>Go to {draftTodo.label}</Button>}
+              {draftTodo && <Button variant="text" onClick={() => P.jump(draftTodo.id)}>Go to {draftTodo.label}</Button>}
               <Button onClick={saveDraftNow} loading={savingDraft}
                 disabled={Boolean(preparing) || (!isDirty(form, EMPTY_FORM) && pictureCount === 0)}>{DRAFT_COPY.save}</Button>
             </>
@@ -712,11 +736,43 @@ export default function PostListing() {
             <Button onClick={() => navigate(`/edit-listing/${savedId}`)}>{SAVED[savedWhy].button}</Button>
           ) : (
             <>
-              {todo && !submitting && <Button variant="text" onClick={() => jumpToSection(todo.id)}>Go to {todo.label}</Button>}
+              {next && !submitting && <Button variant="text" onClick={() => P.jump(next.id)}>Go to {next.label}</Button>}
+              {!next && ticks.length > 0 && !submitting && <Button variant="text" onClick={() => P.jump('review')}>Go to the last step</Button>}
               <Button onClick={handleSubmit} disabled={!fhAck || (Boolean(leadClaim) && !claimAuth) || Boolean(preparing)} loading={submitting}>{submitting ? 'Posting...' : 'Post Cuna'}</Button>
             </>
           ),
         }}
+        rail={(
+          <SummaryCard listing={cardListing(form, { neighborhoodName, geo })} note="Your cover photo shows here once the Cuna is posted."
+            rows={stillToDo} onJump={P.jump} total={isSaleForm ? null : totalDueAtSigning(form)}
+            emptyText={gate ? 'Nothing left to fill in' : 'Nothing left to do'}>
+            <ReviewCard title="Your Cuna at a glance"
+              rows={reviewRows({ form, neighborhoodName, geo, photoCount: photos.length, planCount: floorPlans.length, netPreview })} />
+          </SummaryCard>
+        )}
+        last={(
+          <Group id="review" title={gate ? 'Review' : 'Check and post'}>
+            <ListingCheckup form={form} photoCount={photos.length} neighborhoodName={neighborhoodName}
+              videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} />
+            {gate
+              ? <Notice icon={Clock} title="A draft for now">{DRAFT_COPY.review}</Notice>
+              : <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="posting" />}
+            {!gate && leadClaim && (
+              <FormCard title="Your right to advertise this home">
+                <label className="pl-ack">
+                  <input type="checkbox" required checked={claimAuth} onChange={e => setClaimAuth(e.target.checked)} />
+                  <span>{AUTHORIZED_LABEL}</span>
+                </label>
+              </FormCard>
+            )}
+            {!gate && saveError && !submitting && !savedId && (
+              <Notice tone="danger" role="alert" title="Not posted">
+                {saveError} What you typed is still here.
+                <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={handleSubmit}>Try again</Button></div>
+              </Notice>
+            )}
+          </Group>
+        )}
       >
         {/* The first visit explains everything, steps and all. Coming back to
             a draft, the same person gets one short notice, not two long ones. */}
@@ -742,7 +798,7 @@ export default function PostListing() {
         )}
 
         <p className="pl-lede">
-          Any order. Everything is needed unless marked optional.
+          Four parts, any order. Open one, fill it in, and it says Ready. Everything is needed unless marked optional.
           {!gate && <>{' '}{draftLost
             ? 'This browser does not keep drafts, so finish in one go.'
             : photosLost
@@ -777,76 +833,57 @@ export default function PostListing() {
           </Notice>
         )}
 
-        <FillFromNotes form={form} onApply={applyFill}
+        {savedId && (
+          <Notice tone={savedWhy === 'review' ? 'brand' : 'danger'} role="alert" title={SAVED[savedWhy].title}>
+            {savedWhy === 'photos' ? `${SAVED_NO_PHOTOS} They are still on your device.` : SAVED[savedWhy].line}
+            <div className="pl-note-actions">
+              <Button variant="secondary" size="sm" onClick={() => navigate(`/edit-listing/${savedId}`)}>{SAVED[savedWhy].button}</Button>
+            </div>
+          </Notice>
+        )}
+
+        {/* The quick way in: paste notes, Cuna fills the parts, the poster
+            checks them. It fills the form only. Nothing here saves or posts. */}
+        <FillFromNotes form={form} onApply={applyFill} left={todoSentence(stillToDo)} canPost={!gate}
           onUndo={(before) => { setForm(before); setFilled({}) }} onDone={() => setFilled({})} />
 
-        <Group id="details" step={1} of={5} title="Details">
-          <FormCard title="What are you posting?">
-            <Segmented label="Rent or sale" block value={form.listing_type} onChange={v => update('listing_type', v)}
-              className={filled.listing_type ? 'pl-filled-wrap' : ''}
-              options={LISTING_TYPES.map(t => ({ value: t.id, label: t.verb }))} />
-            {isSaleForm && (
-              <Field label="Property type" required as="select" value={form.property_type}
-                onChange={e => update('property_type', e.target.value)} inputClassName={filled.property_type ? 'pl-filled' : ''} error={errors.property_type}>
-                <option value="">Choose one</option>
-                {PROPERTY_TYPES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
-              </Field>
-            )}
-          </FormCard>
-          <LocationCard form={form} update={update} filled={filled} errors={errors} geo={geo} setGeo={setGeo} />
-          <UnitCard form={form} update={update} filled={filled} errors={errors} />
-          <DescriptionCard form={form} update={update} fhScan={fhScan} />
-          <RiskNotice risk={typedRisk} reviewed={riskReviewed} />
-        </Group>
-
-        <Group id="costs" step={2} of={5} title={isSaleForm ? 'Sale details' : 'Costs and fees'}>
-          {isSaleForm
-            ? <SaleFinancialsFields form={form} update={update} filled={filled} errors={errors} showType={false} />
-            : <RentCostsCards form={form} update={update} filled={filled} errors={errors} fees={fees} netPreview={netPreview} />}
-        </Group>
-
-        <Group id="amenities" step={3} of={5} title="Pets and amenities">
-          <PetsCard form={form} update={update} filled={filled} errors={errors} />
-          <AmenitiesCard form={form} onToggle={toggleAmenity} filled={filled} />
-        </Group>
-
-        <Group id="photos" step={4} of={5} title="Photos and media">
-          {savedId && (
-            <Notice tone={savedWhy === 'review' ? 'brand' : 'danger'} role="alert" title={SAVED[savedWhy].title}>
-              {savedWhy === 'photos' ? `${SAVED_NO_PHOTOS} They are still on your device.` : SAVED[savedWhy].line}
-              <div className="pl-note-actions">
-                <Button variant="secondary" size="sm" onClick={() => navigate(`/edit-listing/${savedId}`)}>{SAVED[savedWhy].button}</Button>
-              </div>
-            </Notice>
-          )}
-          <PhotosCard items={photoItems} onFiles={addFiles} error={errors.photos} progress={preparing || (submitting ? uploadProgress : '')} />
-          <FloorPlansCard items={planItems} onFiles={addFloorPlans} />
-          <MediaCard form={form} update={update} videoOk={videoOk} tourOk={tourOk} />
-        </Group>
-
-        <Group id="review" step={5} of={5} title={gate ? 'Review' : 'Review and post'}>
-          <ListingCheckup form={form} photoCount={photos.length} neighborhoodName={neighborhoodName}
-            videoOk={videoOk} tourOk={tourOk} update={update} setTab={setTab} />
-          <ReviewCard title="Your Cuna at a glance"
-            rows={reviewRows({ form, neighborhoodName, geo, photoCount: photos.length, planCount: floorPlans.length, netPreview })} />
-          {gate
-            ? <Notice icon={Clock} title="A draft for now">{DRAFT_COPY.review}</Notice>
-            : <FairHousingCard fhScan={fhScan} fhAck={fhAck} setFhAck={setFhAck} onEdit={() => setTab(0)} doing="posting" />}
-          {!gate && leadClaim && (
-            <FormCard title="Your right to advertise this home">
-              <label className="pl-ack">
-                <input type="checkbox" required checked={claimAuth} onChange={e => setClaimAuth(e.target.checked)} />
-                <span>{AUTHORIZED_LABEL}</span>
-              </label>
+        <Parts>
+          <Part {...partProps(parts[0], 0)}>
+            <FormCard title="What are you posting?">
+              <Segmented label="Rent or sale" block value={form.listing_type} onChange={v => update('listing_type', v)}
+                className={filled.listing_type ? 'pl-filled-wrap' : ''}
+                options={LISTING_TYPES.map(t => ({ value: t.id, label: t.verb }))} />
+              {isSaleForm && (
+                <Field label="Property type" required as="select" value={form.property_type}
+                  onChange={e => update('property_type', e.target.value)} inputClassName={filled.property_type ? 'pl-filled' : ''} error={errorsFor('details').property_type}>
+                  <option value="">Choose one</option>
+                  {PROPERTY_TYPES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </Field>
+              )}
             </FormCard>
-          )}
-          {!gate && saveError && !submitting && !savedId && (
-            <Notice tone="danger" role="alert" title="Not posted">
-              {saveError} What you typed is still here.
-              <div className="pl-note-actions"><Button variant="secondary" size="sm" onClick={handleSubmit}>Try again</Button></div>
-            </Notice>
-          )}
-        </Group>
+            <LocationCard form={form} update={update} filled={filled} errors={errorsFor('details')} geo={geo} setGeo={setGeo} />
+            <UnitCard form={form} update={update} filled={filled} errors={errorsFor('details')} />
+            <DescriptionCard form={form} update={update} fhScan={fhScan} />
+            <RiskNotice risk={typedRisk} reviewed={riskReviewed} />
+          </Part>
+
+          <Part {...partProps(parts[1], 1)}>
+            {isSaleForm
+              ? <SaleFinancialsFields form={form} update={update} filled={filled} errors={errorsFor('costs')} showType={false} />
+              : <RentCostsCards form={form} update={update} filled={filled} errors={errorsFor('costs')} fees={fees} netPreview={netPreview} />}
+          </Part>
+
+          <Part {...partProps(parts[2], 2)}>
+            <PetsCard form={form} update={update} filled={filled} errors={errorsFor('amenities')} />
+            <AmenitiesCard form={form} onToggle={toggleAmenity} filled={filled} />
+          </Part>
+
+          <Part {...partProps(parts[3], 3)}>
+            <PhotosCard items={photoItems} onFiles={addFiles} error={errorsFor('photos').photos} progress={preparing || (submitting ? uploadProgress : '')} />
+            <FloorPlansCard items={planItems} onFiles={addFloorPlans} />
+            <MediaCard form={form} update={update} videoOk={videoOk} tourOk={tourOk} />
+          </Part>
+        </Parts>
       </FormShell>
 
       <ConfirmDialog

@@ -7,21 +7,22 @@ import { Button } from './ui'
 import { FormCard, Notice } from './post/FormBits'
 import '../styles/pages/post.css'
 
-// "Listing checkup" in the Review part of Post listing and Edit listing
+// "Listing checkup" under the four parts of Post your Cuna and Edit Cuna
 // (poster assistant). It lists what is missing or weak before the poster
 // submits, with one-tap fixes where a fix is possible. The list itself is
 // plain rules (src/lib/listingCheckup.js): no model call and no cost. Only
 // "Rewrite without it" asks the assistant, and its rewrite is a suggestion
 // the poster must accept. Nothing here saves the listing.
 // setTab(n) takes the poster to that part of the form (0 details, 1 costs,
-// 2 amenities, 3 photos).
-export default function ListingCheckup({ form, photoCount, neighborhoodName, videoOk, tourOk, update, setTab }) {
+// 2 amenities, 3 photos). typeTab is the part that holds a sale's property
+// type on this page: 0 on Post your Cuna, 1 (Sale details) on Edit Cuna.
+export default function ListingCheckup({ form, photoCount, neighborhoodName, videoOk, tourOk, update, setTab, typeTab = 0 }) {
   const [busy, setBusy] = useState(false)
   const [rewrite, setRewrite] = useState(null)   // { text, removed }
   const [message, setMessage] = useState(null)
   const items = useMemo(
-    () => checkupItems({ form, photoCount, neighborhoodName, videoOk, tourOk }),
-    [form, photoCount, neighborhoodName, videoOk, tourOk],
+    () => checkupItems({ form, photoCount, neighborhoodName, videoOk, tourOk, typeTab }),
+    [form, photoCount, neighborhoodName, videoOk, tourOk, typeTab],
   )
   if (!aiFeature('poster')) return null
 

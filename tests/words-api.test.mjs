@@ -121,9 +121,13 @@ test('the saved-home email: Cunas in the subject and the footer, and a database 
 
 test('a message email: the card says Cuna, the fallback is "your Cuna", and the placeholder word is still only compared', () => {
   // 'Home' is what bedsLabel() answers for "no bedrooms saved". It is code:
-  // four places compare with it and none prints it.
+  // six places compare with it and none prints it (four before the second
+  // design of the lead email, LEAD_EMAIL_V2, which added two).
   assert.equal(bedsLabel(null), 'Home')
-  assert.equal(count(read('_messaging.js'), "=== 'Home'"), 4)
+  assert.equal(count(read('_messaging.js'), "=== 'Home'"), 6)
+  assert.equal(count(read('_messaging.js'), "'Home'"), 7, 'the one that is not a comparison is bedsLabel() answering it')
+  assert.equal(count(read('_inquiry.js'), "'Home'"), 1)
+  assert.ok(read('_inquiry.js').includes("const bedsPart = beds === 'Home' ? '' : beds"))
   const mail = renderMessageEmail({ to: 'poster', listing: { address: '', bedrooms: null, price: 3200 }, senderName: '<i>Rae</i>', messages: [{ body: '<script>1</script>', created_at: '2026-12-08T15:00:00Z' }], threadUrl: 'https://x/inbox/1', unsubscribe: 'https://x/u', replyMode: 'direct' })
   assert.ok(mail.text.includes('\nCuna: your Cuna ($3,200/mo)\n'))
   assert.doesNotMatch(mail.subject + mail.text + mail.html, /\bHome\b|your listing/)
@@ -138,8 +142,12 @@ test('every value in an email still goes through the one escaper', () => {
   assert.ok(read('send-inquiry.js').includes("import { sendInquiryEmails } from './_inquiry.js'"))
   assert.doesNotMatch(noComments(read('send-inquiry.js')), /<\/?(p|div|a|table|td|h\d|span|strong|br)[ >/]/, 'send-inquiry.js writes HTML of its own')
   assert.ok(read('_inquiry.js').includes('export { esc }'))
-  // The wording round removed no escape: the counts are the ones from before it.
-  const ESCAPES = { '_inquiry.js': 28, '_messaging.js': 21, '_alerts-email.js': 8, '_freshness.js': 3, '_share.js': 39, '_verify-email.js': 8, 'listing-freshness.js': 7 }
+  // The wording round removed no escape: the counts are the ones from before
+  // it, plus the escapes the second design of the lead email (LEAD_EMAIL_V2)
+  // added in its own renderers: 9 in _inquiry.js, 6 in _messaging.js. The
+  // old renderers kept every one of theirs (tests/fixtures/lead-email-v1.json
+  // is compared byte for byte in tests/lead-email.test.mjs).
+  const ESCAPES = { '_inquiry.js': 37, '_messaging.js': 27, '_alerts-email.js': 8, '_freshness.js': 3, '_share.js': 39, '_verify-email.js': 8, 'listing-freshness.js': 7 }
   for (const [f, n] of Object.entries(ESCAPES)) assert.equal(count(read(f), 'esc('), n, f)
 })
 

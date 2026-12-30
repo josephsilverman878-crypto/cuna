@@ -13,6 +13,7 @@
 import { COMPANY_FOOTER, baseUrl, esc, recipientFor } from './_links.js'
 import { licenseTypeLabel } from '../src/lib/verifyRules.js'
 import { timedFetch } from './_outbound.js'
+import { budgetedSend, makeBudget } from './_email-budget.js'
 
 const FROM = 'Cuna <team@hellocuna.com>'
 
@@ -103,11 +104,31 @@ export function renderReview({ name, owner, holderName, licenseType, businessNam
 // send({ to, subject, html, text, idempotencyKey }) -> { ok, skipped? }.
 // Never throws. No test inbox outside Production means nothing is sent.
 // The call has a time limit (api/_outbound.js); out of time is "no answer".
-export function makeMailer(env = process.env, fetchImpl, timeoutMs) {
-  return async ({ to, subject, html, text, idempotencyKey }) => {
+//
+// The daily email budget (api/_email-budget.js; null and without effect
+// unless EMAIL_BUDGET_ENABLED is true). `email` says what kind of email this
+// is. The code is { kind: 'verify_code' }: it works for ten minutes, so it
+// is NEVER held for tomorrow. It is sent, or the answer is
+// { ok: false, skipped: 'budget' } and the person is told it could not be
+// sent. The other three are counted and always sent.
+// `budget` (4th argument) is for the tests.
+export function makeMailer(env = process.env, fetchImpl, timeoutMs, budget) {
+  const b = budget !== undefined ? budget : makeBudget(env)
+  return async ({ to, subject, html, text, idempotencyKey, email }) => {
     const recipient = recipientFor(to, env)
     if (!recipient) return { ok: false, skipped: 'no_recipient' }
     if (!env.RESEND_API_KEY) return { ok: false, skipped: 'no_key' }
+    const out = await budgetedSend(b, email?.kind === 'verify_code' ? email : { kind: 'note', ref: email?.ref }, () => sendNow({ recipient, subject, html, text, idempotencyKey }))
+    if (out?.full || out?.held) {
+      // Counts only: no address, no code.
+      console.error('Verify email not sent: the daily email budget is full')
+      return { ok: false, skipped: 'budget' }
+    }
+    // The provider's id was for the budget's record only.
+    return { ok: !!out?.ok }
+  }
+
+  async function sendNow({ recipient, subject, html, text, idempotencyKey }) {
     try {
       const resp = await timedFetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -119,10 +140,17 @@ export function makeMailer(env = process.env, fetchImpl, timeoutMs) {
         body: JSON.stringify({ from: FROM, to: [recipient], subject, html, text }),
       }, { fetchImpl, timeoutMs, label: 'Resend' })
       if (!resp.ok) console.error('Verify email failed:', resp.status)
+      // With the budget on, the provider's id is read so the email can be
+      // counted as delivered. Off, the answer is what it always was.
+      if (b && resp.ok) {
+        const body = await Promise.resolve().then(() => resp.json()).catch(() => ({}))
+        return { ok: true, id: body?.id || null }
+      }
       return { ok: !!resp.ok }
     } catch {
       console.error('Verify email failed: no answer')
-      return { ok: false }
+      // Not a "no": it may have gone out, so its place in the day stays taken.
+      return b ? { ok: false, noAnswer: true } : { ok: false }
     }
   }
 }

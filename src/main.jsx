@@ -37,6 +37,7 @@ import OnboardingHost from './components/onboarding/OnboardingHost'
 import { needsCompleteProfile, newToNyShows, REDIRECTS, ROUTES } from './lib/nav'
 import InstallPrompt from './components/InstallPrompt'
 import { VERIFY_ON } from './lib/verify'
+import { holdStaticPage } from './lib/staticPage'
 
 // The old neighborhood quiz is gone. What it kept in this browser (answers
 // in progress, a "save after sign-in" note) is removed, as Privacy says.
@@ -242,6 +243,9 @@ function AppRoutes() {
 }
 
 function drawApp() {
+  // What the pre-rendered front page held (words typed into its Ask Cuna
+  // field, whether it drew "Most desirable"), read before it is replaced.
+  holdStaticPage()
   ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>

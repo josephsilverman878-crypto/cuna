@@ -50,6 +50,7 @@ import { cancelPending, makeMailer, makeStore, queueNotification } from './_mess
 import { looksLikeOutsideReply, parseOutsideReplyAddress } from './_outside.js'
 import { handleOutsideInbound, makeOutsideStore, recordOutsideOutcome } from './_outside-store.js'
 import { timedFetch } from './_outbound.js'
+import { budgetOn, makeBudget } from './_email-budget.js'
 
 // The signature covers the exact bytes, so the body must not be parsed first.
 export const config = { api: { bodyParser: false } }
@@ -114,9 +115,21 @@ function shapedFor(address, env) {
 // `mail` is { send, cancel } as in _messaging-store.js. `outside` is the
 // store for conversations with agents who are not on Cuna
 // (api/_outside-store.js); without it this function is exactly stage 1.
-export async function handleInbound(event, { store, mail, fetchEmail, env = process.env, now = () => Date.now(), outside = null }) {
+// `budget` is the daily email budget (api/_email-budget.js), or nothing.
+// With it, "delivered" and "opened" for an email Cuna counted are written
+// on that email's row, found by the provider's id for it: two times, no
+// address and no text. Without it those two events are ignored, as before.
+export async function handleInbound(event, { store, mail, fetchEmail, env = process.env, now = () => Date.now(), outside = null, budget = null }) {
   const type = event?.type
   const data = event?.data || {}
+
+  if (type === 'email.delivered' || type === 'email.opened') {
+    if (!budget || !data.email_id) return { ignored: 'event' }
+    // An event that cannot be written is only not counted. The numbers it
+    // feeds are counts on /admin; no email depends on them.
+    const tracked = await budget.event(String(data.email_id), type === 'email.delivered' ? 'delivered' : 'opened', event?.created_at || null)
+    return { tracked: tracked === true }
+  }
 
   if (type === 'email.bounced' || type === 'email.complained') {
     // An email to an outside agent bounced or was marked as spam: that
@@ -312,7 +325,10 @@ export default async function handler(req, res) {
   try { event = JSON.parse(raw) } catch { return res.status(400).json({ error: 'Bad body' }) }
 
   const outcome = event?.type === 'email.bounced' || event?.type === 'email.complained'
-  if (!on && !outcome) return res.status(404).json({ error: 'Not found' })
+  // "Delivered" and "opened" are taken only for the daily email budget's
+  // record, and only while it is switched on.
+  const tracking = (event?.type === 'email.delivered' || event?.type === 'email.opened') && budgetOn()
+  if (!on && !outcome && !tracking) return res.status(404).json({ error: 'Not found' })
   const store = makeStore()
   const mail = makeMailer()
   if (!store || !mail) return res.status(503).json({ error: 'Not set up' })
@@ -320,7 +336,7 @@ export default async function handler(req, res) {
   const fetchEmail = makeFetchEmail()
 
   try {
-    const out = await handleInbound(event, { store, mail, fetchEmail, outside })
+    const out = await handleInbound(event, { store, mail, fetchEmail, outside, budget: tracking ? makeBudget() : null })
     // Reasons only in the log: never an address, a message id or any text.
     console.log('Inbound email:', JSON.stringify({ type: event?.type, ...out, messageId: undefined }))
     return res.status(200).json({ ok: true })

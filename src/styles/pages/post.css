@@ -11,78 +11,119 @@
 /* ---------- Page frame ---------- */
 .pl-page {
   --pl-col: 680px;
-  --pl-nav-w: 232px;
+  --pl-rail-w: 360px;
+  --pl-mark: 28px;
   --pl-header-h: 56px;
   display: flex; flex-direction: column; flex: 1; min-height: calc(100dvh - var(--shell-bottom-h, 0px));
   background: var(--color-bg); color: var(--color-text);
 }
+/* One column: the notes and the parts, the summary, then the last step. */
 .pl-layout {
   flex: 1; width: 100%; max-width: calc(var(--pl-col) + var(--space-4) * 2); margin: 0 auto;
-  display: flex; flex-direction: column; min-width: 0;
-}
-.pl-main {
-  min-width: 0; display: flex; flex-direction: column; gap: var(--space-7);
+  display: flex; flex-direction: column; gap: var(--space-5); min-width: 0;
   padding: var(--space-4) var(--space-4) var(--space-8);
 }
+.pl-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
+.pl-last { min-width: 0; }
 .pl-lede { font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
 
-/* ---------- Section list (progress): a scrolling row on a phone, a side list on a desktop ---------- */
-.pl-nav {
-  position: sticky; top: var(--pl-header-h); z-index: calc(var(--z-sticky) - 1);
-  background: var(--color-bg); border-bottom: 1px solid var(--color-border);
-  padding: var(--space-2) var(--space-4);
+/* ---------- The parts: closed rows, one open at a time (src/components/post/Parts.jsx) ---------- */
+.pl-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.pl-part {
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  min-width: 0; scroll-margin-top: calc(var(--pl-header-h) + var(--space-4));
 }
-.pl-nav-list { list-style: none; display: flex; gap: var(--space-2); overflow-x: auto; scrollbar-width: none; margin: 0; padding: 2px; }
-.pl-nav-list::-webkit-scrollbar { display: none; }
-.pl-nav-item {
-  /* Holds the visually hidden labels inside the scrolling strip, or they widen the page on a phone. */
-  position: relative;
-  display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-h); padding: 6px var(--space-3) 6px 6px;
-  border-radius: var(--radius-full); border: 1px solid var(--color-border-strong); background: var(--color-surface);
-  color: var(--color-text-soft); font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; cursor: pointer;
-  transition: background-color var(--duration) var(--ease), border-color var(--duration) var(--ease), color var(--duration) var(--ease);
+.pl-part.is-open { border-color: var(--color-border-strong); box-shadow: var(--shadow-sm); }
+.pl-part-h { margin: 0; font: inherit; }
+.pl-part-btn {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--control-h-lg);
+  padding: var(--space-4); border: none; border-radius: var(--radius-lg); background: transparent;
+  font-family: var(--font-body); text-align: left; color: var(--color-text); cursor: pointer;
 }
-.pl-nav-item:hover { border-color: var(--color-text); }
-.pl-nav-item[aria-current="step"] { background: var(--color-selected); border-color: var(--color-text); color: var(--color-text); font-weight: 600; }
-.pl-nav-mark {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
-  background: var(--color-surface-sunken); color: var(--color-text-soft); font-size: var(--text-xs); font-weight: 600;
+.pl-part-btn:hover { background: var(--color-surface-sunken); }
+.pl-part-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pl-part-mark {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  width: var(--pl-mark); height: var(--pl-mark); border-radius: var(--radius-full);
+  border: 1.5px solid var(--color-control); background: var(--color-surface);
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-text-soft);
 }
-.pl-nav-item.is-done .pl-nav-mark { background: var(--color-success-bg); color: var(--color-success); }
-.pl-nav-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); flex-shrink: 0; }
-/* On a phone the count is in the bar along the bottom; the thin meter is enough here. */
-.pl-nav-count { display: none; margin-top: var(--space-2); font-size: var(--text-xs); color: var(--text-muted); }
-.pl-nav-meter { height: 4px; margin-top: var(--space-2); border-radius: var(--radius-full); background: var(--color-surface-sunken); overflow: hidden; }
-.pl-nav-meter > span { display: block; height: 100%; border-radius: var(--radius-full); background: var(--color-inverse); transition: width var(--duration-slow) var(--ease); }
-.pl-nav-meter.is-0 > span { width: 0; }
-.pl-nav-meter.is-1 > span { width: 17%; }
-.pl-nav-meter.is-2 > span { width: 34%; }
-.pl-nav-meter.is-3 > span { width: 50%; }
-.pl-nav-meter.is-4 > span { width: 67%; }
-.pl-nav-meter.is-5 > span { width: 84%; }
-.pl-nav-meter.is-6 > span { width: 100%; }
+.pl-part.is-done .pl-part-mark { border-color: var(--color-success); background: var(--color-success-bg); color: var(--color-success); }
+.pl-part-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pl-part-title { font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); }
+.pl-part-sum { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-muted); overflow-wrap: anywhere; }
+.pl-part-filled { font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-snug); color: var(--color-primary-text); }
+.pl-part-btn > .badge { flex-shrink: 0; }
+.pl-part-chev { flex-shrink: 0; color: var(--text-muted); transition: transform var(--duration) var(--ease); }
+.pl-part-btn[aria-expanded="true"] .pl-part-chev { transform: rotate(180deg); }
+.pl-part-body {
+  display: flex; flex-direction: column; gap: var(--space-4); min-width: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4); border-top: 1px solid var(--color-border);
+}
+/* A closed part keeps its fields on the page, out of sight. */
+.pl-part-body[hidden] { display: none; }
+/* Inside an open part the cards sit flat: the part is already the box. */
+.pl-part-body > .pl-card { box-shadow: none; padding: var(--space-4) 0 0; border-radius: 0; }
+.pl-part-body > .pl-card + .pl-card { border-top: 1px solid var(--color-border); }
+.pl-part-foot { display: flex; justify-content: flex-end; }
+@media (max-width: 479px) {
+  .pl-part-btn { flex-wrap: wrap; }
+  .pl-part-text { flex-basis: calc(100% - var(--pl-mark) - var(--space-3)); }
+  .pl-part-btn > .badge { margin-left: calc(var(--pl-mark) + var(--space-3)); }
+  .pl-part-chev { margin-left: auto; }
+  .pl-part-foot > .btn-secondary { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .pl-part-chev { transition: none; } }
 
-@media (min-width: 860px) {
-  .pl-layout {
-    max-width: calc(var(--pl-col) + var(--pl-nav-w) + var(--space-7) + var(--space-6) * 2);
-    flex-direction: row; align-items: flex-start; gap: var(--space-7); padding: 0 var(--space-6);
-  }
-  .pl-nav {
-    top: calc(var(--pl-header-h) + var(--space-5)); width: var(--pl-nav-w); flex-shrink: 0; margin-top: var(--space-5);
-    border-bottom: none; padding: 0; background: transparent;
-  }
-  .pl-nav-list { flex-direction: column; gap: var(--space-1); overflow: visible; }
-  .pl-nav-item { display: flex; width: 100%; border-radius: var(--radius-md); border-color: transparent; background: transparent; white-space: normal; text-align: left; font-size: var(--text-sm); }
-  .pl-nav-item:hover { background: var(--color-surface-sunken); border-color: transparent; }
-  .pl-nav-item[aria-current="step"] { border-color: transparent; }
-  .pl-nav-count { display: block; margin-top: var(--space-4); padding: 0 var(--space-2); font-size: var(--text-xs); }
-  .pl-nav-meter { margin: var(--space-2) var(--space-2) 0; }
-  .pl-main { flex: 1; max-width: var(--pl-col); padding: var(--space-5) 0 var(--space-8); }
+/* ---------- "Your Cuna so far": the summary beside the parts ---------- */
+.pl-rail { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.pl-rail-card { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.pl-rail-title { font-family: var(--font-body); font-size: var(--text-lg); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
+.pl-rail-block { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); border-top: 1px solid var(--color-border); }
+.pl-rail-h { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.pl-look { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.pl-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.pl-todo-btn {
+  display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; min-height: var(--control-h);
+  padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); font-family: var(--font-body); text-align: left; cursor: pointer;
 }
+.pl-todo-btn:hover { background: var(--color-surface-sunken); }
+.pl-todo-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pl-todo-name { font-size: var(--text-sm); font-weight: 600; color: var(--color-text); }
+.pl-todo-what { font-size: var(--text-sm); line-height: var(--leading-snug); color: var(--text-muted); overflow-wrap: anywhere; }
+.pl-rail-total { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); font-size: var(--text-sm); color: var(--color-text-soft); }
+.pl-rail-total strong { font-size: var(--text-price); font-weight: 600; color: var(--color-text); }
+.pl-more { min-width: 0; }
+.pl-more > summary {
+  display: inline-flex; align-items: center; min-height: var(--control-h); cursor: pointer;
+  font-size: var(--text-sm); font-weight: 600; color: var(--color-primary-text); border-radius: var(--radius-xs);
+}
+.pl-more > summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pl-more[open] > summary { margin-bottom: var(--space-2); }
+.pl-rail .pl-more .pl-card { box-shadow: none; padding: 0; }
+
+/* Wide enough for two columns (FormShell measures the page, not the window:
+   the sidebar takes room the window's width does not show). */
+.pl-page.is-wide .pl-layout {
+  max-width: calc(var(--pl-col) + var(--pl-rail-w) + var(--space-7) + var(--space-6) * 2);
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--pl-rail-w); align-items: start; gap: var(--space-5) var(--space-7);
+  padding: var(--space-6) var(--space-6) var(--space-8);
+}
+.pl-page.is-wide .pl-main { grid-column: 1; grid-row: 1; }
+.pl-page.is-wide .pl-last { grid-column: 1; grid-row: 2; }
+.pl-page.is-wide .pl-rail {
+  grid-column: 2; grid-row: 1 / span 2;
+  position: sticky; top: calc(var(--shell-top-h, 0px) + var(--pl-header-h) + var(--space-4));
+  max-height: calc(100dvh - var(--shell-top-h, 0px) - var(--pl-header-h) - var(--space-10) - var(--control-h-lg));
+  overflow-y: auto;
+}
+
+/* The quick way in, on top of Post your Cuna (src/components/FillFromNotes.jsx). */
+.pl-fill-line { font-size: var(--text-md); line-height: var(--leading-normal); color: var(--color-text); }
 
 /* ---------- Groups and cards ---------- */
-.pl-group { display: flex; flex-direction: column; gap: var(--space-4); scroll-margin-top: calc(var(--pl-header-h) + 88px); }
-@media (min-width: 860px) { .pl-group { scroll-margin-top: calc(var(--pl-header-h) + var(--space-5)); } }
+.pl-group { display: flex; flex-direction: column; gap: var(--space-4); scroll-margin-top: calc(var(--pl-header-h) + var(--space-4)); }
 .pl-group-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
 .pl-group-title { font-family: var(--font-body); font-size: var(--text-xl); font-weight: 600; line-height: var(--leading-tight); color: var(--color-text); }
 .pl-group-title:focus { outline: none; }
@@ -239,10 +280,8 @@
   .pl-bar-btns { flex: 0 0 auto; }
   .pl-bar-btns > .btn-primary { flex: 0 0 auto; min-width: 180px; }
 }
-@media (min-width: 860px) {
-  .pl-bar { padding-left: var(--space-6); padding-right: var(--space-6); }
-  .pl-bar-in { max-width: calc(var(--pl-col) + var(--pl-nav-w) + var(--space-7)); padding-left: calc(var(--pl-nav-w) + var(--space-7)); }
-}
+.pl-page.is-wide .pl-bar { padding-left: var(--space-6); padding-right: var(--space-6); }
+.pl-page.is-wide .pl-bar-in { max-width: calc(var(--pl-col) + var(--pl-rail-w) + var(--space-7)); }
 
 /* ---------- Loading, blocked and error screens ---------- */
 .pl-center { width: 100%; max-width: 560px; margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-8); }

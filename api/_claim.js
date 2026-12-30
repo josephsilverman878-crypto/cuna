@@ -169,6 +169,37 @@ export async function claimLinkFor({ agentId, conversationId, kind }, { claims, 
   }
 }
 
+// The same link once more, for a first email that could not go out on the
+// day its claim was made (the daily email budget held it,
+// api/_outside-store.js). A conversation has ONE claim and the database
+// keeps only the SHA-256 of its token, so the link cannot be read back. It
+// is worked out again instead: the token is made from the two ids and the
+// day the claim was made, and it is used only if its SHA-256 is the one the
+// database holds.
+//   row  what the database keeps of the claim (read by the caller's store):
+//        { agent_id, token_hash, listing_kind, created_at, expires_at, used_at }
+// Anything else (no claim, a used or expired one, the feature off, a signing
+// key that changed) answers no link. Pure, and never throws.
+// -> { url, kind }   kind: 'rent' | 'sale' | ''
+export function claimLinkAgain({ agentId, conversationId, row }, { env = process.env, now = () => Date.now() } = {}) {
+  const none = { url: '', kind: '' }
+  try {
+    if (!claimOn(env) || !row || row.agent_id !== agentId || !/^[0-9a-f]{64}$/.test(String(row.token_hash || ''))) return none
+    const kind = row.listing_kind === 'sale' ? 'sale' : 'rent'
+    const made = Date.parse(row.created_at)
+    if (row.used_at || !Number.isFinite(made) || !(Date.parse(row.expires_at) > now())) return { url: '', kind }
+    // The server's clock and the database's can sit on two sides of
+    // midnight, so the day before and the day after are tried as well.
+    for (const at of [made, made - DAY_MS, made + DAY_MS]) {
+      const again = makeClaimToken({ agentId, conversationId }, env, at)
+      if (again && again.hash === row.token_hash && readClaimToken(again.token, env, now()).ok) return { url: claimUrl(again.token, env), kind }
+    }
+    return { url: '', kind }
+  } catch {
+    return none
+  }
+}
+
 // ---------------------------------------------------------------- the two actions
 const label = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 

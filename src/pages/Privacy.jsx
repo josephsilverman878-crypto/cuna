@@ -29,7 +29,7 @@ export default function Privacy() {
   // search engine (PAGE_META, written by scripts/prerender-static.mjs).
   useEffect(() => { document.title = PAGE_META['/privacy'].title }, [])
   return (
-          <LegalPage title="Privacy Policy" updated="December 25, 2026">
+          <LegalPage title="Privacy Policy" updated="December 29, 2026">
           <P>
             This Privacy Policy explains what information Cuna collects when you use the Cuna
             website and services (the "Service"), why we collect it, who sees it, how long we keep
@@ -51,7 +51,7 @@ export default function Privacy() {
             Cuna LLC<br />
             433 Broadway<br />
             New York, NY 10013<br />
-            <strong>team@hellocuna.com</strong>
+            <strong>support@hellocuna.com</strong>
           </P>
 
           <H>1. What we mean by "personal information"</H>
@@ -86,7 +86,7 @@ export default function Privacy() {
             <li><strong>Availability answers</strong>: if you are a Poster and the availability check is switched on: for each listing, when we last asked whether it is still available, when you last said yes, and when the listing was set to Off-market because nobody answered. Section 7.</li>
             <li><strong>Lead status</strong>: if you are a Poster, the status you set on each tour request or question in your Inbox (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
             <li><strong>Notifications</strong>: the alerts we create for you about listings you saved: which listing, what changed, when, whether you have read it, and whether it has been emailed to you. See "Alerts about listings you save" below.</li>
-            <li><strong>Emails you send us</strong>: anything you send to team@hellocuna.com.</li>
+            <li><strong>Emails you send us</strong>: anything you send to support@hellocuna.com.</li>
           </UL>
           <P><strong>Information collected automatically</strong></P>
           <UL>
@@ -135,8 +135,8 @@ export default function Privacy() {
             <li><strong>With the companies that run the Service for us.</strong> Each sees only what it needs to do its job:
               <ul>
                 <li><strong>Supabase</strong>: our database, sign-in system and photo storage. It holds all account, listing and activity data and sends password-reset emails.</li>
-                <li><strong>Vercel</strong>: hosts the website, runs the small functions that send tour-request, question and message emails and that receive replies by email, and runs a scheduled job (once a day now, at most twice a day) that prepares and sends saved-listing summary emails and, where switched on, the availability check. It keeps short-lived request logs.</li>
-                <li><strong>Resend</strong>: delivers tour-request, question, message, availability-check, saved-listing and saved-search emails from team@hellocuna.com or, for messages, from an address at leads.hellocuna.com. Where replies by email are routed through Cuna, Resend also receives the reply you send and passes it to us. It handles the contents of each email in order to deliver it.</li>
+                <li><strong>Vercel</strong>: hosts the website, runs the small functions that send tour-request, question and message emails and that receive replies by email, and runs a scheduled job (once a day now, at most twice a day) that prepares and sends saved-listing summary emails, the emails held from the day before when the day's email limit was reached and, where switched on, the availability check. It keeps short-lived request logs.</li>
+                <li><strong>Resend</strong>: delivers tour-request, question, message, availability-check, saved-listing and saved-search emails from team@hellocuna.com or, for messages, from an address at leads.hellocuna.com. Where replies by email are routed through Cuna, Resend also receives the reply you send and passes it to us. It handles the contents of each email in order to deliver it. Where this is switched on, Resend also tells us when an email was delivered.</li>
                 <li><strong>Mapbox</strong>: draws the maps and answers walking-time and commute requests. It receives your IP address, the map area you look at, and the addresses or coordinates your browser sends for those requests.</li>
                 <li><strong>NYC GeoSearch (NYC Planning Labs), NYC Open Data, New York State Open Data and the New York State Department of Health</strong>: public services your browser queries directly: an address to place it on the map, a licence number or a tax lot number for the verification checks an administrator runs, and the public school, hospital, subway, building and sales records behind the building, neighborhood and market pages. They receive the query and your IP address and nothing from your account.</li>
                 <li><strong>Anthropic</strong>: only if Ask Cuna or another AI feature is switched on and you use it: it runs the AI model that answers and, for some answers, a web search. It receives the words you type or paste, the earlier messages and answers in the same chat, and the listing and neighborhood facts the answer is built from. We do not add your name, email address, account or IP address to what we send (section 8F).</li>
@@ -218,6 +218,9 @@ export default function Privacy() {
             outside our control. We cannot recall it or delete it for them. Resend, which delivers
             these emails for us, keeps delivery records for a limited time under its own terms.
           </P>
+          <P>
+            Where this is switched on, Cuna also keeps its own record of each email it sends through Resend (not the sign-up and password emails, which Supabase sends): what kind of email it was, the internal reference of the request, conversation, listing or account it was about, Resend's reference number for the email, when it was sent, whether it was held for the next day, and when Resend reported it delivered. The record holds no email address and none of the email's words. We use it to stay inside our provider's daily sending limit and to count, in total, how many emails about homes reach the people they were meant for. On a day when Cuna is close to that limit, a tour request or question email, and your copy of it, may go out the next morning; your request is saved and the Poster sees it on Cuna at once.
+          </P>
 
           <H>5A. Messages</H>
           <P>
@@ -229,13 +232,14 @@ export default function Privacy() {
           <UL>
             <li><strong>What the other person sees.</strong> Your name, the listing, your messages and when you sent them. Not your phone number, and nothing from your sharing switches or your rental application. A message does not carry your email address inside Cuna; the next point explains when an email does.</li>
             <li><strong>The email we send.</strong> When someone writes to you we also email you what they wrote. This works the same in both directions: a Poster is emailed a Renter's messages, and a Renter is emailed a Poster's replies. The email comes from Cuna, shows the listing, has a link to open the conversation on Cuna, our postal address and an unsubscribe link, and is built from the saved messages. Until replies by email are routed through Cuna, its reply address is the sender's own email address: a Poster receiving a lead can see the Renter's email address there, and a Renter can see the Poster's. The first-message window tells you this before you send. A reply sent that way travels by ordinary email, outside Cuna, and is not stored by us.</li>
-            <li><strong>One email for several messages.</strong> We do not send an email for every message. We wait until the sender has been quiet for about two minutes, and never longer than about five minutes after their first message, and then send one email with everything they wrote, in order, each with its time. To do this we hand the email to Resend ahead of time with a send time, and withdraw it if another message arrives (a new one replaces it), if you read the messages on Cuna first, if you switch these emails off, or if the conversation is blocked. We send you at most six emails an hour about one conversation; messages over that still reach your Cuna inbox at once and are included in the next email. The unread count in the app waits the same few minutes; the inbox itself shows a message as soon as it is sent.</li>
+            <li><strong>One email for several messages.</strong> We do not send an email for every message. We wait until the sender has been quiet for about two minutes, and never longer than about five minutes after their first message, and then send one email with everything they wrote, in order, each with its time. To do this we hand the email to Resend ahead of time with a send time, and withdraw it if another message arrives (a new one replaces it), if you read the messages on Cuna first, if you switch these emails off, or if the conversation is blocked. We send you at most six emails an hour about one conversation; messages over that still reach your Cuna inbox at once and are included in the next email. The unread count in the app waits the same few minutes; the inbox itself shows a message as soon as it is sent. On a day when Cuna is close to its email provider's daily limit, the email waits and goes out the next morning (or the morning after, if that day is full as well), unless the messages have been read on Cuna by then. The message itself is in the other person's Cuna inbox at once.</li>
             <li><strong>Replies by email through Cuna.</strong> Where this is switched on, the email shows the sender as "[their name] via Cuna" at an address on leads.hellocuna.com, and its reply address is a private relay address on leads.hellocuna.com made for you in that one conversation. Each of the two people has their own relay address, and neither person's own email address appears anywhere in the email, so the Renter does not see the Poster's address and the Poster does not see the Renter's. When you reply, Resend receives the email and passes it to us. We check that the relay address has not been altered and that the reply came from the email address of the person it was made for, discard automatic replies, cut off the quoted earlier text and your signature as well as we can, and add what is left to the conversation; the other person is then told in the usual way. Attachments are not passed on: we keep the text, drop the attachment, and add a line to the conversation saying an attachment was not included. We keep the text we added and the email's identifier; we do not keep the rest of the email. Stripping is automatic and imperfect, so part of a signature can occasionally be kept.</li>
             <li><strong>Replies we do not accept.</strong> A reply sent from a different email address, to an altered relay address, in a blocked conversation, or about a listing that is no longer Active or In contract is not added. We record that a reply was refused and why, without its content, and send the sender a short note pointing them to Cuna. The note quotes nothing from the reply.</li>
             <li><strong>Who can read a conversation.</strong> Our database lets only the two people in a conversation read it. Administrators have no screen that shows message text. The people who operate the database could technically reach stored messages; they do so only when it is necessary to fix a fault, to act on a legal demand, or to protect someone's safety, not to moderate conversations.{DEL && ' If the other person deletes their account, you still see the conversation, with their messages shown as from "Deleted user", and you can no longer write in it.'}</li>
-            <li><strong>Blocking and reporting.</strong> Blocking a conversation stops both people sending in it; the other person is told only that the conversation is closed. If you report a conversation, administrators see your name and email address, the other person's name and email address, the listing, your reason and note, how many messages the conversation holds and how many open reports that person has. They do not see the messages. If you want us to consider what was written, send it to team@hellocuna.com yourself.</li>
+            <li><strong>Blocking and reporting.</strong> Blocking a conversation stops both people sending in it; the other person is told only that the conversation is closed. If you report a conversation, administrators see your name and email address, the other person's name and email address, the listing, your reason and note, how many messages the conversation holds and how many open reports that person has. They do not see the messages. If you want us to consider what was written, send it to support@hellocuna.com yourself.</li>
             <li><strong>Limits.</strong> To stop floods, the database counts the messages you send: until the other person has answered, at most 10 in an hour and 3 a day about one listing, with an overall hourly limit.</li>
             <li><strong>Bounces and complaints.</strong> Where replies by email are routed through Cuna, Resend also tells us when an email about a message bounces or is marked as spam, and we then stop sending those emails to that address.</li>
+            <li><strong>Delivery records.</strong> Where this is switched on, we record whether an email about a message was delivered, as described in Section 5. Whether the other person answered is counted from the conversation itself.</li>
           </UL>
           <P>
             Email is not an encrypted medium. Do not put financial or identity details in a message.
@@ -247,42 +251,48 @@ export default function Privacy() {
             <H>5B. Messages to agents who are not on Cuna</H>
             <P>
               When Cuna finds a home on another website for you, you can ask Cuna to pass a message
-              on to the agent who advertises it. Cuna looks for that agent's published work email
-              address using web search, on the agent's own page or their brokerage's website. Cuna
-              does not take contact details from listing sites, and it never guesses an address.
-              Before anything is sent, Cuna shows you the agent's name, the address, the page it found
-              the address on, and the exact message. Nothing is sent until you tap Send.
+              on to the agent who advertises it. Cuna looks, using web search, for an email address published for that agent: the agent's own address, shown on their brokerage's website or on their own website, or the inquiries inbox their brokerage publishes on its own website. When it is
+              the brokerage's inbox, Cuna tells you so before you send, and other people at that firm
+              may read your message. Cuna does not take contact details from listing sites, directories or social networks, and it
+              never guesses an address. If Cuna finds no such address, nothing is sent and Cuna
+              points you to the original website instead.
+              Before anything is sent, Cuna shows you who the message goes to (the agent's name and their brokerage, as far as Cuna could read them), the page it found their contact details on, and the exact message. Cuna does not show you the
+              agent's email address. Nothing is sent until you tap Send.
             </P>
             <P>
               <strong>What the agent receives.</strong> Your name, your message, and a link to the
-              listing you asked about. The agent does not receive your email address or your phone
-              number. Replies come back through Cuna to your inbox. If you put contact details in the
+              listing you asked about. The agent does not receive your email address, your phone
+              number or your budget. When the message goes to a brokerage's inquiries inbox, whoever
+              reads that inbox receives the same. Replies come back through Cuna to your inbox. If you put contact details in the
               message yourself, the agent will see them.
             </P>
             <P>
               <strong>What Cuna keeps about you.</strong> Your messages and the agent's replies, in
               your Cuna inbox, for as long as your account exists or until you ask us to delete them.
-              Cuna also keeps a record of when each email was sent and whether it was delivered.
+              Cuna also keeps a record of when each email was sent, whether it was delivered, and
+              whether the agent answered.
               Nobody at Cuna reads your messages as part of running this feature.
             </P>
             <P>
-              <strong>What Cuna keeps about the agent.</strong> The agent's name, brokerage and work
-              email address, the web page the address was found on, when it was found, and whether
+              <strong>What Cuna keeps about the agent.</strong> The agent's name and brokerage, the
+              email address the message was sent to (the agent's own work address or their
+              brokerage's inquiries inbox), the web page the address was found on, when it was found, and whether
               the agent has replied, the address has stopped working, or the agent has asked not to be
               contacted. Cuna does not keep the text or the photos of listings from other websites. It
               keeps the link to the listing and a short label, such as "2 bed, Astoria".
             </P>
             <P>
               <strong>If you are an agent and Cuna emailed you.</strong> A renter asked Cuna to pass on
-              a question about a home you advertise. Every email has a "Don't email me again" link.
+              a question about a home you advertise. Cuna used an address that is published for you, or that your brokerage publishes for inquiries, and the email may name the website it was read on. Cuna emails you only when a person has written a message about a home; it sends nothing else. Under that person's message the email may have a short note that agents can post listings on Cuna, and a button. You do not have to use it, and the message reaches you either way. Where this is switched on, Cuna records when the email was delivered and when that button was followed, as times next to the conversation, not next to your address. If an email cannot be delivered at all, that is recorded for the address so that Cuna does not write to it again. The button's link goes to Cuna's own website; no other company's link tracking is used. Every email has a "Don't email
+              me again" link.
               One click is enough, you do not need an account, and it is permanent. You can also write
-              to team@hellocuna.com and ask us to stop for one address or for your whole firm. When
+              to support@hellocuna.com and ask us to stop for one address or for your whole firm. When
               you do, Cuna deletes your email address from its records and keeps a coded form of it
               (or of your firm's domain) that cannot be read back, so that it can keep honoring your
               request. Your name, your brokerage, your email domain and the link to the public page
               where the address was found stay with the conversation a renter started, so that the
               renter's inbox still makes sense. To have those removed as well, write to
-              team@hellocuna.com.
+              support@hellocuna.com.
             </P>
             <P>
               <strong>Email providers.</strong> These emails are sent through Resend, the same
@@ -298,19 +308,19 @@ export default function Privacy() {
             <>
             <H>5C. When an agent adds that home to Cuna</H>
             <P>
-              The first email Cuna passes on to an agent who is not on Cuna may include one line inviting the agent to post their listings on Cuna, and one button, "Add your photos to this listing on Cuna". Using it is the agent's choice.
+              An email Cuna passes on to an agent who is not on Cuna may include a short note inviting the agent to post their listings on Cuna, and one button. In the first email, that button opens a page where the agent can add that home to Cuna. Using it is the agent's choice.
             </P>
             <P>
               <strong>If you sent the message.</strong> If the agent uses the button, creates an agent account, is verified by Cuna and posts the home, your conversation with that agent shows one line, "This home is now on Cuna", with a link to the listing. Your message is not shown on the listing, and the button tells the agent nothing about you that the email did not already say.
             </P>
             <P>
-              <strong>What the link holds.</strong> The button's link is tied to that one agent and that one conversation. It works once and stops working after 14 days, and only an account whose confirmed email address is the one the lead was sent to, or one at the same firm, can use it. Cuna keeps a coded form of the link that cannot be read back, when the link was made and when it was used, which account used it and which listing it led to, and when the agent confirmed that they are authorized to advertise the home.
+              <strong>What the link holds.</strong> The link to add a home, in the first email's button, is tied to that one agent and that one conversation. It works once and stops working after 14 days, and only an account whose confirmed email address is the one the lead was sent to, or one at the same firm, can use it. Cuna keeps a coded form of the link that cannot be read back, when the link was made and when it was used, which account used it and which listing it led to, and when the agent confirmed that they are authorized to advertise the home.
             </P>
             <P>
               <strong>What Cuna does not take.</strong> Cuna does not copy the text, the photos or the price of the listing on the other website. The form the agent fills in starts with only what Cuna already holds: the number of bedrooms and whether the home is for rent or for sale, with the area shown as a reminder. The agent adds the address, their own photos and their own description.
             </P>
             <P>
-              <strong>If you are the agent.</strong> The "Don't email me again" link works the same whether or not you use the button. If you have asked Cuna not to email you, Cuna sends you no email and no button, and a button you already received stops working. A link kept in your browser while you sign up is removed when the listing is tied to the conversation, when you sign out, or after 14 days.
+              <strong>If you are the agent.</strong> The "Don't email me again" link works the same whether or not you use the button. If you have asked Cuna not to email you, Cuna sends you no email and no button, and a link to add a home that you already received stops working. A link kept in your browser while you sign up is removed when the listing is tied to the conversation, when you sign out, or after 14 days.
             </P>
             </>
           )}
@@ -489,7 +499,7 @@ export default function Privacy() {
           </P>
           <P>
             <strong>Deleting it.</strong> While the application page is not offered, write to
-            team@hellocuna.com and we will delete your application and its files. Copies already
+            support@hellocuna.com and we will delete your application and its files. Copies already
             shared with a Poster remain with those requests.
           </P>
 
@@ -674,7 +684,7 @@ export default function Privacy() {
             open Cuna. If you were signed in as a Renter and pressed "Save my results" before it was
             removed, those answers and the date you saved them stay on your account, where only you
             could read them, until your account is deleted or you ask us to delete them at
-            team@hellocuna.com. Posters cannot see them and we do not use them.
+            support@hellocuna.com. Posters cannot see them and we do not use them.
           </P>
 
           <H>9A. Phone numbers, verification and sharing your contact details</H>
@@ -751,13 +761,14 @@ export default function Privacy() {
             separately. They stop for a listing when it is no longer Active.
           </P>
           <P>
-            <strong>Promotional emails.</strong> {OUTSIDE_ON && CLAIM_ON
-              ? 'We do not send any to people who have an account. The first email Cuna passes on to an agent who is not on Cuna may carry one line about posting listings on Cuna (section 5C); that email has a "Don\'t email me again" link, and one click stops every email from Cuna to that address. If we ever start sending promotional emails to people with an account, we will ask first, every such email will carry an unsubscribe link, and saying no will not affect your account.'
+            <strong>Promotional emails.</strong> {OUTSIDE_ON
+              ? 'We do not send promotional emails to people because they have an account. An email Cuna passes on to an agent about a home advertised on another website may carry a short note about posting listings on Cuna, with a button (section 5B), whether or not that agent also has a Cuna account; every such email has a "Don\'t email me again" link, and using it stops every email from Cuna to that address. If we ever start sending promotional emails to people because they have an account, we will ask first, every such email will carry an unsubscribe link, and saying no will not affect your account.'
               : 'We do not send any. If we ever start, we will ask first, every such email will carry an unsubscribe link, and saying no will not affect your account.'}
           </P>
 
           <H>12. How long we keep information</H>
           <UL>
+            <li><strong>The record of each email Cuna sends</strong> (Section 5): kept for as long as we need it for those counts. It holds no name, no email address and none of the email's words, so it is not removed when an account is deleted.</li>
             {DEL
               ? <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, phone number, team membership, and (for Posters) your licence details, bio and owner address</strong>: for as long as your account exists. Deleting your account removes them at once. If you own a team, deleting your account closes the team for its members.</li>
               : <li><strong>Your account, preferences, search settings, saved searches, saved and hidden listings, quiz answers, notifications, reports you sent, team membership, and (for Posters) your bio and owner address</strong>: for as long as your account exists. Deleting your account removes them.</li>}
@@ -800,7 +811,7 @@ export default function Privacy() {
               : <li><strong>Delete it.</strong> Email us from the address on your account and ask. We will delete your account and the personal information tied to it, as described in Section 12, except where we must keep something for a legal reason, and we will tell you if so.</li>}
           </UL>
           <P>
-            To make any request, email <strong>team@hellocuna.com</strong> or write to Cuna LLC,
+            To make any request, email <strong>support@hellocuna.com</strong> or write to Cuna LLC,
             433 Broadway, New York, NY 10013. We will confirm it is you by replying to the email
             address on your account, and we will respond within a reasonable time and tell you if
             we need longer. We will never treat you differently for making a request. Depending on
@@ -864,7 +875,7 @@ export default function Privacy() {
             Cuna LLC<br />
             433 Broadway<br />
             New York, NY 10013<br />
-            <strong>team@hellocuna.com</strong>
+            <strong>support@hellocuna.com</strong>
           </P>
           </LegalPage>
   )

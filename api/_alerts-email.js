@@ -109,7 +109,7 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
       </p>
       <p style="color:#9B8E88;font-size:12px;margin-top:28px;line-height:1.6">
         ${footerStop}<br>
-        Cuna LLC · 433 Broadway, New York, NY 10013 · team@hellocuna.com
+        Cuna LLC · 433 Broadway, New York, NY 10013 · support@hellocuna.com
       </p>
     </div>`
 
@@ -138,7 +138,7 @@ export function renderDigest({ name, groups, matches = [], base, savedUrl }) {
       ? ['You get these because you saved a search on Cuna.', `To stop them, delete the saved search in Saved, under Searches: ${searchesUrl}`]
       : ['You get these updates because you saved these Cunas.', `To stop updates for a Cuna, unsave it in Saved: ${savedUrl}`,
          ...(mcount > 0 ? [`To stop saved-search matches, delete the search in Saved, under Searches: ${searchesUrl}`] : [])]),
-    'Cuna LLC · 433 Broadway, New York, NY 10013 · team@hellocuna.com',
+    'Cuna LLC · 433 Broadway, New York, NY 10013 · support@hellocuna.com',
   ].join('\n')
 
   return { subject, html, text }

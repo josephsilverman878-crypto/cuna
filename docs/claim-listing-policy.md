@@ -38,22 +38,21 @@ Add as a new section right after 5B, with this heading.
 
 **5C. When an agent adds that home to Cuna**
 
-> The first email Cuna passes on to an agent who is not on Cuna may include one line inviting the agent to post their listings on Cuna, and one button, "Add your photos to this listing on Cuna". Using it is the agent's choice.
+> An email Cuna passes on to an agent who is not on Cuna may include a short note inviting the agent to post their listings on Cuna, and one button. In the first email, that button opens a page where the agent can add that home to Cuna. Using it is the agent's choice.
 >
 > **If you sent the message.** If the agent uses the button, creates an agent account, is verified by Cuna and posts the home, your conversation with that agent shows one line, "This home is now on Cuna", with a link to the listing. Your message is not shown on the listing, and the button tells the agent nothing about you that the email did not already say.
 >
-> **What the link holds.** The button's link is tied to that one agent and that one conversation. It works once and stops working after 14 days, and only an account whose confirmed email address is the one the lead was sent to, or one at the same firm, can use it. Cuna keeps a coded form of the link that cannot be read back, when the link was made and when it was used, which account used it and which listing it led to, and when the agent confirmed that they are authorized to advertise the home.
+> **What the link holds.** The link to add a home, in the first email's button, is tied to that one agent and that one conversation. It works once and stops working after 14 days, and only an account whose confirmed email address is the one the lead was sent to, or one at the same firm, can use it. Cuna keeps a coded form of the link that cannot be read back, when the link was made and when it was used, which account used it and which listing it led to, and when the agent confirmed that they are authorized to advertise the home.
 >
 > **What Cuna does not take.** Cuna does not copy the text, the photos or the price of the listing on the other website. The form the agent fills in starts with only what Cuna already holds: the number of bedrooms and whether the home is for rent or for sale, with the area shown as a reminder. The agent adds the address, their own photos and their own description.
 >
-> **If you are the agent.** The "Don't email me again" link works the same whether or not you use the button. If you have asked Cuna not to email you, Cuna sends you no email and no button, and a button you already received stops working. A link kept in your browser while you sign up is removed when the listing is tied to the conversation, when you sign out, or after 14 days.
+> **If you are the agent.** The "Don't email me again" link works the same whether or not you use the button. If you have asked Cuna not to email you, Cuna sends you no email and no button, and a link to add a home that you already received stops working. A link kept in your browser while you sign up is removed when the listing is tied to the conversation, when you sign out, or after 14 days.
 
-**Section 11, "Promotional emails"** (the existing paragraph, reworded only
-while both switches are on; with either off it reads as it always has):
+**Section 11, "Promotional emails"** (the existing paragraph, reworded since 2026-12-29 whenever messaging outside agents is on, whatever the claim switch says):
 
-> **Promotional emails.** We do not send any to people who have an account. The first email Cuna passes on to an agent who is not on Cuna may carry one line about posting listings on Cuna (section 5C); that email has a "Don't email me again" link, and one click stops every email from Cuna to that address. If we ever start sending promotional emails to people with an account, we will ask first, every such email will carry an unsubscribe link, and saying no will not affect your account.
+> **Promotional emails.** We do not send promotional emails to people because they have an account. An email Cuna passes on to an agent about a home advertised on another website may carry a short note about posting listings on Cuna, with a button (section 5B), whether or not that agent also has a Cuna account; every such email has a "Don't email me again" link, and using it stops every email from Cuna to that address. If we ever start sending promotional emails to people because they have an account, we will ask first, every such email will carry an unsubscribe link, and saying no will not affect your account.
 
-Before (and still, with either switch off):
+Before (and still, with messaging outside agents off):
 
 > **Promotional emails.** We do not send any. If we ever start, we will ask first, every such email will carry an unsubscribe link, and saying no will not affect your account.
 
@@ -63,7 +62,7 @@ Add as a new section right after 5B, with this heading.
 
 **5C. Adding a home from a lead to Cuna**
 
-> If you are an agent and you received a lead through Cuna for a home you advertise on another website, the email may offer a button, "Add your photos to this listing on Cuna". If you use it:
+> If you are an agent and you received a lead through Cuna for a home you advertise on another website, the email may offer a button to add that home to Cuna. If you use it:
 >
 > - **The usual rules apply.** You create an agent account and Cuna checks your license the same way it does for every Poster. Nothing is published before that. Everything in these Terms that applies to Posters and to listings applies to you and to this listing.
 > - **You confirm that you are authorized.** Before you post, you confirm "I am authorized to advertise this home". Post only a home you have the right to advertise, with photos and a description you have the right to use.

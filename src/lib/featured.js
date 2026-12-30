@@ -1,5 +1,6 @@
-// The front page's "On Cuna now" row: Cuna's own active rentals, highest
-// rent first. One anonymous read of columns the public pages already read
+// The read behind the front page's "Most desirable" row
+// (src/components/landing/MostDesirable.jsx): Cuna's own active rentals,
+// highest rent first. One anonymous read of columns the public pages already read
 // (the same narrow row as fetchListingsIn in neighborhoodPage.js, plus the
 // two the net effective line needs). When that read finds no rental, one
 // more small read asks whether any home is active at all. No new SQL.
@@ -15,7 +16,8 @@
 // One case no read from the browser can tell apart: if the database hides
 // listings from a signed-out visitor, both reads come back empty with no
 // error and the answer is []. Check that a visitor can read `listings`
-// before trusting the "Cuna is new" line (see the grant check).
+// before trusting an empty answer (see the grant check). The front page
+// draws nothing for both [] and null.
 // Takes the Supabase client as an argument, so it runs under plain Node.
 
 export const FEATURED_MAX = 6

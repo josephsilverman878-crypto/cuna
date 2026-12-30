@@ -163,7 +163,7 @@ test('message emails: out of time THROWS (no answer is not a refusal), and the l
     'Cancelling a scheduled message email failed: 429 daily_quota_exceeded',
   ])
   assert.equal(makeMessageMailer({}), null)
-  assert.match(read('api/_outside-store.js'), /try \{ out = await mail\.send\(\{ \.\.\.payload, to: \[to\] \}\) \} catch \(err\) \{/)
+  assert.match(read('api/_outside-store.js'), /try \{ out = await mail\.send\(\{ \.\.\.payload, to: \[to\] \}, \{ email: \{ kind: 'outside_lead', ref: begun\.conversation_id \} \}\) \} catch \(err\) \{/)
 })
 
 test('reading a received email: out of time throws, so the route answers 500 and the provider delivers again', async () => {

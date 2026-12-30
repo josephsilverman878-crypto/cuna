@@ -23,6 +23,10 @@
 import { createHmac } from 'node:crypto'
 import { oneLine } from '../src/lib/leadSubjects.js'
 import { COMPANY_FOOTER, esc, baseUrl, linkSecret, sign, safeEqual, isUuid } from './_links.js'
+import {
+  ALL_LEADS_BUTTON, HIT_REPLY_LINE, NO_ATTACHMENTS_LINE, leadBlock, leadButton, leadFacts, leadHeading, leadMessage, leadShell, leadSmall,
+  leadSubject, lookingForLine, preheaderOf,
+} from './_lead-email.js'
 
 // The signing and escaping helpers live in api/_links.js (one copy of the
 // key derivation). Re-exported so callers of this file keep working.
@@ -231,10 +235,15 @@ export function homeFacts(listing) {
 // The poster's subject carries the sender's first name only. A listing with
 // no bedrooms saved is named by its address alone, and a sender with no name
 // is "The agent" (the word the body uses too).
-export function messageSubject({ to, listing, senderName }) {
+//
+// With LEAD_EMAIL_V2 on (`v2`), the poster's subject is the lead line every
+// lead email shares, with no name in it:
+//   to the poster   New lead from Cuna: 2 bed at 123 Main St #4B
+export function messageSubject({ to, listing, senderName, v2 = false }) {
   const address = listing?.address || 'your Cuna'
   const beds = bedsLabel(listing?.bedrooms)
   const name = plainName(senderName)
+  if (to === 'poster' && v2 === true) return leadSubject(`${beds === 'Home' ? '' : beds + ' at '}${oneLine(address, 90)}`)
   if (to === 'poster') {
     const first = firstNameOf(senderName)
     return oneLine(`New lead: ${beds === 'Home' ? '' : beds + ' at '}${oneLine(address, 90)}${first ? ' from ' + first : ''}`)
@@ -254,7 +263,19 @@ export const REPLY_BUTTON = 'Reply on Cuna'
 //            offer one)
 // The layout is the lead card: a small label, who it is from, which home,
 // what they wrote, one button to answer, then the small print.
-export function renderMessageEmail({ to, listing, senderName, messages, threadUrl, unsubscribe, replyMode }) {
+//
+// v2 (LEAD_EMAIL_V2, handed in by the caller; left out, the email is exactly
+// what it always was): the poster's email in the new design. inboxUrl is
+// where "See all your leads" goes, and moveIn is the renter's move-in date
+// when they share it (LEAD_EMAIL_SHARE), '' otherwise. The renter's email
+// ("... replied about ...") is not changed by v2.
+//
+// subjectV2: which subject the POSTER's email carries, when the caller knows
+// what this conversation started with (leadSubjectV2() in
+// api/_lead-email.js). Left out, the subject goes with the design.
+export function renderMessageEmail({ to, listing, senderName, messages, threadUrl, unsubscribe, replyMode, v2 = false, inboxUrl = '', moveIn = '', subjectV2 = undefined }) {
+  const newSubject = to === 'poster' && (subjectV2 === undefined ? v2 === true : subjectV2 === true)
+  if (v2 === true && to === 'poster') return renderLeadMessageEmail({ listing, senderName, messages, threadUrl, unsubscribe, replyMode, inboxUrl, moveIn, newSubject })
   const address = oneLine(listing?.address, 120) || 'your Cuna'
   const beds = bedsLabel(listing?.bedrooms)
   const sale = listing?.listing_type === 'sale'
@@ -264,7 +285,7 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
   const who = name || (to === 'poster' ? `A ${role}` : 'The agent')
   const first = firstNameOf(senderName)
   const list = (messages || []).filter(m => m && String(m.body || '').trim())
-  const subject = messageSubject({ to, listing, senderName })
+  const subject = messageSubject({ to, listing, senderName, v2: newSubject })
   const price = priceLabel(listing)
   const home = (beds === 'Home' ? '' : `${beds} at `) + address + (price ? ` (${price})` : '')
   const label = to === 'poster' ? LEAD_LABEL : REPLY_LABEL
@@ -305,6 +326,60 @@ export function renderMessageEmail({ to, listing, senderName, messages, threadUr
     replyLine ? `${replyLine} ${replyNote}` : null, '',
     safety || null, safety ? '' : null,
     COMPANY_FOOTER, `${why} Unsubscribe from message emails: ${unsubscribe}`, still,
+  ])
+
+  return { subject, html, text }
+}
+
+// The poster's email in the second design (api/_lead-email.js): who is
+// interested in which home, one line of what they are looking for, their
+// message in their own words, ONE button, then "See all your leads".
+// "Or just hit reply" is printed only when a reply to the email really
+// reaches the person (replyMode 'thread' or 'direct'). In 'app' mode there is
+// no address a reply could go to, so the line is dropped and the button,
+// which opens the conversation on Cuna, does the work alone.
+function renderLeadMessageEmail({ listing, senderName, messages, threadUrl, unsubscribe, replyMode, inboxUrl, moveIn, newSubject = true }) {
+  const address = oneLine(listing?.address, 120) || 'your Cuna'
+  const beds = bedsLabel(listing?.bedrooms)
+  const role = listing?.listing_type === 'sale' ? 'buyer' : 'renter'
+  const first = firstNameOf(senderName)
+  const list = (messages || []).filter(m => m && String(m.body || '').trim())
+  const many = list.length > 1
+  const subject = messageSubject({ to: 'poster', listing, senderName, v2: newSubject })
+  const heading = `${first || 'A ' + role} is interested in ${address}`
+  const facts = lookingForLine({ beds: beds === 'Home' ? '' : beds, moveIn })
+  const button = first ? `Reply to ${first}` : 'Reply'
+  const canReply = replyMode === 'thread' || replyMode === 'direct'
+  const allLeads = String(inboxUrl || '') || String(threadUrl || '').replace(/\/inbox\/[^/?#]+$/, '/inbox')
+  const why = 'You get this email because someone wrote to you on Cuna.'
+  const still = 'Messages still reach you on Cuna, in your Inbox.'
+
+  const html = leadShell({
+    title: subject,
+    preheader: preheaderOf(first, list, heading),
+    body: leadHeading(heading)
+      + leadFacts(facts)
+      + leadMessage(list.map(m => ({ body: m.body, time: many ? messageTime(m.created_at) : '' })))
+      + leadButton(threadUrl, button)
+      + (canReply ? leadSmall(esc(HIT_REPLY_LINE)) : '')
+      + leadBlock({ url: allLeads, label: ALL_LEADS_BUTTON }),
+    foot: [
+      replyMode === 'thread' ? esc(NO_ATTACHMENTS_LINE) : '',
+      `${esc(why)} <a href="${esc(unsubscribe)}" style="color:#6F625C;text-decoration:underline">Unsubscribe from message emails</a>. ${esc(still)}`,
+      esc(COMPANY_FOOTER),
+    ],
+  })
+
+  const text = mailText([
+    heading,
+    facts || null, '',
+    ...list.flatMap(m => [many ? messageTime(m.created_at) : null, m.body, '']),
+    `${button}: ${threadUrl}`,
+    canReply ? HIT_REPLY_LINE : null, '',
+    `${ALL_LEADS_BUTTON}: ${allLeads}`, '',
+    replyMode === 'thread' ? NO_ATTACHMENTS_LINE : null,
+    `${why} Unsubscribe from message emails: ${unsubscribe}`, still,
+    COMPANY_FOOTER,
   ])
 
   return { subject, html, text }

@@ -254,6 +254,18 @@ export function switchListingType(filters, nextType) {
   return { ...normalizeFilters(filters), listing_type: next, price_min: '', price_max: '', price_basis: 'gross' }
 }
 
+// The header's Rent and Buy links, pressed inside the app: the same search
+// with only its kind changed (and, as above, the price cleared when the
+// kind really changes). Neighborhoods, a drawn area, beds and the rest
+// stay. The SAME object comes back when the kind is already that one, so
+// pressing the link that is lit is no change at all.
+export function kindOnlySearch(criteria, nextType) {
+  const filters = switchListingType(criteria.filters, nextType)
+  if (filters === criteria.filters) return criteria
+  const sort = filters.listing_type === 'sale' && criteria.sort === 'net_asc' ? DEFAULT_SORT : criteria.sort
+  return { ...criteria, filters, sort }
+}
+
 // ---------- Bedrooms and bathrooms ----------
 // The bedroom range as numbers: { lo, hi }, each null when not set. A top
 // below the bottom means nothing and is dropped, as filtersForServer does.

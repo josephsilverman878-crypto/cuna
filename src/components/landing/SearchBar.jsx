@@ -1,9 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import toast from 'react-hot-toast'
 import { LANDING } from '../../lib/landingContent'
-import { normalizeFilters, searchToParams, browsePath } from '../../lib/searchFilters'
-import { signUpDoor } from '../../lib/keepPlace'
+import { normalizeFilters, searchToParams } from '../../lib/searchFilters'
 import { useMediaQuery } from '../shell'
 import { Button } from '../ui'
 import Bar from '../search/SearchBar'
@@ -12,8 +10,10 @@ import Bar from '../search/SearchBar'
 // has (src/components/search/SearchBar.jsx): Rent / Buy, Location, Price,
 // Beds / baths, Pets, Amenities, More on a desktop; Rent / Buy, Location
 // and Filters on a phone. This file is only its host: it keeps the search
-// the visitor is building, and puts "Save search" and the Search button at
-// the end of the row. Nothing is looked up until Search is pressed.
+// the visitor is building, and puts the Search button at the end of the
+// row. There is no "Save search" here: nothing has been searched yet, and
+// Browse has that button once there is. Nothing is looked up until Search
+// is pressed.
 //
 // It is a real form (action="/feed", method="get"). The choices ride in
 // hidden fields written from searchToParams() in searchFilters.js, so a
@@ -67,11 +67,6 @@ export default function SearchBar({ hoods, initial }) {
     e.preventDefault()
     navigate('/feed' + searchToParams(criteria, hoods))
   }
-  // A visitor cannot keep a search yet: the sign-up page, and back to Browse with this search.
-  function saveSearch() {
-    toast('Sign up to save searches and get alerts.')
-    navigate(signUpDoor(browsePath(criteria, hoods)))
-  }
 
   return (
     <form className="lp-search" action="/feed" method="get" role="search" aria-label={LANDING.searchLabel} onSubmit={submit}>
@@ -80,7 +75,6 @@ export default function SearchBar({ hoods, initial }) {
         criteria={criteria} neighborhoods={hoods} wide={wide} onChange={change}
         end={(
           <div className="sb-end lp-search-end">
-            <Button variant="text" size="sm" onClick={saveSearch}>Save search</Button>
             <Button type="submit" className="lp-search-go">{LANDING.searchCta}</Button>
           </div>
         )}

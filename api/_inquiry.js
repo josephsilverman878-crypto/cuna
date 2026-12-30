@@ -26,6 +26,11 @@ import {
   mailText, mailWords, plainName,
 } from './_messaging.js'
 import { oneLine, questionSubject, timesOf, tourSubject } from '../src/lib/leadSubjects.js'
+import {
+  ALL_LEADS_BUTTON, HIT_REPLY_LINE, leadBlock, leadButton, leadEmailV2On, leadFacts, leadHeading, leadLink, leadMessage, leadRows, leadShell,
+  leadSmall, leadSubject, preheaderOf,
+} from './_lead-email.js'
+import { bedsLabel } from './_messaging.js'
 
 // esc() is what keeps a name, a note or an address from becoming HTML in an
 // email. A security fix, not debug instrumentation: never remove it, and
@@ -103,7 +108,103 @@ const STAY_ALERT = 'Stay alert: never send money or personal financial informati
 // card, ONE button that opens the lead on Cuna, one line saying a reply to
 // the email goes straight to the person, then the small print.
 // A home for sale has a buyer: the word "renter" and "/mo" never appear.
-export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl }) {
+//
+// v2 (LEAD_EMAIL_V2, handed in by the caller; left out, both emails are
+// exactly what they always were) changes the AGENT's email only: the subject
+// becomes "New lead from Cuna: 2 bed at 12 Elm St #3" and the layout is the
+// second design (api/_lead-email.js). What it says about the person is the
+// same snapshot as before, no more. The person's own copy is not changed.
+export function renderInquiryEmails({ inquiry, listing, poster, renter, siteUrl, v2 = false }) {
+  const out = renderInquiryEmailsV1({ inquiry, listing, poster, renter, siteUrl })
+  return v2 === true ? { ...out, broker: renderLeadInquiryEmail({ inquiry, listing, renter, siteUrl }) } : out
+}
+
+// The agent's email in the second design. Top to bottom: who is interested
+// in which home, what the home is, their words, then (a tour) how and when
+// and what they chose to share, ONE button that opens the lead on Cuna, and
+// "See all your leads". "Or just hit reply" is true: the Reply-To of this
+// email is the person's own confirmed address.
+function renderLeadInquiryEmail({ inquiry, listing, renter, siteUrl }) {
+  const isQuestion = inquiry.kind === 'question'
+  const sale = listing.listing_type === 'sale'
+  const role = sale ? 'buyer' : 'renter'
+  const address = oneLine(listing.address, 120)
+  const beds = bedsLabel(listing.bedrooms)
+  const bedsPart = beds === 'Home' ? '' : beds
+  const name = oneLine(renter.name, 80)
+  const first = firstNameOf(name)
+  const them = first || `the ${role}`
+  const message = String(inquiry.message ?? '').trim()
+  const listingUrl = siteUrl + '/listing/' + listing.id
+  const leadsUrl = siteUrl + '/inbox?tab=requests'
+  const inboxUrl = siteUrl + '/inbox'
+  const sentBy = name ? `Sent by Cuna for ${name}.` : `Sent by Cuna for a ${role}.`
+  const subject = leadSubject(`${bedsPart ? bedsPart + ' at ' : ''}${oneLine(address, 90)}`)
+  const heading = `${first || 'A ' + role} is interested in ${address}`
+  const button = first ? `Reply to ${first}` : 'Reply'
+  const seeIt = 'See it on Cuna'
+
+  const how = inquiry.tour_type === 'video' ? 'By video chat' : 'In person'
+  const times = isQuestion ? [] : timesOf(inquiry.preferred_times)
+  const noTimes = `${cap(them)} did not pick a time. Reply with two or three that work for you.`
+  // Only the shared_* columns of the row, and none of them for a question.
+  const details = []
+  if (!isQuestion) {
+    if (inquiry.shared_move_in_date) details.push(['Move-in', readableDate(inquiry.shared_move_in_date)])
+    if (inquiry.shared_has_pets === true) details.push(['Pets', String(inquiry.shared_pet_details ?? '').trim() || 'yes'])
+    if (inquiry.shared_has_pets === false) details.push(['Pets', 'none'])
+    if (inquiry.shared_credit_score_range) details.push(['Credit score', readableCredit(inquiry.shared_credit_score_range)])
+    const phone = inquiry.shared_phone ? String(inquiry.shared_phone).trim() : ''
+    if (phone) details.push(['Phone', readablePhone(phone)])
+  }
+  const detailsHead = `What ${them} chose to share`
+  const applicationShared = !isQuestion && inquiry.shared_application != null && typeof inquiry.shared_application === 'object'
+  const applicationLine = `${cap(them)} shared ${sale ? 'an' : 'a rental'} application. Read it in your Inbox.`
+  const kindLine = isQuestion ? `${cap(them)} asked a question.` : `${cap(them)} asked for a tour.`
+
+  const html = leadShell({
+    title: subject,
+    preheader: preheaderOf(first, [{ body: message }], isQuestion ? heading : `${kindLine} ${times[0] || ''}`),
+    body: leadHeading(heading)
+      + leadFacts(bedsPart)
+      + leadSmall(`${esc(kindLine)} ${leadLink(listingUrl, seeIt)}`)
+      + leadMessage(message ? [{ body: message }] : [])
+      + (isQuestion ? '' : leadRows([
+        ['Tour', esc(how)],
+        times.length
+          ? [`Times that work for ${them}`, times.map(t => `<strong>${esc(t)}</strong>`).join('<br/>')]
+          : ['When', esc(noTimes)],
+        [detailsHead, details.map(([k, v]) => `${k}: ${esc(v)}`).join('<br/>')],
+        ['Application', applicationShared ? esc(applicationLine) : ''],
+      ]))
+      + leadButton(leadsUrl, button)
+      + leadSmall(esc(HIT_REPLY_LINE))
+      + leadBlock({ url: inboxUrl, label: ALL_LEADS_BUTTON }),
+    foot: [esc(sentBy), esc(COMPANY_FOOTER)],
+  })
+
+  const text = mailText([
+    heading,
+    bedsPart || null,
+    kindLine, '',
+    ...(message ? [message, ''] : []),
+    ...(isQuestion ? [] : [
+      `Tour: ${how}`, '',
+      ...(times.length ? [`Times that work for ${them}:`, ...times] : [noTimes]), '',
+      ...(details.length ? [detailsHead + ':', ...details.map(([k, v]) => `${k}: ${v}`), ''] : []),
+      ...(applicationShared ? [applicationLine, ''] : []),
+    ]),
+    `${button}: ${leadsUrl}`,
+    HIT_REPLY_LINE, '',
+    `${ALL_LEADS_BUTTON}: ${inboxUrl}`,
+    `${seeIt}: ${listingUrl}`, '',
+    sentBy, COMPANY_FOOTER,
+  ])
+
+  return { subject, html, text }
+}
+
+function renderInquiryEmailsV1({ inquiry, listing, poster, renter, siteUrl }) {
   const isQuestion = inquiry.kind === 'question'
   const sale = listing.listing_type === 'sale'
   const role = sale ? 'buyer' : 'renter'
@@ -336,7 +437,10 @@ export async function sendInquiryEmails({ caller, body }, deps) {
   }
 }
 
-async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env = process.env }) {
+// `part` is for the daily email budget's next-day send (flushInquiry()
+// below): 'copy' sends the renter's copy alone, because the agent's email
+// already went out. Left out, both go, the agent's first, as always.
+async function emailClaimed({ caller, inquiry, inquiryId, part = 'both' }, { store, mail, env = process.env }) {
   const listing = inquiry.listing_id ? await store.listing(inquiry.listing_id) : null
   if (!listing || !listing.address) return no(422, 'no_listing', 'This Cuna can no longer be contacted')
   // The agent is the listing's own poster, and the row must name the same
@@ -363,6 +467,8 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
     // for a home for sale, "A buyer on Cuna".
     renter: { name: String(me?.name || '').trim(), email: caller.email },
     siteUrl: baseUrl(env),
+    // LEAD_EMAIL_V2: the agent's email in the new design. Unset, nothing changes.
+    v2: leadEmailV2On(env),
   })
 
   // With INQUIRY_TEST_RECIPIENT set, both emails go to that one inbox.
@@ -370,16 +476,21 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
   const brokerTo = testRecipient || poster.email
   const renterTo = testRecipient || caller.email
 
-  let brokerOk = false
+  let brokerOk = part === 'copy'
   let duplicate = false
-  try {
+  if (part !== 'copy') try {
     const r = await mail.send({
       // "Jane Roe via Cuna": the agent sees a person's name in the inbox.
       // Reply-To is that person's own confirmed address, so "Reply to this
       // email" reaches them and nobody else.
       from: inquiryFrom(me?.name), to: [brokerTo], reply_to: caller.email,
       subject: emails.broker.subject, html: emails.broker.html, text: emails.broker.text,
-    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'agent') })
+    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'agent'), email: { kind: 'inquiry_lead', ref: inquiryId } })
+    // The daily email budget is full (api/_email-budget.js): nothing was
+    // handed to the provider. The request is saved and the agent sees it on
+    // Cuna now; the email goes out with tomorrow's daily job, and the
+    // renter's copy with it. Said as it is: saved, not emailed yet.
+    if (r?.held === true) return { status: 200, json: { ok: true, held: true, renterCopy: false } }
     brokerOk = !!r?.ok
     duplicate = !brokerOk && !!r?.duplicate
   } catch (err) {
@@ -394,15 +505,43 @@ async function emailClaimed({ caller, inquiry, inquiryId }, { store, mail, env =
   }
 
   let renterCopy = false
+  let copyHeld = false
   try {
     const r = await mail.send({
       from: INQUIRY_FROM, to: [renterTo], reply_to: poster.email,
       subject: emails.renter.subject, html: emails.renter.html, text: emails.renter.text,
-    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'renter') })
+    }, { idempotencyKey: inquiryEmailKey(inquiryId, 'renter'), email: { kind: 'inquiry_copy', ref: inquiryId } })
     renterCopy = !!r?.ok
+    // Held by the daily email budget: the copy goes out tomorrow.
+    copyHeld = r?.held === true
   } catch (err) {
     console.error('Renter confirmation failed (agent email sent):', err?.message)
   }
-  if (!renterCopy) console.error('Renter confirmation failed (agent email sent)')
-  return { status: 200, json: { ok: true, renterCopy } }
+  if (!renterCopy && !copyHeld) console.error('Renter confirmation failed (agent email sent)')
+  return { status: 200, json: { ok: true, renterCopy, ...(copyHeld ? { copyHeld: true } : {}) } }
+}
+
+// The daily email budget's next-day send for one saved tour request or
+// question (api/_email-flush.js). No caller and no age limit: the renter
+// asked yesterday, the row is the proof, and the email is built from the
+// rows exactly as it would have been then. Everything else is checked as
+// always (the listing, its poster, the poster's confirmed address).
+//   part  'both' (the agent's email was held, so nothing went) or 'copy'
+// -> 'sent' | 'held' | 'nothing' | 'failed' (see flushHeld())
+export async function flushInquiry({ inquiryId, part = 'both' }, { store, mail, env = process.env }) {
+  if (!isUuid(inquiryId)) return 'nothing'
+  const inquiry = await store.inquiry(inquiryId)
+  if (!inquiry?.renter_id) return 'nothing'
+  // The renter's own confirmed sign-in address, read now.
+  const who = await store.signIn(inquiry.renter_id)
+  if (!who?.email || !who.emailConfirmed) return 'nothing'
+  const out = await emailClaimed(
+    { caller: { id: inquiry.renter_id, email: who.email, emailConfirmed: true }, inquiry, inquiryId, part: part === 'copy' ? 'copy' : 'both' },
+    { store, mail, env },
+  )
+  if (out.json?.held || (part === 'copy' && out.json?.copyHeld)) return 'held'
+  if (out.status === 200) return part === 'copy' && out.json?.renterCopy === false ? 'failed' : 'sent'
+  // The home or its poster is gone: there is nobody to email any more.
+  if (out.status === 422) return 'nothing'
+  return 'failed'
 }

@@ -79,7 +79,9 @@ export default function AskQuestion({ listing, onClose }) {
       if (!resp.ok) throw new Error('Your question was saved for the agent, but the email could not be sent')
       const result = await resp.json().catch(() => ({}))
       setCopySent(result?.renterCopy !== false)
-      setSent('sent')
+      // `held`: the day's email limit was reached, so the agent's email goes
+      // out tomorrow. The question is saved and the agent sees it on Cuna now.
+      setSent(result?.held === true ? 'saved' : 'sent')
     } catch (err) {
       console.error('Ask a question failed:', err)
       if (saved) setSent('saved')

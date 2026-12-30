@@ -13,7 +13,7 @@
     "test:phone": "node --test tests/phone-*.test.mjs",
     "test:auth": "node --test tests/auth-*.test.mjs",
     "test:design": "node --test tests/design-*.test.mjs",
-    "test:landing": "node --test tests/landing.test.mjs",
+    "test:landing": "node --test tests/landing.test.mjs tests/landing-home.test.mjs",
     "test:capabilities": "node --test tests/what-cuna-does.test.mjs",
     "test:onboarding": "node --test tests/onboarding.test.mjs",
     "test:pwa": "node --test tests/pwa-*.test.mjs",

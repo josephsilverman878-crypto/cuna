@@ -44,7 +44,9 @@
 .btn-text { background: transparent; color: var(--color-text-soft); font-weight: 500; padding: 10px 14px; }
 .btn-text:hover { background: var(--color-surface-sunken); color: var(--color-text); }
 /* "Sign in" with the person icon before it (shell/SignInLink.jsx). On the
-   narrowest phones the icon goes, so the header never overflows. */
+   narrowest phones the icon goes, so the header never overflows. The two
+   words never break onto two lines. */
+.signin-link { white-space: nowrap; }
 .signin-link svg { flex-shrink: 0; }
 @media (max-width: 359.98px) { .signin-link svg { display: none; } }
 .btn-danger { background: var(--color-danger); color: var(--color-on-primary); }
