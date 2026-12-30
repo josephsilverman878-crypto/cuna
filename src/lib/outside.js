@@ -120,6 +120,8 @@ export function fetchOutsideMessages(conversationId) {
 // this waits for the server's answer, and `notEmailed` is true when the
 // message was saved but no email is on its way to the agent (the thread says
 // so; see NOT_EMAILED). It is never left looking sent when it was not.
+// A follow-up kept for the next morning by the day's email limit.
+export const EMAILED_TOMORROW = 'Saved. Cuna emails this to the agent tomorrow morning.'
 export const NOT_EMAILED = 'This message is saved here, but Cuna could not email it to the agent just now.'
 export async function sendOutsideMessage(conversationId, body) {
   const { data, error } = await supabase.rpc('outside_send_message', { p_conversation: conversationId, p_body: body })
@@ -128,14 +130,17 @@ export async function sendOutsideMessage(conversationId, body) {
   const out = await post('/api/messages', { action: 'outside_notify', messageId: data })
   const emailed = !!out && out.ok === true && out.delivered !== false
   if (!emailed) console.error('Outside follow-up was saved but not emailed:', out?.reason || 'error')
-  return { messageId: data, error: null, notEmailed: !emailed }
+  // Held by the day's email limit: it goes out tomorrow morning.
+  return { messageId: data, error: null, notEmailed: !emailed, tomorrow: emailed && out.tomorrow === true }
 }
 
 // Asks the server once more to email a follow-up that was saved but not
 // emailed. Safe to repeat: one email holds everything not yet sent.
 export async function retryOutsideEmail(messageId) {
   const out = await post('/api/messages', { action: 'outside_notify', messageId })
-  return !!out && out.ok === true && out.delivered !== false
+  const ok = !!out && out.ok === true && out.delivered !== false
+  // Held by the day's email limit: on its way, tomorrow morning.
+  return { ok, tomorrow: ok && out.tomorrow === true }
 }
 
 export async function markOutsideRead(conversationId) {

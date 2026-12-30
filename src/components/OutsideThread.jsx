@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AlertCircle, Ban, ChevronLeft, ExternalLink, Globe, Mail, MoreVertical, Send } from 'lucide-react'
 import toast from 'react-hot-toast'
 import {
-  NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, outsideListingLink, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
+  EMAILED_TOMORROW, NOT_EMAILED, fetchOutsideMessages, markOutsideRead, outsideError, outsideListingLink, releaseHeld, retryOutsideEmail, sendOutsideMessage, setOutsideBlocked,
 } from '../lib/outside'
 import { EARLIER_LINE } from '../lib/messaging'
 import { NOW_ON_CUNA } from '../lib/claim'
@@ -53,6 +53,8 @@ export default function OutsideThread({ conv, onChanged }) {
   // A follow-up that was saved but that no email carried to the agent.
   const [unsent, setUnsent] = useState(null)
   const [retrying, setRetrying] = useState(false)
+  // The last follow-up waits for tomorrow's email (the day's limit was reached).
+  const [tomorrow, setTomorrow] = useState(false)
   const endRef = useRef(null)
   const countRef = useRef(0)
 
@@ -96,7 +98,7 @@ export default function OutsideThread({ conv, onChanged }) {
     const body = text.trim()
     if (!body || sending) return
     setSending(true)
-    const { messageId, error, notEmailed } = await sendOutsideMessage(conv.id, body)
+    const { messageId, error, notEmailed, tomorrow: waits } = await sendOutsideMessage(conv.id, body)
     setSending(false)
     if (error) {
       console.error('Send outside message failed:', error)
@@ -105,6 +107,7 @@ export default function OutsideThread({ conv, onChanged }) {
     }
     // Saved, but email is the only way it reaches this agent: say so.
     setUnsent(notEmailed ? messageId : null)
+    setTomorrow(waits === true)
     setText('')
     await load()
     onChanged?.()
@@ -125,9 +128,12 @@ export default function OutsideThread({ conv, onChanged }) {
   async function retryEmail() {
     if (!unsent || retrying) return
     setRetrying(true)
-    const ok = await retryOutsideEmail(unsent)
+    const { ok, tomorrow: waits } = await retryOutsideEmail(unsent)
     setRetrying(false)
-    if (ok) { setUnsent(null); toast.success('Sent to the agent by email.') } else toast.error('Still not sent. Please try again in a few minutes.')
+    if (!ok) { toast.error('Still not sent. Please try again in a few minutes.'); return }
+    setUnsent(null)
+    setTomorrow(waits === true)
+    if (!waits) toast.success('Sent to the agent by email.')
   }
 
   async function showHeld() {
@@ -241,6 +247,7 @@ export default function OutsideThread({ conv, onChanged }) {
                 <Button variant="secondary" size="sm" onClick={retryEmail} loading={retrying}>Try again</Button>
               </div>
             )}
+            {tomorrow && !unsent && <div className="ms-note" role="status">{EMAILED_TOMORROW}</div>}
             <div ref={endRef} />
           </>
         )}

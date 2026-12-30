@@ -1280,7 +1280,7 @@ One conversation per renter per listing; only a renter can start one.
   sentence stays. A message with words of its own never comes back empty
   (a reply that is only a quote or "Sent from my iPhone" does). Device
   lines are cut there, not in stripQuotedReply(). A signature's logo
-  (by name, or a tiny inline picture; hasRealAttachment()) does not get
+  (by name, or a tiny inline picture, or a PNG or GIF of up to 1 MB that sits inside the message under a logo's name; hasRealAttachment()) does not get
   ATTACHMENT_LINE, a photo always does. It runs on new mail only:
   messages already saved are not rewritten. Tests:
   tests/growth-reply-clean.test.mjs.
@@ -1362,9 +1362,13 @@ Design and status: docs/messaging-web-listings.md.
   site-builder domain or .gov/.edu host (personalPageProblem(), checked
   again at send time). A firm whose domain is an abbreviation is refused
   until it is added to KNOWN_FIRM_SITES; add one only after reading the
-  firm's own website. Known gap, older than this rule: on the right
-  firm's team page addressBelongsTo() can take a colleague's address that
-  starts with the agent's initial. Tests:
+  firm's own website. addressBelongsTo() was tightened the same day: a
+  mailbox that IS the agent's name in a usual shape (jane.roe@, jroe@,
+  janer@) passes; a looser fit (jane@, jr@, chris@ for Christopher, their
+  name among other letters) passes only when no other address and no other
+  person's name stands between the agent's name and the address
+  (otherPersonIn(); jrivers@ beside "John Rivers" used to pass for Jane
+  Roe). A nickname mailbox (mike@ for Michael) is refused. Tests:
   tests/outside-personal-source.test.mjs. A wrong "not found"
   costs a renter one message; a wrong "found" emails a stranger. Don't
   loosen it to raise the hit rate.

@@ -278,6 +278,8 @@ export function cleanReply(input) {
 const SIGNATURE_IMAGE_NAME = /^(image\d{3,}|outlook[-_][\w-]*|(signature|sig)[-_ ]?\d*|banner|icon|facebook|linkedin|instagram|twitter|youtube|x)$|^(image\d{3,}|outlook[-_])|logo|_sig$/i
 const SMALL_INLINE = 60 * 1024
 const SMALL_NAMED = 100 * 1024
+// Outlook's image001.png in a signature is often several hundred KB.
+const LARGE_INLINE_LOGO = 1024 * 1024
 
 // A logo or a picture inside a signature: not something the person sent.
 export function isSignatureImage(a) {
@@ -294,7 +296,14 @@ export function isSignatureImage(a) {
   // Apple Mail sends every photo inline, so inline alone is not enough: the
   // picture must be tiny, or carry a logo's name. A photo is still mentioned.
   if (inline && known && size <= SMALL_INLINE) return true
-  return named && (!known || size <= SMALL_NAMED)
+  if (!named) return false
+  if (!known || size <= SMALL_NAMED) return true
+  // A logo saved large is still a logo, but only where a logo is likely and
+  // a sent picture is not: inside the message, as a PNG or GIF. Outlook
+  // names EVERY pasted picture image001, so a JPEG, a HEIC, or anything
+  // attached as a file is still mentioned.
+  const logoKind = /^image\/(png|gif)$/i.test(type) || /\.(png|gif)$/i.test(name)
+  return inline && logoKind && size <= LARGE_INLINE_LOGO
 }
 
 // True when the thread should say an attachment was left out.

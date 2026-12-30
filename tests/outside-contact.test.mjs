@@ -144,6 +144,40 @@ test('rejected: the wrong person on a page that names several people (review cas
   assert.equal(run('Bob Smith bob.smith@examplerealty.com. Jane Roe, Senior Agent, jane.roe@examplerealty.com', 'jane.roe@examplerealty.com').ok, true)
 })
 
+test('rejected: a colleague\'s address that only shares a letter with the agent\'s name', () => {
+  const roster = 'https://www.examplerealty.com/team'
+  const pages = results([LISTING, '12 Example Street #3A | StreetEasy'], [roster, 'Our Team | Example Realty'])
+  const run = (cited_text, email) => verifyContact({
+    claim: { ...CLAIM, email }, citations: [LISTING_CITE, { url: roster, title: 'Our Team | Example Realty', cited_text }], results: pages, cardUrl: LISTING,
+  })
+  const NO = { ok: false, why: 'page_does_not_name_agent' }
+  assert.deepEqual(run('Jane Roe, Licensed Real Estate Salesperson, 917-555-0100. John Rivers, Licensed Associate Real Estate Broker, jrivers@examplerealty.com', 'jrivers@examplerealty.com'), NO)
+  assert.deepEqual(run('Jane Roe, Salesperson. John Rivers, jrivers.homes@gmail.com', 'jrivers.homes@gmail.com'), NO)
+  assert.deepEqual(run('Jane Roe, Salesperson. Robert Smith, rsmith@examplerealty.com', 'rsmith@examplerealty.com'), NO)
+  assert.deepEqual(run('Jane Roe, Salesperson. Jo Mann, jm@examplerealty.com', 'jm@examplerealty.com'), NO)
+  assert.deepEqual(run('Jane Roe, Salesperson. Amy Lee, alee@examplerealty.com', 'alee@examplerealty.com'), NO)
+  // found by the review: the same initials, a glued-on word, accents, the agent's name inside another's
+  for (const [them, addr] of [['Jay Ruiz', 'jr@examplerealty.com'], ['John Rosenberg', 'jrosen@examplerealty.com'], ['Rachel Jones', 'rj@examplerealty.com'], ['John Rivers', 'jriversnyc@examplerealty.com'],
+    ['José Ruíz', 'jruiz@examplerealty.com'], ['Michael Roe', 'mroe@examplerealty.com'], ['Sam Monroe', 'monroeteam@examplerealty.com'], ['Janet Smith', 'janetsmith@examplerealty.com']])
+    assert.deepEqual(run(`Jane Roe, Salesperson, 917-555-0100. ${them}, Broker, ${addr}`, addr), NO, addr)
+  // her own, in the usual shapes and the looser ones, still passes
+  for (const mine of ['jroe@examplerealty.com', 'jane.roe@examplerealty.com', 'janer@examplerealty.com', 'jroenyc@examplerealty.com', 'jane@examplerealty.com', 'jr@examplerealty.com', 'jmr@examplerealty.com', 'janeroehomes@examplerealty.com'])
+    assert.equal(run(`John Rivers, jrivers@examplerealty.com. Jane Roe, Licensed Real Estate Salesperson, ${mine}`, mine).ok, true, mine)
+})
+
+test('names that the tighter rule must not lose: an apostrophe, a hyphen, a short surname, two-letter names', () => {
+  const page = 'https://www.examplerealty.com/team'
+  const own = (name, mine) => verifyContact({
+    claim: { name, brokerage: 'Example Realty', email: mine }, cardUrl: LISTING,
+    citations: [{ ...LISTING_CITE, cited_text: `Listed by ${name}, Example Realty.` }, { url: page, title: 'Our Team | Example Realty', cited_text: `View all listings and call now. ${name}, Licensed Real Estate Salesperson, ${mine}` }],
+    results: results([LISTING, '12 Example Street #3A | StreetEasy'], [page, 'Our Team | Example Realty']),
+  }).ok
+  for (const [name, mine] of [["Sean O'Brien", 'obrien@examplerealty.com'], ["Sean O'Brien", 'sean.obrien@examplerealty.com'], ["Maria D'Angelo", 'mdangelo@examplerealty.com'], ['Ana Lopez-Garcia', 'alopezgarcia@examplerealty.com'],
+    ['Amy Hall', 'ahall@examplerealty.com'], ['Jon Snow', 'jsnow@examplerealty.com'], ['Andy Kim', 'andyk@examplerealty.com'], ['Li Wu', 'liwu@examplerealty.com'], ['Li Wu', 'li.wu@examplerealty.com'], ['Ed Ng', 'edng@examplerealty.com'],
+    ['Christopher Diaz', 'chris@examplerealty.com'], ['José Ruíz', 'jruiz@examplerealty.com']])
+    assert.equal(own(name, mine), true, name + ' ' + mine)
+})
+
 // ---------------------------------------------------------------- the verbatim rule
 const results = (...pages) => new Map(pages.map(([url, title]) => [urlKey(url), { url, title }]))
 const BOTH = results([LISTING, '12 Example Street #3A | StreetEasy'], [AGENT_PAGE, 'Jane Roe | Example Realty'])

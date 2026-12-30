@@ -310,7 +310,14 @@ test('a real file still gets the line', () => {
   // A big picture pasted into the email is a photo, not a logo.
   assert.equal(isSignatureImage({ filename: 'IMG_2291.jpeg', content_type: 'image/jpeg', content_disposition: 'inline', size: 2400000 }), false)
   // A "logo" too big to be one.
+  assert.equal(isSignatureImage({ filename: 'logo.png', content_type: 'image/png', size: 1900000 }), false)
+  // A logo saved large is still a logo (Outlook's image001.png is often several hundred KB).
+  assert.equal(isSignatureImage({ filename: 'image001.png', content_type: 'image/png', content_disposition: 'inline', size: 600000 }), true)
+  // ...but only inside the message and as a PNG or GIF: Outlook names every pasted picture image001.
   assert.equal(isSignatureImage({ filename: 'logo.png', content_type: 'image/png', size: 900000 }), false)
+  assert.equal(isSignatureImage({ filename: 'image001.png', content_type: 'image/png', content_disposition: 'attachment', size: 600000 }), false)
+  assert.equal(isSignatureImage({ filename: 'image002.jpg', content_type: 'image/jpeg', content_disposition: 'inline', size: 800000 }), false)
+  assert.equal(isSignatureImage({ filename: 'image001.png', content_type: 'image/png', content_disposition: 'inline', size: 1900000 }), false)
   assert.equal(isSignatureImage(null), false)
   assert.equal(isSignatureImage('image001.png'), false)
   assert.equal(hasRealAttachment([{ filename: 'image001.png' }, { filename: 'plan.pdf' }]), true)

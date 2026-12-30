@@ -114,7 +114,7 @@ test('refused: a domain that only resembles the name is not the agent\'s site', 
   no({ page: 'https://janeroe.com/', email: 'jane@janeroe.com', text: 'Jane Roe, potter. jane@janeroe.com' }, NOT_THEIRS, 'potter')
   no({ page: 'https://janeroe.com/', title: 'Jane Roe | Real Estate', email: 'jane@janeroe.com', text: 'Jane Roe. jane@janeroe.com' }, NOT_THEIRS, 'title only')
   for (const [name, page] of [["Sean O'Brien", 'https://seanobrien.com/'], ['Ana Lopez-Garcia', 'https://analopezgarcia.com/']])
-    no({ page, name, title: name, email: name.slice(0, 3).toLowerCase().trim() + '@' + hostOf(page), text: `${name}, novelist. ${name.slice(0, 3).toLowerCase().trim()}@${hostOf(page)}`, listing: { ...LISTING_CITE, cited_text: `Listed by ${name}, Example Realty.` } }, NOT_THEIRS, name)
+    no({ page, name, title: name, email: name.split(' ')[0].toLowerCase() + '@' + hostOf(page), text: `${name}, novelist. ${name.split(' ')[0].toLowerCase()}@${hostOf(page)}`, listing: { ...LISTING_CITE, cited_text: `Listed by ${name}, Example Realty.` } }, NOT_THEIRS, name)
   assert.equal(src('Li Wu', 'https://liwu.com/', 'li@liwu.com'), '', 'too short a name to be sure')
   // the agent's site, an address at a third domain
   assert.equal(src('Jane Roe', 'https://janeroe.com/', 'jane@someotherdomain.example'), '')
