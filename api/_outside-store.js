@@ -18,7 +18,7 @@ import { ATTACHMENT_LINE, bareEmail, fromLine, htmlToText, threadHeaders, unsubs
 import { cleanReply, hasRealAttachment } from './_reply-clean.js'
 import { cancelPending, conversationStart, queueNotification } from './_messaging-store.js'
 import {
-  MAX_FIRST_MESSAGE, OUTSIDE_MESSAGES, addressProblem, checkCardToken, checkProof, cleanCard, contactRule, hostOf, inboxProblem, openAddress, outsideLimits, outsideNo,
+  MAX_FIRST_MESSAGE, OUTSIDE_MESSAGES, addressProblem, personalPageProblem, checkCardToken, checkProof, cleanCard, contactRule, hostOf, inboxProblem, openAddress, outsideLimits, outsideNo,
   outsideOn, outsideReplyAddress, outsideStopUrl, renderOutsideLeadEmail, renderOutsideReplyEmail, sourceSiteOf,
 } from './_outside.js'
 import { urlKey } from './_chat-check.js'
@@ -465,9 +465,12 @@ export async function sendFirstContact(input, { outside, mail, env = process.env
   // The address itself, checked again at send time under the rule that
   // accepted it. The rule is worked out here from the address, never taken
   // from the request: a shared mailbox passes only as the inquiries inbox of
-  // the very page it was read on (the proof covers that page's link).
+  // the very page it was read on (the proof covers that page's link). An
+  // agent's own address is refused when its page is on a refused host
+  // (personalPageProblem); WHICH kind of page it was is trusted from the
+  // signed proof, which lasts as long as the card token.
   const rule = contactRule(contact.email)
-  const problem = rule === 'brokerage_inbox' ? inboxProblem(contact.email, contact.source_url) : addressProblem(contact.email)
+  const problem = rule === 'brokerage_inbox' ? inboxProblem(contact.email, contact.source_url) : (addressProblem(contact.email) || personalPageProblem(contact.source_url))
   if (problem || !hostOf(contact.source_url)) return outsideNo('not_found')
 
   // The domain must be able to receive mail. No mailbox is probed.
