@@ -46,7 +46,7 @@ export default function Privacy() {
             Cuna LLC<br />
             433 Broadway<br />
             New York, NY 10013<br />
-            <strong>team@hellocuna.com</strong>
+            <strong>support@hellocuna.com</strong>
           </P>
 
           <H>1. What we mean by "personal information"</H>
@@ -81,7 +81,7 @@ export default function Privacy() {
             <li><strong>Availability answers</strong>: if you are a Poster and the availability check is switched on: for each listing, when we last asked whether it is still available, when you last said yes, and when the listing was set to Off-market because nobody answered. Section 7.</li>
             <li><strong>Lead status</strong>: if you are a Poster, the status you set on each tour request or question in your Inbox (new, replied, toured, closed). It is yours to see; the Renter is not told.</li>
             <li><strong>Notifications</strong>: the alerts we create for you about listings you saved: which listing, what changed, when, whether you have read it, and whether it has been emailed to you. See "Alerts about listings you save" below.</li>
-            <li><strong>Emails you send us</strong>: anything you send to team@hellocuna.com.</li>
+            <li><strong>Emails you send us</strong>: anything you send to support@hellocuna.com.</li>
           </UL>
           <P><strong>Information collected automatically</strong></P>
           <UL>
@@ -228,7 +228,7 @@ export default function Privacy() {
             <li><strong>Replies by email through Cuna.</strong> Where this is switched on, the email shows the sender as "[their name] via Cuna" at an address on leads.hellocuna.com, and its reply address is a private relay address on leads.hellocuna.com made for you in that one conversation. Each of the two people has their own relay address, and neither person's own email address appears anywhere in the email, so the Renter does not see the Poster's address and the Poster does not see the Renter's. When you reply, Resend receives the email and passes it to us. We check that the relay address has not been altered and that the reply came from the email address of the person it was made for, discard automatic replies, cut off the quoted earlier text and your signature as well as we can, and add what is left to the conversation; the other person is then told in the usual way. Attachments are not passed on: we keep the text, drop the attachment, and add a line to the conversation saying an attachment was not included. We keep the text we added and the email's identifier; we do not keep the rest of the email. Stripping is automatic and imperfect, so part of a signature can occasionally be kept.</li>
             <li><strong>Replies we do not accept.</strong> A reply sent from a different email address, to an altered relay address, in a blocked conversation, or about a listing that is no longer Active or In contract is not added. We record that a reply was refused and why, without its content, and send the sender a short note pointing them to Cuna. The note quotes nothing from the reply.</li>
             <li><strong>Who can read a conversation.</strong> Our database lets only the two people in a conversation read it. Administrators have no screen that shows message text. The people who operate the database could technically reach stored messages; they do so only when it is necessary to fix a fault, to act on a legal demand, or to protect someone's safety, not to moderate conversations.{DEL && ' If the other person deletes their account, you still see the conversation, with their messages shown as from "Deleted user", and you can no longer write in it.'}</li>
-            <li><strong>Blocking and reporting.</strong> Blocking a conversation stops both people sending in it; the other person is told only that the conversation is closed. If you report a conversation, administrators see your name and email address, the other person's name and email address, the listing, your reason and note, how many messages the conversation holds and how many open reports that person has. They do not see the messages. If you want us to consider what was written, send it to team@hellocuna.com yourself.</li>
+            <li><strong>Blocking and reporting.</strong> Blocking a conversation stops both people sending in it; the other person is told only that the conversation is closed. If you report a conversation, administrators see your name and email address, the other person's name and email address, the listing, your reason and note, how many messages the conversation holds and how many open reports that person has. They do not see the messages. If you want us to consider what was written, send it to support@hellocuna.com yourself.</li>
             <li><strong>Limits.</strong> To stop floods, the database counts the messages you send: until the other person has answered, at most 10 in an hour and 3 a day about one listing, with an overall hourly limit.</li>
             <li><strong>Bounces and complaints.</strong> Where replies by email are routed through Cuna, Resend also tells us when an email about a message bounces or is marked as spam, and we then stop sending those emails to that address.</li>
           </UL>
@@ -271,13 +271,13 @@ export default function Privacy() {
               <strong>If you are an agent and Cuna emailed you.</strong> A renter asked Cuna to pass on
               a question about a home you advertise. Every email has a "Don't email me again" link.
               One click is enough, you do not need an account, and it is permanent. You can also write
-              to team@hellocuna.com and ask us to stop for one address or for your whole firm. When
+              to support@hellocuna.com and ask us to stop for one address or for your whole firm. When
               you do, Cuna deletes your email address from its records and keeps a coded form of it
               (or of your firm's domain) that cannot be read back, so that it can keep honoring your
               request. Your name, your brokerage, your email domain and the link to the public page
               where the address was found stay with the conversation a renter started, so that the
               renter's inbox still makes sense. To have those removed as well, write to
-              team@hellocuna.com.
+              support@hellocuna.com.
             </P>
             <P>
               <strong>Email providers.</strong> These emails are sent through Resend, the same
@@ -484,7 +484,7 @@ export default function Privacy() {
           </P>
           <P>
             <strong>Deleting it.</strong> While the application page is not offered, write to
-            team@hellocuna.com and we will delete your application and its files. Copies already
+            support@hellocuna.com and we will delete your application and its files. Copies already
             shared with a Poster remain with those requests.
           </P>
 
@@ -669,7 +669,7 @@ export default function Privacy() {
             open Cuna. If you were signed in as a Renter and pressed "Save my results" before it was
             removed, those answers and the date you saved them stay on your account, where only you
             could read them, until your account is deleted or you ask us to delete them at
-            team@hellocuna.com. Posters cannot see them and we do not use them.
+            support@hellocuna.com. Posters cannot see them and we do not use them.
           </P>
 
           <H>9A. Phone numbers, verification and sharing your contact details</H>
@@ -795,7 +795,7 @@ export default function Privacy() {
               : <li><strong>Delete it.</strong> Email us from the address on your account and ask. We will delete your account and the personal information tied to it, as described in Section 12, except where we must keep something for a legal reason, and we will tell you if so.</li>}
           </UL>
           <P>
-            To make any request, email <strong>team@hellocuna.com</strong> or write to Cuna LLC,
+            To make any request, email <strong>support@hellocuna.com</strong> or write to Cuna LLC,
             433 Broadway, New York, NY 10013. We will confirm it is you by replying to the email
             address on your account, and we will respond within a reasonable time and tell you if
             we need longer. We will never treat you differently for making a request. Depending on
@@ -859,7 +859,7 @@ export default function Privacy() {
             Cuna LLC<br />
             433 Broadway<br />
             New York, NY 10013<br />
-            <strong>team@hellocuna.com</strong>
+            <strong>support@hellocuna.com</strong>
           </P>
           </LegalPage>
   )

@@ -700,5 +700,5 @@ test('review: the license on file cannot be swapped while a person at Cuna is lo
 })
 
 test('review: a license that is not listed yet says what to do next', () => {
-  assert.match(VERIFY_MESSAGES.not_found, /Try again in a few days, or write to team@hellocuna\.com\.$/)
+  assert.match(VERIFY_MESSAGES.not_found, /Try again in a few days, or write to support@hellocuna\.com\.$/)
 })

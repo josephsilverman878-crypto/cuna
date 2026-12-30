@@ -11,7 +11,7 @@
 // below has a text field.
 import { normKey } from './verifyRules.js'
 
-export const TEAM_EMAIL = 'team@hellocuna.com'
+export const TEAM_EMAIL = 'support@hellocuna.com'
 // What a salesperson sends their broker. Cuna emails nobody.
 export const SIGNUP_LINK = 'https://hellocuna.com/register/pro'
 export const JOIN_LINE = 'Joining a team? Ask the team owner to invite you. You accept here or on your Dashboard.'

@@ -35,7 +35,7 @@ check, every switch, what to do when something breaks, how a change ships
 and is undone, the database scripts and the paid services. When a flag, an
 /admin tab, a daily-job stage, a database script's state or a paid plan
 changes, update that page in the same change. It holds no secret, no key
-value and no address but team@hellocuna.com, and it says "not checked"
+value and no address but team@hellocuna.com and support@hellocuna.com, and it says "not checked"
 where a live value was not read.
 
 ## Architecture notes
@@ -894,6 +894,13 @@ The owner's morning page. Counts and states only.
 - Tests: tests/growth-share.test.mjs (`npm run test:growth`).
 
 ## Hard rules
+- Two addresses, one mailbox. People are told to write to
+  support@hellocuna.com (CONTACT in helpContent.js, CONTACT_EMAIL in
+  landingContent.js, TEAM_EMAIL in brokerageTeam.js, Privacy and Terms).
+  Cuna's emails are still sent FROM team@hellocuna.com, and owner notices
+  go there; Privacy says "from team@hellocuna.com" where it describes a
+  sender. support@ is an alias that delivers into the team@ mailbox.
+  hello@hellocuna.com no longer exists (removed 2026-12-29).
 - Never use a VITE_ prefix for secrets. Vite bakes those into the browser bundle.
   Server-side keys go in Vercel env vars and are read only inside /api/ functions.
 - FARE Act: listings must disclose all fees. No tenant-paid broker fee option
@@ -1005,7 +1012,7 @@ else, and never from the browser.
   saves), "Listing checkup" (src/lib/listingCheckup.js, plain rules, no model
   call; only the wording fix in api/_ai-checkup.js uses the model) and
   "Posting help" (api/_ai-help.js; answers only from src/lib/helpContent.js
-  and POSTING_RULES in that file, otherwise team@hellocuna.com). Keep
+  and POSTING_RULES in that file, otherwise support@hellocuna.com). Keep
   POSTING_RULES in step with the posting forms when their rules change.
 - Tests: `npm run test:ai` (fake model, fake store; no network, no cost).
 

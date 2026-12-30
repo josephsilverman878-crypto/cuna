@@ -26,7 +26,7 @@
 import { ROUTES } from './nav.js'
 import { BEDS_OPTIONS, pricePresets } from './searchFilters.js'
 
-export const CONTACT_EMAIL = 'team@hellocuna.com'
+export const CONTACT_EMAIL = 'support@hellocuna.com'
 
 // The front page's pictures. Either the owner's own or licensed
 // photographs, or a drawing made for Cuna in this repo (skyline.svg, drawn
