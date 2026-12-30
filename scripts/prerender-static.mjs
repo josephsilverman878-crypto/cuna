@@ -256,7 +256,9 @@ export async function mostToShow(client) {
 }
 
 // A signed-in visitor is redirected by the app as soon as it loads; hiding
-// the static landing for them avoids a flash of the wrong page.
+// the static landing for them avoids a flash of the wrong page. drawApp()
+// in src/main.jsx takes the class off again before the app draws, or the
+// rule would hide the app's own wrapper too.
 const HIDE_FOR_SIGNED_IN = `<script>try{for(var i=0;i<localStorage.length;i++){if(/^sb-.*-auth-token/.test(localStorage.key(i)||'')){document.documentElement.className+=' cuna-in';break}}}catch(e){}</script><style>.cuna-in #root>div{display:none}</style>`
 
 // The app shell for this build: every page that starts from it opens with

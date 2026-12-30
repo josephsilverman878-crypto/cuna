@@ -43,7 +43,9 @@ export function useParts(ids, first = null) {
   // "Done with this part": show what it still needs, or move on to `next`.
   const done = useCallback((id, stillNeeds, next) => {
     setTried(t => ({ ...t, [id]: true }))
-    if (stillNeeds) return
+    // Back to the part's header, where the "to do" count is: the fields that
+    // need something can be screens above the button on a phone.
+    if (stillNeeds) { jump(id); return }
     if (next) jump(next)
     else setOpen(null)
   }, [jump])

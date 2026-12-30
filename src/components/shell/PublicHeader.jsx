@@ -72,7 +72,7 @@ export default function PublicHeader({ next, children }) {
         <Link to="/" className="ck-logo" aria-label="Cuna, home">cuna</Link>
         <nav className="tb-links" aria-label="Main">
           {links.map(item => (
-            <Link key={item.key} to={item.path} state={linkState(item)} className="tb-link tb-link-main" aria-current={lit === item.key ? 'page' : undefined}>{item.label}</Link>
+            <Link key={item.key} to={item.path} state={linkState(item)} replace={lit === item.key} className="tb-link tb-link-main" aria-current={lit === item.key ? 'page' : undefined}>{item.label}</Link>
           ))}
         </nav>
         <nav className="ck-top-nav" aria-label="Account">

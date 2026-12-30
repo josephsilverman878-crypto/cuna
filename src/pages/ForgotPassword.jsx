@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { usePageTitle } from '../components/shell/ShellContext'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { ChevronLeft, MailCheck } from 'lucide-react'
@@ -10,6 +11,7 @@ const backToSignIn = (
 )
 
 export default function ForgotPassword() {
+  usePageTitle('Reset your password | Cuna')
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)

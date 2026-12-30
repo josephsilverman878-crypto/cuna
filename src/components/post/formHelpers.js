@@ -126,6 +126,13 @@ export function cleanOtherFees(fees) {
 // Gates of the two forms that are not in validateListing (that one is shared
 // with bulk upload, which has its own checks for these): { tab, message } or null.
 export function formProblem(form) {
+  // The four the summary lists under "Still to do" for every listing. Nothing
+  // else stops a listing with no borough: the address lookup falls back to
+  // "New York", and validateListing() does not ask for these.
+  if (blank(form.address)) return { tab: 0, message: 'Enter the street address.' }
+  if (blank(form.city)) return { tab: 0, message: 'Choose the borough.' }
+  if (blank(form.bedrooms)) return { tab: 0, message: 'Enter the number of bedrooms. A studio is 0.' }
+  if (blank(form.bathrooms)) return { tab: 0, message: 'Enter the number of bathrooms.' }
   if (!blank(form.city) && !isBorough(form.city)) return { tab: 0, message: 'Choose one of the five boroughs.' }
   if (form.listing_type !== 'sale') {
     const fee = otherFeeProblem(form.other_fees)

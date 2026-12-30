@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { usePageTitle } from '../components/shell/ShellContext'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { ADMIN_PAGE, adminPosters, moreAdminRows } from '../lib/bigReads'
@@ -61,6 +62,7 @@ function Tabs({ tabs, value, onChange }) {
 }
 
 export default function Admin() {
+  usePageTitle('Admin | Cuna')
   const { profile } = useAuth()
   const navigate = useNavigate()
   const [posters, setPosters] = useState([])
