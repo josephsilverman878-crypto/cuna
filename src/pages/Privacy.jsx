@@ -246,9 +246,9 @@ export default function Privacy() {
             <H>5B. Messages to agents who are not on Cuna</H>
             <P>
               When Cuna finds a home on another website for you, you can ask Cuna to pass a message
-              on to the agent who advertises it. Cuna looks, using web search, for an email address published for that agent: the agent's own address, shown on a public page that names them, or the inquiries inbox their brokerage publishes on its own website. When it is
+              on to the agent who advertises it. Cuna looks, using web search, for an email address published for that agent: the agent's own address, shown on their brokerage's website or on their own website, or the inquiries inbox their brokerage publishes on its own website. When it is
               the brokerage's inbox, Cuna tells you so before you send, and other people at that firm
-              may read your message. Cuna does not take contact details from listing sites, and it
+              may read your message. Cuna does not take contact details from listing sites, directories or social networks, and it
               never guesses an address. If Cuna finds no such address, nothing is sent and Cuna
               points you to the original website instead.
               Before anything is sent, Cuna shows you who the message goes to (the agent's name and their brokerage, as far as Cuna could read them), the page it found their contact details on, and the exact message. Cuna does not show you the
