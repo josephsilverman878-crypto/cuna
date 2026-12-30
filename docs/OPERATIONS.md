@@ -13,7 +13,7 @@ Two honest limits of this page:
   Vercel shows today. Vercel is the truth.
 
 No secret, key value or personal address belongs in this file. Questions from
-the public go to team@hellocuna.com.
+the public go to support@hellocuna.com. It is an alias of the team@hellocuna.com mailbox, which stays the address Cuna's emails are sent from and where owner notices go.
 
 ## 1. The four dashboards
 
