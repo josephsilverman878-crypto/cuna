@@ -11,6 +11,7 @@ import {
 import { QUEUE_CHANGES_PER_HOUR, cancelPending, makeMailer, queueNotification } from '../api/_messaging-store.js'
 import { handleInbound, isAutomatic, noteKey } from '../api/inbound-email.js'
 import { cleanReply } from '../api/_reply-clean.js'
+import { leadSubjectV2 } from '../api/_lead-email.js'
 
 const CONV = '11111111-2222-4333-8444-555555555555'
 const RENTER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -31,7 +32,7 @@ const MIN = 60 * SEC
 function world({ env = ENV, cancelWorks = true, sendWorks = true } = {}) {
   const w = {
     t: T0, env,
-    conv: { id: CONV, listing_id: 'l1', renter_id: RENTER, poster_id: POSTER, renter_blocked_at: null, poster_blocked_at: null },
+    conv: { id: CONV, listing_id: 'l1', renter_id: RENTER, poster_id: POSTER, renter_blocked_at: null, poster_blocked_at: null, created_at: new Date(T0).toISOString() },
     listing: { id: 'l1', address: '12 Example St #3', bedrooms: 2, price: 3400, listing_type: 'rental', status: 'active' },
     messages: [], reads: new Map(), batches: [], optedOut: new Set(), mails: [], cancelled: [], delivered: [], keys: [],
   }
@@ -1071,4 +1072,179 @@ test('a bounce or spam complaint switches message emails off for that address', 
     /database unreachable/,
   )
   assert.ok(q.optedOut.has(POSTER))
+})
+
+// ---------------------------------------------------------------- LEAD_EMAIL_V2 (the second design)
+// The new subject starts with LEAD_EMAIL_V2_SINCE; the conversation here began after it.
+const V2 = { ...ENV, LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: '2026-01-01T00:00:00Z' }
+const SHARE = { ...V2, LEAD_EMAIL_SHARE: 'true' }
+// The world, with a renter_profiles row the store can be asked for.
+function worldWithProfile(env, row = { show_move_in: true, move_in_date: '2027-02-01' }) {
+  const w = world({ env })
+  w.profileReads = []
+  w.store.renterMoveIn = async (id) => { w.profileReads.push(id); return row }
+  return w
+}
+
+test('LEAD_EMAIL_V2 unset: the email handed to the provider is exactly the old one, and renter_profiles is never read', async () => {
+  // Every way the flag can be "not on", with sharing asked for or not.
+  for (const over of [{}, { LEAD_EMAIL_V2: 'false' }, { LEAD_EMAIL_V2: '1' }, { LEAD_EMAIL_SHARE: 'true' }]) {
+    const w = worldWithProfile({ ...ENV, ...over })
+    await w.say(RENTER, 'Is it still available?')
+    const mail = w.mails[0]
+    const old = renderMessageEmail({
+      to: 'poster', listing: w.listing, senderName: 'Rae Renter', messages: [{ body: 'Is it still available?', created_at: new Date(T0).toISOString() }],
+      threadUrl: `https://hellocuna.com/inbox/${CONV}`, unsubscribe: unsubscribeUrl(POSTER, ENV), replyMode: 'thread',
+    })
+    assert.equal(mail.subject, 'New lead: 2 bed at 12 Example St #3 from Rae')
+    assert.equal(mail.html, old.html, JSON.stringify(over))
+    assert.equal(mail.text, old.text)
+    assert.ok(!mail.html.includes('<html') && mail.html.includes('New lead on Cuna'))
+    assert.deepEqual(w.profileReads, [], 'nothing is read from renter_profiles')
+  }
+})
+
+test('LEAD_EMAIL_V2 on: the poster gets the new design; who it goes to, who it is from, where a reply goes and the thread do not change', async () => {
+  const off = world()
+  await off.say(RENTER, 'Is it still available?')
+  const w = worldWithProfile(V2)
+  await w.say(RENTER, 'Is it still available?')
+  const mail = w.mails[0]; const base = off.mails[0]
+  for (const k of ['to', 'from', 'reply_to', 'headers', 'scheduled_at']) assert.deepEqual(mail[k], base[k], k)
+  assert.equal(mail.subject, 'New lead from Cuna: 2 bed at 12 Example St #3')
+  assert.ok(mail.text.startsWith('Rae is interested in 12 Example St #3\n2 bed\n\nIs it still available?\n\n'))
+  assert.ok(mail.text.includes(`Reply to Rae: https://hellocuna.com/inbox/${CONV}\nOr just hit reply. Your answer goes straight to them.\n\nSee all your leads: https://hellocuna.com/inbox\n`))
+  assert.ok(mail.html.startsWith('<html lang="en">') && mail.html.includes('>cuna</td>') && !mail.html.includes('<img'))
+  assert.equal(mail.html.split('class="btn-primary"').length - 1, 1)
+  // The renter's address is in neither part; a reply goes to the relay.
+  assert.ok(!(mail.html + mail.text).includes(RENTER_EMAIL))
+  assert.equal(mail.reply_to, replyAddress(CONV, 'poster', V2))
+  // Sharing is its own switch: with it off nothing is read, nothing is said.
+  assert.deepEqual(w.profileReads, [])
+  assert.ok(!mail.text.includes('move-in'))
+
+  // A second email in the conversation: the same subject, and it points at
+  // the first one, so a mail app shows one thread.
+  w.wait(10 * MIN)
+  await w.say(RENTER, 'Could I see it on Saturday?')
+  w.wait(10 * MIN)
+  const [first, second] = w.inbox()
+  assert.equal(second.subject, first.subject)
+  assert.equal(second.headers['In-Reply-To'], first.headers['Message-ID'])
+  assert.ok(second.headers.References.includes(first.headers['Message-ID']))
+
+  // The poster's answer to the renter is the old email, untouched.
+  w.wait(30 * MIN)
+  await w.say(POSTER, 'Yes, Saturday works.')
+  off.wait(50 * MIN)
+  await off.say(POSTER, 'Yes, Saturday works.')
+  const back = w.mails[w.mails.length - 1]; const backOld = off.mails[off.mails.length - 1]
+  assert.equal(back.subject, 'Pat Poster replied about 2 bed at 12 Example St #3')
+  assert.equal(back.html, backOld.html)
+  assert.equal(back.text, backOld.text)
+})
+
+// Review finding: the subject followed the flag on the day an email went
+// out, so switching the design on (or off) split every open conversation in
+// the poster's mail app. Now a conversation keeps the subject it began with.
+test('switching LEAD_EMAIL_V2 on or off never changes the subject of a conversation that is already going', async () => {
+  const OLD = 'New lead: 2 bed at 12 Example St #3 from Rae'
+  const NEW = 'New lead from Cuna: 2 bed at 12 Example St #3'
+  const since = new Date(T0 + 15 * MIN).toISOString()
+  // One conversation, begun with the flag unset; the flag goes on, and off again.
+  for (const steps of [
+    [{}, { LEAD_EMAIL_V2: 'true' }, { LEAD_EMAIL_V2: 'true' }],                                             // on, and the date forgotten
+    [{}, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: since }, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: since }],
+    [{}, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: since }, { LEAD_EMAIL_V2_SINCE: since }],              // and off again
+    [{}, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: 'not a date' }, { LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: '1' }],
+  ]) {
+    const w = worldWithProfile({ ...ENV, ...steps[0] })
+    for (const [i, over] of steps.entries()) {
+      w.env = { ...ENV, ...over }
+      await w.say(RENTER, 'Message ' + (i + 1))
+      w.wait(20 * MIN)
+    }
+    const mails = w.inbox()
+    assert.equal(mails.length, 3, JSON.stringify(steps))
+    assert.deepEqual(mails.map(m => m.subject), [OLD, OLD, OLD], JSON.stringify(steps))
+    // The design did change with the flag; only the subject is kept.
+    assert.ok(!mails[0].text.startsWith('Rae is interested in'))
+    assert.ok(mails[1].text.startsWith('Rae is interested in 12 Example St #3'))
+    assert.equal(mails[2].headers['In-Reply-To'], mails[1].headers['Message-ID'])
+    assert.ok(mails[2].headers.References.includes(mails[0].headers['Message-ID']))
+  }
+  // A conversation that began after the date has the new subject in every
+  // email, and keeps it when the design is switched off again.
+  const on = { ...ENV, LEAD_EMAIL_V2: 'true', LEAD_EMAIL_V2_SINCE: new Date(T0 - 60 * MIN).toISOString() }
+  const w = worldWithProfile(on)
+  await w.say(RENTER, 'First')
+  w.wait(20 * MIN)
+  w.env = { ...ENV, LEAD_EMAIL_V2_SINCE: on.LEAD_EMAIL_V2_SINCE }
+  await w.say(RENTER, 'Second')
+  w.wait(20 * MIN)
+  w.env = on
+  await w.say(RENTER, 'Third')
+  w.wait(20 * MIN)
+  assert.deepEqual(w.inbox().map(m => m.subject), [NEW, NEW, NEW])
+  assert.ok(!w.inbox()[1].text.startsWith('Rae is interested in'), 'the old design, under the subject the thread began with')
+  // The renter's emails never had the new subject.
+  await w.say(POSTER, 'Yes.')
+  assert.match(w.mails[w.mails.length - 1].subject, /^Pat Poster replied about /)
+  // With neither setting, nothing is new at all.
+  assert.equal(leadSubjectV2({}, T0), false)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2: 'true' }, T0), false)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2_SINCE: '2026-12-08T15:00:00Z' }, T0), true)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2_SINCE: '2026-12-08T15:00:01Z' }, T0), false)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2_SINCE: '2026-12-08' }, T0), true)
+  assert.equal(leadSubjectV2({ LEAD_EMAIL_V2_SINCE: '2026-12-08T15:00:00Z' }, null), false, 'a start that is not known keeps the old subject')
+})
+
+test('LEAD_EMAIL_V2 on, replies by email off: "Or just hit reply" only when a reply reaches somebody', async () => {
+  // Direct mode: the Reply-To is the renter's own address, so the line is true.
+  const direct = worldWithProfile({ ...DIRECT, LEAD_EMAIL_V2: 'true' })
+  await direct.say(RENTER, 'Hi')
+  assert.equal(direct.mails[0].reply_to, RENTER_EMAIL)
+  assert.ok(direct.mails[0].text.includes('Or just hit reply. Your answer goes straight to them.'))
+  // No address at all for the sender: nothing is promised.
+  const none = worldWithProfile({ ...DIRECT, LEAD_EMAIL_V2: 'true' })
+  none.store.profile = async (id) => (id === RENTER ? { id, name: 'Rae Renter', email: '' } : { id, name: 'Pat Poster', email: POSTER_EMAIL })
+  await none.say(RENTER, 'Hi')
+  assert.equal(none.mails[0].reply_to, undefined)
+  assert.doesNotMatch(none.mails[0].html + none.mails[0].text, /hit reply|Reply to this email|straight to them/i)
+  assert.ok(none.mails[0].text.includes(`Reply to Rae: https://hellocuna.com/inbox/${CONV}`))
+})
+
+test('LEAD_EMAIL_SHARE on: the move-in date is in the lead only when the renter shares it, read at send time, and never for the renter\'s own email', async () => {
+  const w = worldWithProfile(SHARE)
+  await w.say(RENTER, 'Is it still available?')
+  assert.deepEqual(w.profileReads, [RENTER], 'read once, for the renter of this conversation')
+  assert.ok(w.mails[0].text.startsWith('Rae is interested in 12 Example St #3\nLooking for: 2 bed, move-in Feb 1, 2027\n'))
+  assert.ok(w.mails[0].html.includes('>Looking for: 2 bed, move-in Feb 1, 2027</p>'))
+  // The poster's answer: nothing is read for it.
+  w.wait(30 * MIN)
+  await w.say(POSTER, 'Yes.')
+  assert.deepEqual(w.profileReads, [RENTER])
+  assert.ok(!w.mails[w.mails.length - 1].text.includes('move-in'))
+
+  for (const row of [{ show_move_in: false, move_in_date: '2027-02-01' }, { show_move_in: true, move_in_date: null }, null]) {
+    const off = worldWithProfile(SHARE, row)
+    await off.say(RENTER, 'Hi')
+    assert.ok(off.mails[0].text.startsWith('Rae is interested in 12 Example St #3\n2 bed\n\nHi\n'), JSON.stringify(row))
+    assert.doesNotMatch(off.mails[0].html + off.mails[0].text, /move-in|2027|Feb/)
+  }
+  // The read fails (the column is missing, the database is slow): the lead
+  // still goes out, without the line.
+  const broken = worldWithProfile(SHARE)
+  broken.store.renterMoveIn = async () => { throw new Error('column does not exist') }
+  const out = await broken.say(RENTER, 'Hi')
+  assert.equal(out.queued, true)
+  assert.ok(broken.mails[0].text.startsWith('Rae is interested in 12 Example St #3\n2 bed\n'))
+  // A store that has no such method at all (an older one).
+  const older = world({ env: SHARE })
+  await older.say(RENTER, 'Hi')
+  assert.ok(older.mails[0].text.startsWith('Rae is interested in 12 Example St #3\n2 bed\n'))
+  // No budget, whatever the row holds.
+  const rich = worldWithProfile(SHARE, { show_move_in: true, move_in_date: '2027-02-01', budget_min: 3000, budget_max: 4100 })
+  await rich.say(RENTER, 'Hi')
+  assert.doesNotMatch(rich.mails[0].html + rich.mails[0].text, /budget|4100|4,100|3000|3,000|\$/i)
 })

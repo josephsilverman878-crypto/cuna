@@ -237,7 +237,11 @@ complaints arrive at `/api/inbound-email`. `api/` still holds 12 route files.
 first learns who advertises the home. The second looks for that agent's own
 page and is told to leave listing portals out. An address is kept only when
 it stands, letter for letter, in a passage the answer cites, from a page the
-search returned, that is not a listing portal, when that same passage (with
+search returned, that is not a listing portal, a directory, a data site, a
+social network or a shared site-builder domain, and that is on the website
+of the brokerage named in the listing's own passage or on the agent's own
+website (`personalSource()`, since 2026-12-29; firms whose domain does not
+spell their name are the short list `KNOWN_FIRM_SITES`), when that same passage (with
 its page title) names the agent as adjacent words, when the address is
 theirs and not a colleague's on the same page (`addressBelongsTo()`: the part
 before the @ holds their first or last name, or starts with one of their
@@ -379,6 +383,188 @@ and shown after the rest. The card carries the day (`listed_on`,
 days ago"), so a card in an old saved chat looks its age. Nothing is
 fetched for this.
 
+**The lead email, second design (round 2026-12-29, behind `LEAD_EMAIL_V2`,
+off).** `renderOutsideLeadEmail({ ..., v2: true })` builds the email from the
+shared shell in `api/_lead-email.js`. Subject: `New lead from Cuna: 2 bed in
+Astoria` (the area when there is no address, `2 bed at 350 W 42nd St` when
+there is one). From the top: "[First name] is interested in [the home]", one
+line of what they are looking for, where it was seen with the link, their
+message, ONE filled button "Reply to [first name]" (the same `mailto:` to the
+agent's signed relay address as before) and "Or just hit reply. Your answer
+goes straight to them." Then the block "This renter found you through Cuna.
+Post your listings free and get leads like this." with the outline button
+"Post your Cuna free": the claim link in the first email when the claim
+feature made one, `/for-brokers` otherwise ("This buyer" for a sale; a later
+email does not know which, so it says the first name). The small print keeps
+everything section 8 asks for and gains the why line: "You got this because
+your email address is published on [source site] for inquiries about this
+home, and [First name] asked Cuna to pass their message on." No picture and
+no tracking pixel. With `LEAD_EMAIL_SHARE` also on, the looking-for line may
+say the renter's move-in date, and only when their own "Share my move-in
+date" switch is on; a budget is never shared. With `LEAD_EMAIL_V2` unset the
+email is byte for byte the old one. Look at it before switching on:
+`node scripts/preview-lead-email.mjs`.
+
+### Round 2026-12-29 (broker leads), Part 2
+
+**The brokerage's inquiries inbox (item 6).** Until this round every shared
+mailbox was refused. The owner's rule is now "only an address the broker or
+their brokerage publishes publicly for inquiries about that place", so ONE
+kind is allowed: an inquiries inbox (`info@`, `contact@`, `contactus@`,
+`hello@`, `office@`, `leasing@`, `sales@`, `rentals@`, `inquiries@`,
+`inquiry@`, `enquiries@`, `listings@`; the exact name, so not `info2@` or
+`info+tag@`). `verifyContact()` keeps it only when all of these hold, on top
+of "letter for letter in a cited passage of a page the search returned" and
+"never a portal's or Cuna's page":
+
+1. the address is at the domain of the page it was read on
+   (`info@examplerealty.com` on `www.examplerealty.com`; not a subdomain's
+   address, not another firm's inbox quoted there), and that domain is not a
+   free-mail domain or a site many people publish on (Wix, Facebook, LinkedIn
+   and so on). `inboxProblem()`.
+2. the cited passage itself names the listing's agent or the brokerage, as
+   adjacent words. The page's title does not count, so a footer line under
+   any title is refused.
+3. the page is that brokerage's own website, decided by the DOMAIN the
+   address is at (`firmOwnsPage()`), never by a title alone. The domain,
+   without its ending, must be made only of the firm's words, in the order
+   of its name, with trade words around them (`examplerealty`, `corcoran`
+   for Corcoran Group, `brownharrisstevens`), and must hold a word that is
+   the firm's own. Place and trade words are nobody's own ("Manhattan",
+   "City", "Park", "Homes", "Living"), so "Manhattan Peak Group" is not
+   `manhattanliving.com`, and a firm with no word of its own ("City
+   Realty") never gets an inbox. A short form (`elliman.com`, or initials
+   such as `bhsusa.com`) passes only when the page's title also names the
+   firm, in its first or last part and alone there. Directories, data
+   sites, franchise platforms and site builders (`DIRECTORY_HOSTS`:
+   PropertyShark, RentCafe, LoopNet, kw.com and so on) are refused
+   outright: their inbox is the site's, whoever the page is about. This
+   stops an inbox on another firm's site ("Listing courtesy of ..."), on a
+   directory page about the agent and on a building's own site.
+   It needs a brokerage, so a lookup that found no brokerage gets no inbox.
+4. the brokerage is the one named on the listing, in what the search
+   returned for the listing's page or site. When the passage names only the
+   agent, the agent must be tied to the listing as before. For a home the
+   person typed in, their words are not evidence: either a page the search
+   returned holds the street address they typed and names the firm, or
+   they named the firm and an agent whose name stands on the firm's page
+   the address was read on.
+5. the name. An inbox is the firm's, so the agent's name is not what made
+   it acceptable and the model's word for it is only a hint. The contact
+   carries the agent's name only when the server read it itself, on the
+   listing's page or site or on that firm's page. Otherwise it carries the
+   brokerage's name, and the card and the saved agent row say the firm.
+
+An address is read from its first character: the tail of a longer address
+(`info@` inside `jose.info@` written with an accent) is not an address.
+
+Points 3 to 5 are stricter than the rule as written. They cost some hits (a
+firm whose domain is a nickname and whose page title does not name it, a
+firm named only after a place) and are there because a wrong "found" sends
+a renter's message to another firm.
+Everything else is unchanged: `noreply@`, `press@`, `careers@`, `support@`
+and the rest are refused, and so are a colleague's address, a pattern and a
+relay address. The lookup still needs the agent's name: a listing that names
+only a brokerage is "not found".
+
+**Which rule, which source.** Every contact carries `rule` (`personal` or
+`brokerage_inbox`) and `source_url`. The rule is worked out from the address
+by `contactRule()`, the same way at the lookup, at send time and for a saved
+agent, and is never read from a request. The page is saved as
+`outside_agents.source_url` (script 57, nothing new). /admin shows no count
+per rule: `admin_outside_stats()` is SQL and this part changed no SQL. Until
+it does, this read-only query answers "which sources were used":
+
+```sql
+select case when split_part(email, '@', 1) in ('info','contact','contactus','hello','office','leasing','sales','rentals','inquiries','inquiry','enquiries','listings')
+            then 'brokerage_inbox' else 'personal' end as rule,
+       source_site, count(*)
+  from public.outside_agents where email is not null group by 1, 2 order by 3 desc;
+```
+
+**The address is not shown and not sent to the browser (item 10).** The
+lookup answers with the agent's name, brokerage, the page, the rule and
+`ref`: the address sealed with a key only the server has (AES-256-GCM,
+`sealAddress()` / `openAddress()`). The confirmation card shows the name,
+the brokerage and the linked page; for an inbox it says "Your message goes to
+the inquiries inbox [brokerage] publishes on [site]". The send hands `ref`
+back; the server opens it and checks the proof against the opened address as
+before. ONLY the sealed address is read: a plain `email` in the request is
+ignored (a page that was open during the deploy looks the agent up again),
+and an empty or too long message is answered before the contact is looked
+at. Otherwise the send would answer yes or no to a guess at the hidden
+address, with nothing sent or counted. The inbox list and the thread never
+had the address. This replaces "the address the email
+goes to" in section 3.
+
+**No address found (item 7).** Nothing is sent. The card says so and its
+main button is "Contact on the original site" (the listing's own page, new
+tab, `rel="noopener noreferrer nofollow"`); "Get an alert" is the second,
+outlined one. The button on the chat card becomes the same link, so a second
+tap does not search again. A typed-in home with no page keeps today's text.
+
+**No orphan email (item 8).** `tests/outside-no-orphan.test.mjs` walks every
+file under `api/`: an agent's address can be read in three files, only
+`api/_outside-store.js` of them can send, the first email is built from the
+row the database saved and a later one from the renter's saved rows, and the
+queue sends nothing when none is waiting. The behaviour is tested with the
+fake store in `tests/outside-send.test.mjs` ("no orphan email").
+
+**`OUTSIDE_DRY_RUN_TO` fails closed.** A value that is not one email address
+used to be ignored, which sent real mail to real agents. Now it makes
+`outsideOn()` false: no lookup, no first email, no later email, until the
+value is fixed or removed.
+
+**Policy sentences this makes stale** (Privacy 5B, Terms 5B and
+docs/outside-messaging-policy.md; not edited in this branch): "The address
+Cuna shows you comes from a public web page ... Check it before you send"
+(no address is shown now), and any sentence that says only an agent's own
+address is used (a brokerage's published inquiries inbox may be used).
+
+### Round 2026-12-29 (broker leads), the daily email limit and tracking
+
+Behind EMAIL_BUDGET_ENABLED (off) and sql/74-email-budget-and-tracking.sql
+(not applied). With either missing, nothing here changes.
+
+- A first email to an agent on a day that has reached the limit is held,
+  not refused: the conversation and the message stay, and the renter reads
+  "Your message is saved. Cuna emails it to the agent tomorrow morning".
+  The send row stays `pending` with the reason `held`. It is not closed,
+  because the limits of script 57 count rows that are pending or sent: a
+  held first message counts toward the renter's 5 a day, the site-wide cap
+  and the agent's 3 a week exactly as a sent one does. The next daily job
+  sends it through queueOutsideNotification(), on that same row (still a
+  `first`), so do not contact, the pause and the dry run are all applied
+  again at that moment. It goes out with the claim link that was made for
+  it the day before (worked out again from the claim row and checked
+  against its saved hash; no second claim is made) and with "renter" or
+  "buyer" from that row. Without a claim row it uses the first name.
+- While the feature is paused, a held lead stays held and goes out after an
+  admin clears the pause. It is dropped only for an agent who may never be
+  written to (do not contact, a bounced address) or a closed conversation.
+- A follow-up or a reply to the renter on a full day is held the same way.
+- Dry-run emails count toward the day's limit (they are real emails).
+- Tracking of the first email: delivered and opened come from the
+  provider's webhook; replied is an agent message in the conversation;
+  "Post your Cuna free" is counted when the claim page checks its link, or
+  through the signed link /api/messages?lc=... to /for-brokers. /admin
+  shows totals only.
+- email_log never holds the agent's address, a name, a subject or any text.
+
+**Policy sentences this makes stale** (not edited in this branch): the
+privacy text does not yet say that Cuna records whether a lead email was
+delivered, opened and whether its button was followed.
+
+**The address rule and the policy.** See `docs/policy-draft-2026-12-29.md`
+for every sentence of Privacy, Terms and docs/outside-messaging-policy.md
+this round makes stale, with a proposed replacement. One point there is not
+about wording: with `LEAD_EMAIL_V2` on, the pitch and "Post your Cuna free"
+are in EVERY email to an outside agent, first and later, with or without
+`OUTSIDE_CLAIM_ENABLED`. Section 4 ("No pitch to sign up in the first
+email") and the claim round's "one pitch line, first email only, its own
+switch" no longer describe the second design. Until the lawyer has read
+that, keep `LEAD_EMAIL_V2` off while messaging outside agents is on.
+
 ## 12. Going live
 
 Joseph's steps are marked J.
@@ -427,3 +613,13 @@ order (J marks Joseph's steps):
 
 Also before step 5: J checks in the Resend dashboard that click tracking and
 open tracking are OFF for hellocuna.com and leads.hellocuna.com.
+
+**Round 2026-12-29 goes on after that, one switch at a time.** The steps,
+the SQL order for script 74 and a test with J's own inbox as the outside
+broker are in `docs/round-2026-12-29.md`. In short: nothing of this round
+needs script 74 except `EMAIL_BUDGET_ENABLED`; `LEAD_EMAIL_V2` and
+`LEAD_EMAIL_SHARE` need no SQL; the brokerage inbox rule, the hidden
+address, "Contact on the original site" and the fail-closed dry run have no
+switch of their own and arrive with `OUTSIDE_MESSAGING_ENABLED`. Click
+tracking at Resend stays OFF. Open tracking is J's decision (the "Opened"
+number needs it; the policy draft, point 3, comes first).

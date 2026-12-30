@@ -20,6 +20,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { sendInquiryEmails } from './_inquiry.js'
 import { resendErrorName, resendQuota, timedFetch } from './_outbound.js'
+import { budgetedSend, makeBudget } from './_email-budget.js'
 
 export function makeStore(env = process.env) {
   const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL
@@ -60,10 +61,25 @@ export function makeStore(env = process.env) {
   }
 }
 
-// The second argument is for the tests: { fetchImpl, timeoutMs }.
-export function makeMailer(env = process.env, { fetchImpl, timeoutMs } = {}) {
+// The second argument is for the tests: { fetchImpl, timeoutMs, budget }.
+//
+// The daily email budget (api/_email-budget.js; null and without effect
+// unless EMAIL_BUDGET_ENABLED is true). send() takes { email: { kind, ref } }.
+// When Cuna's own count says the day is full, nothing is handed to the
+// provider and the answer is { ok: false, held: true }. With the budget on,
+// the provider's id for the email is read and kept in email_log, so a tour
+// request can be counted as delivered and opened; off, it is not read.
+export function makeMailer(env = process.env, { fetchImpl, timeoutMs, budget } = {}) {
   if (!env.RESEND_API_KEY) return null
-  return {
+  const b = budget !== undefined ? budget : makeBudget(env)
+  const mailer = {
+    async send(payload, { idempotencyKey, email } = {}) {
+      const out = await budgetedSend(b, email, () => mailer.sendNow(payload, { idempotencyKey }))
+      // The provider's id was for the budget's record only. The caller gets
+      // the answer it always got, plus `held` when the day was full.
+      if (out && !out.held && 'id' in out) { const { id, ...rest } = out; return rest }
+      return out
+    },
     // `idempotencyKey`: the provider keeps a key for 24 hours and does not
     // send a second email under it, whichever server instance asks. A repeat
     // of the same email answers 200 with the first one's id; anything else
@@ -73,7 +89,7 @@ export function makeMailer(env = process.env, { fetchImpl, timeoutMs } = {}) {
     // answer in time throws here, as a dropped connection always did, and the
     // renter is told the email failed instead of waiting on a spinner. The
     // key makes their retry safe: an email that did go out is not sent again.
-    async send(payload, { idempotencyKey } = {}) {
+    async sendNow(payload, { idempotencyKey } = {}) {
       const r = await timedFetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -92,9 +108,14 @@ export function makeMailer(env = process.env, { fetchImpl, timeoutMs } = {}) {
         const quota = resendQuota(r.status, err)
         if (quota) console.error('Inquiry email: the email provider says its ' + quota + ' quota is used up')
       }
+      if (b && r.ok) {
+        const body = await r.json().catch(() => ({}))
+        return { ok: true, duplicate: false, id: body?.id || null }
+      }
       return { ok: r.ok, duplicate: r.status === 409 }
     },
   }
+  return mailer
 }
 
 // What this server instance already emailed (inquiry id -> time). Another

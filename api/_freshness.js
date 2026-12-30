@@ -21,6 +21,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { COMPANY_FOOTER, baseUrl, esc, isUuid, recipientFor, safeEqual, sign } from './_links.js'
 import { RESEND_TIMEOUT_MS, resendEmail } from './_outbound.js'
+import { makeBudget } from './_email-budget.js'
 import { readAll } from '../src/lib/readAll.js'
 
 export const ASK_EVERY_DAYS = 14
@@ -105,7 +106,9 @@ export function renderExpired({ listing, yesUrl, dashboardUrl }) {
 // ---------------------------------------------------------------- the run
 // A mailer may answer true / false (the tests' fakes) or what resendEmail()
 // returns ({ ok, quota, ... }).
-const sendResult = (r) => ({ ok: r === true || r?.ok === true, quota: (r && r.quota) || null })
+// `held`: Cuna's own daily email budget is full (api/_email-budget.js). The
+// email was not handed over; like a quota, it waits for tomorrow's run.
+const sendResult = (r) => ({ ok: r === true || r?.ok === true, quota: (r && r.quota) || null, held: !!(r && r.held) })
 
 // The provider keeps a key for 24 hours and sends one email under it. A
 // second run on the same day builds the very same email (the links carry the
@@ -154,9 +157,12 @@ export async function run({ store, send, env = process.env, now = Date.now(), ca
         // a function cut off right here leaves no clock running.
         const sent = sendResult(await send(
           { to: [to], subject: message.subject, html: message.html, text: message.text },
-          { idempotencyKey: freshnessEmailKey('ask', listing.id, day) },
+          { idempotencyKey: freshnessEmailKey('ask', listing.id, day), email: { kind: 'freshness', ref: listing.id } },
         ))
         if (sent.quota) { mail.quota = sent.quota; out.quota = sent.quota; hold(); continue }
+        // The day's email budget is full. Nothing was written, so no clock
+        // started: tomorrow's run asks again.
+        if (sent.held) { hold(); continue }
         if (!sent.ok) { out.failed += 1; continue }
         // The provider said yes: now the clock may start. One more try if the
         // write fails, because a miss means a second question tomorrow.
@@ -176,7 +182,9 @@ export async function run({ store, send, env = process.env, now = Date.now(), ca
           try {
             sent = sendResult(await send(
               { to: [to], subject: message.subject, html: message.html, text: message.text },
-              { idempotencyKey: freshnessEmailKey('expired', listing.id, day) },
+              // Counted, never held: no later run looks at this listing
+              // again, so "tomorrow" would be never.
+              { idempotencyKey: freshnessEmailKey('expired', listing.id, day), email: { kind: 'note', ref: listing.id } },
             ))
           } catch (err) {
             console.error('Freshness: the "now Off-market" email failed:', String(err?.message || '').slice(0, 120))
@@ -274,14 +282,17 @@ export function makeStore(env = process.env) {
 
 // send(payload, { idempotencyKey }) -> what resendEmail() answers. Never
 // throws: a provider that does not answer in time is a failed send.
-export function makeMailer(env = process.env, { fetchImpl, timeoutMs = RESEND_TIMEOUT_MS } = {}) {
+// `budget` is for the tests; left out, it is the daily email budget, which
+// is null (and changes nothing) unless EMAIL_BUDGET_ENABLED is true.
+export function makeMailer(env = process.env, { fetchImpl, timeoutMs = RESEND_TIMEOUT_MS, budget } = {}) {
   if (!env.RESEND_API_KEY) return null
-  return async (payload, { idempotencyKey } = {}) => {
+  const b = budget !== undefined ? budget : makeBudget(env)
+  return async (payload, { idempotencyKey, email } = {}) => {
     const out = await resendEmail({ from: 'Cuna <team@hellocuna.com>', ...payload }, {
-      apiKey: env.RESEND_API_KEY, idempotencyKey, timeoutMs, fetchImpl,
+      apiKey: env.RESEND_API_KEY, idempotencyKey, timeoutMs, fetchImpl, budget: b, email,
     })
     // The status and the provider's error name. Never its message.
-    if (!out.ok) console.error('Freshness email failed:', out.status, out.name)
+    if (!out.ok && !out.held) console.error('Freshness email failed:', out.status, out.name)
     return out
   }
 }

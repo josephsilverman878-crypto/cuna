@@ -46,7 +46,7 @@ test('on no team: every answer maps to the agreed words, and none of them is a f
   }
   // On Cuna, page hidden: no link to a page that is not there.
   const hidden = noTeamCard(state({ cannot_reason: 'taken' }, null, firmOf({ live: false })))
-  assert.equal(hidden.text, `${FIRM} was opened on Cuna by Samuel Stone. Its page is hidden right now. Write to team@hellocuna.com.`)
+  assert.equal(hidden.text, `${FIRM} was opened on Cuna by Samuel Stone. Its page is hidden right now. Write to support@hellocuna.com.`)
   assert.equal(hidden.link, null)
   assert.equal(hidden.action, null)
   // A salesperson or associate broker whose firm is not on Cuna: a link to send, nothing created.
@@ -56,7 +56,7 @@ test('on no team: every answer maps to the agreed words, and none of them is a f
     assert.deepEqual(c.action, { kind: 'copy', label: 'Copy link' })
   }
   assert.equal(SIGNUP_LINK, 'https://hellocuna.com/register/pro')
-  assert.equal(TEAM_EMAIL, 'team@hellocuna.com')
+  assert.equal(TEAM_EMAIL, 'support@hellocuna.com')
   // The license check is not finished, or the license on record ran out.
   const finish = noTeamCard(state({ license: 'none', state_firm_name: null, cannot_reason: 'finish_check' }), { verifyTo: '/get-verified' })
   assert.equal(finish.text, 'Finish your license check first. Then a broker can open their brokerage here.')
