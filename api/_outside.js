@@ -300,9 +300,7 @@ export function inboxProblem(email, pageUrl) {
 // Known limits, written down on purpose: someone who registers a look-alike
 // of a brokerage's domain and gets it into the search results can pass as
 // 'brokerage_site'; a namesake who is ALSO in real estate with a site in
-// their own name can pass as 'agent_site'; and addressBelongsTo() can still
-// take a colleague's address that starts with the agent's initial on the
-// same firm's page. A firm whose domain is an abbreviation is refused until
+// their own name can pass as 'agent_site'. A firm whose domain is an abbreviation is refused until
 // it is added to KNOWN_FIRM_SITES.
 // A wrong "no" costs a renter one message. A wrong "yes" emails a stranger.
 const AGENT_SITE_FILLER = ['team', 'group', 'realty', 'realestate', 'realtor', 'homes', 'home', 'properties', 'nyc', 'sells', 'the']
@@ -435,10 +433,13 @@ const lettersOf = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '')
 //   b. the address is not named after something else in the passage: no part
 //      of it before the @ is another word of that passage (bob.smith@ on a
 //      page that also says "Bob Smith" is Bob's, whoever else is named there)
-//   c. the address fits the agent: the part before the @ holds their first or
-//      last name (jane.roe@, jroe@, jane@), or it starts with one of their
-//      initials AND the name stands within NAME_TO_ADDRESS_CHARS characters of
-//      the address with no other address in between
+//   c. the address fits the agent: the part before the @ IS their name in a
+//      usual shape (jane.roe@, jroe@, janer@), or it fits more loosely (one
+//      name alone, their initials, a short form, their name among other
+//      letters) AND the name stands within NAME_TO_ADDRESS_CHARS characters
+//      of the address with no other address and no other person's name in
+//      between (since 2026-12-29: jrivers@ beside "John Rivers" used to pass
+//      for Jane Roe on one shared letter)
 // Anything else is "not found". A wrong "no" costs a renter one message; a
 // wrong "yes" emails a stranger.
 export function addressBelongsTo(passage, email, tokens) {
@@ -455,8 +456,11 @@ export function addressBelongsTo(passage, email, tokens) {
   for (const e of all) blank = blank.slice(0, e.start) + ' '.repeat(e.end - e.start) + blank.slice(e.end)
   const spans = nameSpans(blank, tokens)
   if (!spans.length) return false                                           // a
-  const own = new Set(tokens)
-  const words = new Set(blank.toLowerCase().split(new RegExp(`[^${LETTER}]+`)).filter(w => w.length >= 3 && !own.has(w)))
+  // The agent's own name words: whole, without accents, and the parts of an
+  // O'Brien or a Lopez-Garcia (brien, obrien, lopez, garcia, lopezgarcia).
+  const own = new Set()
+  for (const t of tokens) { for (const v of [t, fold(t)]) { own.add(v); own.add(v.replace(/[^a-z\u00c0-\u024f]/g, '')); for (const part of v.split(/['-]+/)) if (part) own.add(part) } }
+  const words = new Set(fold(blank).toLowerCase().split(new RegExp(`[^${LETTER}]+`)).filter(w => w.length >= 3 && !own.has(w)))
   const pieces = local.split(/[^a-z]+/).filter(p => p.length >= 3 && !LOCAL_NOISE.has(p))
   for (const piece of pieces) {                                             // b
     if (own.has(piece)) continue
@@ -469,17 +473,64 @@ export function addressBelongsTo(passage, email, tokens) {
       }
     }
   }
-  const first = tokens[0]; const last = tokens[tokens.length - 1]
-  const flat = lettersOf(local)
-  const holdsName = [first, last].some(t => t.length >= 3 && flat.includes(lettersOf(t)))
-  if (holdsName) return true                                                // c, by name
-  if (!flat || (flat[0] !== lettersOf(first)[0] && flat[0] !== lettersOf(last)[0])) return false
-  return mine.some(e => spans.some(n => {                                   // c, by initial and closeness
+  const first = lettersOf(fold(tokens[0])); const last = lettersOf(fold(tokens[tokens.length - 1]))
+  if (!first || !last) return false
+  const fi = first[0]; const li = last[0]
+  // The mailbox as letters, with trade words taken off either end (jroenyc).
+  const raw = lettersOf(local)
+  let flat = raw
+  for (let again = true; again;) {
+    again = false
+    for (const n of LOCAL_NOISE) {
+      if (flat.length > n.length + 1 && flat.endsWith(n)) { flat = flat.slice(0, -n.length); again = true }
+      else if (flat.length > n.length + 1 && flat.startsWith(n)) { flat = flat.slice(n.length); again = true }
+    }
+  }
+  if (!flat) return false
+  // c1. The mailbox IS the agent's name in a usual shape: nothing else to ask.
+  // (Read both ways: "theresa" must not lose its "the".)
+  const whole = new Set([first + last, last + first, fi + last, first + li, last + fi])
+  if (whole.has(flat) || whole.has(raw)) return true
+  // c2. A weaker fit: one of their names alone, their initials (jr, jmr), a
+  // short form of the first name (chris for Christopher), or their name with
+  // other letters around it. A colleague can fit these too (jr@ is Jay
+  // Ruiz's, mroe@ is Michael Roe's), so the agent's name must stand close to
+  // the address with no other address AND no other person's name between.
+  const weak = raw === first || raw === last || flat === first || flat === last || flat === fi + li || flat === li + fi ||
+    (flat.length === 3 && flat[0] === fi && flat[2] === li) ||
+    (flat.length >= 3 && first.length > flat.length && first.startsWith(flat)) ||
+    [first, last].some(t => t.length >= 3 && flat.includes(t))
+  if (!weak) return false
+  return mine.some(e => spans.some(n => {
     const gap = n.end <= e.start ? e.start - n.end : n.start >= e.end ? n.start - e.end : 0
     if (gap > NAME_TO_ADDRESS_CHARS) return false
     const lo = Math.min(n.end, e.end); const hi = Math.max(n.start, e.start)
-    return !all.some(o => o !== e && o.start >= lo && o.end <= hi)
+    if (all.some(o => o !== e && o.start >= lo && o.end <= hi)) return false
+    return !otherPersonIn(blank.slice(lo, hi), own)
   }))
+}
+// Accents off, for comparing a name with a mailbox (Ruíz and jruiz@).
+const fold = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss')
+// Capitalised words that are a title, a trade or a place, not a person.
+const NOT_A_NAME = new Set(['licensed', 'real', 'estate', 'salesperson', 'broker', 'brokers', 'brokerage', 'associate', 'senior', 'junior', 'agent', 'agents', 'sales', 'leasing', 'listing', 'rental', 'rentals', 'director', 'manager',
+  'managing', 'principal', 'founder', 'partner', 'president', 'vice', 'owner', 'team', 'group', 'realty', 'realtor', 'properties', 'property', 'company', 'office', 'email', 'mail', 'phone', 'mobile', 'cell', 'tel', 'direct', 'fax',
+  'contact', 'call', 'text', 'our', 'the', 'and', 'for', 'with', 'about', 'meet', 'new', 'york', 'city', 'brooklyn', 'manhattan', 'queens', 'bronx', 'staten', 'island', 'nyc', 'llc', 'inc', 'corp', 'view', 'all', 'listings', 'specialist', 'advisor', 'consultant', 'member', 'license', 'languages', 'english', 'spanish'])
+// Does this stretch of a passage name another person? Two capitalised words
+// side by side, neither a title word nor one of the agent's own names
+// ("Jay Ruiz", "Michael Roe" when the agent is Jane Roe). Unsure counts as
+// yes: this only ever turns a weak fit into "not found".
+function otherPersonIn(stretch, own) {
+  const words = [...String(stretch || '').matchAll(/(?<![\p{L}\p{M}'’-])\p{Lu}[\p{L}\p{M}'’-]+/gu)].map(m => ({ w: fold(m[0]).toLowerCase(), start: m.index, end: m.index + m[0].length }))
+  const person = (x) => !NOT_A_NAME.has(x.w.replace(/[^a-z]/g, ''))
+  for (let k = 0; k + 1 < words.length; k++) {
+    const a = words[k]; const b = words[k + 1]
+    const between = stretch.slice(a.end, b.start)
+    if (!/^(?:[ \t]+|[ \t]+\p{Lu}\.?[ \t]+)$/u.test(between)) continue      // side by side, or one middle initial
+    if (!person(a) || !person(b)) continue
+    if (own.has(a.w) && own.has(b.w)) continue                               // the agent's own name again
+    return true
+  }
+  return false
 }
 const FIRM_NOISE = new Set(['real', 'estate', 'realty', 'group', 'the', 'and', 'inc', 'llc', 'corp', 'co', 'company', 'properties', 'property', 'brokerage', 'of', 'nyc', 'new', 'york'])
 const firmWords = (brokerage) => basic(brokerage, 120).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 2 && !FIRM_NOISE.has(w))
